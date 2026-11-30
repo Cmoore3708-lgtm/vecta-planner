@@ -35,7 +35,23 @@ export async function sendBookingBadges(){
   try{
     pushConfig();
     const [subscriptions,pending]=await Promise.all([supabaseRest('workshop_push_subscriptions?select=endpoint,subscription&audience=eq.manager'),supabaseRest('website_booking_requests?select=id&or=(status.is.null,status.eq.awaiting_review)&reviewed_at=is.null')]);
-    const count=Array.isArray(pending)?pending.length:0,payload=JSON.stringify({title:'New VECTA website booking',body:'A new customer booking is waiting for review.',count,url:'/?view=websiteRequests'});
+    const count = Array.isArray(pending) ? pending.length : 0;
+    const title = 'New VECTA website booking';
+    const body = 'A new customer booking is waiting for review.';
+    const url = '/?view=websiteRequests';
+    const payload = JSON.stringify({
+      // Older browsers read these fields in the Workshop Pro service worker.
+      title, body, count, url,
+      // iOS can present the alert and badge without starting that worker.
+      web_push: 8030,
+      app_badge: count,
+      notification: {
+        title, body,
+        navigate: new URL(url, 'https://vecta-planner.vercel.app').href,
+        silent: false,
+        app_badge: count
+      }
+    });
     const deliveries=await Promise.allSettled((subscriptions||[]).map(async row=>{
       try{await webpush.sendNotification(row.subscription,payload,{timeout:5000,urgency:'high'});return true}catch(error){
         if(error&&[404,410].includes(error.statusCode)){await supabaseRest(`workshop_push_subscriptions?endpoint=eq.${encodeURIComponent(row.endpoint)}`,{method:'DELETE'}).catch(()=>{});return}
