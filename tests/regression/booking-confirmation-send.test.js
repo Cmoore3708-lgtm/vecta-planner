@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 
-const job={id:'11111111-1111-4111-8111-111111111111',registration:'TEST001',booking_date:'2026-11-20',status:'booked',customer_email:'driver@example.invalid',work_required:'One premium tyre'};
+const job={id:'11111111-1111-4111-8111-111111111111',registration:'TEST001',booking_date:new Date().toISOString().slice(0,10),status:'booked',customer_email:'driver@example.invalid',work_required:'One premium tyre'};
 const id='portal-confirmation:'+createHash('sha256').update(job.id+':'+job.booking_date+':'+job.customer_email).digest('hex');
 const rejection='The vectamotors.co.uk domain is not verified. Please, add and verify your domain on https://resend.com/domains';
 async function setup(t,{fresh=false}={}){
