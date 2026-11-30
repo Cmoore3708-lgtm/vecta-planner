@@ -2945,12 +2945,12 @@ body.servicePreviewing .servicePreviewControls{position:relative!important;z-ind
       <div class="plannerGlobalSearchWrap"><input id="plannerGlobalSearch" type="search" autocomplete="off" placeholder="Search reg, name, phone or email…" aria-label="Search Workshop Pro"></div>
       <div class="plannerHeaderActions">
         <button class="primary" id="newJobTop" type="button">+ New Job</button>
+        <button class="btn" id="newTaskTop" type="button">+ New Task</button>
         <button class="btn" id="newQuoteTop" type="button">+ New Quote</button>
       </div>
       <div class="dateCtl"><button id="prevDay" type="button" aria-label="Previous day">‹</button><div class="plannerSelectedDay"><div id="dashboardDayName" class="dashboardDayName" aria-live="polite"></div><input id="currentDate" type="date" aria-label="Current planner date" hidden></div><button id="nextDay" type="button" aria-label="Next day">›</button></div>
       <label class="btn mobileCalendarBtn" for="mobileDateInput"><span>Calendar</span><input id="mobileDateInput" type="date" aria-label="Select dashboard date"></label>
       <button class="btn" id="todayBtn" type="button" aria-label="Go to today">Today</button>
-      <button class="mobileTaskTop" id="newTaskTop" hidden>+ Task</button>
       <nav class="nav workshopTopNav" id="nav" aria-label="Workshop navigation"></nav>
     </header>
     <div id="vectaStartupGate"><div class="vectaStartupCard"><div class="vectaStartupSpinner"></div><strong id="vectaStartupTitle">Loading workshop…</strong><span id="vectaStartupDetail">Checking live jobs and tasks before showing the dashboard.</span></div></div>
@@ -19192,5 +19192,17 @@ try{var foot=document.querySelector('.sideFoot small');if(foot)foot.textContent=
 
 
 
+<style id="owner-phone-new-task">
+@media screen and (max-width:600px){
+ .top:has(#newQuoteTop){grid-template-areas:
+  "brand brand brand brand brand brand brand brand brand brand brand brand"
+  "calendar calendar date date date date date date today today booked booked"
+  "lookup lookup lookup lookup lookup lookup lookup lookup lookup lookup lookup lookup"
+  "search search search search search search search search search search search search"
+  "newjob newjob newjob newjob newtask newtask newtask newtask newquote newquote newquote newquote"
+  "navigation navigation navigation navigation navigation navigation navigation navigation navigation navigation navigation navigation"!important}
+ .top:has(#newQuoteTop) .plannerHeaderActions>#newTaskTop{grid-area:newtask;display:flex!important;align-items:center;justify-content:center;width:100%!important;min-width:0!important;height:40px!important;margin:0;padding:0 4px;border:0;background:#006b62;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
+}
+</style>
 <link rel="stylesheet" href="/js/vecta-website-visitors.css">
 <script src="/js/vecta-website-visitors.js" defer></script>
