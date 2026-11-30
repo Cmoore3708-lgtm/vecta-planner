@@ -57,7 +57,7 @@ window.VectaTaskEditor.reminderControl=function(modal,task){
     task.remind_at=instant;return true;
   };
 };
-window.VectaTaskEditor.startReminders=function(getTasks){
+window.VectaTaskEditor.startReminders=function(getTasks,deleteTask){
   if(window.VECTA_MECHANIC_DEPLOYMENT)return;
   let popup=null;
   const seen=new Set();
@@ -75,7 +75,7 @@ window.VectaTaskEditor.startReminders=function(getTasks){
     const dialog=document.createElement('dialog');
     dialog.style.cssText='width:min(92vw,24rem);box-sizing:border-box;padding:18px;border:0;border-top:5px solid #bb1b24;border-radius:10px;margin:auto';
     dialog.setAttribute('aria-labelledby','taskReminderTitle');
-    dialog.innerHTML='<h2 id="taskReminderTitle">Task reminder</h2><p style="overflow-wrap:anywhere;white-space:pre-wrap"></p><button class="btn primary">Got it</button>';
+    dialog.innerHTML='<h2 id="taskReminderTitle">Task reminder</h2><p style="overflow-wrap:anywhere;white-space:pre-wrap"></p><button data-acknowledge class="btn primary">Got it</button> <button data-delete-task class="btn danger">Delete</button>';
     dialog.querySelector('p').textContent=task.task_text;
     dialog.dataset.key=key(task);popup=dialog;
     function acknowledge(){
@@ -83,7 +83,8 @@ window.VectaTaskEditor.startReminders=function(getTasks){
       if(requested===task.id){const url=new URL(location.href);url.searchParams.delete('task_reminder');history.replaceState(history.state,'',url);}
       dialog.remove();popup=null;check();
     }
-    dialog.querySelector('button').onclick=acknowledge;
+    dialog.querySelector('[data-acknowledge]').onclick=acknowledge;
+    dialog.querySelector('[data-delete-task]').onclick=()=>deleteTask(task.id,acknowledge);
     dialog.oncancel=e=>{e.preventDefault();acknowledge()};
     document.body.append(dialog);dialog.showModal();
   }
