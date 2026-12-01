@@ -142,13 +142,36 @@ const logo=scope?.querySelector('.ssWebsiteLogo');
  root.addEventListener('afterprint',restore,{once:true});
  if(typeof img.decode==='function')await img.decode();
 };
-root.openServiceResetProcedure=function(){
- const link=document.querySelector('#printSheet .ssHaynesResetLink');
- if(link){link.click();return;}
- root.alert('HaynesPro vehicle details are not loaded yet. Wait for the lookup or retry Haynes, then open the reset instructions.');
+root.openServiceResetProcedure=async function(){
+ const sheet=document.querySelector('#printSheet .servicePrint');
+ const reg=String(sheet?.dataset.resetRegistration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(!sheet||!reg)return;
+ let box=sheet.querySelector('.ssResetInstructions');
+ if(!box){box=document.createElement('section');box.className='ssResetInstructions';sheet.appendChild(box);}
+ box.scrollIntoView?.({block:'nearest'});
+ if(box.dataset.registration===reg&&box.querySelector('ol'))return;
+ if(box.dataset.loading===reg)return;
+ box.dataset.registration=reg;box.dataset.loading=reg;
+ box.textContent='Looking up the HaynesPro service indicator reset for '+reg+'…';
+ try{
+  const query=new URLSearchParams({haynes:'service',purpose:'indicator-reset',reg});
+  const reply=await serviceReply('',query);
+  if(!box.isConnected||box.dataset.registration!==reg)return;
+  const data=reply.result;
+  if(reply.status!=='MATCHED'||data?.kind!=='indicator-reset'||data.vehicle.registration!==reg||!data.steps?.length)throw Error(reply.status);
+  const title=document.createElement('strong');title.textContent='HaynesPro service indicator reset · '+reg;
+  const list=document.createElement('ol');
+  for(const step of data.steps){const item=document.createElement('li');item.textContent=step;list.appendChild(item);}
+  box.replaceChildren(title,list);root.persistServiceSheetDraft?.();
+ }catch(error){
+  if(!box.isConnected||box.dataset.registration!==reg)return;
+  const reason={OFFLINE:'The Haynes worker is offline.',LOGIN_REQUIRED:'Sign in to HaynesPro on the workshop PC.',WORKER_UPDATE_REQUIRED:'The workshop PC needs the updated Haynes worker.'}[error.message]||'HaynesPro could not return the procedure.';
+  box.textContent=reason+' Press Reset Guide to retry. Manual route: Maintenance → Service indicator reset → Service indicator reset.';
+ }finally{delete box.dataset.loading;}
 };
 root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;
+ sheet.dataset.resetRegistration=registration;
  const serviceJob=(root.app?.jobs||[]).find(j=>String(j.id)===sheet.getAttribute('data-job-id'));
  const electric=sheet.dataset.sheetChoice==='standard'?false:sheet.dataset.electricService==='true'||/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||'');
  const brand=sheet.querySelector('.ssBrand');
@@ -194,9 +217,11 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  const setResetLink=v=>{
   if(v?.registration!==registration||!/^t_\d+$/.test(v.typeId||''))return;
   let link=sheet.querySelector('.ssHaynesResetLink');
-  if(!link){link=document.createElement('a');link.className='ssHaynesResetLink';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Service light reset instructions — HaynesPro';link.title='Open this vehicle in HaynesPro, then select Service indicator reset';sheet.querySelector('.ssDocumentTitle')?.insertAdjacentElement('afterend',link);}
+  if(!link){link=document.createElement('a');link.className='ssHaynesResetLink';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open vehicle in HaynesPro';link.title='Open this vehicle in HaynesPro, then select Service indicator reset';sheet.querySelector('.ssDocumentTitle')?.insertAdjacentElement('afterend',link);}
   link.href='https://www.workshopdata.com/touch/site/layout/modelDetail?typeId='+encodeURIComponent(v.typeId);
  };
+ const resetBox=sheet.querySelector('.ssResetInstructions');
+ if(resetBox){delete resetBox.dataset.loading;if(resetBox.dataset.registration!==registration||!resetBox.querySelector('ol'))resetBox.remove();}
  setResetLink(root.VectaHaynesJobTools?.snapshot?.(registration));
  const guide=sheet.querySelector('.ssGuide'),health=sheet.querySelector('.ssHealth');
  if(guide&&health)health.appendChild(guide);

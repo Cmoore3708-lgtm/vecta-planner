@@ -259,3 +259,16 @@ test('a combined Full Service and MOT card looks up oil immediately with no mile
  await new Promise(resolve=>setTimeout(resolve,720));
  assert.match(controls.textContent,/ACEA C3/);assert.equal(requests,1);
 });
+test('Reset Guide inserts matched instructions once and preserves them in saved sheet HTML',async()=>{
+ let calls=0;
+ const {document,window,sheet}=setup(async url=>{
+  if(!url.includes('purpose=indicator-reset'))return {status:'OFFLINE'};
+  calls++;
+  return {status:'MATCHED',result:{kind:'indicator-reset',vehicle,steps:['First fixture step','Second fixture step']}};
+ });
+ const print=document.createElement('div');print.id='printSheet';document.body.appendChild(print);print.appendChild(sheet);
+ await window.initHaynesServiceSheet(sheet,'FX69XWU','service');
+ await window.openServiceResetProcedure();await window.openServiceResetProcedure();
+ assert.equal(calls,1);assert.deepEqual(Array.from(sheet.querySelectorAll('.ssResetInstructions li'),li=>li.textContent),['First fixture step','Second fixture step']);
+ assert.match(sheet.outerHTML,/Second fixture step/);
+});
