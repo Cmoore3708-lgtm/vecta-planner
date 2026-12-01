@@ -66,12 +66,16 @@
     reg.addEventListener('change',refresh);
     refresh();
   }
-  function fleetNmukCsvVehicleRows(rows,{normReg,fleetEomRegistrationText,fleetNmukCsvDate,fleetNmukCsvTypeForJob,fleetEomLineItems}){
+  function fleetNmukCsvVehicleRows(rows,{normReg,fleetVehicleForRegistration,fleetEomRegistrationText,fleetNmukCsvDate,fleetNmukCsvTypeForJob,fleetEomLineItems}){
     var groups=new Map();
     (rows||[]).forEach(function(r,index){
       var registration=fleetEomRegistrationText(r.job),key=normReg(r.job&&r.job.registration||'');
+      var costCentre=(nmukJobCostCentre(r.job)||'').trim();
       if(!key||key==='NOVEHICLE')key='unregistered:'+index;
-      var costCentre=nmukJobCostCentre(r.job)||'';
+      else if(!costCentre){
+        var vehicle=fleetVehicleForRegistration(key);
+        costCentre=String(vehicle&&vehicle.costCentre||'').trim();
+      }
       key=JSON.stringify([key,costCentre]);
       var group=groups.get(key);
       if(!group){group={registration:registration,costCentre:costCentre,dates:[],types:[],descriptions:[],amount:0};groups.set(key,group)}

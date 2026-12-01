@@ -11587,7 +11587,7 @@ function fleetNmukCsvDate(date){
   var parts=String(date||'').match(/^\d{4}-(\d{2})-(\d{2})$/);
   return parts?parts[2]+'/'+parts[1]:'';
 }
-function fleetNmukCsvVehicleRows(rows){return window.VectaJobRules.fleetNmukCsvVehicleRows(rows,{normReg,fleetEomRegistrationText,fleetNmukCsvDate,fleetNmukCsvTypeForJob,fleetEomLineItems})}
+function fleetNmukCsvVehicleRows(rows){return window.VectaJobRules.fleetNmukCsvVehicleRows(rows,{normReg,fleetVehicleForRegistration,fleetEomRegistrationText,fleetNmukCsvDate,fleetNmukCsvTypeForJob,fleetEomLineItems})}
 function fleetDownloadNmukWorkbook(month,rows){
   var saved=vectaActiveInvoices().find(function(inv){return inv.fleet_customer==='NMUK'&&inv.fleet_month===month});
   if(saved&&saved.fleet_job_snapshot&&Array.isArray(saved.fleet_job_snapshot.rows))rows=saved.fleet_job_snapshot.rows;
