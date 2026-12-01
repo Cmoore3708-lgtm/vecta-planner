@@ -16,7 +16,8 @@
     return common.length>=2&&common.length/Math.max(left.length,right.length)>=0.65;
   }
   function overlaps(a,b){
-    if(!reg(a)||reg(a)!==reg(b)||String(a.id)===String(b.id))return [];
+    var registration=reg(a);
+    if(!registration||registration==='NMUK'||registration!==reg(b)||String(a.id)===String(b.id))return [];
     var da=Date.parse(a.completed_at||a.booking_date||''),db=Date.parse(b.completed_at||b.booking_date||'');
     if(!Number.isFinite(da)||!Number.isFinite(db)||Math.abs(da-db)>31*86400000)return [];
     var matches=[];items(a).forEach(function(x){items(b).forEach(function(y){if(similar(x.description,y.description))matches.push({left:x,right:y});});});
