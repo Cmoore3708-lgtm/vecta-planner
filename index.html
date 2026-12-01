@@ -16493,6 +16493,39 @@ function validateMaintenanceDate(input){
   if(updateServiceSheetDate(display))return true;
   display.reportValidity();display.focus();return false;
 }
+// Contact edits use the current cloud row so unrelated pending fleet edits
+// cannot block a single vehicle. The revision check protects simultaneous saves.
+function saveFleetContactFields(original, changes){
+  var task=fleetCloudPersistQueue.catch(function(){}).then(async function(){
+    for(var attempt=0;attempt<3;attempt++){
+      var read=await remoteClient.from('workshop_settings').select('id,value,updated_at').eq('id',fleetCloudStateId).single();
+      if(read.error)throw read.error;
+      var row=read.data,vehicle=row.value.vehicles.find(function(item){return item.id===original.id});
+      if(!vehicle)throw Error('This vehicle is no longer in the cloud fleet. Reopen its record to check.');
+      Object.keys(changes).forEach(function(key){
+        if(String(vehicle[key]??'')!==String(original[key]??'')&&String(vehicle[key]??'')!==String(changes[key]??''))
+          throw Error('The '+key+' field changed on another device. Copy your edit and reopen this vehicle to review it.');
+      });
+      Object.assign(vehicle,changes);
+      var now=new Date().toISOString();
+      row.value.updated_at=now;
+      var write=remoteClient.from('workshop_settings').update({value:row.value,updated_at:now}).eq('id',fleetCloudStateId);
+      write=row.updated_at==null?write.is('updated_at',null):write.eq('updated_at',row.updated_at);
+      var result=await write.select('id');
+      if(result.error)throw result.error;
+      if(!result.data?.length)continue;
+      var local=fleetVehicles.find(function(item){return item.id===original.id});
+      if(local)Object.assign(local,changes);
+      fleetCloudLastPersistedPayload='';
+      fleetWriteLocal('vecta:fleet:vehicles:v1',fleetVehicles);
+      return;
+    }
+    throw Error('Another device was saving fleet changes. Keep this record open and press Save again.');
+  });
+  fleetCloudPending++;
+  fleetCloudPersistQueue=task.catch(function(){});
+  return task.finally(function(){fleetCloudPending--});
+}
 function openVehicleRecordBase(idOrReg){
   var reg=normReg((idOrReg&&idOrReg.registration)||idOrReg||'');if(!reg)return;
   var v=(app.vehicles||[]).find(function(x){return x.id===idOrReg})||(app.vehicles||[]).find(function(x){return normReg(x.registration||'')===reg})||{};
@@ -16532,12 +16565,27 @@ function openVehicleRecordBase(idOrReg){
   };
   if(e=document.getElementById('recordConfirmFleetTaxed'))e.onclick=function(){var taxFleet=fv||fleetVehicleForRegistration(reg);if(!taxFleet){var acct=String((latest&&latest.customer_account)||customer.name||fleetCustomer||'').toUpperCase(),group=acct==='NMUK'?'Nissan Pool Cars':'Contractor Fleet';taxFleet={id:'fleet-tax-'+reg.replace(/[^A-Z0-9]/g,'')+'-'+Date.now(),fleetGroup:group,customer:acct==='NMUK'?'NMUK':(customer.name||fleetCustomer||''),registration:reg,model:vehicle||'',roadGoing:true,billingMethod:acct==='NMUK'?'Monthly consolidated':'Per job',contactEmail:customer.email||'',taxReference:(document.getElementById('recordVehicleTaxReference')||{}).value||'',status:'Active',source:'Created from tax confirmation'};fleetVehicles.push(taxFleet);saveFleet();fv=taxFleet;}activeFleetVehicleId=taxFleet.id;confirmFleetVehicleTaxed()};if(e=document.getElementById('recordNewJob'))e.onclick=function(){closeModals();openJobModal(null,{registration:reg,vehicle:vehicle,customer_account:fv?fleetIncomeCustomerFromVehicle(reg):'',customer_name:customer.name||fleetCustomer||'',customer_phone:customer.phone||'',customer_email:customer.email||(fv&&fv.contactEmail)||'',nmuk_vehicle_type:fv?fleetNmukTypeFromVehicle(reg):''})};
   modal.querySelectorAll('[data-vehicle-due-action]').forEach(function(link){link.onclick=function(){var action=link.dataset.vehicleDueAction,isMot=action==='mot',isSafety=action==='safety',rawService=String(serviceType||''),resolvedService=/service type not recorded/i.test(rawService)?'Service':rawService,jobType=isMot?'MOT':isSafety?'6 Month Safety Check':resolvedService,work=jobType,dueDate=isMot?(due.motDue||v.mot_due||''):(serviceDate||'');closeModals();openJobModal(null,{registration:reg,vehicle:vehicle,customer_account:fv?fleetIncomeCustomerFromVehicle(reg):'',customer_name:customer.name||fleetCustomer||'',customer_phone:customer.phone||'',customer_email:customer.email||(fv&&fv.contactEmail)||'',nmuk_vehicle_type:fv?fleetNmukTypeFromVehicle(reg):'',job_type:jobType,work_required:work,booking_date:isMot?(dueDate||todayIso()):todayIso()})}});
+  var contactKeys={recordVehicleEmail:'contactEmail',recordInternalcontactName:'contactName',recordInternaldepartment:'department',recordInternalcostCentre:'costCentre'};
+  var originalFleet=fv&&Object.assign({},fv);
+  var vehicleControls=Array.from(modal.querySelectorAll('.formGrid input,.formGrid select,[data-unified-plan-date]')).map(function(input){return {input:input,value:input.value}});
   if(e=document.getElementById('recordSaveVehicle'))e.onclick=async function(){
     var button=this,newRegistration=(document.getElementById('recordVehicleRegistration')||{}).value||reg,model=(document.getElementById('recordVehicleModel')||{}).value||'',email=(document.getElementById('recordVehicleEmail')||{}).value||'',taxReference=(document.getElementById('recordVehicleTaxReference')||{}).value||'',cname=(document.getElementById('recordVehicleCustomer')||{}).value||'',road=((document.getElementById('recordVehicleRoad')||{}).value!=='no'),mileageRaw=String((document.getElementById('recordVehicleMileage')||{}).value||'').replace(/,/g,'').trim(),yearRaw=String((document.getElementById('recordVehicleYear')||{}).value||'').trim();
     if(mileageRaw&&!/^\d+$/.test(mileageRaw)){alert('Current mileage must be a whole number, or left blank.');return}
     if(yearRaw&&!/^\d{4}$/.test(yearRaw)){alert('Year must contain four digits, or be left blank.');return}
     button.disabled=true;button.textContent='Saving…';
     try{
+      if(fv&&typeof remoteClient!=='undefined'&&remoteClient&&normReg(newRegistration)===reg){
+        var edited=vehicleControls.filter(function(field){return field.input.value!==field.value});
+        if(edited.length&&edited.every(function(field){return contactKeys[field.input.id]})){
+          var changes={};
+          edited.forEach(function(field){changes[contactKeys[field.input.id]]=field.input.value.trim()});
+          if('contactEmail' in changes)changes.contactEmailOverride=true;
+          await saveFleetContactFields(originalFleet,changes);
+          openVehicleRecord(reg);
+          document.getElementById('recordSaveVehicle').textContent='Vehicle details saved';
+          return;
+        }
+      }
       reg=await renameVehicleRegistrationEverywhere(reg,newRegistration,v,fv);
       if(!v.id){v={id:uid(),registration:reg,vehicle:model,customer_id:null};app.vehicles.push(v)}
       v.vehicle=model;v.mileage=mileageRaw?Number(mileageRaw):null;v.vin=(document.getElementById('recordVehicleVin')||{}).value||'';v.year=yearRaw?Number(yearRaw):null;v.colour=(document.getElementById('recordVehicleColour')||{}).value||'';

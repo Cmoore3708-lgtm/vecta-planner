@@ -74,3 +74,27 @@ test('workshop contact edits persist without changing a second vehicle linked to
   assert.equal(c.document.getElementById('recordVehicleEmail').value,'driver@example.test');
   assert.equal(c.app.customers[0].email,'Donna@example.test');
 });
+test('online contact save retries a race, keeps unrelated cloud changes and survives reopening',async()=>{
+  const c=setup();
+  let cloud=structuredClone(c.fleetVehicles[0]),revision='old',writes=0;
+  Object.assign(c,{fleetCloudPersistQueue:Promise.resolve(),fleetCloudPending:0,fleetCloudStateId:'fleet',fleetWriteLocal(){},remoteClient:{from(){
+    return {select(){return this},eq(){return this},single(){return {data:{value:{vehicles:[structuredClone(cloud)]},updated_at:revision}}},
+      update({value}){return {eq(){return this},select(){
+        if(++writes===1){cloud.department='New department';revision='new';return {data:[]}}
+        cloud=structuredClone(value.vehicles[0]);return {data:[{id:'fleet'}]}
+      }}}
+    }
+  }}});
+  c.openVehicleRecord('NMDR2');
+  c.document.getElementById('recordVehicleEmail').value='driver@example.test';
+  await c.document.getElementById('recordSaveVehicle').onclick();
+  assert.equal(writes,2);
+  assert.equal(cloud.department,'New department');
+  assert.equal(cloud.contactEmail,'driver@example.test');
+  c.fleetVehicles=[structuredClone(cloud)];c.openVehicleRecord('NMDR2');
+  assert.equal(c.document.getElementById('recordVehicleEmail').value,'driver@example.test');
+  c.document.getElementById('recordVehicleEmail').value='later@example.test';
+  cloud.contactEmail='concurrent@example.test';
+  await assert.rejects(c.document.getElementById('recordSaveVehicle').onclick(),/changed on another device/);
+  assert.equal(writes,2);
+});
