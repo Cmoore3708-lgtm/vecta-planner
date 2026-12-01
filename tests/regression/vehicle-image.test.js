@@ -41,6 +41,14 @@ test('body recolour preserves wheels, windows and outlines; plate contains only 
   const next=root.VectaVehicleImage.personaliseSvg(svg,'NU67VSE','RED');
   assert.match(next.svg,/NU67 VSE/);assert.doesNotMatch(next.svg,/FX69/);
 });
+test('tight crop ignores the Clio’s off-canvas unpainted ellipse and preserves inherited outlines',()=>{
+  const lights='<g id="lights"><ellipse id="guide" rx="38.3" ry="27.3" fill="none" cx="264.2" cy="418.7"/><g stroke="#000"><path id="outline" fill="none" d="M10 10L20 20"/></g></g>';
+  const source=svg.replace('</svg>',lights+'</svg>');
+  const result=browser().VectaVehicleImage.personaliseSvg(source,'WA12TEL','WHITE','319013214.svgz','',true);
+  const doc=new DOMParser().parseFromString(result.svg,'image/svg+xml');
+  assert.equal(doc.querySelector('#guide'),null);
+  assert.ok(doc.querySelector('#outline'));
+});
 test('newer Illustrator switch wrapper retains the green Qashqai drawing and registration',()=>{
   const root=browser();
   const wrapped=svg.replace('<g id="wheels">','<switch><foreignObject><iframe src="https://evil.example"/></foreignObject><g><g id="wheels">').replace('</svg>','</g></switch></svg>');
