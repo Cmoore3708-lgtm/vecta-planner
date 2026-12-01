@@ -40,7 +40,7 @@
     catch(e){
       // Still try the server when browser storage is unavailable. Never claim success.
       request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row),keepalive:true}).catch(function(){
-        window.alert('The prepared message could not be recorded. Please check Message Centre before closing this page.');
+        console.warn('Message Centre could not save the prepared message record.');
       });
     }
     return row.id;
