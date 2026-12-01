@@ -77,6 +77,7 @@ async function lookupTax(registration) {
   const response = await fetch(url, {method:'POST', headers:{'x-api-key':apiKey,'content-type':'application/json',Accept:'application/json'}, body:JSON.stringify({registrationNumber:registration})});
   const body = await response.json().catch(()=>({}));
   if (!response.ok) throw new Error(body.message || `DVLA ${response.status}`);
+  if (!body.taxStatus || reg(body.registrationNumber) !== registration) throw new Error('DVLA returned incomplete or mismatched vehicle data.');
   return { taxDueDate: isoDate(body.taxDueDate), taxStatus: body.taxStatus || '', dvlaMotExpiryDate: isoDate(body.motExpiryDate), dvlaMotStatus: body.motStatus || '' };
 }
 function maintenanceCategory(value) {
@@ -99,11 +100,13 @@ function shouldScanMot(vehicle, plans, full) {
   // Missing MOT dates are always refreshed so an empty/stale local record cannot hide a vehicle.
   return !due || daysFromNow(due) <= 60;
 }
-function shouldScanTax(vehicle, plans) {
+function shouldScanTax(vehicle, plans, full) {
   const tax = planFor(plans, vehicle.id, 'Tax');
   if (!tax) return false;
   const due = tax.currentDueDate || tax.dueDate || vehicle.taxDueDate || '';
-  return !due || daysFromNow(due) <= 60;
+  const lastVerified = Date.parse(vehicle.taxDvlaCheckedAt || '');
+  const auditDue = !Number.isFinite(lastVerified) || Date.now() - lastVerified >= 31 * 86400000;
+  return full || auditDue || !due || daysFromNow(due) <= 60;
 }
 
 export function fleetRefreshScope(state, full = false) {
@@ -116,7 +119,7 @@ export function fleetRefreshScope(state, full = false) {
     if (!v || String(v.status||'Active').trim().toLowerCase()!=='active') return false;
     const registration = reg(v.registration);
     return registration.length>=2 && registration.length<=8 && !deleted.has(registration) &&
-      (shouldScanMot(v,plans,full) || shouldScanTax(v,plans));
+      (shouldScanMot(v,plans,full) || shouldScanTax(v,plans,full));
   });
   return {candidates,plans};
 }
@@ -188,6 +191,7 @@ export default async function handler(req,res){
     const full = req.query.full==='1' || firstOfMonth;
     status.fullScan = full;
     status.monthlyMotAudit = firstOfMonth;
+    status.monthlyTaxAudit = firstOfMonth;
     status.motChecked = 0;
     status.taxChecked = 0;
     const {candidates,plans:scanPlans} = fleetRefreshScope(state,full);
@@ -213,13 +217,14 @@ export default async function handler(req,res){
           }
         }catch(e){status.errors++;if(status.errorSamples.length<10)status.errorSamples.push({registration,kind:'MOT',error:String(e?.message||e)});}
       }
-      if(shouldScanTax(v,scanPlans)){
+      if(shouldScanTax(v,scanPlans,full)){
         try{
           const tax=await lookupTax(registration);
           if(tax){
             hadSuccess=true;status.taxChecked++;
             if(tax.taxDueDate) changed = updatePlanDate(scanPlans,v.id,'Tax',tax.taxDueDate) || changed;
-            Object.assign(v,{taxDueDate:tax.taxDueDate||v.taxDueDate||'',taxStatus:tax.taxStatus||'',taxLastChecked:new Date().toISOString()});
+            const checkedAt = new Date().toISOString();
+            Object.assign(v,{taxDueDate:tax.taxDueDate||v.taxDueDate||'',taxStatus:tax.taxStatus||'',taxLastChecked:checkedAt,taxDvlaCheckedAt:checkedAt});
           }
         }catch(e){status.errors++;if(status.errorSamples.length<10)status.errorSamples.push({registration,kind:'Tax',error:String(e?.message||e)});}
       }
