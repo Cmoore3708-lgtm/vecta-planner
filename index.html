@@ -16069,7 +16069,7 @@ function vectaDuplicateBookingRows(draft,rows){
 }
 async function vectaConfirmDuplicateBooking(draft,previous){
   var reg=function(row){return String(row&&row.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'')};
-  if(draft.status==='quote'||draft.no_vehicle)return true;
+  if(draft.status==='quote'||draft.no_vehicle||reg(draft)==='NMUK')return true;
   if(previous&&previous.status!=='quote'&&reg(previous)===reg(draft)&&String(previous.booking_date||'')===String(draft.booking_date||'')&&String(previous.job_type||'')===String(draft.job_type||'')&&String(previous.work_required||'')===String(draft.work_required||''))return true;
   var rows=app.jobs||[],cloudChecked=false;
   if(remoteClient&&navigator.onLine){
