@@ -98,5 +98,60 @@
     }
     return conflict('busy record');
   }
-  root.VectaFleetConcurrency={merge,save,clone,recover,reviews};
+function renderReview(fleetCloudConflict,localStorage,esc){
+  var notice=fleetCloudConflict?'<p role="status">Fleet changes on this device are waiting to sync. They are still saved here; reconnect and retry.</p>':'';
+  try{
+    var saved=reviews(localStorage);if(!saved.length)return notice;
+    function display(value){
+      if(value===undefined)return 'Record removed';
+      if(value===null||value==='')return 'Blank';
+      if(typeof value!=='object')return esc(String(value));
+      var labels={currentDueDate:'Due date',type:'Maintenance',status:'Status',notes:'Notes',intervalMonths:'Interval (months)',contactEmail:'Email',registration:'Registration',completedDate:'Completed',manualDueDate:'Manually set due date'};
+      var keys=Object.keys(labels).filter(function(key){return value[key]!==undefined});
+      if(!keys.length)keys=Object.keys(value);
+      return keys.map(function(key){return esc(labels[key]||key)+': '+esc(typeof value[key]==='object'?JSON.stringify(value[key]):String(value[key]))}).join('<br>');
+    }
+    return notice+'<details class="fleetEomNotice"><summary>Review saved fleet changes ('+saved.length+')</summary><p>Another device changed the same fleet details. The latest shared details are displayed. Your conflicting changes are kept below so you can review and re-enter anything still needed.</p>'+saved.map(function(entry){return '<div><b>'+esc(entry.label||'Fleet change')+'</b><p>This device: '+display(entry.local)+'</p><p>Shared details at recovery: '+display(entry.remote)+'</p></div>'}).join('')+'<button type="button" class="btn" id="fleetDownloadSavedChanges">Download saved changes</button></details>';
+  }catch(e){return notice+'<p role="status">Saved fleet changes need attention. The device copy has been kept.</p>'}
+}
+  root.VectaFleetConcurrency={merge,save,clone,recover,reviews,renderReview};
 })(typeof window!=='undefined'?window:globalThis);
+
+// Contact edits use the current cloud row so unrelated pending fleet edits
+// cannot block a single vehicle. The revision check protects simultaneous saves.
+async function saveFleetContactFields(client, stateId, original, changes){
+    for(var attempt=0;attempt<3;attempt++){
+      var read=await client.from('workshop_settings').select('id,value,updated_at').eq('id',stateId).single();
+      if(read.error)throw read.error;
+      var row=read.data,vehicle=row.value.vehicles.find(function(item){return item.id===original.id});
+      if(!vehicle)throw Error('This vehicle is no longer in the cloud fleet. Reopen its record to check.');
+      Object.keys(changes).forEach(function(key){
+        if(String(vehicle[key]??'')!==String(original[key]??'')&&String(vehicle[key]??'')!==String(changes[key]??''))
+          throw Error('The '+key+' field changed on another device. Copy your edit and reopen this vehicle to review it.');
+      });
+      Object.assign(vehicle,changes);
+      var now=new Date().toISOString();
+      row.value.updated_at=now;
+      var write=client.from('workshop_settings').update({value:row.value,updated_at:now}).eq('id',stateId);
+      write=row.updated_at==null?write.is('updated_at',null):write.eq('updated_at',row.updated_at);
+      var result=await write.select('id');
+      if(result.error)throw result.error;
+      if(!result.data?.length)continue;
+      return;
+    }
+    throw Error('Another device was saving fleet changes. Keep this record open and press Save again.');
+}
+function fleetContactFormSaver(modal,fv,save){
+  var contactKeys={recordVehicleEmail:'contactEmail',recordInternalcontactName:'contactName',recordInternaldepartment:'department',recordInternalcostCentre:'costCentre'};
+  var originalFleet=fv&&Object.assign({},fv);
+  var vehicleControls=Array.from(modal.querySelectorAll('.formGrid input,.formGrid select,[data-unified-plan-date]')).map(function(input){return {input:input,value:input.value}});
+  return async function(){
+    var edited=vehicleControls.filter(function(field){return field.input.value!==field.value});
+    if(!edited.length||!edited.every(function(field){return contactKeys[field.input.id]}))return false;
+    var changes={};
+    edited.forEach(function(field){changes[contactKeys[field.input.id]]=field.input.value.trim()});
+    if('contactEmail' in changes)changes.contactEmailOverride=true;
+    await save(originalFleet,changes);
+    return true;
+  };
+}
