@@ -21,6 +21,13 @@ for(const [name,html] of [['Main',main],['mechanics',mechanicVariant(main)]]){
   assert.ok(sheet.innerHTML.includes('<b>Date:</b><span>19/05/2026</span>'));assert.ok(sheet.innerHTML.includes('data-service-date="2026-05-19"'));
   assert.ok(sheet.innerHTML.includes('aria-label="Mileage at this service"'));assert.ok(!sheet.innerHTML.includes('999999'));assert.equal(opened,1);
   await context.printService(job.id,{mileage:55118});assert.ok(sheet.innerHTML.includes('>55118</span>'));assert.equal(JSON.stringify(job),before);
+  const liveJob={id:'current-visit',registration:'AB12 CDE',booking_date:'2026-10-28',mileage:45000};
+  context.app.jobs=[liveJob];
+  vm.runInNewContext(html.match(/^function normaliseCurrentJobMileage[^\n]+/m)[0]+'\n'+html.match(/^function confirmedJobMileage[^\n]+/m)[0],context);
+  for(const [note,expected] of [['',''],['[[VECTA_CURRENT_MILEAGE_UNKNOWN]]',''],['[[VECTA_CURRENT_MILEAGE:55118]]','55118']]){
+   await context.printService(liveJob.id,{customer_note:note});
+   assert.equal(sheet.innerHTML.match(/aria-label="Mileage at this service">([^<]*)</)[1],expected);
+  }
   assert.ok(html.includes('var showService=!!id&&(isSafety'));
  });
 }
