@@ -15788,8 +15788,10 @@ function currentJobMileageUnknown(job){return /\[\[VECTA_CURRENT_MILEAGE_UNKNOWN
 function noteWithCurrentJobMileage(note,value,unknown){var clean=String(note||'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE:[^\]]*\]\]/g,'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/g,'').trim(),mileage=normaliseCurrentJobMileage(value);return clean+(mileage?'\n[[VECTA_CURRENT_MILEAGE:'+mileage+']]':unknown?'\n[[VECTA_CURRENT_MILEAGE_UNKNOWN]]':'')}
 function currentJobMileageRequired(job){
   if(job&&(job.no_vehicle||job.card_type==='mini_task'))return false;
-  var optional=['tow bar fit','tow bar fitting','fit tow bar','tow bar removal','remove tow bar','tow bar removing','mot','pre mot check','tyre','tyres','puncture repair','puncture repairs','wash hover','wash hoover','wash and hover','wash and hoover','special valet'];
-  return !jobTypeValues(job).every(function(type){var key=normaliseJobTypeKey(type).replace(/towbar/g,'tow bar').replace(/&(?:amp;)?/g,' ').replace(/\s+/g,' ').trim();return optional.indexOf(key)>=0;});
+  return jobTypeValues(job).some(function(type){
+    var key=normaliseJobTypeKey(type);
+    return key==='on site service'||key==='oil and filter change'||Boolean(serviceTypeFromValue(key));
+  });
 }
 async function requireCurrentJobMileage(job){
   var field=document.getElementById('job_current_mileage');
