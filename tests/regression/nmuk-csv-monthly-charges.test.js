@@ -6,7 +6,7 @@ const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 function setup(saved,today='2029-01-01'){
  if(saved&&saved.fleet_job_snapshot===undefined)saved.fleet_job_snapshot={version:1,rows:JSON.parse(JSON.stringify(rows))};
  let output='',warning='';
- const context={todayIso:()=>today,alert:text=>{warning=text},fleetNormaliseCustomer:x=>x,vectaActiveInvoices:()=>saved?[saved]:[],invoiceTotals:lines=>({subtotal:lines.reduce((s,l)=>s+Number(l.amount||0),0)}),fleetNmukIsInternalJob:j=>j.internal,fleetEomLineItems:j=>[{description:'Workshop work',price:j.price}],niceDate:x=>x,fleetEomRegistrationText:()=>'',fleetNmukTypeForJob:j=>j.nmuk_type||'',financeBaseJob:j=>j,normReg:x=>String(x||'').replace(/ /g,'').toUpperCase(),app:{jobs:[],jobCustomerMemory:{},settings:{}},window:{},Blob:class{constructor(parts){output=parts.join('')}},URL:{createObjectURL:()=>'',revokeObjectURL:()=>{}},document:{createElement:()=>({click(){},remove(){}}),body:{appendChild(){}}},setTimeout:()=>{}};
+ const context={fleetVehicleForRegistration:()=>null,todayIso:()=>today,alert:text=>{warning=text},fleetNormaliseCustomer:x=>x,vectaActiveInvoices:()=>saved?[saved]:[],invoiceTotals:lines=>({subtotal:lines.reduce((s,l)=>s+Number(l.amount||0),0)}),fleetNmukIsInternalJob:j=>j.internal,fleetEomLineItems:j=>[{description:'Workshop work',price:j.price}],niceDate:x=>x,fleetEomRegistrationText:()=>'',fleetNmukTypeForJob:j=>j.nmuk_type||'',financeBaseJob:j=>j,normReg:x=>String(x||'').replace(/ /g,'').toUpperCase(),app:{jobs:[],jobCustomerMemory:{},settings:{}},window:{},Blob:class{constructor(parts){output=parts.join('')}},URL:{createObjectURL:()=>'',revokeObjectURL:()=>{}},document:{createElement:()=>({click(){},remove(){}}),body:{appendChild(){}}},setTimeout:()=>{}};
  vm.createContext(context);
  // The external rules script cannot see the planner's private functions.
  vm.runInNewContext(fs.readFileSync(new URL('../../public/js/vecta-job-rules.js',import.meta.url),'utf8'),{window:context.window,document:context.document});
@@ -166,7 +166,8 @@ test('NMUK single October dates are literal DD/MM text for Excel',()=>{
 
 test('keeps different cost centres on the same vehicle separately priced',()=>{
  const c=setup(null).context;
- const rows=['0012','A]7','0012'].map(code=>({date:'2026-11-20',amount:10,
+ c.fleetVehicleForRegistration=key=>key==='AB12CDE'?{costCentre:'0012'}:null;
+ const rows=['0012','A]7',null].map(code=>({date:'2026-11-20',amount:10,
    job:{registration:'AB12 CDE',customer_note:c.window.VectaJobRules.noteWithNmukCostCentre('note',code)}}));
  const result=c.fleetNmukCsvVehicleRows(rows);
  assert.deepEqual(Array.from(result,row=>Array.from(row.slice(4))),[['20.00','0012'],['10.00','A]7']]);
@@ -190,6 +191,6 @@ test('job card prefills the fleet code and keeps a job override until the regist
  bind(job);
  assert.equal(input.value,'');
  const [row]=c.fleetNmukCsvVehicleRows([{date:'2026-11-24',job,amount:20}]);
- assert.deepEqual(Array.from(row.slice(4)),['20.00','']);
+ assert.deepEqual(Array.from(row.slice(4)),['20.00','0012']);
  assert.equal(rules.noteWithNmukCostCentre(job.customer_note,null),'Original note');
 });
