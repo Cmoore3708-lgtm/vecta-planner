@@ -1,3 +1,4 @@
+import {openResetProcedure} from './reset-procedure.mjs';
 import {guidedMaintenance} from './maintenance-menus.mjs';
 import { writeFile } from 'node:fs/promises';
 import { chooseSchedule, ukSchedules } from './schedule-choice.mjs';
@@ -40,6 +41,11 @@ export function browserServiceLookup(context, { chooseConditions } = {}) {
       if(data?.blocked)throw new HaynesError('VERIFICATION_REQUIRED');
       stage='VALIDATE_VEHICLE';
       const vehicle=vehicleResult(data,input.registration);
+      if(input.purpose==='indicator-reset'){
+        stage='OPEN_SERVICE_INDICATOR_RESET';
+        const steps=await openResetProcedure(page,vehicle.typeId);
+        return serviceResult({kind:'indicator-reset',vehicle,mileage:input.mileage,steps},input);
+      }
       if(raw.purpose==='lubricants'){
         stage='OPEN_VEHICLE_LUBRICANTS';
         const url=new URL('https://www.workshopdata.com/touch/site/layout/lubricants');

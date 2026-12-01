@@ -257,3 +257,5 @@
  .servicePrint.ssHaynesCompact .ssOps td,.servicePrint.ssHaynesCompact .ssHealthChecks td{height:20px!important}
  .servicePrint.ssHaynesCompact .ssHaynesLowerGrid th,.servicePrint.ssHaynesCompact .ssHaynesLowerGrid td{height:21px!important}
 }
+.servicePrint .ssResetInstructions{margin:12px 0;padding:10px;border:1px solid #ccc;font:14px/1.45 Arial,sans-serif}
+@media print{.servicePrint .ssResetInstructions{display:none!important}}
