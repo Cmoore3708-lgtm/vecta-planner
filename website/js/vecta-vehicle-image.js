@@ -168,7 +168,16 @@ function vehicleMatches(value, expected={}) {
     const svg = sanitiseSvg(source), paint = svg.querySelector('[id="transparant_colour"], [id="transparent_colour"]');
     // Haynes' gradients_background is the opaque body beneath its translucent
     // paint, not a canvas background. Removing it exposes the far-side wheels.
-    if(tight)svg.querySelectorAll('[id="background"]').forEach(node=>node.remove());
+    if (tight) {
+      svg.querySelectorAll('[id="background"]').forEach(node=>node.remove());
+      // Unpainted supplier geometry still contributes to getBBox(), even off canvas.
+      for (const shape of svg.querySelectorAll('path, polygon, polyline, rect, circle, ellipse, line')) {
+        if (shape.closest('defs, clipPath')) continue;
+        const fill = shape.closest('[fill]')?.getAttribute('fill');
+        const stroke = shape.closest('[stroke]')?.getAttribute('stroke') || 'none';
+        if (fill === 'none' && stroke === 'none') shape.remove();
+      }
+    }
     const hex = colourHex(colour);
     if (hex && paint) {
       paint.setAttribute('fill',hex);
@@ -274,7 +283,7 @@ function vehicleMatches(value, expected={}) {
       if (!match) return;
       const registration = normaliseReg(img.dataset.registration), colour = img.dataset.colour || '';
       const tight=img.dataset.vehicleCrop==='tight';
-      const baseKey = match[1]+'|render-v5|'+registration+'|'+colourHex(colour)+(tight?'|tight-v5-solid-body':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
+      const baseKey = match[1]+'|render-v5|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
       const key=(brand?baseKey+'|logo-v2-below:'+brand:baseKey)+'|name:'+String(img.dataset.vehicleName||'');
       if(img.dataset.personalising===key||img.dataset.vehicleRender===key&&img.dataset.vehicleReady==='1')return;
       const token={};mountTokens.set(img,token);img.dataset.personalising=key;
