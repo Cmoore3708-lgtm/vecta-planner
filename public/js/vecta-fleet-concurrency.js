@@ -114,7 +114,7 @@ function renderReview(fleetCloudConflict,localStorage,esc){
     return notice+'<details class="fleetEomNotice"><summary>Review saved fleet changes ('+saved.length+')</summary><p>Another device changed the same fleet details. The latest shared details are displayed. Your conflicting changes are kept below so you can review and re-enter anything still needed.</p>'+saved.map(function(entry){return '<div><b>'+esc(entry.label||'Fleet change')+'</b><p>This device: '+display(entry.local)+'</p><p>Shared details at recovery: '+display(entry.remote)+'</p></div>'}).join('')+'<button type="button" class="btn" id="fleetDownloadSavedChanges">Download saved changes</button></details>';
   }catch(e){return notice+'<p role="status">Saved fleet changes need attention. The device copy has been kept.</p>'}
 }
-  root.VectaFleetConcurrency={merge,save,clone,recover,reviews,renderReview};
+  root.VectaFleetConcurrency={merge,save,clone,recover,reviews,renderReview,same};
 })(typeof window!=='undefined'?window:globalThis);
 
 // Contact edits use the current cloud row so unrelated pending fleet edits
@@ -126,7 +126,8 @@ async function saveFleetContactFields(client, stateId, original, changes){
       var row=read.data,vehicle=row.value.vehicles.find(function(item){return item.id===original.id});
       if(!vehicle)throw Error('This vehicle is no longer in the cloud fleet. Reopen its record to check.');
       Object.keys(changes).forEach(function(key){
-        if(String(vehicle[key]??'')!==String(original[key]??'')&&String(vehicle[key]??'')!==String(changes[key]??''))
+        const same=window.VectaFleetConcurrency.same;
+        if(!same(vehicle[key]??'',original[key]??'')&&!same(vehicle[key]??'',changes[key]??''))
           throw Error('The '+key+' field changed on another device. Copy your edit and reopen this vehicle to review it.');
       });
       Object.assign(vehicle,changes);

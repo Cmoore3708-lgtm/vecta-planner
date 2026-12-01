@@ -65,10 +65,21 @@ function imageVehicle(node){
  const drawing=root.VectaHaynesJobTools?.artworkSnapshot?.(registration)||root.VectaHaynesJobTools?.snapshot?.(registration);
  const id='registration:'+registration,v={id,registration,make:drawing?.make||node.dataset.vehicleMake||'',model:drawing?.model||node.dataset.vehicleName||'Vehicle',colour:root.VectaHaynesJobTools?.dashboardColour?.({registration})||node.dataset.colour||'',transient:true};contexts.set(id,v);return v;
 }
-async function persistChoice(v){
- if(!v.transient){if(v.fleetGroup!=='Nissan Internal'&&normalReg(v.registration)&&v.artwork?.imageUrl)await root.VectaHaynesJobTools?.saveManualArtwork?.({registration:v.registration,make:v.make||v.artwork.make,model:v.model||v.artwork.model,imageUrl:v.artwork.imageUrl,colour:v.colour});if(await state().save()===false)throw Error('The image and colour are saved on this device, but have not synced yet. Please retry.');return;}
- const drawing=v.artwork||drawingFor(v);if(!drawing?.imageUrl)throw Error('Select a stored image before saving.');
- await root.VectaHaynesJobTools.saveManualArtwork({registration:v.registration,make:v.make||drawing.make,model:v.model||drawing.model,imageUrl:drawing.imageUrl,colour:v.colour});
+async function persistChoice(v,changes){
+ const choice={...v,...changes},fleet=state();
+ if(!v.transient&&fleet.saveImageFields){
+  await fleet.saveImageFields({...v},changes);
+  Object.assign(v,changes);
+ }
+ const drawing=choice.artwork||drawingFor(choice);
+ if(v.transient||v.fleetGroup!=='Nissan Internal'&&normalReg(v.registration)&&choice.artwork?.imageUrl){
+  if(!drawing?.imageUrl)throw Error('Select a stored image before saving.');
+  if(v.transient||root.VectaHaynesJobTools?.saveManualArtwork)await root.VectaHaynesJobTools.saveManualArtwork({registration:v.registration,make:v.make||drawing.make,model:v.model||drawing.model,imageUrl:drawing.imageUrl,colour:choice.colour});
+ }
+ if(v.transient||!fleet.saveImageFields){
+  Object.assign(v,changes,{updated_at:new Date().toISOString()});
+  if(!v.transient&&await fleet.save()===false)throw Error('The image and colour have not synced yet. Please retry.');
+ }
 }
 function refreshImages(v){
  const drawing=drawingFor(v);if(!drawing?.imageUrl)return;
@@ -102,14 +113,14 @@ function mount(){
  }
  batch();
 }
-async function saveColour(id,colour){const v=vehicle(id);if(!v||!palette[colour])throw Error('Choose a valid vehicle colour.');v.colour=colour;v.updated_at=new Date().toISOString();await persistChoice(v);refreshImages(v);return v;}
+async function saveColour(id,colour){const v=vehicle(id);if(!v||!palette[colour])throw Error('Choose a valid vehicle colour.');await persistChoice(v,{colour});refreshImages(v);return v;}
 function forJob(job){const all=(state().vehicles||[]).filter(v=>v.fleetGroup==='Nissan Internal'||v.artwork),id=job.fleet_vehicle_id||job.vehicle_id,registration=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const ids=id?all.filter(v=>String(v.id)===String(id)):[],matches=ids.length?ids:all.filter(v=>registration&&String(v.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===registration);if(matches.length!==1)return null;const v=matches[0];return {vehicle:{...v,colour:displayColour(v)},drawing:v.artwork?{...v.artwork,manual:true}:drawingFor(v)};}
 function storedChoices(){const entries=[...(root.VectaHaynesJobTools?.storedArtwork?.()||[]),...catalog.values(),...nissanCatalogue];const unique=new Map();for(const entry of entries)if(root.VectaHaynesJobTools?.safeImage(entry.imageUrl))unique.set(entry.imageUrl,entry);return [...unique.values()];}
 async function saveArtwork(id,drawing,colour){
  const v=vehicle(id);if(!v||!palette[colour]||!root.VectaHaynesJobTools?.safeImage(drawing?.imageUrl))throw Error('Choose a stored vehicle image and colour.');
  if(!storedChoices().some(x=>x.imageUrl===drawing.imageUrl)&&v.artwork?.imageUrl!==drawing.imageUrl)throw Error('This image is no longer in the stored catalogue.');
- v.artwork={make:String(drawing.make||''),model:String(drawing.model||''),imageUrl:drawing.imageUrl};v.colour=colour;v.updated_at=new Date().toISOString();
- await persistChoice(v);refreshImages(v);
+ const artwork={make:String(drawing.make||''),model:String(drawing.model||''),imageUrl:drawing.imageUrl};
+ await persistChoice(v,{artwork,colour});refreshImages(v);
  // Internal IDs can be blank/shared. Keep the choice on this fleet record only.
  return v;
 }
