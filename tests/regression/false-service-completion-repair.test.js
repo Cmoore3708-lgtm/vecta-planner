@@ -12,6 +12,8 @@ const historicalSchedule = JSON.parse(html.match(/var HISTORICAL_COMPLETION_SEED
 const baselineStart = html.indexOf('function fleetMigratePreJuly2026Overdues(){');
 const baselineEnd = html.indexOf('\n/* V41.28:', baselineStart);
 const baselineSource = html.slice(baselineStart, baselineEnd);
+const dueDateStart = html.indexOf('function fleetMonthDueDate(');
+const fleetDateSource = html.slice(dueDateStart, html.indexOf('\nfunction fleetTone(', dueDateStart));
 
 function load(overrides = {}) {
   const context = {
@@ -116,7 +118,6 @@ test('the complete isolated Test Fleet renders no legacy 2022 due dates', () => 
     dvsaIsoDate: value => String(value || '').slice(0, 10)
   });
   state.v359RepairFalseServiceCompletions();
-  const fleetDateSource = html.slice(html.indexOf('function fleetDate('), html.indexOf('\nfunction fleetTone(', html.indexOf('function fleetDate(')));
   vm.runInNewContext(`${fleetDateSource};this.fleetDate=fleetDate`, state);
   const displayed2022 = state.fleetPlans
     .filter(plan => String(plan.status || 'Active') === 'Active')
@@ -142,7 +143,6 @@ test('the complete Test Fleet has no active stored or displayed due date before 
   vm.runInNewContext(`${baselineSource};this.runBaseline=fleetMigratePreJuly2026Overdues;`, state);
   const baselineAudit = state.runBaseline();
   state.v359RepairFalseServiceCompletions();
-  const fleetDateSource = html.slice(html.indexOf('function fleetDate('), html.indexOf('\nfunction fleetTone(', html.indexOf('function fleetDate(')));
   vm.runInNewContext(`${fleetDateSource};this.fleetDate=fleetDate`, state);
   const active = state.fleetPlans.filter(plan => String(plan.status || 'Active') === 'Active');
   assert.ok(baselineAudit.advanced > 0);
