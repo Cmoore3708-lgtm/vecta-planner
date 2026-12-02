@@ -188,5 +188,5 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
 
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
  assert.match(html,/const receiptBonus=bookingBonusContent\(\);servicePricing.reset\(\)/);
- assert.match(html,/\$\{bonusHtml\}<\/section><a [^\n]*Open my portal to install VECTA/);
+ assert.match(html,/\$\{bonusHtml\}<\/section><a [^\n]*Open your Customer Portal/);
 });
