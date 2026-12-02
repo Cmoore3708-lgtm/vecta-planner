@@ -866,7 +866,7 @@ function showLoyaltyInstallOffer(data,bonusHtml){
  const tracking=bookingTrackingHref(data);
  const guide=tracking.startsWith('/track#')?'/app/booking?setup=1'+tracking.slice(6):'/app/home?setup=1';
  dialog.id='receiptInstallGuide';dialog.setAttribute('aria-label','Your VECTA loyalty bonus');
- dialog.innerHTML=`<section class="booking-bonus">${bonusHtml}</section><a class="customer-app-offer-button" href="${esc(guide)}" target="_top">Open my portal to install VECTA</a><form method="dialog"><button type="submit">Maybe later</button></form>`;
+ dialog.innerHTML=`<section class="booking-bonus">${bonusHtml}</section><a class="customer-app-offer-button" href="${esc(guide)}" target="_top">Open your Customer Portal</a><form method="dialog"><button type="submit">Maybe later</button></form>`;
  app.appendChild(dialog);dialog.showModal();
 }
 function bookingReceiptActionsHtml(date,requestId){
