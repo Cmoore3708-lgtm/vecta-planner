@@ -346,3 +346,62 @@
     border-color: #656970;
   }
 }
+
+/* Approved photographic layouts on customer pages. */
+@media screen {
+body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0%,#24131755,transparent 34rem);color:#f5f3ef}
+.hero .wrap {width:min(100% - 24px,1050px);padding:0}
+.hero .photoLead .heroPhoto, .location .photoLocation .locationPhoto {
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%;
+  object-fit: cover; object-position: center; margin: 0; border: 0; border-radius: 0;
+  filter: none; box-shadow: none;
+}
+.hero .photoLead .heroPhoto { object-position: 50% 45%; }
+.photoLead::after, .photoLocation::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.photoLead::after { background: linear-gradient(0deg,#08090bf0 0%,#10101596 55%,transparent 100%); }
+.photoLocation::after { background: linear-gradient(0deg,#0b0c0ef5,#0b0c0e77 45%,transparent 85%); }
+.hero .heroText {max-width:none}
+.photoLead,.photoAccess,.photoBooking,.photoLocation{position:relative;overflow:hidden;isolation:isolate;border:1px solid #55383e;border-radius:14px;text-align:left;color:#fff}
+.photoLead{min-height:274px;padding:28px 18px 20px;display:flex;flex-direction:column;justify-content:flex-end}
+.photoLead::before,.photoAccess::before,.photoBooking::before,.photoLocation::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 55%,#b400111f 100%);box-shadow:inset 0 -2px #c62639}
+.photoLead .eyebrow,#how .eyebrow,.photoLocation .eyebrow,.photoAccess .eyebrow{color:#ff6877;letter-spacing:.16em;font-weight:800}
+.hero .photoLead h1{font-size:clamp(30px,6.8vw,60px);line-height:1.04;margin:8px 0;max-width:15em;text-wrap:balance;letter-spacing:-.045em}
+.hero .photoLead p,.hero .photoLead .heroLead{color:#efefef;font-size:16px;line-height:1.3;font-weight:550;margin:0}
+.hero .heroText .regBox{border-color:#60383e;background:linear-gradient(135deg,#232327,#101114 68%);margin:12px auto 0;padding:15px;max-width:none}
+.hero .heroCards{max-width:none;gap:9px;margin-top:14px}
+.hero .heroCards .card.bookingWorkCard:not(.selected){border:1px solid #763844;border-radius:12px}
+#how .step{padding:13px;min-height:212px;border:1px solid #81313d;border-radius:13px;box-shadow:inset 0 1px #dedbe022;background-image:linear-gradient(0deg,#0d0e10 0%,#0d0e10f7 24%,#0c0c0ea8 51%,transparent 75%),var(--step-photo)}
+#how .step .num{background:#141316dd;border:1px solid #cc5363;color:white;font-size:12px;width:23px;height:23px}
+#how .step h3{font-size:19px;letter-spacing:-.035em}
+#how .step p{color:#d9d9d8;line-height:1.4}
+#how .step:nth-child(1){--step-photo:url('/assets/bonus-app-phone-black.webp');background-position:center,center 14%;background-size:cover,90%;background-repeat:no-repeat;background-color:#08090b}
+#location .location{padding:10px;border-color:#543c43;background:#101114}
+.photoLocation{min-height:192px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:14px}
+.photoLocation h2,.photoLocation p{color:white;margin:4px 0}
+.photoLocation h2{font-size:28px;line-height:1}
+.locationMapLink{display:block;margin-top:12px}
+.photoBooking{padding:68px 16px 14px;background:linear-gradient(0deg,#101013 0%,#0d0d10c9 52%,#19171833),url('/assets/booking-other.webp') 65% 36% /cover}
+.shell .photoBooking h2{font-size:27px;color:#fff;margin:0}
+.shell .photoBooking p{color:#e6e6e6;margin:4px 0 0}
+.shell .step > .vehicle-top{background:#17191d;border:1px solid #65323c;margin-top:10px}
+#signin .intro.photoAccess{margin:12px 0;padding:88px 16px 15px;background:linear-gradient(0deg,#0c0d10 0%,#0c0c10dd 35%,transparent),url('/assets/service-studio.webp') center 43% /cover}
+#signin .photoAccess h1{margin:.2em 0;font-size:32px;color:#fff}
+#signin .photoAccess p{margin:0;color:#e4e5e8}
+#signin .signGrid .panel{background:linear-gradient(145deg,#1b1c20,#101114);border:1px solid #73404a}
+#how .step:nth-child(2){--step-photo:url('/assets/progress/workshop-outside.webp')}
+#how .step:nth-child(3){--step-photo:url('/assets/technician.jpg')}
+#how .step:nth-child(4){--step-photo:url('/assets/progress/cm14kel-ready.webp')}
+.shell .step:not(.identified-vehicle):not(.later-step):has(.photoBooking){display:flex;flex-direction:column}
+.shell .photoBooking{order:-3}
+.shell .step:has(.photoBooking)>.vehicle-top{order:-2}
+
+.shell .step.identified-vehicle .photoBooking { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 360px) {
+  .hero .heroCards .card.bookingWorkCard {
+    min-width: 0;
+    aspect-ratio: auto;
+    min-height: 145px;
+    overflow-wrap: anywhere;
+  }
+}
