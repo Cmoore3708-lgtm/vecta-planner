@@ -29,6 +29,18 @@ function renderVectaInstallGuide(container){
  <h2><a href="/assets/app-install/vecta-alert-instructions.svg">After installing turn on Vecta alerts</a></h2>
  <p>Open VECTA from your Home Screen, tap <strong>Enable phone alerts</strong>, then tap <strong>Allow</strong> when asked.</p>
  <img class="guide-photo" src="https://www.vectamotors.co.uk/assets/app-install/notification-example.jpg" alt="Example of a VECTA workshop notification">`;
+ const alertsLink=container.querySelector('h2 a');
+ const dialog=document.createElement('dialog');
+ dialog.className='vectaAlertsGuide';
+ dialog.setAttribute('aria-label','Turn on Vecta alerts');
+ dialog.innerHTML='<form method="dialog"><button type="submit">Close</button></form><img alt="Open VECTA from your Home Screen, tap Enable phone alerts, then tap Allow.">';
+ alertsLink.addEventListener('click',event=>{
+  if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || typeof dialog.showModal!=='function')return;
+  event.preventDefault();
+  if(!dialog.isConnected)document.body.append(dialog);
+  dialog.querySelector('img').src=alertsLink.href;
+  dialog.showModal();
+ });
  const selector=container.querySelector('select');
  const menu=container.querySelector('[data-install-menu]');
  menu.onerror=()=>{

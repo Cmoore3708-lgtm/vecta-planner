@@ -106,3 +106,19 @@
   #receiptInstallGuide > img:last-child { grid-area: example; }
   #receiptInstallGuide .guide-photo { margin: 0 auto; }
 }
+
+dialog.vectaAlertsGuide {
+  width: min(92vw, 560px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 8px;
+  color: white;
+  background: #080808;
+  border: 1px solid #555;
+  border-radius: 12px;
+  overflow: auto;
+}
+.vectaAlertsGuide::backdrop { background: rgb(0 0 0 / 80%); }
+.vectaAlertsGuide form { display: flex; justify-content: flex-end; }
+.vectaAlertsGuide button { color: white; background: #242424; padding: 8px 16px; border: 1px solid #777; border-radius: 6px; cursor: pointer; }
+.vectaAlertsGuide img { display: block; width: 100%; height: auto; }
