@@ -85,7 +85,7 @@
 .installGuideToggle[hidden],section#receiptInstallGuide[hidden],.vecta-installed .installGuideToggle{display:none}
 
 @media (min-width: 900px) {
-  :where(body:not(.bookingActive)) section#receiptInstallGuide:not([hidden]) {
+  :where(body:not(.bookingActive)) #receiptInstallGuide:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
@@ -103,7 +103,7 @@
   #receiptInstallGuide > h2 + p { grid-area: alertText; margin: 0; }
   #receiptInstallGuide > h1 + img { grid-area: home; }
   #receiptInstallGuide [data-install-menu] { grid-area: menu; }
-  #receiptInstallGuide > img:last-child { grid-area: example; }
+  #receiptInstallGuide > img:last-of-type { grid-area: example; }
   #receiptInstallGuide .guide-photo { margin: 0 auto; }
 }
 
@@ -122,3 +122,8 @@ dialog.vectaAlertsGuide {
 .vectaAlertsGuide form { display: flex; justify-content: flex-end; }
 .vectaAlertsGuide button { color: white; background: #242424; padding: 8px 16px; border: 1px solid #777; border-radius: 6px; cursor: pointer; }
 .vectaAlertsGuide img { display: block; width: 100%; height: auto; }
+
+body.showInstallGuide > :not(.vectaGuidePage, .vectaAlertsGuide){display:none!important}
+body.showInstallGuide{overflow:auto}
+.vectaGuidePage{box-sizing:border-box;width:100%;max-width:1200px;margin:auto;padding:20px}
+.vectaGuidePage > a{grid-column:1/-1}

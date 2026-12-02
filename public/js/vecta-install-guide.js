@@ -54,48 +54,55 @@ function renderVectaInstallGuide(container){
  selector.value=phone;selector.onchange=update;update();
 }
 const offer=document.querySelector('.installGuideLink');
-if(offer && location.hash)offer.href='/app/home?setup=1'+location.hash;
-if(offer && window===window.top && /^\/app\/(?:booking|home)(?:\.html)?\/?$/.test(location.pathname)){
- const preference='vecta.portal.install-guide.hidden.v1';
- const row=offer.closest('.installGuideRow');
- const toggle=document.createElement('button');
- toggle.type='button';
- toggle.className='installGuideToggle';
- const guide=document.createElement('section');
- guide.className='appPanel';
- guide.id='receiptInstallGuide';
- toggle.setAttribute('aria-controls',guide.id);
- const entry=document.getElementById('view-current');
- if(entry)entry.before(row);
- row.after(toggle,guide);
- const seen='vecta.portal.install-guide.seen.v1';
- let expanded=new URLSearchParams(location.search).get('setup')==='1';
- try{
-  expanded ||= !localStorage.getItem(seen) && localStorage.getItem(preference)!=='yes';
- }catch{expanded=true;}
- function display(){
-  const installed=vectaAppInstalled();
-  const open=expanded && !installed;
-  row.hidden=open || installed;
-  toggle.hidden=installed;
-  toggle.textContent=open?'Hide install instructions':'View install instructions';
-  toggle.setAttribute('aria-expanded',String(open));
-  guide.hidden=!open;
-  if(open && !guide.hasChildNodes()){
+if(offer){
+ const portal=new URL('/app/home',location.href);
+ portal.hash=location.hash;
+ const setup=new URL(portal);
+ setup.searchParams.set('setup','1');
+ offer.href=setup.href;
+ offer.target='_top';
+ // Follow the guide link even on devices offering a native install prompt.
+ offer.addEventListener('click',event=>event.stopImmediatePropagation(),true);
+ if(window===window.top && /^\/app\/(?:booking|home)(?:\.html)?\/?$/.test(location.pathname)){
+  const row=offer.closest('.installGuideRow');
+  const entry=document.getElementById('view-current');
+  if(entry)entry.before(row);
+  const link=document.createElement('a');
+  link.className='installGuideToggle';
+  link.href=setup.href;
+  link.textContent='View install instructions';
+  row.after(link);
+
+  const seen='vecta.portal.install-guide.seen.v1';
+  const explicit=new URLSearchParams(location.search).get('setup')==='1';
+  let firstVisit=false;
+  try{
+   firstVisit=!localStorage.getItem(seen) && localStorage.getItem('vecta.portal.install-guide.hidden.v1')!=='yes';
+  }catch{}
+  if(!vectaAppInstalled() && (explicit || firstVisit)){
+   const guide=document.createElement('main');
+   guide.className='vectaGuidePage';
+   guide.id='receiptInstallGuide';
    renderVectaInstallGuide(guide);
+   const back=document.createElement('a');
+   back.className='installGuideToggle';
+   back.href=explicit?portal.href:location.href;
+   back.textContent='Back to my portal';
+   guide.append(back);
+   document.body.append(guide);
+   document.body.classList.add('showInstallGuide');
+   document.title='How to install VECTA';
    try{localStorage.setItem(seen,'yes');}catch{}
+   function closeGuide(){
+    document.body.classList.remove('showInstallGuide');
+    guide.remove();
+    document.title='Customer Portal | Vecta Motors';
+   }
+   back.addEventListener('click',event=>{
+    if(!explicit){event.preventDefault();closeGuide();}
+   });
+   window.addEventListener('appinstalled',closeGuide,{once:true});
+   window.addEventListener('pageshow',()=>{if(vectaAppInstalled())closeGuide();});
   }
  }
- toggle.addEventListener('click',()=>{
-  expanded=!expanded;
-  try{if(expanded)localStorage.removeItem(preference);else localStorage.setItem(preference,'yes');}catch{}
-  display();
- });
- window.addEventListener('pageshow',display);
- window.addEventListener('storage',event=>{
-  if(event.key===preference)expanded=event.newValue!=='yes';
-  display();
- });
- window.addEventListener('appinstalled',()=>{toggle.hidden=true;});
- display();
 }
