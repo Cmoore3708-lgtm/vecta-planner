@@ -75,8 +75,11 @@ test('the same booking bonus carries from a website request to a job and moves t
  const get=()=>garageRewards(store.db,account,{now});
  const pending=async()=>assert.deepEqual((await get()).pending_bookings.map(b=>b.bonus_pence),[1420]);
  await pending();
- store.tables.jobs.push({...job,booking_date:request.preferred_date_1,status:'booked',amount_quoted:120});
- Object.assign(store.tables.website_booking_requests[0],{job_id:job.id,status:'confirmed'});
+ store.tables.jobs.push({...job,booking_date:request.preferred_date_1,source:'website booking',status:'provisional',amount_quoted:120});
+ store.tables.website_booking_requests[0].job_id=job.id;
+ await pending();
+ store.tables.jobs[0].status='booked';
+ store.tables.website_booking_requests[0].status='confirmed';
  await pending();
  store.tables.jobs[0].status='completed';
  store.tables.invoices.push(loyaltyInvoice({total:284,status:'unpaid',payment_method:null,lines:[]}));
