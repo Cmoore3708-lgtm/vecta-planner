@@ -13,7 +13,7 @@ function setup(mechanic=false){
  const c={document,window,console,view:'planner',plannerInteractionBusy:false,
   app:{jobs:[{id:'a',work_required:'Service',drop_time:'08:00'},{id:'b',work_required:'MOT',drop_time:'09:00'}]},
   setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id),
-  safe:fn=>fn(),selectedIso:()=> '2026-11-09',navItems:()=>[['planner','Dashboard'],['jobs','Jobs']],renderNav(){},
+  safe:fn=>fn(),todayIso:()=> '2026-11-09',selectedIso:()=> '2026-11-09',navItems:()=>[['planner','Dashboard'],['jobs','Jobs']],renderNav(){},
   vectaCreateInvoiceLookup:()=>({}),plannerPackVisibleDay(){stats.packed++;},
   bindView(){stats.bound++;},linkifyDisplayedEmails(){},jobsHtml:()=>'<p>Jobs</p>',
   plannerHtml(){return '<section>'+c.app.jobs.map(j=>'<div class="job" draggable="true" data-job-id="'+j.id+'"><span>'+j.drop_time+'</span><p>'+j.work_required+'</p></div>').join('')+'</section>';}

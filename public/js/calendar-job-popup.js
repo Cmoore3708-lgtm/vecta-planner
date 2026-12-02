@@ -125,3 +125,23 @@
  }
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>setTimeout(start,0),{once:true});else setTimeout(start,0);
 })(window);
+
+window.vectaPlannerHistoryHtml=function(date,jobs,{carryOverMeta,vectaJobIsDeletedForLists,isVehicleTaxJob,esc,niceDate,jobTitle}){
+  var seen=new Set(),entries=[];
+  (jobs||[]).concat(window.CONTRACTOR_2026_JOBS||[]).forEach(function(job){
+    if(!job||!job.id||seen.has(job.id))return;
+    seen.add(job.id);
+    var current=job.booking_date===date,meta;
+    if(!current){
+      meta=carryOverMeta(job);
+      if(!meta||(meta.original_date!==date&&!(Array.isArray(meta.booked_dates)&&meta.booked_dates.includes(date))))return;
+    }
+    if(vectaJobIsDeletedForLists(job)||isVehicleTaxJob(job)||job.status==='quote')return;
+    entries.push({job:job,time:current?job.drop_time||'':'',carried:!current});
+  });
+  entries.sort(function(a,b){return (a.time||'99').localeCompare(b.time||'99')||String(a.job.registration||'').localeCompare(String(b.job.registration||''))});
+  return '<section class="panel"><h3>Planner history · '+esc(niceDate(date))+'</h3><div class="unallocatedJobList">'+(entries.length?entries.map(function(entry){
+    var j=entry.job,detail=[entry.time,entry.carried?'Carried forward':j.technician,j.work_required].filter(Boolean).join(' · ');
+    return '<button type="button" class="sideJob" data-open-job="'+esc(j.id)+'"><strong>'+esc(j.registration||jobTitle(j))+'</strong> '+esc(j.vehicle||'')+'<br>'+esc(detail)+'</button>';
+  }).join(''):'<p>No bookings recorded for this date.</p>')+'</div></section>';
+};

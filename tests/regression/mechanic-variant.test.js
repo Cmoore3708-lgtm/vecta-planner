@@ -13,7 +13,7 @@ test('restored mechanics entry has only its original Dashboard and Completed Job
 });
 test('management navigation attempts render the mechanics planner without calculating or displaying financial totals',()=>{
  const {document}=parseHTML('<html><body><div id="content"></div></body></html>');const content=document.getElementById('content'),title={},date={};let packed=0;
- const c={app:{jobs:[]},plannerPackVisibleDay:()=>{packed++},vectaCreateInvoiceLookup:()=>({ids:new Set(),jobs:new Set()}),view:'invoices',window:{addEventListener(){},matchMedia:()=>({matches:false})},document:{createElement:tag=>document.createElement(tag),body:{classList:{contains:()=>false}},querySelector:()=>null,getElementById:id=>({content,viewTitle:title,currentDate:date}[id]||null)},safe:fn=>fn(),selectedIso:()=> '2026-10-19',renderNav(){},plannerHtml:()=> 'MECHANICS PLANNER',bindView(){},linkifyDisplayedEmails(){},invoicesHtml:()=>{throw Error('Finance screen reached');},invoiceFinancialSummary:()=>{throw Error('Finance calculation reached');}};
+ const c={app:{jobs:[]},plannerPackVisibleDay:()=>{packed++},vectaCreateInvoiceLookup:()=>({ids:new Set(),jobs:new Set()}),view:'invoices',window:{addEventListener(){},matchMedia:()=>({matches:false})},document:{createElement:tag=>document.createElement(tag),body:{classList:{contains:()=>false}},querySelector:()=>null,getElementById:id=>({content,viewTitle:title,currentDate:date}[id]||null)},safe:fn=>fn(),todayIso:()=> '2026-10-19',selectedIso:()=> '2026-10-19',renderNav(){},plannerHtml:()=> 'MECHANICS PLANNER',bindView(){},linkifyDisplayedEmails(){},invoicesHtml:()=>{throw Error('Finance screen reached');},invoiceFinancialSummary:()=>{throw Error('Finance calculation reached');}};
  vm.runInNewContext(readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8'),{window:c.window});
  vm.runInNewContext(nav+'\n'+mechanic.slice(mechanic.indexOf('function updatePlannerContent('),mechanic.indexOf('function vectaCreateInvoiceLookup(')),c);c.render();assert.equal(c.view,'planner');assert.equal(content.innerHTML,'MECHANICS PLANNER');assert.equal(packed,1);
 });
@@ -23,7 +23,7 @@ test('refresh preserves the single sidebar scroll position',()=>{
   const isMechanic=entry===mechanic,area=isMechanic?'mechanicBoardBacklog':'livePriorityBacklog',list=isMechanic?'mechanicJobList':'unallocatedJobList';
   const plannerHtml=()=>'<div class="'+area+'"><div class="provisionalBookingList"></div><div class="'+list+'"></div><div class="'+list+'"></div></div>';
   const c={app:{jobs:[]},document,window:{addEventListener(){},matchMedia:()=>({matches:false})},view:'planner',safe:fn=>fn(),plannerHtml,
-   navItems:()=>[['planner','Dashboard']],selectedIso:()=> '2026-11-06',vectaCreateInvoiceLookup:()=>({}),renderNav(){},plannerPackVisibleDay(){},bindView(){},linkifyDisplayedEmails(){}};
+   navItems:()=>[['planner','Dashboard']],todayIso:()=> '2026-11-06',selectedIso:()=> '2026-11-06',vectaCreateInvoiceLookup:()=>({}),renderNav(){},plannerPackVisibleDay(){},bindView(){},linkifyDisplayedEmails(){}};
   vm.runInNewContext(readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8'),{window:c.window});
   vm.runInNewContext(entry.slice(entry.indexOf('function updatePlannerContent('),entry.indexOf('function vectaCreateInvoiceLookup(')),c);
   c.render();const before=document.querySelector('.'+area);before.scrollTop=120;

@@ -142,7 +142,9 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.equal(amount(c),'£415.99');
  assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £20.80/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
- assert.match(c.bookingBonusContent(),/When you install the <img [^>]+alt="VECTA"> app/);
+ const caption=parseHTML(c.bookingBonusContent()).document.querySelector('figcaption');
+ assert.match(caption.textContent,/When you install the\s+app/);
+ assert.equal(caption.querySelector('img').getAttribute('alt'),'VECTA');
  c.state.form.mini_valet=false;
  assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £19.30/);
  assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £3.25/);
