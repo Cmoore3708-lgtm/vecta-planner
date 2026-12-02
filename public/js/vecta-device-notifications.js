@@ -110,22 +110,38 @@ function createBookingPopup(openBooking){
     document.body.append(box);box.showModal();
     const img=box.querySelector('[data-car]'),tools=window.VectaHaynesJobTools;
     function fallback(){
-      const svg=window.VectaFleetImages?.artwork?.(row.vehicle,tools?.dashboardColour?.(row));
+      const colour=tools?.dashboardColour?.(row)||tools?.storedDrawing?.(row)?.colour;
+      const svg=colour&&window.VectaFleetImages?.artwork?.(row.vehicle,colour);
       img.onerror=null;
       if(svg){img.alt='Vehicle illustration';img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);img.hidden=false;}
       else img.hidden=true;
     }
-    function paintCar(){
+    let paintRevision=0;
+    async function paintCar(){
       if(dialog!==box)return;
+      const revision=++paintRevision;
       const drawing=tools?.storedDrawing?.(row);
       if(!drawing?.imageUrl){fallback();return;}
-      img.onerror=fallback;
-      img.alt=row.vehicle||'Booked vehicle';
-      img.src=tools.artworkUrl(drawing.imageUrl);
-      img.hidden=false;
+      const source=drawing.imageUrl;
+      if(!/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.svgz?$/.test(source)){
+        img.onerror=fallback;
+        img.alt=row.vehicle||'Booked vehicle';
+        img.src=tools.artworkUrl(source);
+        img.hidden=false;
+        return;
+      }
+      const colour=tools.dashboardColour(row)||drawing.colour;
+      if(!colour||!window.VectaVehicleImage?.mount){img.hidden=true;return;}
+      Object.assign(img.dataset,{vehicleImage:'',vehicleSource:source,vehicleName:row.vehicle||'',vehicleLogo:'separate',vehicleCrop:'tight',registration:row.registration,colour});
+      img.hidden=true;
+      img.onerror=null;
+      await window.VectaVehicleImage.mount(box);
+      if(dialog!==box||revision!==paintRevision)return;
+      if(img.dataset.vehicleReady==='1'&&img.dataset.recoloured==='true')img.hidden=false;
+      else fallback();
     }
     paintCar();
-    tools?.hydrateSharedArtwork?.()?.then(paintCar).catch(()=>{});
+    Promise.allSettled([tools?.hydrateSharedArtwork?.(),tools?.lookupDashboardColour?.(row)]).then(paintCar);
   }
   document.addEventListener?.('visibilitychange',()=>{if(document.hidden){deferred=null;current=null;remove();}});
   return {enabled,update(row){
