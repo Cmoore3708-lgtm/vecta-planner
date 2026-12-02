@@ -9,10 +9,12 @@ test('tyre tread moves around a fixed axle without rotating its silhouette',()=>
  let changed=0;for(let i=0;i<frames[0].length;i+=4){assert.equal(frames[0][i+3],frames[1][i+3],'the tyre outline and opening stay fixed');if(frames[0][i]!==frames[1][i]||frames[0][i+1]!==frames[1][i+1]||frames[0][i+2]!==frames[1][i+2])changed++;}
  assert.ok(changed>100,'the tread and sidewall texture must visibly move');
 });
-test('selected tyre uses native axle-roll animation and reduced motion uses a still',()=>{
- assert.match(booking,/selected&&!blocked\?'\/assets\/tyre-axle-rolling.webp':'\/assets\/tyre-axle-still.webp'/);
- assert.match(booking,/<source media="\(prefers-reduced-motion: reduce\)" srcset="\/assets\/tyre-axle-still.webp">/);
- assert.doesNotMatch(fs.readFileSync('public/js/vecta-tyre-booking.css','utf8'),/vecta-selected-tyre-spin/);
+test('customer tiers use the approved tyre photo while workshop quotes retain the axle animation',()=>{
+ assert.match(booking, /class="tyre-cutout tyre-tier-photo" src="\/assets\/booking-tyres.webp"/);
+ const workshop=fs.readFileSync('public/js/vecta-job-pricing.js','utf8');
+ assert.ok(workshop.includes("'/assets/tyre-axle-") || workshop.includes('src="/assets/tyre-axle-'));
+ assert.match(workshop, /chosen\?'rolling':'still'/);
+ assert.match(workshop, /<source media="\(prefers-reduced-motion: reduce\)" srcset="\/assets\/tyre-axle-still.webp">/);
 });
 test('axle-roll frames loop and are identical in both website builds',()=>{
  for(const name of ['tyre-axle-still.webp','tyre-axle-rolling.webp'])assert.deepEqual(fs.readFileSync('public/assets/'+name),fs.readFileSync('website/assets/'+name));
