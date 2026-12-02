@@ -11,7 +11,7 @@
 <p class="installGuideRow"><img src="/app/icon-192.png" width="64" height="64" alt=""><a id="appInstall" class="installGuideLink" href="/app/home?setup=1">Install VECTA to earn a 5% loyalty bonus</a></p>
 <h1 id="portalHeading" hidden>Your booking</h1>
 <form id="registrationForm" class="lookup" hidden><label for="registrationInput">Enter your car registration</label><div class="lookupRow"><input id="registrationInput" maxlength="15" placeholder="YOUR REG" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button id="findProgress" type="submit">Track my car</button></div></form>
-<section class="card" aria-label="Booking progress"><div id="identity" class="vehicleSummary" hidden><div class="vehicleSummaryHeading"><strong id="registration" class="plate"></strong><p id="vehicle"></p></div><p id="bookingDate"></p><div id="jobSummary" hidden><span class="summaryLabel">BOOKED WORK</span><p id="jobDescription"></p></div><figure id="portalVehicle" class="portalVehicle" hidden></figure></div>
+<section class="card" aria-label="Booking progress"><div id="identity" class="vehicleSummary" hidden><div class="vehicleSummaryHeading"><strong id="registration" class="plate"></strong><p id="vehicle"></p></div><p id="bookingDate"></p><div id="jobSummary" hidden><span class="summaryLabel">BOOKED WORK</span><p id="jobDescription"></p></div><p id="interimServicePrice" hidden></p><p id="portalBookingEstimate" style="border-left:4px solid #ef3340;padding:12px 14px;background:#292326;font-size:1.15em;font-weight:700" hidden></p><figure id="portalVehicle" class="portalVehicle" hidden></figure></div>
 <div id="live" role="status" aria-live="polite"><h2 id="statusTitle">Your car’s progress</h2><p id="statusDescription">Enter your registration above to see today’s workshop progress.</p></div>
 <section id="customerInstructions" class="customerInstructions" aria-labelledby="customerInstructionsTitle" hidden><h2 id="customerInstructionsTitle">Your booking instructions</h2><div id="customerInstructionsList"></div></section>
 <section id="customerPortal" hidden aria-label="Manage your booking">
@@ -36,7 +36,7 @@
 <div id="paperwork" hidden><a id="invoice" class="button" target="_blank" rel="noopener noreferrer">View your invoice</a></div>
 <p id="freshness" class="muted"></p><p id="error" role="alert" hidden></p><button id="refresh" type="button" hidden>Refresh booking</button></section>
 <section id="portalConversation" class="portalConversation" hidden aria-labelledby="portalConversationTitle">
-<p id="portalBookingEstimate" hidden></p>
+
 <div id="portalHistory"></div>
 <dialog id="portalEmailDialog" aria-labelledby="portalEmailTitle"><div class="portalEmailHeader"><h2 id="portalEmailTitle"></h2><button type="button" id="portalEmailClose" autofocus>Close</button></div><time id="portalEmailDate"></time><div id="portalEmailBody"></div></dialog>
 <div class="portalHistoryActions"><button id="portalOlder" type="button" hidden>Show earlier messages</button><button id="portalLatest" type="button" hidden>Show latest only</button></div>

@@ -89,3 +89,14 @@ test('portal and confirmation agree for a booking with VAT-free MOT and taxable 
   const mechanic=await portalSnapshot(async()=>[],{job},{mechanic:true});
   assert.equal(mechanic.booking.estimate,undefined);
 });
+
+test('portal includes the saved tyre total once alongside the interim service quote',async()=>{
+ const work='Interim Service\n\nFully fitted price: £82 per tyre; £164 total including VAT.\n\nService guide price: £150.00 estimated including VAT.';
+ const request={work_required:work,approximate_cost:150,job_types:['Oil & Filter Change','Tyres']};
+ for(const [status,amount] of [['provisional',150],['booked',150],['booked',314]]){
+  const {booking}=await portalSnapshot(async()=>[],{request,job:{...base,status,work_required:work,amount_quoted:amount}});
+  assert.equal(booking.estimate,'£314.00 including VAT');
+  assert.equal(booking.interim_service_price,'£150.00 including VAT');
+  assert.equal(booking.partial_estimate,false);
+ }
+});
