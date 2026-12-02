@@ -9301,8 +9301,7 @@ async function printWhenImagesReady(output){
 }
 
 var STORE_KEY='vecta_workshop_pro_v41_data';
-var requestedView=(new URLSearchParams(location.search)).get('view');
-var view=['planner','fleet','jobs','invoices','invoiceArchive','websiteRequests','parts','settings'].indexOf(requestedView)>=0?requestedView:'planner';
+var view=window.VectaWorkshopAccess.launchView();
 var selectedDate=new Date();
 selectedDate.setHours(0,0,0,0);
 var editingJobId=null;

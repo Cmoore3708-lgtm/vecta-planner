@@ -306,7 +306,9 @@ self.addEventListener('push',event=>{
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil((async()=>{
-    const target=new URL((event.notification.data&&event.notification.data.url)||'/?view=websiteRequests',self.location.origin).href;
+    const targetUrl=new URL((event.notification.data&&event.notification.data.url)||'/?view=websiteRequests',self.location.origin);
+    if(targetUrl.origin===self.location.origin&&targetUrl.searchParams.get('view')==='websiteRequests')targetUrl.searchParams.set('bookingAlert','1');
+    const target=targetUrl.href;
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     for(const client of windows){
       if(event.notification.data?.portal&&'focus' in client){client.postMessage({type:'vecta-portal-notification',eventId:new URL(target).searchParams.get('portal_event')});return client.focus();}
