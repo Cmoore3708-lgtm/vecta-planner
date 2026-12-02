@@ -61,3 +61,16 @@
 }
 
 @media(display-mode:standalone){.installGuideRow,#receiptInstallGuide{display:none!important}}
+
+.installGuideToggle{
+  display:block;
+  margin:8px 0;
+  padding:8px 0;
+  border:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-decoration:underline;
+  cursor:pointer;
+}
+.installGuideToggle[hidden],section#receiptInstallGuide[hidden],.vecta-installed .installGuideToggle{display:none}
