@@ -26,16 +26,23 @@
   }
 
   #how .step {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    min-height: clamp(184px, 24vw, 260px);
+    padding: 16px;
+    text-align: left;
     border: 1px solid #53575d;
     border-radius: 12px;
-    background: linear-gradient(0deg, #090b0dfc 2%, #0b0c0eeb 60%, #10101596),
-      var(--workshop-bay) center / cover;
+    background: linear-gradient(0deg, #080a0d 0%, #080a0dde 40%, #10090d30 83%),
+      var(--step-photo) center / cover, #0b0c0e;
   }
-
-  #how .step:nth-child(3) {
-    background-image: linear-gradient(0deg, #08090afa, #090a0ddc 60%, #0c0d1060),
-      url("technician.jpg");
-  }
+  #how .step:nth-child(1) { --step-photo: url("workshop-bay.webp"); }
+  #how .step:nth-child(2) { --step-photo: url("progress/workshop-outside.webp"); }
+  #how .step:nth-child(3) { --step-photo: url("technician.jpg"); }
+  #how .step:nth-child(4) { --step-photo: url("progress/cm14kel-ready.webp"); }
+  #how .step .num { margin: 0 auto auto 0; }
 
   .shell .card .actions, body .bookingBar {
     background: linear-gradient(110deg, #111519, #131012);
@@ -106,4 +113,66 @@
     color: #fafafa;
   }
   .shell .vehicle-top input:not(.reg)::placeholder { color: #bdc2c8; }
+}
+
+@media screen {
+  .shell .service-picker {
+    background: #090b0e;
+    border-color: #24272b;
+    padding: clamp(10px, 2vw, 20px);
+  }
+  .service-picker .service-option.service-compact {
+    background: linear-gradient(115deg, #0b0e12, #0a0b0e 72%, #111013);
+    padding: clamp(11px, 2vw, 18px);
+    border-radius: 14px;
+  }
+  .service-picker .service-compact-head {
+    min-height: 66px;
+    gap: 6px;
+    padding: 6px 0 12px;
+  }
+  .service-picker .service-title-row strong { font-size: clamp(1.2rem, 4.3vw, 1.65rem); }
+  .service-picker .service-compact .price:not(.service-price-status) { font-size: clamp(1.65rem, 6vw, 2.25rem); }
+  .service-picker .service-compact-price { max-width: 39%; }
+  .service-picker .service-compact-middle {
+    position: relative;
+    isolation: isolate;
+    grid-template-columns: 39% 61%;
+    min-height: clamp(125px, 28vw, 174px);
+    padding: 10px 4px;
+    margin: 0;
+    overflow: hidden;
+    background: linear-gradient(90deg, #080a0de8, #090b0c99 43%, transparent 76%),
+      url("service-studio-bay.webp") center 59% / cover, #090b0c;
+  }
+  .service-studio-photo {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 66%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, transparent, #000 12%);
+  }
+  .service-picker .service-interval { z-index: 2; padding: 0; text-shadow: 0 1px 4px #000; }
+  .service-picker .service-interval-top { justify-content: flex-start; gap: 4px; }
+  .service-picker .service-calendar svg { width: 22px; }
+  .service-picker .service-compact .free-clean { font-size: .58rem; padding: 3px; }
+  .service-picker .service-interval b { font-size: .85rem; }
+  .service-picker .service-vehicle-stage { grid-column: 2; align-self: center; }
+  .service-compact-middle:has(.service-customer-car[data-vehicle-ready="1"]) .service-studio-photo { display: none; }
+  .service-picker .service-features { padding: 10px 0 4px; gap: 8px 12px; }
+  .service-picker .service-feature:before { color: #fc263d; }
+  .vehicleCard .carArt, body .detailArt, body .portalVehicle {
+    background: linear-gradient(90deg, #080a0c80, transparent 72%), url("service-studio-bay.webp") center 60% / cover;
+  }
+  .shell .review > div[class*="review-"] {
+    background: var(--workshop-panel);
+    color: #f2f3f5;
+    border-color: #53585e;
+  }
+  .shell .review > div > small, .shell .review .review-appointment b,
+  .shell .review .booking-total-note, .shell .review .guide-price-card small { color: #ced1d6; }
+  .shell .review .guide-price-card strong { color: #ff808a; }
+  .shell .review .review-total { border-color: #59856e; }
+  .shell .review .booking-total-amount { color: #f8faf9; }
 }
