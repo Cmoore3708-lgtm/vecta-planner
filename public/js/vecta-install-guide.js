@@ -62,6 +62,8 @@ const offer=document.querySelector('.installGuideLink');
 if(offer){
  const portal=new URL('/app/home',location.href);
  portal.hash=location.hash;
+ const homepageSignup=new URLSearchParams(location.search).get('register')==='1' && !location.hash;
+ if(homepageSignup)portal.searchParams.set('register','1');
  const setup=new URL(portal);
  setup.searchParams.set('setup','1');
  offer.href=setup.href;
@@ -86,8 +88,15 @@ if(offer){
    renderVectaInstallGuide(guide);
    const back=document.createElement('a');
    back.className='guidePortalButton';
-   back.href=explicit?portal.href:location.href;
-   back.textContent='View customer portal';
+   back.href=homepageSignup?'/':explicit?portal.href:location.href;
+   back.textContent=homepageSignup?'Back to the Vecta homepage':'View customer portal';
+   if(homepageSignup){
+    const register=document.createElement('a');
+    register.className='guidePortalButton';
+    register.href=portal.href;
+    register.textContent='Register or sign in';
+    guide.append(register);
+   }
    guide.append(back);
    document.body.append(guide);
    document.body.classList.add('showInstallGuide');
@@ -99,7 +108,7 @@ if(offer){
     document.title='Customer Portal | Vecta Motors';
    }
    back.addEventListener('click',event=>{
-    if(!explicit){event.preventDefault();closeGuide();}
+    if(!explicit && !homepageSignup){event.preventDefault();closeGuide();}
    });
    window.addEventListener('appinstalled',closeGuide,{once:true});
    window.addEventListener('pageshow',()=>{if(vectaAppInstalled())closeGuide();});

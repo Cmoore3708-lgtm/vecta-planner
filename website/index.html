@@ -72,9 +72,10 @@
     /* Temporary recruitment notice: remove with #mechanicRecruitment when the role is filled. */
     .recruitment{padding:0 0 38px}.recruitmentLink{display:block;width:fit-content;max-width:100%;margin:0 auto;padding:18px 24px;border:2px solid var(--selection-green,#35d58a);border-radius:15px;background:var(--charcoal);color:var(--white);text-align:center;box-shadow:0 0 12px rgba(53,213,138,.15);transition:background .2s,box-shadow .2s}.recruitmentLink strong{display:block;font-size:clamp(20px,3vw,26px);line-height:1.3;font-weight:900}.recruitmentLink span{display:block;margin-top:8px;color:var(--red);font-size:16px;line-height:1.5;font-weight:750;text-decoration:underline;text-underline-offset:4px}.recruitmentLink:hover{background:#152019;box-shadow:0 0 20px rgba(53,213,138,.3)}.recruitmentLink:focus-visible{outline:3px solid var(--white);outline-offset:5px}
     .appInstallPromo{padding:20px 0}
-    .appInstallPromo a{display:flex;align-items:center;gap:16px;width:fit-content;max-width:100%;margin:auto;color:var(--white);text-decoration:none}
-    .appInstallPromo img{display:block;width:clamp(76px,18vw,104px);height:auto;mix-blend-mode:screen}
-    .appInstallPromo h2{margin:0;font-size:22px}
+    .appInstallPromo a{display:flex;align-items:center;gap:24px;width:fit-content;max-width:100%;margin:auto;color:var(--white);text-decoration:none}
+    .appInstallPromo img{display:block;width:clamp(155px,42vw,245px);flex:none;height:auto;mix-blend-mode:screen}
+    .appInstallPromo h2{margin:0;font-size:clamp(24px,4vw,36px)}
+    @media(max-width:550px){.appInstallPromo a{flex-direction:column;gap:8px;text-align:center}.appInstallPromo img{width:min(55vw,220px)}}
     .appInstallPromo p{margin:4px 0 8px;color:var(--muted)}
     .appInstallPromo span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
 </style>
@@ -136,7 +137,7 @@
     <a href="/app/home?setup=1&amp;register=1">
       <img src="/assets/bonus-app-phone-black.webp" width="480" height="532" loading="lazy" alt="">
       <div><h2 id="vecta-app-title">The Vecta app</h2>
-        <p>Earn 5% back on paid workshop bills.</p>
+        <p>Manage your bookings, receive workshop updates and earn 5% back on paid workshop bills.</p>
         <span>View app installation instructions</span>
       </div>
     </a>
