@@ -3,7 +3,7 @@
 .tp-car,.tp-car-detail{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;filter:grayscale(.72) brightness(.9);opacity:.66}
 .tp-car:not([data-vehicle-ready="1"]){visibility:hidden}
 .tp-car-detail{opacity:.48;z-index:4}.tp-car-detail:not([src]){display:none}
-.tp-wheels{position:absolute;inset:0}
+.tp-wheels{position:absolute;inset:0;z-index:5}
 .tyre-position-selector .tp-wheel{position:absolute;min-width:30px;min-height:40px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transform:translate(-50%,-50%);z-index:2;cursor:pointer}
 .tp-ring{position:absolute;inset:0;border-radius:50%;background:#ff69690a;box-shadow:0 0 12px 4px #ef67675c,inset 0 0 12px 3px #ef67674a;transform:rotate(7deg);transition:box-shadow .2s}
 .tp-far .tp-ring{background:#17191b;box-shadow:0 0 12px 3px #ff5b5bb0,0 0 25px 6px #ff45456b,inset 0 0 12px #ff666650}
@@ -45,3 +45,7 @@
 /* Unavailable vehicle artwork leaves only the four labelled position boxes. */
 .tp-scene[data-artwork-ready="false"]{display:none}
 .tyre-position-selector{overflow-anchor:none}
+
+.tp-ring::after{content:"";position:absolute;inset:0;border:2px solid #ff545b;border-radius:50%;pointer-events:none}
+.tp-wheel[aria-pressed=true] .tp-ring::after{border-color:#85ffa1}
+.tp-check{z-index:1}

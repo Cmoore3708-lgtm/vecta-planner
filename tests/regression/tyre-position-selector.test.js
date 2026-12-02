@@ -188,3 +188,20 @@ test('supplier outage keeps all four wheels usable without a brand and never ret
  document.querySelector('.tp-controls [data-tyre-position="Front driver"]').click();assert.equal(form.tyre_quantity,3);
  assert.equal(context.selectedTyreGuide(),null);
 });
+
+test('Micra wheel targets match both axles and both UK sides',()=>{
+ const {context,document,form}=setup(),api=context.VectaTyrePositions;
+ document.querySelector('main').innerHTML=api.html(form,{imageUrl:'https://www.haynespro-assets.com/workshop/images/319004632.svgz'});
+ const img=document.querySelector('[data-tyre-car]');
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg viewBox="0 0 299 220"/>');img.dataset.vehicleReady='1';
+ api.mount(form,()=>api.mount(form,()=>{}));
+ for(const [position,x,y] of [['Front driver',68,152],['Rear driver',156,130],['Front passenger',166,165],['Rear passenger',254,136]]){
+  const wheel=document.querySelector('.tp-wheel[data-tyre-position="'+position+'"]');
+  assert.equal(Math.round(parseFloat(wheel.style.left)*299/100),x);
+  assert.equal(Math.round(parseFloat(wheel.style.top)*220/100),y);
+  wheel.click();api.mount(form,()=>{});
+  assert.deepEqual([...form.tyre_positions],[position]);
+  const control=document.querySelector('.tp-controls [data-tyre-position="'+position+'"]');
+  assert.equal(control.getAttribute('aria-pressed'),'true');control.click();api.mount(form,()=>{});
+ }
+});

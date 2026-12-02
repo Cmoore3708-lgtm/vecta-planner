@@ -4,6 +4,7 @@
  // Optional refinements to approved illustrations, in original viewBox units.
  // Every other model is measured from its drawing below; this is not an allowlist.
  const profiles={
+  '319004632':[[166,165,17,29],[254,136,9,18],[68,152,15,25],[156,130,8,17]],
   '319106279':[[170,157,20,34],[261.8,132.2,11,27],[78,148,17,29],[169.8,133.2,10,24]],
   '319004648':[[170,164,19,33],[263,138,9,22],[58.5,152.4,16,29],[158,136.4,9,21]],
   '319004664':[[169.3,164.1,18.5,33],[263.7,138,9,22],[56,151,16,29],[150.4,134.9,8,21]],
@@ -18,7 +19,9 @@
   const direction=front[0]<rear[0]?1:-1;
   const edge=direction===1?body.x:body.x+body.width;
   const across=Math.max(front[2]*2.5,Math.abs(front[0]-edge)*.77);
-  const far=hidden?[hidden[0],hidden[1]+hidden[3]*.3,front[2]*.86,front[3]*.86]:[front[0]-direction*across,front[1]-front[3]*.36,front[2]*.86,front[3]*.86];
+  const offset=hidden?(front[0]-hidden[0])*direction:0;
+  const plausible=hidden&&offset>front[2]*2&&offset<across*1.5&&Math.abs(hidden[1]-front[1])<front[3];
+  const far=plausible?[hidden[0],hidden[1]+hidden[3]*.3,front[2]*.86,front[3]*.86]:[front[0]-direction*across,front[1]-front[3]*.36,front[2]*.86,front[3]*.86];
   return [front,rear,far,[rear[0]+far[0]-front[0],rear[1]+far[1]-front[1]+rear[3]*.5,rear[2]*.9,rear[3]*.9]];
  }
  function measureWheels(svg){
@@ -74,12 +77,14 @@
     const svg=new root.DOMParser().parseFromString(decodeURIComponent(img.src.slice(img.src.indexOf(',')+1)),'image/svg+xml').documentElement;
     const vb=(svg.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number);if(vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0)return;
     let profile=profiles[asset]||measured.get(asset);if(!profile){profile=measureWheels(svg);if(profile)measured.set(asset,profile);}if(!profile)return;
+    // When the nose points right, the visible side is the UK driver's side.
+    const wheelNames=profile[0][0]<profile[1][0]?positions:[positions[2],positions[3],positions[0],positions[1]];
     const artworkWheels=profile.map((wheel,i)=>i===3?[wheel[0],wheel[1],wheel[2]*1.12,wheel[3]*1.12]:wheel);
     const [x,y,w,h]=vb,scene=host.querySelector('.tp-scene');scene.style.aspectRatio=w+'/'+h;scene.dataset.artworkReady='true';
     const wheels=host.querySelector('.tp-wheels');
     // Keep tapped buttons mounted so mobile focus and scroll anchors stay put.
     const wheelKey=img.src;
-    if(wheels._artworkKey!==wheelKey){wheels._artworkKey=wheelKey;wheels.innerHTML=artworkWheels.map(([cx,cy,rx,ry],i)=>`<button type="button" class="tp-wheel ${i>=2?'tp-far':''} ${i===1||i===3?'tp-rear':''}" data-tyre-position="${positions[i]}" aria-label="${positions[i]} tyre" aria-pressed="${chosen.includes(positions[i])}" style="left:${(cx-x)/w*100}%;top:${(cy-y)/h*100}%;width:${rx*2/w*100}%;height:${ry*2/h*100}%"><span class="tp-ring">${i>=2?'<img class="tp-tyre" src="/assets/tyre-axle-still.webp" alt="">':''}<span class="tp-check" aria-hidden="true">✓</span></span><span class="tp-brand"></span></button>`).join('');}
+    if(wheels._artworkKey!==wheelKey){wheels._artworkKey=wheelKey;wheels.innerHTML=artworkWheels.map(([cx,cy,rx,ry],i)=>`<button type="button" class="tp-wheel ${i>=2?'tp-far':''} ${i===1||i===3?'tp-rear':''}" data-tyre-position="${wheelNames[i]}" aria-label="${wheelNames[i]} tyre" aria-pressed="${chosen.includes(wheelNames[i])}" style="left:${(cx-x)/w*100}%;top:${(cy-y)/h*100}%;width:${rx*2/w*100}%;height:${ry*2/h*100}%"><span class="tp-ring">${i>=2?'<img class="tp-tyre" src="/assets/tyre-axle-still.webp" alt="">':''}<span class="tp-check" aria-hidden="true">✓</span></span><span class="tp-brand"></span></button>`).join('');}
     const detail=host.querySelector('.tp-car-detail');detail.src=img.src;detail.style.maskImage=detail.style.webkitMaskImage=artworkWheels.slice(2).map(([cx,cy,rx,ry])=>`radial-gradient(ellipse ${(rx+7)/w*100}% ${(ry+7)/h*100}% at ${(cx-x)/w*100}% ${(cy-y)/h*100}%,#000 65%,transparent 100%)`).join(',');
     bind();root.illuminateServiceCarHeadlights?.();watchers.get(host)?.disconnect();
    }catch{ /* Keep labelled controls usable if supplier artwork is malformed. */ }
