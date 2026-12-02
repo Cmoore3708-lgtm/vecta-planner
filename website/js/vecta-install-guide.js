@@ -3,19 +3,21 @@ function vectaAppInstalled(){
  if(window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone)return true;
  try{return localStorage.getItem(installMarker)==='yes';}catch{return false;}
 }
-function updateInstallDisplay(){
- document.documentElement.classList.toggle('vecta-installed',vectaAppInstalled());
+function updateInstallDisplay(installed=vectaAppInstalled()){
+ document.documentElement.classList.toggle('vecta-installed',installed);
+ if(installed){
+  document.querySelector('dialog#receiptInstallGuide[open]')?.close();
+  document.querySelector('section#receiptInstallGuide')?.remove();
+ }
 }
 function rememberVectaInstall(){
  try{localStorage.setItem(installMarker,'yes');}catch{}
- document.documentElement.classList.add('vecta-installed');
- document.querySelector('dialog#receiptInstallGuide[open]')?.close();
- document.querySelector('section#receiptInstallGuide')?.remove();
+ updateInstallDisplay(true);
 }
 if(window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone)rememberVectaInstall();
 else updateInstallDisplay();
 window.addEventListener('appinstalled',rememberVectaInstall);
-window.addEventListener('pageshow',updateInstallDisplay);
+window.addEventListener('pageshow',()=>updateInstallDisplay());
 window.addEventListener('storage',event=>{if(event.key===installMarker)updateInstallDisplay();});
 function renderVectaInstallGuide(container){
  const phone=/android/i.test(navigator.userAgent)?'android':'iphone';
