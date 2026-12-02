@@ -224,3 +224,33 @@ test('every mapped drawing synchronises each wheel with exactly one position but
   }
  }
 });
+
+test('Audi A4 wheel taps update the selected positions and fitted Pirelli total',()=>{
+ const {context,document,form,calls}=setup();
+ form.registration='S11PTD';
+ form.tyre_choice='Premium';
+ form.tyre_brand='PIRELLI';
+ context.haynesState.vehicle={imageUrl:'https://www.haynespro-assets.com/workshop/images/319005449.svgz'};
+ document.querySelector('main').innerHTML=context.tyreOptionsHtml();
+ const img=document.querySelector('[data-tyre-car]');
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg viewBox="0 0 299 220"/>');
+ img.dataset.vehicleReady='1';
+ const option={category:'premium',available:true,brand:'PIRELLI',model:'TEST',unitPence:9500,totalPence:9500};
+ const result={size:form.tyre_size,quantity:1,checkedAt:new Date().toISOString(),options:[{...option,choices:[option]}]};
+ vm.runInContext('tyreGuideState='+JSON.stringify({status:'matched',result})+';refreshTyrePanel()',context);
+ const targets=[...document.querySelectorAll('.tp-wheel')];
+ assert.equal(targets.length,4);
+ for(const [index,button] of targets.entries()){
+  button.click();
+  const quantity=index+1;
+  assert.equal(form.tyre_quantity,quantity);
+  assert.deepEqual(calls.at(-1),[form.tyre_size,quantity]);
+  // Return the stock check requested for the new quantity.
+  result.quantity=quantity;
+  option.totalPence=quantity*option.unitPence;
+  result.options=[{...option,choices:[option]}];
+  vm.runInContext('tyreGuideState='+JSON.stringify({status:'matched',result})+';refreshTyrePanel()',context);
+  assert.equal(document.querySelector('.tp-controls [data-tyre-position="'+button.dataset.tyrePosition+'"]').getAttribute('aria-pressed'),'true');
+  assert.match(document.querySelector('.tyre-guide-card.selected .tyre-guide-total').textContent,new RegExp('£'+quantity*95+'$'));
+ }
+});
