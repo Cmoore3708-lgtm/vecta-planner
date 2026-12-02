@@ -38,7 +38,7 @@ body.bookingActive{position:fixed;inset:var(--booking-viewport-top,0px) 0 auto;h
 
 #currentBookingFrame{display:block;width:100%;height:450px;border:0} #accountHeading{margin:16px 0}
 
-.loyaltyBox[hidden]{display:none}
+.loyaltyBox[hidden],#view-current:not([hidden]) ~ #loyaltyBox{display:none}
 
 .garageHeader .brand{width:min(65vw,300px)}
 .tabs{grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:16px}
