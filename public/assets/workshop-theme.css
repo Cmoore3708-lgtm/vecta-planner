@@ -227,3 +227,11 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
 
 .shell .step.identified-vehicle .photoBooking { grid-column: 1 / -1; }
 }
+@media screen and (max-width: 360px) {
+  .hero .heroCards .card.bookingWorkCard {
+    min-width: 0;
+    aspect-ratio: auto;
+    min-height: 145px;
+    overflow-wrap: anywhere;
+  }
+}
