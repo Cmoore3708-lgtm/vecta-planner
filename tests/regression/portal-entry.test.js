@@ -99,7 +99,10 @@ test('public entry enforces browser origin and request limits, and Test never se
 });
 
 function browser(request){
-  const {document,window}=parseHTML(fs.readFileSync('website/index.html','utf8'));
+  const {document,window}=parseHTML(`<html><body><button id="portalEntryLink"></button>
+    <dialog id="portalEntryDialog"><button id="portalEntryClose"></button>
+    <form id="portalEntryForm"><input id="portalRegistration"><button id="portalEntrySubmit"></button></form>
+    <p id="portalEntryStatus"></p></dialog></body></html>`);
   const dialog=document.getElementById('portalEntryDialog'),form=document.getElementById('portalEntryForm'),input=document.getElementById('portalRegistration');
   dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};form.reset=()=>{input.value='';};
   vm.runInNewContext(fs.readFileSync('website/js/vecta-portal-entry.js','utf8'),{document,fetch:request,AbortController,setTimeout,clearTimeout});
@@ -108,13 +111,11 @@ function browser(request){
   return {document,dialog,input,click,submit,button:document.getElementById('portalEntrySubmit'),status:document.getElementById('portalEntryStatus')};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-test('homepage entry sits above recruitment and always opens a blank plate independently of booking forms',async()=>{
-  const b=browser(async()=>{throw Error('not expected');});const {document,input}=b;
-  assert.ok(fs.readFileSync('website/index.html','utf8').indexOf('id="customerPortalEntry"')<fs.readFileSync('website/index.html','utf8').indexOf('id="mechanicRecruitment"'));
-  assert.equal(input.getAttribute('placeholder'),null);assert.equal(input.classList.contains('bookingRegInput'),false);
-  document.getElementById('footerRegistration').value='OTHER';b.click('portalEntryLink');assert.equal(b.dialog.open,true);assert.equal(input.value,'');
-  input.value='AB12CDE';b.click('portalEntryClose');b.click('portalEntryLink');assert.equal(input.value,'');
-  assert.deepEqual(fs.readFileSync('website/js/vecta-portal-entry.js'),fs.readFileSync('public/js/vecta-portal-entry.js'));
+test('homepage omits the portal panel and email-link dialog',()=>{
+  const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));
+  assert.equal(document.querySelector('#customerPortalEntry, #portalEntryLink, #portalEntryDialog'),null);
+  assert.ok(document.querySelector('#footerRegistration'));
+  assert.ok(document.querySelector('.appInstallPromo a'));
 });
 test('Enter sends normalised registration once; success never reveals or navigates to private data',async()=>{
   let calls=0,resolve;const b=browser((url,options)=>{calls++;assert.equal(url,'/api/job-progress');assert.deepEqual(JSON.parse(options.body),{action:'portal-entry',registration:'AB12CDE'});return new Promise(r=>resolve=r);});
