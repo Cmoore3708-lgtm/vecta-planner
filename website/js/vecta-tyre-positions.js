@@ -21,8 +21,9 @@
  function html(form,vehicle){
   initialise(form);
   if(!form.tyre_prices_checked)return '<div id="tyrePositions" class="tyre-position-selector" hidden></div>';
+  const studio=root.VectaVehicleImage?.studioPhotoFor?.(form.registration);
   const source=vehicle?.imageUrl||'',safe=/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.svgz?$/.test(source);
-  return `<div id="tyrePositions" class="tyre-position-selector"><h3 class="tp-prompt">Please select how many tyres you need</h3>${safe?`<div class="tp-scene" data-artwork-ready="false"><img class="tp-car" data-tyre-car data-vehicle-image data-vehicle-logo="separate" data-vehicle-crop="tight" data-registration="${esc(form.registration)}" data-colour="${esc(form.vehicle_colour)}" data-vehicle-name="${esc([vehicle.make,vehicle.model].filter(Boolean).join(' '))}" data-vehicle-source="${esc(source)}" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${esc(form.vehicle||'Your vehicle')}"><img class="tp-car-detail" alt="" aria-hidden="true"><div class="tp-wheels"></div></div>`:''}<div class="tp-controls" role="group" aria-label="Choose tyres to replace">${[[positions[2],positions[0]],[positions[3],positions[1]]].map((pair,i)=>`<div class="tp-axle-group" role="group" aria-label="${i?'Rear':'Front'} tyres">${pair.map(p=>`<button type="button" data-tyre-position="${p}" aria-pressed="${selection(form).includes(p)}"><span class="tp-dot" aria-hidden="true">${selection(form).includes(p)?'✓':'+'}</span>${p}</button>`).join('')}</div>`).join('')}</div></div>`;
+  return `<div id="tyrePositions" class="tyre-position-selector"><h3 class="tp-prompt">Please select how many tyres you need</h3>${studio||safe?`<div class="tp-scene" data-artwork-ready="false"><img class="tp-car" data-tyre-car ${studio?'data-studio-car data-vehicle-ready="1"':'data-vehicle-image'} data-vehicle-logo="separate" data-vehicle-crop="tight" data-registration="${esc(form.registration)}" data-colour="${esc(form.vehicle_colour)}" data-vehicle-name="${esc([vehicle?.make,vehicle?.model].filter(Boolean).join(' '))}" data-vehicle-source="${esc(source)}" src="${studio||'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='}" alt="${esc(form.vehicle||'Your vehicle')}"><img class="tp-car-detail" alt="" aria-hidden="true"><div class="tp-wheels"></div></div>`:''}<div class="tp-controls" role="group" aria-label="Choose tyres to replace">${[[positions[2],positions[0]],[positions[3],positions[1]]].map((pair,i)=>`<div class="tp-axle-group" role="group" aria-label="${i?'Rear':'Front'} tyres">${pair.map(p=>`<button type="button" data-tyre-position="${p}" aria-pressed="${selection(form).includes(p)}"><span class="tp-dot" aria-hidden="true">${selection(form).includes(p)?'✓':'+'}</span>${p}</button>`).join('')}</div>`).join('')}</div></div>`;
  }
  // Measure the supplier's wheel shapes once, using the same crop and transforms
  // as the displayed image. Rounded rims also occur in drawings without layer names.
@@ -89,21 +90,22 @@
   bind();
   if(!img)return;
   const asset=img.dataset.vehicleSource.match(/\/(\d+)\.svgz?$/)?.[1];
+  const studio=img.hasAttribute('data-studio-car');
   const ready=()=>{
-   if(!host.isConnected||!img.src.startsWith('data:image/svg+xml;charset=utf-8,'))return;
+   if(!host.isConnected||!studio&&!img.src.startsWith('data:image/svg+xml;charset=utf-8,'))return;
    // Price and quantity updates must not parse and repaint the same large SVG.
    // Keep the existing wheel targets and their refreshed click handlers instead.
    const artworkKey=img.src,wheelLayer=host.querySelector('.tp-wheels');
    if(wheelLayer?._artworkKey===artworkKey){bind();root.illuminateServiceCarHeadlights?.();return;}
    try{
-    const source=decodeURIComponent(img.src.slice(img.src.indexOf(',')+1));
+    const source=studio?'':decodeURIComponent(img.src.slice(img.src.indexOf(',')+1));
     const measure=!profiles[asset]&&root.VectaVehicleImage?.sanitiseSvg;
-    const svg=measure?measure(source):new root.DOMParser().parseFromString(source,'image/svg+xml').documentElement;
-    const vb=(svg.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number);if(vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0)return;
+    const svg=studio?null:measure?measure(source):new root.DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+    const vb=studio?[0,0,553,301]:(svg.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number);if(vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0)return;
     const [x,y,w,h]=vb,scene=host.querySelector('.tp-scene');
     scene.style.aspectRatio=w+'/'+h;
     scene.dataset.artworkReady='true';
-    const profile=profiles[asset]||(measure&&measuredWheels(svg,vb));
+    const profile=studio?[[331,216,26,62],[451,188,17,51],[87,231,21,38],[226,207,16,36]]:profiles[asset]||(measure&&measuredWheels(svg,vb));
     // A drawing with no measurable wheel geometry still shows the actual vehicle
     // and use the labelled controls rather than placing a target on the wrong axle.
     if(!profile){
