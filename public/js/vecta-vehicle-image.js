@@ -348,5 +348,12 @@ function vehicleMatches(value, expected={}) {
       }
     }));
   }
-  root.VectaVehicleImage = {mount,prepareSources,vehicleMatches,personaliseSvg,sanitiseSvg,colourHex,normaliseReg,resolveColour,rememberColour,manufacturer,colourNames:Object.keys(colours).filter(name=>name!=='GRAY')};
+  function studioPhotoFor(registration) {
+    return normaliseReg(registration)==='CM14KEL' ? '/assets/service-studio.webp' : '';
+  }
+  function studioImageFor(registration, journey=false) {
+    const source=studioPhotoFor(registration);
+    return source?`<img${journey?' class="booking-customer-car studio-road-photo"':''} src="${source}" alt="Green Nissan Qashqai" data-vehicle-ready="1">`:'';
+  }
+  root.VectaVehicleImage = {studioImageFor,studioPhotoFor,mount,prepareSources,vehicleMatches,personaliseSvg,sanitiseSvg,colourHex,normaliseReg,resolveColour,rememberColour,manufacturer,colourNames:Object.keys(colours).filter(name=>name!=='GRAY')};
 })(typeof window === 'undefined' ? globalThis : window);
