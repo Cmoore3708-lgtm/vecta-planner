@@ -677,7 +677,7 @@ function receiptBonusMessage(){
 }
 function bookingBonusContent(){
  const {pence,pending}=bookingTotal(),bonus=bookingBonusAmount(pence);
- return `<small>YOUR BOOKING BONUS · 5% BACK</small><strong>${pence>0?pending.length?`Estimated bonus so far: ${bonus}`:`You will earn ${bonus} from this booking towards your next booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app. <span class="bonusInstallNote">Instructions to follow</span>`:'Earn 5% back on everything you spend.'}</strong>${pending.length||!pence?'<p>Your bonus will update when the remaining prices are confirmed.</p>':''}`;
+ return `<div class="bonusCopy"><small>YOUR BOOKING BONUS · 5% BACK</small><strong>${pence>0?pending.length?`Estimated bonus so far: ${bonus}`:`You will earn ${bonus} from this booking towards your next booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app. <span class="bonusInstallNote">Instructions to follow</span>`:'Earn 5% back on everything you spend.'}</strong>${pending.length||!pence?'<p>Your bonus will update when the remaining prices are confirmed.</p>':''}</div><div class="bonusPhoto"><img src="/assets/bonus-app-phone.webp" alt="VECTA icon on the phone Home Screen"></div>`;
 }
 function bookingTotalContent(){
  const {pence,pending}=bookingTotal();
@@ -1420,5 +1420,13 @@ dialog.mini-valet-offer[data-selected="true"]{border-color:var(--selection-green
 @media (prefers-reduced-motion:no-preference) {
   .booking-bonus {animation:bookingBonusPulse 3s ease-in-out infinite}
 }
-.booking-bonus>small{font-size:12px;font-weight:500;letter-spacing:.08em;color:#ffd5d9}.booking-bonus>strong{font-weight:400;font-size:clamp(21px,4.5vw,28px);line-height:1.3}.success .booking-bonus>strong{background:#b5192b;color:#fff;border-color:#b5192b}.booking-bonus>p{margin:0;font-size:13px;line-height:1.6;color:#c7babc}.vecta-app-booking .booking-bonus{display:none}
+.booking-bonus{grid-template-columns:minmax(0,1fr) clamp(84px,23%,124px);gap:16px;text-align:left}
+.bonusCopy{display:grid;align-content:center;gap:8px}
+.bonusCopy>small{font-size:12px;font-weight:500;letter-spacing:.08em;color:#ffd5d9}
+.booking-bonus .bonusCopy>strong{display:block;margin:0;padding:0;background:none;border:0;color:#fff;font-size:clamp(17px,3.9vw,24px);line-height:1.32;font-weight:400}
+.bonusCopy>p{margin:0;font-size:13px;line-height:1.6;color:#c7babc}
+.bonusPhoto{position:relative;min-width:0}
+.bonusPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:54% center;border-radius:7px}
+@media(max-width:520px){.booking-bonus{padding:15px;gap:12px;grid-template-columns:minmax(0,1fr) clamp(80px,28%,108px)}.bonusCopy>small{font-size:10px}}
+.vecta-app-booking .booking-bonus{display:none}
 </style>
