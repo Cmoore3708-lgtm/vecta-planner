@@ -162,6 +162,11 @@
   function renderBookedWork(description){
     const target=el('jobDescription');
     const text=formatBookedTyres(description).replace(/\r\n/g,'\n');
+    if(/^(?:Interim Service|Oil & Filter Change)[ \t]*$/im.test(text)){
+      target.textContent=text.replace(/^(?:Interim Service|Oil & Filter Change)[ \t]*$/im,
+        'Interim Service\nEngine oil and oil filter replaced. Other fluids checked and topped up. Service book stamped. Recommended every 6 months or 6,000 miles.');
+      return;
+    }
     if(!/^Full Service[ \t]*$/im.test(text) || /\b(?:EV|electric vehicle) service\b/i.test(text)){
       target.textContent=text;
       return;

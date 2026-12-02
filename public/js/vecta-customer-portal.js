@@ -139,7 +139,9 @@
   const bonus=$('portalBonusCard');
   if(bonus && typeof vectaBookingBonusContent==='function')bonus.innerHTML=vectaBookingBonusContent(b.bonus_pence);
   const estimate=$('portalBookingEstimate');
-  if(estimate){estimate.hidden=!b.estimate||b.estimate==='To be confirmed';estimate.textContent=!estimate.hidden?'Estimated cost: '+b.estimate:'';}
+  if(estimate){estimate.hidden=!b.estimate;estimate.textContent=(b.partial_estimate?'Estimate so far · ':'Overall price estimate · ')+(b.estimate||'');}
+  const service=$('interimServicePrice');
+  if(service){service.hidden=!b.interim_service_price;service.textContent='Interim service estimate · '+(b.interim_service_price||'');}
   const o=data.original;if(o){$('portalOriginalDate').textContent='Booking created: '+date(o.created_at);$('portalOriginalWork').textContent='Booked for '+date(o.booking_date)+'\n'+o.work_required;$('portalOriginalLegacy').hidden=!o.legacy;}
   for(const e of data.events)events.set(e.id,e);if(!historyLoaded){older=data.older_cursor;historyLoaded=true;}renderHistory();
   const pending=data.approvals.find(item=>item.status==='pending'&&!announced.has(item.id));
