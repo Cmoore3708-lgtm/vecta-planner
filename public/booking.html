@@ -93,8 +93,10 @@
 @media(max-width:400px){.service-option.service-compact{padding:12px}.service-compact .service-title-row strong{font-size:19px}.service-compact .price{font-size:24px}.service-interval b{font-size:9px}.service-compact .free-clean{font-size:7px;padding:4px}.service-features{gap:7px 10px}.service-compact .service-feature{font-size:10px}}
 
 
-/* Loading copy stays secondary; final service prices retain their existing size. */
-.service-compact .price.service-price-status{font-size:13px;font-weight:600;line-height:1.4;max-width:145px}
+/* Highlight the price lookup while the quote is pending. */
+.service-compact .price.service-price-status{font-size:13px;font-weight:750;line-height:1.4;max-width:145px;color:#ff797f;animation:service-price-pulse .75s ease-in-out infinite}
+@keyframes service-price-pulse{0%,100%{color:#ff797f;text-shadow:none}50%{color:#ffa1a5;text-shadow:0 0 9px #ff364c}}
+@media(prefers-reduced-motion:reduce){.service-compact .price.service-price-status{animation:none}}
 .service-compact .free-clean{border:2px solid #ef3340;animation:freeCleanPulse 1.2s ease-in-out infinite}
 @keyframes freeCleanPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 #ef334000}50%{opacity:.8;box-shadow:0 0 10px 2px #ef334080}}
 @media(prefers-reduced-motion:reduce){.service-compact .free-clean{animation:none}}
