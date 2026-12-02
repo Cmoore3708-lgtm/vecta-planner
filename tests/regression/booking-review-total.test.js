@@ -140,20 +140,20 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£415.99');
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £20.80/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.80/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
- const caption=parseHTML(c.bookingBonusContent()).document.querySelector('figcaption');
- assert.match(caption.textContent,/When you install the\s+app/);
- assert.equal(caption.querySelector('img').getAttribute('alt'),'VECTA');
+ const card=parseHTML(c.bookingBonusContent()).document;
+ assert.match(card.querySelector('.bonusInstall').textContent,/Install the VECTA app to earn 5% back/);
+ assert.equal(card.querySelector('.bonusInstructions').textContent,'App installation instructions to follow.');
  c.state.form.mini_valet=false;
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £19.30/);
- assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £3.25/);
- assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £8.00/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£19.30/);
+ assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.25/);
+ assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£8.00/);
 });
 
 test('incomplete prices show an estimate, never a guaranteed full bonus or a zero reward',()=>{
  const c=browser({job_types:['MOT','Tyres'],tyre_size_unknown:true});
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £3.25/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.25/);
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
  assert.match(c.bookingBonusContent(),/Towards your next booking/);
@@ -166,10 +166,10 @@ test('price updates refresh the visible bonus and publish the same overall total
  c.window={VectaGarageBooking:{updateTotal:total=>sent.push(total)}};
  c.document=parseHTML('<div data-booking-total></div><section data-booking-bonus></section>').document;
  c.refreshBookingTotal();
- assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated bonus so far: £8.00/);
+ assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£8.00/);
  assert.equal(sent.at(-1).pence,16000);
  c.state.form.mini_valet=false;c.refreshBookingTotal();
- assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated bonus so far: £6.50/);
+ assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£6.50/);
  assert.equal(sent.at(-1).pence,13000);
  assert.equal(sent.at(-1).registration,'AB12CDE');
 });
@@ -187,6 +187,6 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
 });
 
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
- assert.match(html,/\$\{bookingBonusContent\(\)\}<\/section><p><small>Your bonus is added[^\n]*Open my portal to install VECTA/);
-
+ assert.match(html,/const receiptBonus=bookingBonusContent\(\);servicePricing.reset\(\)/);
+ assert.match(html,/\$\{bonusHtml\}<\/section><a [^\n]*Open my portal to install VECTA/);
 });
