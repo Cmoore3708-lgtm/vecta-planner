@@ -42,7 +42,7 @@
   const data=await response.json().catch(()=>({}));if(expectedSession&&session!==expectedSession)throw Error('Your sign-in changed. Please reopen your portal.');if(!response.ok){if(response.status===401&&action!=='garage-verify'){session='';try{localStorage.removeItem(key);}catch{}showSignedOut();}throw Object.assign(Error(data.error||'We couldn’t load this. Please try again.'),{status:response.status});}return data;
  }
  async function run(button,fn,{modal=false}={}){if(button?.disabled)return;if(button)button.disabled=true;message('',modal);try{await fn();}catch(error){message(error.name==='TimeoutError'?'This is taking longer than expected. Please try again.':error.message,modal);}finally{if(button)button.disabled=false;}}
- function showSignedOut(){ automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;loyalty=null;prefill=null;bookingTotal=null;bookingLayout(false);$('loyaltyTitle').textContent='Your loyalty bonus';$('loyaltyBox').hidden=false;$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='5%';$('loyaltyLabel').textContent='back on paid invoices';$('loyaltyNote').textContent='£100 paid earns £5. Sign in to see your bonus.';$('viewLoyalty').textContent='Sign in to view your bonus →';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();$('codeForm').hidden=true;$('emailForm').hidden=false;}
+ function showSignedOut(){ automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;loyalty=null;prefill=null;bookingTotal=null;bookingLayout(false);$('loyaltyTitle').textContent='Your loyalty bonus';$('loyaltyBox').hidden=false;$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='5%';$('loyaltyLabel').textContent='back on paid invoices';$('loyaltyNote').textContent='£100 paid earns £5. Sign in to see your bonus.';$('viewLoyalty').textContent='Sign in to view your bonus →';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
  const date=value=>value&&/^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):'Add date';
  function plate(reg){return '<span class="plate">'+esc(reg)+'</span>';}
  function carArt(vehicle){const url=vehicle.image_url;return '<div class="carArt"><img src="'+esc(url||'/app/car-placeholder.svg')+'" alt="'+esc(url?vehicle.vehicle_data?.vehicle||'Your vehicle':'Vehicle illustration')+'"'+(url?' data-vehicle-image data-vehicle-crop="tight" data-vehicle-logo="separate" data-registration="'+esc(vehicle.registration)+'" data-colour="'+esc(vehicle.colour||vehicle.vehicle_data?.colour||'')+'"':'')+' loading="lazy">'+(!url?'<small>Illustration</small>':'')+'</div>';}
@@ -235,10 +235,76 @@
   $('rewardsContent').innerHTML='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.earned_bonus_pence))+'</div><p>Total loyalty bonus earned</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section><section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
  }
 
- $('emailForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{const result=await api('garage-sign-in',{email:$('email').value});challenge=result.challenge;$('emailForm').hidden=true;$('codeForm').hidden=false;$('code').value='';$('code').focus();message(result.message);});};
- $('viewLoyalty').onclick=e=>{if(garage)run(e.currentTarget,()=>tab('rewards'));else{$('signin').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('email').focus({preventScroll:true});}};
- $('codeForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{const data=await api('garage-verify',{challenge,code:$('code').value});session=data.session;try{localStorage.setItem(key,session);}catch{message('Your browser cannot remember this sign-in. Keep this page open for now.');}await refresh();await tab('current');window.scrollTo?.({top:0,behavior:'instant'});notificationState();});};
- $('changeEmail').onclick=()=>{$('codeForm').hidden=true;$('emailForm').hidden=false;message('');};
+ const registrationLanding=new URLSearchParams(window.location?.search).get('register')==='1';
+ let creatingPortal=false,verifiedRegistration=false;
+ function showAccess(register){
+  creatingPortal=register;
+  $('emailForm').hidden=register;
+  $('registerForm').hidden=!register;
+  $('codeForm').hidden=true;
+  $('accessTitle').textContent=register?'Create your customer portal':'Sign in to your portal';
+  $('accessHelp').textContent=register?'Add your details and your car. You can make your first booking whenever you’re ready.':'Enter your email address to receive a six-digit sign-in code.';
+  $('registerSubmit').textContent=verifiedRegistration?'Save details and open my portal':'Email my sign-in code';
+  $('registerEmail').readOnly=verifiedRegistration;
+  $('existingPortal').hidden=verifiedRegistration;
+ }
+ function resetAccess(){
+  verifiedRegistration=false;
+  $('registerForm').reset?.();
+  showAccess(registrationLanding);
+ }
+ $('createPortal').onclick=()=>{showAccess(true);$('registerName').focus();};
+ $('existingPortal').onclick=()=>{showAccess(false);$('email').focus();};
+ async function sendCode(email){
+  const result=await api('garage-sign-in',{email});
+  challenge=result.challenge;
+  $('emailForm').hidden=true;
+  $('registerForm').hidden=true;
+  $('codeForm').hidden=false;
+  $('accessTitle').textContent='Check your email';
+  $('accessHelp').textContent='Enter the six-digit code sent to '+email+'.';
+  $('code').value='';
+  $('code').focus();
+  message(result.message);
+ }
+ function registrationDetails(){
+  const name=$('registerName').value.trim(),phone=$('registerPhone').value.trim();
+  const registration=$('registerPlate').value.toUpperCase().replace(/\s/g,'');
+  if(!name||!/^\+?[\d ()-]{7,40}$/.test(phone))throw Error('Enter your full name and telephone number.');
+  if(!/^[A-Z0-9]{2,8}$/.test(registration))throw Error('Enter your vehicle registration, for example AB12 CDE.');
+  return {name,phone,registration,contact_preference:$('registerContact').value};
+ }
+ async function enterPortal(){
+  await refresh();await tab('current');
+  window.scrollTo?.({top:0,behavior:'instant'});
+  notificationState();
+ }
+ async function finishRegistration(){
+  const {registration,...profile}=registrationDetails();
+  await api('garage-profile-save',profile);
+  try{await api('garage-add',{registration});}
+  catch(error){if(error.status!==409||error.message!=='This vehicle is already in your garage.')throw error;}
+  await enterPortal();
+  resetAccess();
+ }
+ $('registerForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
+  if(verifiedRegistration){await finishRegistration();return;}
+  registrationDetails();
+  await sendCode($('registerEmail').value.trim());
+ });};
+ $('emailForm').onsubmit=e=>{e.preventDefault();run(e.submitter,()=>sendCode($('email').value.trim()));};
+ $('codeForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
+  const data=await api('garage-verify',{challenge,code:$('code').value});
+  session=data.session;
+  try{localStorage.setItem(key,session);}catch{message('Your browser cannot remember this sign-in. Keep this page open for now.');}
+  if(creatingPortal){
+   verifiedRegistration=true;
+   try{await finishRegistration();}
+   catch(error){if(session){showAccess(true);$('accessHelp').textContent='Your email is verified. Check your details and save again.';}throw error;}
+  }else{await enterPortal();}
+ });};
+ $('changeEmail').onclick=()=>{showAccess(creatingPortal);message('');};
+ showAccess(registrationLanding);
  $('profileForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('garage-profile-save',{name:$('profileName').value,phone:$('profilePhone').value,contact_preference:$('profileContact')?.value});await refresh();message('Your details are saved for new bookings.');});};
  $('addCar').onclick=()=>addCar();
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.carIndex!==undefined)scrollCar(Number(b.dataset.carIndex));if(b.dataset.tab)run(b,()=>tab(b.dataset.tab));if(b.dataset.add!==undefined)addCar();if(b.dataset.suggest)addCar(b.dataset.suggest);if(b.dataset.detail)details(b.dataset.detail);if(b.dataset.book)run(b,()=>startBooking(b.dataset.book),{modal:$('modal').open});if(b.dataset.history)run(b,()=>history(b.dataset.history),{modal:true});if(b.dataset.document)run(b,()=>download(b),{modal:true});});
@@ -260,7 +326,7 @@
   const fragment=window.location?.hash?.slice(1);
   if(fragment && fragment!=='open-booking' && openBooking(fragment))return;
   let saved='';try{saved=localStorage.getItem(bookingKey)||'';}catch{}
-  if(!session && window.location && !standalone() && !new URLSearchParams(window.location.search).has('account') && openBooking(saved))return;
+  if(!session && !registrationLanding && window.location && !standalone() && !new URLSearchParams(window.location.search).has('account') && openBooking(saved))return;
   if(!session && standalone()){
    try{await api('garage-resume');}catch(error){if(error.status!==401)message(error.message);return;}
    session='cookie';
