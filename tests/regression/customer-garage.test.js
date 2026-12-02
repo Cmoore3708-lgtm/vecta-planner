@@ -69,6 +69,26 @@ test('loyalty stays at zero before launch and reads only the verified customer�
  const future=database({workshop_settings:[{...config,value:{starts_on:'2027-01-01'}}],invoices:[invoice]});assert.equal((await garageRewards(future.db,account,{now})).active,false);
 });
 
+test('the same booking bonus carries from a website request to a job and moves to earned after payment',async()=>{
+ const request={id:randomUUID(),email:account.email,status:'awaiting_review',registration:vehicle.registration,preferred_date_1:'2026-11-16',approximate_cost:166,work_required:'Fully fitted price: £59 per tyre; £118 total including VAT.'};
+ const store=database({jobs:[],website_booking_requests:[request],workshop_settings:[{id:'customer_loyalty_v1',value:{starts_on:'2026-11-01'}}]});
+ const get=()=>garageRewards(store.db,account,{now});
+ const pending=async()=>assert.deepEqual((await get()).pending_bookings.map(b=>b.bonus_pence),[1420]);
+ await pending();
+ store.tables.jobs.push({...job,booking_date:request.preferred_date_1,source:'website booking',status:'provisional',amount_quoted:120});
+ store.tables.website_booking_requests[0].job_id=job.id;
+ await pending();
+ store.tables.jobs[0].status='booked';
+ store.tables.website_booking_requests[0].status='confirmed';
+ await pending();
+ store.tables.jobs[0].status='completed';
+ store.tables.invoices.push(loyaltyInvoice({total:284,status:'unpaid',payment_method:null,lines:[]}));
+ await pending();
+ assert.equal((await get()).earned_bonus_pence,0);
+ Object.assign(store.tables.invoices[0],{status:'paid',lines:[{invoice_paid_date:'2026-11-15'}]});
+ const paid=await get();assert.deepEqual(paid.pending_bookings,[]);assert.equal(paid.earned_bonus_pence,1420);
+});
+
 test('loyalty offer is visible without signing in and sign-out removes the private bonus',async()=>{
  const boot=(signedIn=false)=>{
   const {document,window:dom}=parseHTML(fs.readFileSync('public/app/home.html','utf8')),requests=[],$=id=>document.getElementById(id);
