@@ -1,0 +1,28 @@
+[data-home-type="Service"], .work-type-option[data-type="Service"] { --tile-photo: url("booking-service.webp"); }
+[data-home-type="MOT"], .work-type-option[data-type="MOT"] { --tile-photo: url("booking-mot.webp"); }
+[data-home-type="Tyres"], .work-type-option[data-type="Tyres"] { --tile-photo: url("booking-tyres.webp"); }
+[data-home-type="Other"], .work-type-option[data-type="Other"] { --tile-photo: url("booking-other.webp"); }
+
+.heroCards .card.bookingWorkCard,
+.work-type-options button.work-type-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  min-height: 150px;
+  aspect-ratio: 1.24;
+  padding: 12px;
+  background-color: #101010;
+  background-image: linear-gradient(0deg, #050505 0%, rgba(0,0,0,.86) 18%, transparent 65%), var(--tile-photo);
+  background-size: cover;
+  background-position: center;
+}
+.heroCards .bookingWorkCard h3, .work-type-options .work-type-option strong {
+  color: #fff;
+  line-height: 1.12;
+}
+.heroCards .bookingWorkCard p, .work-type-options .work-type-option small {
+  color: #eee;
+  margin: 4px 0 0;
+}
