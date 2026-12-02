@@ -137,7 +137,14 @@ test('new booking email opens before acceptance and still opens after confirmati
   const {document}=parseHTML(sent[4].html);
   assert.ok(document.querySelector('img[src="cid:booking-logo"]'));
   assert.equal(document.querySelectorAll('li').length,0);
-  for(const body of [document.body.textContent,sent[1]])assert.match(body,/Every £100 you spend earns £5 in loyalty bonus/);
+  for(const body of [document.body.textContent,sent[1]]){
+   assert.match(body,/Your loyalty bonus/);assert.match(body,/earn 5% back/);assert.doesNotMatch(body,/Keep this link private|£0.00/);
+  }
+  assert.ok(document.querySelector('img[src="cid:booking-bonus-phone"]'));
+  assert.ok(sent[4].attachments.find(a=>a.content_id==='booking-bonus-phone')?.content);
+  let priced;
+  await emailNewBookingPortal({...request,approximate_cost:195},requestTrackingPath(request,now),{send:async(...args)=>{priced=args;}});
+  for(const body of [priced[4].html,priced[1]]){assert.match(body,/Estimated loyalty bonus/);assert.match(body,/£9\.75/);}
   assert.equal(document.querySelectorAll('a').length,1);
   assert.doesNotMatch(sent[1],/Home Screen/);
   assert.equal((await portalAccess(database([],[request]),token,now)).request.id,request.id);
