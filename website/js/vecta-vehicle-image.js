@@ -164,7 +164,34 @@ function vehicleMatches(value, expected={}) {
     const x=Math.min(...visible.map(b=>b.x)),y=Math.min(...visible.map(b=>b.y));
     return {x,y,width:Math.max(...visible.map(b=>b.x+b.width))-x,height:Math.max(...visible.map(b=>b.y+b.height))-y};
   }
-  function personaliseSvg(source, registration, colour, asset, logo, tight = false, vehicleName = '') {
+  function applyStudioFinish(svg, layer, id, stops) {
+    if (!layer) return;
+    const box=layer.getBBox();
+    if (!(box.width>0 && box.height>0)) return;
+    const gradient=root.document.createElementNS(NS,'linearGradient');
+    for (const [name,value] of Object.entries({id,gradientUnits:'userSpaceOnUse',x1:box.x,y1:box.y,x2:box.x+box.width*.13,y2:box.y+box.height})) gradient.setAttribute(name,value);
+    for (const [offset,colour] of stops) {
+      const stop=root.document.createElementNS(NS,'stop');
+      stop.setAttribute('offset',offset);
+      stop.setAttribute('stop-color',colour);
+      gradient.appendChild(stop);
+    }
+    const defs=root.document.createElementNS(NS,'defs');
+    defs.appendChild(gradient);
+    svg.insertBefore(defs,svg.firstChild);
+    const fill='url(#'+id+')';
+    layer.setAttribute('fill',fill);
+    for (const shape of layer.querySelectorAll('path, polygon, rect, ellipse')) {
+      if (shape.getAttribute('fill')!=='none') shape.setAttribute('fill',fill);
+    }
+  }
+  function studioPaint(hex) {
+    const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+    const mix=(target,amount)=>'rgb('+rgb.map((c,i)=>Math.round(c+(target[i]-c)*amount)).join(',')+')';
+    const light=[238,246,255],dark=[5,8,12];
+    return [[0,mix(light,.42)],[.20,hex],[.36,mix(light,.57)],[.40,mix(light,.12)],[.50,hex],[.68,mix(dark,.44)],[.88,mix(dark,.64)],[1,mix(light,.16)]];
+  }
+  function personaliseSvg(source, registration, colour, asset, logo, tight = false, vehicleName = '', studio = false) {
     const svg = sanitiseSvg(source), paint = svg.querySelector('[id="transparant_colour"], [id="transparent_colour"]');
     // Haynes' gradients_background is the opaque body beneath its translucent
     // paint, not a canvas background. Removing it exposes the far-side wheels.
@@ -191,6 +218,10 @@ function vehicleMatches(value, expected={}) {
     host.appendChild(svg); root.document.body.appendChild(host);
     let plateAdded = false;
     try {
+      if (studio) {
+        if (hex) applyStudioFinish(svg,paint,'vecta-studio-paint',studioPaint(hex));
+        applyStudioFinish(svg,svg.querySelector('[id="windows"]'),'vecta-studio-glass',[[0,'#12181e'],[.32,'#46505b'],[.40,'#677583'],[.48,'#303944'],[1,'#101419']]);
+      }
       const body = paint?.getBBox(), windows = svg.querySelector('[id="windows"]')?.getBBox();
       if (registration && body?.width > 0 && windows?.width > 0) {
         // Supplier drawings face left unless an explicit front layer proves otherwise.
@@ -277,13 +308,14 @@ function vehicleMatches(value, expected={}) {
     }finally{preparing=false;}
   }
   function mount(scope = root.document) {
+    const studio=!!root.document?.querySelector?.('link[href*="workshop-theme.css"]');
     return Promise.all(Array.from(scope.querySelectorAll('img[data-vehicle-image]')).map(async img => {
       const url = img.dataset.vehicleSource || img.getAttribute('src') || '';
       const match = url.match(/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/(\d+\.svgz?)$/);
       if (!match) return;
       const registration = normaliseReg(img.dataset.registration), colour = img.dataset.colour || '';
       const tight=img.dataset.vehicleCrop==='tight';
-      const baseKey = match[1]+'|render-v5|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
+      const baseKey = match[1]+(studio?'|customer-studio-v1|':'|render-v5|')+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
       const key=(brand?baseKey+'|logo-v2-below:'+brand:baseKey)+'|name:'+String(img.dataset.vehicleName||'');
       if(img.dataset.personalising===key||img.dataset.vehicleRender===key&&img.dataset.vehicleReady==='1')return;
       const token={};mountTokens.set(img,token);img.dataset.personalising=key;
@@ -306,7 +338,7 @@ function vehicleMatches(value, expected={}) {
                 if(validRender(fallback)){cacheRender(renderKey,fallback);return fallback;}
               }
               const source=await sourceFor(match[1]);
-              const rendered = personaliseSvg(source,registration,colour,match[1],logo,tight,img.dataset.vehicleName||'');
+              const rendered = personaliseSvg(source,registration,colour,match[1],logo,tight,img.dataset.vehicleName||'',studio);
               rendered.url = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(rendered.svg);
               cacheRender(renderKey,rendered);
               persistentWrite('render:'+renderKey,{url:rendered.url,plateAdded:rendered.plateAdded,recoloured:rendered.recoloured}).then(saved=>{if(!saved)saveRenders();});
