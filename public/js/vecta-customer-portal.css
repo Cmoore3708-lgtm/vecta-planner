@@ -110,3 +110,15 @@ body.portal-locked main{display:none}
   .vehicleSummary.hasVehicleImage {display: flex; flex-direction: column; align-items: stretch}
   .vehicleSummary.hasVehicleImage .portalVehicle {order: -1; width: 100%}
 }
+
+.vehicleSummary #bookingDate:not(:empty) {
+  justify-self: start;
+  align-self: flex-start;
+  padding: 8px 14px;
+  border-left: 3px solid #ec4552;
+  border-radius: 4px;
+  background: #322328;
+  color: #fff;
+  font-size: clamp(17px, 2.8vw, 21px);
+  font-weight: 700;
+}
