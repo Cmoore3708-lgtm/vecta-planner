@@ -98,16 +98,18 @@
  function renderVehicleImage(booking){
   const frame=$('portalVehicle'),identity=$('identity');if(!frame)return;
   const url=String(booking.image_url||''),registration=String(booking.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const studio=window.VectaVehicleImage?.studioPhotoFor?.(registration);
   const key=JSON.stringify([registration,url,booking.image_colour,booking.vehicle]);
   if(key===vehicleImageKey)return;vehicleImageKey=key;
   frame.replaceChildren();frame.hidden=true;identity.classList.remove('hasVehicleImage');
-  if(!/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(url))return;
+  if(!studio&&!/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(url))return;
   const img=node('img');img.alt=[booking.image_colour,booking.vehicle||'Your vehicle'].filter(Boolean).join(' ')+' — vehicle illustration';img.referrerPolicy='no-referrer';img.decoding='async';
   const isCurrent=()=>frame.firstElementChild===img&&vehicleImageKey===key;
   img.onload=()=>{if(isCurrent()){frame.hidden=false;identity.classList.add('hasVehicleImage');}};
   img.onerror=()=>{if(isCurrent()){frame.hidden=true;identity.classList.remove('hasVehicleImage');vehicleImageKey='';}};
   frame.append(img);
-  if(/\.svgz?$/.test(url)&&window.VectaVehicleImage){
+  if(studio){img.alt='Green Nissan Qashqai';img.src=studio;}
+  else if(/\.svgz?$/.test(url)&&window.VectaVehicleImage){
    Object.assign(img.dataset,{vehicleImage:'1',vehicleSource:url,registration,colour:booking.image_colour||'',vehicleName:booking.vehicle||'',vehicleCrop:'tight',vehicleLogo:'separate'});
    window.VectaVehicleImage.mount(frame);
   }else img.src=url;
