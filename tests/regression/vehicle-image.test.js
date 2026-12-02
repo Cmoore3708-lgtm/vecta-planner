@@ -27,6 +27,26 @@ test('rendered colour and plate survive offline browser reopening without fetchi
  }
  assert.equal(calls,1);
 });
+test('customer studio lighting follows each vehicle paint and plate and has its own cache entry',async()=>{
+ const root=browser();
+ root.fetch=async()=>({ok:true,json:async()=>({svg})});
+ const reg='FX69XWU';
+ root.document.body.innerHTML='<img data-vehicle-image data-colour="Blue" data-registration="'+reg+'" src="https://www.haynespro-assets.com/workshop/images/123.svgz">';
+ const img=root.document.querySelector('img');
+ await root.VectaVehicleImage.mount();
+ const plain=img.src;
+ root.document.head.innerHTML='<link rel="stylesheet" href="/assets/workshop-theme.css">';
+ for(const [registration,colour,paint,plate] of [[reg,'Blue','#1c4778','FX69 XWU'],['YB11DCE','Red','#ac1727','YB11 DCE']]){
+  img.dataset.registration=registration;img.dataset.colour=colour;
+  await root.VectaVehicleImage.mount();
+  const doc=new DOMParser().parseFromString(decodeURIComponent(img.src.split(',').slice(1).join(',')),'image/svg+xml');
+  assert.equal(doc.querySelector('#vecta-front-registration text').textContent,plate);
+  assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'url(#vecta-studio-paint)');
+  assert.ok(Array.from(doc.querySelectorAll('#vecta-studio-paint stop')).some(stop=>stop.getAttribute('stop-color')===paint));
+  assert.ok(doc.querySelector('#vecta-studio-glass'));
+  assert.notEqual(img.src,plain);
+ }
+});
 test('body recolour preserves wheels, windows and outlines; plate contains only this registration',()=>{
   const root=browser(),r=root.VectaVehicleImage.personaliseSvg(svg,'FX69 XWU','BLUE');
   assert.equal(r.recoloured,true);assert.equal(r.plateAdded,true);
