@@ -127,8 +127,19 @@ test('Main and mechanics retain the provisional mechanic completion guard',()=>{
 });
 for(const failWrite of [false,true])test('provisional cancellation '+(failWrite?'rolls back on a failed cloud write':'releases its slot without changing the fleet due date'),async()=>{
  let saved={...job},writes=0,terminal=0;const dueDate='2026-11-05';
- const c=setup({isSoftDeletedJob:()=>false,normaliseCompletedJobState:x=>x,fromRemote:x=>x,closeModals(){},jobVehicleLabel:j=>j.registration,vectaSoftDeletedRevenueRecord:()=>false,confirm:()=>true,vectaWriteSoftDeleteMeta:(note,meta)=>'[[VECTA_SOFT_DELETE:'+encodeURIComponent(JSON.stringify(meta))+']]',invalidateFinanceDashboardCache(){},upsertRemote:async(_table,row)=>{writes++;if(failWrite)throw Error('Offline');saved={...row}},vectaWriteTerminalJobState:async()=>terminal++,remoteClient:{from(){return {select(){return this},eq(){return this},limit:async()=>({data:[saved]})}}},fleetPlans:[{currentDueDate:dueDate}]});
- await c.deleteJobCompletely(job.id,{provisional:true});assert.equal(writes,1);assert.equal(c.fleetPlans[0].currentDueDate,dueDate);assert.equal(c.app.jobs[0].archived,!failWrite);assert.equal(terminal,failWrite?0:1);
+ const remoteClient={from(table){
+  assert.equal(table,'jobs');
+  return {
+   select(){return {eq(){return {limit:async()=>({data:[saved]})}}}},
+   update(patch){return {
+    eq(field,value){assert.equal(field,'id');assert.equal(value,job.id);return this},
+    is(field,value){assert.equal(field,'updated_at');assert.equal(value,null);return this},
+    async select(){writes++;if(failWrite)return {error:Error('Offline')};saved={...saved,...patch};return {data:[saved]}}
+   }}
+  }
+ }};
+ const c=setup({remoteClient,isSoftDeletedJob:row=>!!row.archived&&row.customer_note.includes('VECTA_SOFT_DELETE'),normaliseCompletedJobState:x=>x,fromRemote:x=>x,closeModals(){},jobVehicleLabel:j=>j.registration,vectaSoftDeletedRevenueRecord:()=>false,confirm:()=>true,vectaWriteSoftDeleteMeta:(note,meta)=>'[[VECTA_SOFT_DELETE:'+encodeURIComponent(JSON.stringify(meta))+']]',invalidateFinanceDashboardCache(){},vectaWriteTerminalJobState:async()=>terminal++,fleetPlans:[{currentDueDate:dueDate}]});
+ await c.deleteJobCompletely(job.id,{provisional:true});assert.equal(writes,failWrite?2:1);assert.equal(c.fleetPlans[0].currentDueDate,dueDate);assert.equal(c.app.jobs[0].archived,!failWrite);assert.equal(terminal,failWrite?0:1);
  assert.equal(c.fleetBookedPlannerJob(job.registration,'service')?.id,failWrite?job.id:undefined);
  if(!failWrite)assert.match(c.app.jobs[0].customer_note,/VECTA_SOFT_DELETE/);
 });
