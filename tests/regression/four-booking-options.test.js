@@ -140,6 +140,7 @@ test('priced NEVOS rows append distinct description lines, preserve customer not
  assert.equal(document.querySelectorAll('.nevos-repair button').length,0);
  for(const line of expected){
   [...document.querySelectorAll('[data-nevos-service]')].find(b=>b.dataset.nevosService===line).click();
+  assert.equal(form.job_types.includes('Tyres'),line==='New tyres from £120');
   assert.equal(document.querySelector('[data-field="work_required"]').value,form.work_required);
  }
  assert.equal(form.work_required,'Please keep the keys at reception.\nExisting note\n'+expected.join('\n'));
