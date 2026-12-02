@@ -38,7 +38,7 @@ function renderVectaInstallGuide(container){
  selector.value=phone;selector.onchange=update;update();
 }
 const offer=document.querySelector('.installGuideLink');
-if(offer && location.hash)offer.href='/app/booking?setup=1'+location.hash;
+if(offer && location.hash)offer.href='/app/home?setup=1'+location.hash;
 if(/^\/app\/(?:booking|home)(?:\.html)?\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('setup')==='1' && !vectaAppInstalled()){
  const container=document.createElement('section');container.className='appPanel';container.id='receiptInstallGuide';
  const row=document.querySelector('.installGuideRow');

@@ -9,3 +9,5 @@
 #appNotifications{padding:14px 16px}
 #appAlertsTitle{margin:0 0 10px}
 #appAlertHelp{flex-basis:100%}
+
+.bookingDetail .appHeader,.bookingDetail .trackerHeader,.bookingDetail .appWelcome,.bookingDetail .installGuideRow,.bookingDetail #appRecovery,.bookingDetail .portalLoyalty a,.bookingDetail .appFooter a{display:none}
