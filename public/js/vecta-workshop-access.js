@@ -64,5 +64,18 @@ function loadSdk(cb){
  }
  root.addEventListener?.('online',()=>{if(clients.size)token().catch(()=>{});});
  root.addEventListener?.('focus',()=>{if(clients.size)token().catch(()=>{});});
- root.VectaWorkshopAccess={createClient,token,loadSdk,readState:()=>({version:writeVersion,writing:activeWrites>0})};
+ function launchView(){
+  const url=new URL(root.location.href);
+  const requested=url.searchParams.get('view');
+  if(requested==='websiteRequests'){
+   const fromAlert=url.searchParams.get('bookingAlert')==='1';
+   url.searchParams.delete('view');
+   url.searchParams.delete('bookingAlert');
+   root.history.replaceState(root.history.state,'',url.href);
+   return fromAlert?'websiteRequests':'planner';
+  }
+  const views=['planner','fleet','jobs','invoices','invoiceArchive','parts','settings'];
+  return views.includes(requested)?requested:'planner';
+ }
+ root.VectaWorkshopAccess={launchView,createClient,token,loadSdk,readState:()=>({version:writeVersion,writing:activeWrites>0})};
 })(window);
