@@ -176,3 +176,122 @@
   .shell .review .review-total { border-color: #59856e; }
   .shell .review .booking-total-amount { color: #f8faf9; }
 }
+
+@media screen {
+  body {
+    --workshop-panel: linear-gradient(154deg, #252a30 0%, #131619 21%, #0c0d10 65%, #1c1519);
+    --workshop-rim: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0009, 0 8px 26px #0005;
+    --workshop-field: linear-gradient(172deg, #101317, #171b20);
+  }
+
+  body .siteHeader, body .garageHeader, body .bookingHeader, body .trackerHeader,
+  body .footer, body .tabs, body .bookingBar {
+    background: linear-gradient(168deg, #292c31, #111215 35%, #090a0b 68%, #211317);
+    box-shadow: inset 0 1px 0 #ffffff20, inset 0 -1px 0 #b92a3b50;
+  }
+
+  body .location, body .appInstallPromo, body .panel, body .vehicleCard,
+  main > .card, body #portalSignIn, body .regBox, body .recruitment,
+  .shell .step .other-work-options, .shell .step .customer-choice,
+  body .box:has(#app) {
+    background: var(--workshop-panel);
+    border: 1px solid #545358;
+    box-shadow: var(--workshop-rim);
+    color: #f6f5f4;
+  }
+
+  .shell .other-work-services {
+    background: linear-gradient(95deg, #090b0dfc 4%, #080a0de8 49%, #0b0c10ce),
+      url("booking-other.webp") right center / cover;
+  }
+  .shell .other-work-services h3 {
+    padding-bottom: .65rem;
+    border-bottom: 1px solid #ffffff2c;
+    letter-spacing: -.025em;
+  }
+  .shell #other-work-help {
+    list-style: none;
+    padding: 0;
+    gap: 0 clamp(12px, 3vw, 30px);
+  }
+  .shell #other-work-help li {
+    display: flex;
+    align-items: baseline;
+    gap: .55em;
+    padding: .45em 0;
+    border-bottom: 1px solid #ffffff12;
+    color: #f1f0f0;
+  }
+  .shell #other-work-help li::before {
+    content: "";
+    width: .55em;
+    height: 2px;
+    flex: none;
+    align-self: center;
+    background: #ff5365;
+  }
+
+  .shell .step textarea, .shell .step select,
+  .shell .step input:is([type="email"], [type="tel"], [type="date"]),
+  .formGrid :is(input:not(.plate), select, textarea),
+  #portalSignIn input, .portalConversation textarea {
+    background: var(--workshop-field);
+    color: #fafafa;
+    color-scheme: dark;
+    border: 1px solid #656970;
+    box-shadow: inset 0 2px 5px #0006;
+  }
+  .shell .step textarea::placeholder, .formGrid input::placeholder { color: #b8bcc3; }
+  .shell .step :is(textarea, select, input):focus-visible,
+  .formGrid :is(input, select, textarea):focus-visible {
+    outline: 2px solid #ff8893;
+    outline-offset: 2px;
+  }
+
+  .shell .customer-choice .parts-badge {
+    background: #202329;
+    border: 1px solid #62646b;
+    color: #efeff1;
+  }
+  .shell .parts-option label {
+    background: linear-gradient(157deg, #35383f, #17191e 48%, #101114);
+    color: #f2f3f4;
+  }
+  .shell .parts-option label:has(input:disabled) { opacity: .48; }
+
+  .stageCard figcaption, body .cardActions, body .box:has(#app) .head {
+    background: linear-gradient(145deg, #23272b, #101114 65%);
+  }
+  body .box:has(#app) .status { background: #25292f; }
+  body .box:has(#app) .item { border-color: #44474d; }
+  body .tabs .active, .hero .registrationEnter, body .cta, body .primary:not(:disabled) {
+    background-image: linear-gradient(173deg, #ffffff24, transparent 44%, #0003);
+    box-shadow: inset 0 1px 0 #ffffff50, 0 4px 12px #0005;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .shell .parts-choice .customer-choice-options { display: grid; gap: 8px; }
+  .shell .customer-choice .parts-option {
+    grid-template: "option" auto / minmax(0, 1fr);
+    align-items: center;
+  }
+  .shell .parts-option > * { grid-area: option; }
+  .shell .customer-choice .parts-option label {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 12px 44% 12px 12px;
+    gap: 8px;
+  }
+  .shell .customer-choice .parts-badge {
+    z-index: 1;
+    pointer-events: none;
+    justify-self: end;
+    align-self: center;
+    max-width: 40%;
+    margin: 0 10px 0 0;
+    border-radius: 5px;
+    padding: 4px 6px;
+  }
+}
