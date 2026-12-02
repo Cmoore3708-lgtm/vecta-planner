@@ -296,12 +296,12 @@ function serviceOptionsHtml(){
     const interval=choice==='Oil & Filter Change'?'6 months / 6,000 miles':choice==='Major Service'?'24 months / 24,000 miles':'12 months / 12,000 miles';
     return `<button type="button" class="service-option service-compact ${tier} ${f.service_choice===choice?'selected':''}" data-service-choice="${choice}" aria-pressed="${f.service_choice===choice}"><span class="service-compact-head"><span class="service-title-row"><strong>${title}</strong></span><span class="service-compact-price">${choice==='EV Servicing'?'<span class="price">Price on request</span><span class="ev-price-guide">Estimate £90 - £150</span>':`<span class="price-label">${liveServiceQuote(choice)?.request.service===choice?'Estimate including VAT':serviceGuideFallback()&&band&&!band.individual?'Estimate including VAT':''}</span><span class="price${pricePending?' service-price-status':''}" aria-live="polite">${servicePriceLabel(choice,band)}</span>`}</span></span><span class="service-compact-middle"><span class="service-interval"><span class="service-interval-top"><span class="service-calendar">${calendar}</span>${freeClean?'<span class="free-clean">FREE<br>WASH &amp; HOOVER</span>':''}</span><span class="service-interval-caption">Ideal every</span><b>${interval}</b></span>${serviceVehicleHtml()||`<span class="service-icon ${tier}">${icons[tier]}</span>`}</span>${majorServiceFuelFilterNote(choice)}<span class="service-features">${features.map(x=>`<span class="service-feature">${x}</span>`).join('')}</span></button>`;
   };
-  return `<div class="service-picker"><div class="service-picker-head">${ev?'':'<div class="service-price-notice"><span class="service-notice-label">SERVICE PRICE UPDATE</span><p>Engine oil prices have almost doubled since 2025</p></div>'}<h3>Select a Service</h3></div>${enginePicker}${livePriceNotice}<div class="service-options">
+  return `<div class="service-picker"><div class="service-picker-head">${ev?'':'<div class="service-price-notice"><span class="service-notice-label">SERVICE PRICE UPDATE</span><p>Engine oil prices have almost doubled since 2025</p></div>'}<h3>Select a Service</h3></div>${enginePicker}<div class="service-options">
     ${ev?'':card('Oil & Filter Change','Interim Service','bronze','Engine oil & Filter change with all other fluids checked and topped up - ideal every 6 months or 6,000 miles.',['Engine oil changed','Oil filter replaced','All other fluids topped up and tested','Service book stamped'],false,false)}
     ${ev?'':`<div class="service-full-with-extra">${card('Full Service','Full Service','silver','Our annual comprehensive service covering the key safety and service items.',['Engine oil & filter change','Air filter change','Cabin/Pollen filter change','All other fluids topped up and tested','Comprehensive health check & report','Service book stamped'],true,false)}${serviceExtraHtml()}</div>`}
 
     ${ev?card('EV Servicing','EV Servicing','silver','Servicing for electric vehicles.',['Cabin/Pollen filter change','All fluids checked and topped up','Full computer diagnostic scan','Comprehensive health check & report','Service book stamped']):''}
-  </div></div>`;
+  </div>${livePriceNotice}</div>`;
 }
 
 let tyreGuideState={status:'idle',result:null};
@@ -412,7 +412,7 @@ function refreshServicePrices(){
   }
   const notice=picker.querySelector('.service-live-price-status'),updated=next.querySelector('.service-live-price-status');
   if(notice&&!updated)notice.remove();
-  if(updated){if(notice)notice.replaceWith(updated);else picker.querySelector('.service-options')?.before(updated);}
+  if(updated){if(notice)notice.replaceWith(updated);else picker.querySelector('.service-options')?.after(updated);}
   const extra=picker.querySelector('.service-extra-strip'),offer=next.querySelector('.service-extra-strip');
   if(extra&&offer){
    const title=extra.querySelector('.service-extra-title');title.innerHTML=offer.querySelector('.service-extra-title').innerHTML;
@@ -1219,6 +1219,11 @@ input[type="checkbox"]:checked,input[type="radio"]:checked{box-shadow:0 0 12px r
 input[type="checkbox"]:checked,input[type="radio"]:checked{--pulse-rgb:53,213,138;--pulse-bright:#92ffbf;animation:vecta-frame-pulse 3.4s ease-in-out infinite}
 /* Keep scrolling smooth on touchscreens while retaining the selection pulses. */
 @media (pointer:coarse){
+ /* Keep service cards still during touch scrolling and asynchronous price changes. */
+ .service-compact-head{min-height:80px}
+ .service-picker .service-feature:before,.service-picker .service-compact.selected,
+ .service-picker .service-price-notice,.service-picker .free-clean,
+ .service-picker .price.service-price-status{animation:none}
  @keyframes vecta-tick-pulse{0%,100%{scale:1}50%{scale:1.13}}
  @keyframes vecta-frame-pulse{0%,100%{border-color:rgb(var(--pulse-rgb))}50%{border-color:var(--pulse-bright)}}
 }
