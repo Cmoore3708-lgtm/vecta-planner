@@ -179,7 +179,7 @@
 
 @media screen {
   .shell .other-work-car, .shell .haynes-image, .shell .tp-scene,
-  body .carArt, body #portalVehicle, body .detailArt {
+  body .carArt, .carCarousel .carArt, body #portalVehicle, body .detailArt {
     background: linear-gradient(116deg, #07090d40 8%, transparent 60%, #840c222b),
       url("service-studio-bay.webp") center 60% / cover, #0c0e11;
     box-shadow: inset 0 1px 0 #dce6f021, inset 0 -1px 0 #681c2640;

@@ -214,7 +214,7 @@ function vehicleMatches(value, expected={}) {
     }
     // Geometry comes from the actual model, rather than a screen-positioned plate.
     const host = root.document.createElement('div');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:400px;visibility:hidden;pointer-events:none';
+    host.style.cssText = 'display:block!important;position:fixed;left:-10000px;top:0;width:400px;visibility:hidden;pointer-events:none';
     host.appendChild(svg); root.document.body.appendChild(host);
     let plateAdded = false;
     try {
@@ -315,7 +315,7 @@ function vehicleMatches(value, expected={}) {
       if (!match) return;
       const registration = normaliseReg(img.dataset.registration), colour = img.dataset.colour || '';
       const tight=img.dataset.vehicleCrop==='tight';
-      const baseKey = match[1]+(studio?'|customer-studio-v1|':'|render-v5|')+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
+      const baseKey = match[1]+(studio?'|customer-studio-v2|':'|render-v5|')+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
       const key=(brand?baseKey+'|logo-v2-below:'+brand:baseKey)+'|name:'+String(img.dataset.vehicleName||'');
       if(img.dataset.personalising===key||img.dataset.vehicleRender===key&&img.dataset.vehicleReady==='1')return;
       const token={};mountTokens.set(img,token);img.dataset.personalising=key;
