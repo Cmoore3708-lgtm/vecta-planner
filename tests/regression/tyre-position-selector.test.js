@@ -74,19 +74,20 @@ test('the current Qashqai J12 artwork has four aligned, selectable tyre targets'
  rear.click();assert.equal(changes,1);assert.deepEqual([...form.tyre_positions],['Rear driver']);assert.equal(form.tyre_quantity,1);
  api.mount(form,()=>changes++);assert.equal(document.querySelector('.tp-wheel[data-tyre-position="Rear driver"]').getAttribute('aria-pressed'),'true');
 });
-test('automatic perspective projection works without a model profile and mirrors front-facing direction',()=>{
- const {context}=setup(),api=context.VectaTyrePositions;
- for(const direction of [1,-1]){
-  const front=[direction===1?170:130,160,20,33],rear=[direction===1?260:40,135,10,23];
-  const wheels=api.projectWheels(front,rear,null,{x:20,width:260});
-  assert.equal(wheels.length,4);assert.ok(wheels.flat().every(Number.isFinite));
-  assert.ok((front[0]-wheels[2][0])*direction>0);
-  assert.ok((rear[0]-wheels[3][0])*direction>0);
-  assert.ok(wheels[3][1]>rear[1]-rear[3],'the far rear wheel stays below the window line');
+test('an unfamiliar drawing stays visible and each labelled control saves the exact tyre',()=>{
+ const {context,document,form}=setup(),api=context.VectaTyrePositions;
+ document.querySelector('main').innerHTML=api.html(form,{imageUrl:'https://www.haynespro-assets.com/workshop/images/999999.svgz'});
+ const img=document.querySelector('[data-tyre-car]');
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg viewBox="0 0 300 220"><g id="wheels"/></svg>');
+ img.dataset.vehicleReady='1';api.mount(form,()=>{});
+ assert.equal(document.querySelector('.tp-scene').dataset.artworkReady,'true');
+ assert.equal(document.querySelectorAll('.tp-wheel').length,0);
+ for(const button of document.querySelectorAll('.tp-controls button')){
+  button.click();api.mount(form,()=>{});
+  assert.deepEqual([...form.tyre_positions],[button.dataset.tyrePosition]);
+  assert.equal(form.tyre_quantity,1);assert.equal(button.getAttribute('aria-pressed'),'true');
+  button.click();api.mount(form,()=>{});
  }
- const withHidden=api.projectWheels([170,157,20,34],[262,132,11,27],[79,139,15,25],{x:20,width:260});
- assert.equal(withHidden[2][0],79);assert.equal(withHidden[2][1],146.5);
- assert.equal(withHidden[3][0],171);
 });
 test('late artwork readiness triggers targets even when another image mount returns early',async()=>{
  const {context,root,document,form}=setup();let changed,disconnected=false;
@@ -203,5 +204,23 @@ test('Micra wheel targets match both axles and both UK sides',()=>{
   assert.deepEqual([...form.tyre_positions],[position]);
   const control=document.querySelector('.tp-controls [data-tyre-position="'+position+'"]');
   assert.equal(control.getAttribute('aria-pressed'),'true');control.click();api.mount(form,()=>{});
+ }
+});
+
+test('every mapped drawing synchronises each wheel with exactly one position button',()=>{
+ const {context,document,form}=setup(),api=context.VectaTyrePositions;
+ for(const asset of Object.keys(api.profiles)){
+  document.querySelector('main').innerHTML=api.html(form,{imageUrl:'https://www.haynespro-assets.com/workshop/images/'+asset+'.svgz'});
+  const img=document.querySelector('[data-tyre-car]');
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg viewBox="0 0 300 220"/>');img.dataset.vehicleReady='1';
+  api.mount(form,()=>{});
+  const wheels=[...document.querySelectorAll('.tp-wheel')];
+  assert.equal(new Set(wheels.map(w=>w.dataset.tyrePosition)).size,4);
+  for(const wheel of wheels){
+   wheel.click();api.mount(form,()=>{});
+   const active=document.querySelectorAll('.tp-controls [aria-pressed="true"]');
+   assert.equal(active.length,1);assert.equal(active[0].dataset.tyrePosition,wheel.dataset.tyrePosition);
+   active[0].click();api.mount(form,()=>{});assert.equal(form.tyre_quantity,0);
+  }
  }
 });

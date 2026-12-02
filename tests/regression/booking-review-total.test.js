@@ -139,11 +139,11 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£415.99');
- assert.match(c.bookingBonusContent(),/You will earn £20.80 from this booking/);
+ assert.match(c.bookingBonusContent(),/You will earn £20.80 from this booking towards your next booking/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
  assert.match(c.bookingBonusContent(),/app\. <span class="bonusInstallNote">Instructions to follow<\/span>/);
  c.state.form.mini_valet=false;
- assert.match(c.bookingBonusContent(),/You will earn £19.30 from this booking/);
+ assert.match(c.bookingBonusContent(),/You will earn £19.30 from this booking towards your next booking/);
  assert.match(browser({job_types:['MOT']}).bookingBonusContent(),/You will earn £3.25/);
  assert.match(browser({mini_valet:true}).bookingBonusContent(),/You will earn £8.00/);
 });
@@ -184,7 +184,7 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
 });
 
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
- assert.equal(browser({job_types:['MOT']}).receiptBonusMessage(),'You have already earned £3.25 from this booking.');
+ assert.equal(browser({job_types:['MOT']}).receiptBonusMessage(),'You have already earned £3.25 from this booking towards your next booking.');
  assert.match(browser({job_types:['MOT','Other']}).receiptBonusMessage(),/estimated bonus so far is £3.25/);
  assert.doesNotMatch(browser({job_types:['Other']}).receiptBonusMessage(),/already earned|£0/);
  assert.match(html,/\$\{receiptBonusMessage\(\)\}[^\n]*Open my portal to install VECTA/);
