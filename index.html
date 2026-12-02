@@ -9301,7 +9301,14 @@ async function printWhenImagesReady(output){
 }
 
 var STORE_KEY='vecta_workshop_pro_v41_data';
-var requestedView=(new URLSearchParams(location.search)).get('view');
+var launchUrl=new URL(location.href);
+var requestedView=launchUrl.searchParams.get('view');
+if(requestedView==='websiteRequests'){
+  requestedView=launchUrl.searchParams.get('bookingAlert')==='1'?'websiteRequests':'planner';
+  launchUrl.searchParams.delete('view');
+  launchUrl.searchParams.delete('bookingAlert');
+  history.replaceState(history.state,'',launchUrl.href);
+}
 var view=['planner','fleet','jobs','invoices','invoiceArchive','websiteRequests','parts','settings'].indexOf(requestedView)>=0?requestedView:'planner';
 var selectedDate=new Date();
 selectedDate.setHours(0,0,0,0);
