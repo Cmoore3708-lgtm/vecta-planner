@@ -9723,10 +9723,12 @@ function rollOverOutstandingJobs(){
     var carryOverExpectedUpdatedAt=String(j.updated_at||j.created_at||'');
     var preferred=carriedOverPreferredMechanics(j,mechanics),assignedMechanic='',assignedTime='';
     for(var mi=0;mi<preferred.length;mi++){var slot=carryOverAvailableSlot(j,targetDate,preferred[mi]);if(slot){assignedMechanic=preferred[mi];assignedTime=slot;break}}
+    var previousCarry=carryOverMeta(j)||{};
+    var bookedDates=Array.from(new Set([].concat(previousCarry.booked_dates||[],previousCarry.original_date||[],j.booking_date||[])));
     if(!assignedMechanic){
-      var existingMeta=carryOverMeta(j)||{};
+
       j.customer_note=setCarryOverMeta(j.customer_note,{
-        original_date:existingMeta.original_date||j.booking_date||today,
+        original_date:previousCarry.original_date||j.booking_date||today,booked_dates:bookedDates,
         last_date:today,
         reason:'No available mechanic slot'
       });
@@ -9739,8 +9741,7 @@ function rollOverOutstandingJobs(){
       changed.push(j);
       return;
     }
-    var previousCarry=carryOverMeta(j)||{};
-    j.customer_note=setCarryOverMeta(plannerBookingTimeNote(j.customer_note,false),{original_date:previousCarry.original_date||j.booking_date,last_date:targetDate,reason:'Unfinished job moved to the next workshop day'});
+    j.customer_note=setCarryOverMeta(plannerBookingTimeNote(j.customer_note,false),{original_date:previousCarry.original_date||j.booking_date,booked_dates:bookedDates,last_date:targetDate,reason:'Unfinished job moved to the next workshop day'});
     j.technician=assignedMechanic;
     j.booking_date=targetDate;
     j.drop_time=assignedTime||normaliseClock(j.drop_time||'08:00');
@@ -13216,7 +13217,7 @@ function updatePlannerContent(container,markup){
 }
 var renderInProgress=false;function render(){var renderOptions=arguments[0]||{};if(view==='planner'&&((typeof plannerInteractionBusy!=='undefined'&&plannerInteractionBusy)||window.__vectaPlannerPointerHeld)){deferPlannerRender(renderOptions);return;}if(document.body.classList.contains('vectaStartupLoading')||renderInProgress)return;renderInProgress=true;try{safe(function(){vectaRenderInvoiceLookup=vectaCreateInvoiceLookup();var taskList=document.querySelector('.taskList'),taskScroll=taskList?taskList.scrollTop:0;
 var backlog=document.querySelector('.livePriorityBacklog,.mechanicBoardBacklog'),backlogScroll=backlog?backlog.scrollTop:0;
-document.getElementById('currentDate').value=selectedIso();if(view==='dashboard')view='planner';if(view==='customers'||view==='vehicles')view='search';renderNav();var navMatch=navItems().find(function(x){return x[0]===view});if(!navMatch){view='planner';navMatch=navItems()[0];}document.getElementById('viewTitle').textContent=navMatch[1];var dayNameEl=document.getElementById('dashboardDayName');if(dayNameEl){if(view==='planner'){dayNameEl.textContent=plannerHeaderDayLabel(selectedIso());dayNameEl.classList.add('show')}else{dayNameEl.textContent='';dayNameEl.classList.remove('show')}}var bookedTodayEl=document.getElementById('dashboardBookedToday'),bookedTodayValue=document.getElementById('dashboardBookedTodayValue');if(bookedTodayEl){if(view==='planner'){var bookedTodayTotal=0;try{bookedTodayTotal=invoiceFinancialSummary().today}catch(e){console.warn('Dashboard booked-today total unavailable',e)}if(bookedTodayValue)bookedTodayValue.textContent=Number(bookedTodayTotal||0).toFixed(2);bookedTodayEl.classList.add('show');bookedTodayEl.onclick=function(){openInvoiceFinanceReport('date:'+financeDailyReferenceDate())}}else{bookedTodayEl.classList.remove('show');bookedTodayEl.onclick=null}}if(view==='planner'&&!renderOptions.fromCloud)plannerPackVisibleDay();var c=document.getElementById('content');if(view!=='planner'){delete c.__vectaPlannerMarkup;delete c.__vectaPlannerRoot;}if(view==='dashboard')c.innerHTML=dashboardHtml();if(view==='planner'&&!updatePlannerContent(c,plannerHtml())){window.VectaPlannerRules.refreshArtwork(c,app.jobs);return;}if(view==='fleet')c.innerHTML=fleetHtml();if(view==='jobs')c.innerHTML=jobsHtml();if(view==='vehicleTax')c.innerHTML=vehicleTaxHtml();if(view==='service')c.innerHTML=serviceHtml();if(view==='search')c.innerHTML=searchHtml();if(view==='invoices')c.innerHTML=invoicesHtml();if(view==='invoiceArchive')c.innerHTML=invoiceArchiveHtml();if(view==='websiteRequests')c.innerHTML=websiteRequestsHtml();if(view==='parts')c.innerHTML=partsOrderingHtml();if(view==='settings')c.innerHTML=settingsHtml();bindView();if(view==='planner')window.VectaPlannerRules.refreshArtwork(c,app.jobs,true);if(view==='websiteRequests')bindWebsiteRequests();if(view==='parts')bindPartsOrdering();if(view==='vehicleTax')bindVehicleTax();linkifyDisplayedEmails(c);taskList=document.querySelector('.taskList');if(taskList)taskList.scrollTop=taskScroll;
+document.getElementById('currentDate').value=selectedIso();if(view==='dashboard')view='planner';if(view==='customers'||view==='vehicles')view='search';renderNav();var navMatch=navItems().find(function(x){return x[0]===view});if(!navMatch){view='planner';navMatch=navItems()[0];}document.getElementById('viewTitle').textContent=navMatch[1];var dayNameEl=document.getElementById('dashboardDayName');if(dayNameEl){if(view==='planner'){dayNameEl.textContent=plannerHeaderDayLabel(selectedIso());dayNameEl.classList.add('show')}else{dayNameEl.textContent='';dayNameEl.classList.remove('show')}}var bookedTodayEl=document.getElementById('dashboardBookedToday'),bookedTodayValue=document.getElementById('dashboardBookedTodayValue');if(bookedTodayEl){if(view==='planner'){var bookedTodayTotal=0;try{bookedTodayTotal=invoiceFinancialSummary().today}catch(e){console.warn('Dashboard booked-today total unavailable',e)}if(bookedTodayValue)bookedTodayValue.textContent=Number(bookedTodayTotal||0).toFixed(2);bookedTodayEl.classList.add('show');bookedTodayEl.onclick=function(){openInvoiceFinanceReport('date:'+financeDailyReferenceDate())}}else{bookedTodayEl.classList.remove('show');bookedTodayEl.onclick=null}}if(view==='planner'&&!renderOptions.fromCloud)plannerPackVisibleDay();var c=document.getElementById('content');if(view!=='planner'){delete c.__vectaPlannerMarkup;delete c.__vectaPlannerRoot;}if(view==='dashboard')c.innerHTML=dashboardHtml();if(view==='planner'&&!updatePlannerContent(c,selectedIso()<todayIso()?plannerHistoryHtml(selectedIso()):plannerHtml())){window.VectaPlannerRules.refreshArtwork(c,app.jobs);return;}if(view==='fleet')c.innerHTML=fleetHtml();if(view==='jobs')c.innerHTML=jobsHtml();if(view==='vehicleTax')c.innerHTML=vehicleTaxHtml();if(view==='service')c.innerHTML=serviceHtml();if(view==='search')c.innerHTML=searchHtml();if(view==='invoices')c.innerHTML=invoicesHtml();if(view==='invoiceArchive')c.innerHTML=invoiceArchiveHtml();if(view==='websiteRequests')c.innerHTML=websiteRequestsHtml();if(view==='parts')c.innerHTML=partsOrderingHtml();if(view==='settings')c.innerHTML=settingsHtml();bindView();if(view==='planner')window.VectaPlannerRules.refreshArtwork(c,app.jobs,true);if(view==='websiteRequests')bindWebsiteRequests();if(view==='parts')bindPartsOrdering();if(view==='vehicleTax')bindVehicleTax();linkifyDisplayedEmails(c);taskList=document.querySelector('.taskList');if(taskList)taskList.scrollTop=taskScroll;
 if(backlogScroll){backlog=document.querySelector('.livePriorityBacklog,.mechanicBoardBacklog');if(backlog)backlog.scrollTop=backlogScroll}
 },null)}finally{vectaRenderInvoiceLookup=null;vectaRenderActiveInvoices=null;vectaRenderContractorNames=null;renderInProgress=false}}
 function vectaCreateInvoiceLookup(){
@@ -13228,6 +13229,25 @@ function isJobInvoiced(j,lookup){if(!j)return false;
   lookup=lookup||(typeof vectaRenderInvoiceLookup!=='undefined'?vectaRenderInvoiceLookup:null);
   if(lookup)return lookup.jobs.has(String(j.id||''))||!!((j.invoice_id||j.invoiced_at)&&lookup.ids.has(String(j.invoice_id||'')));
 var linked=vectaActiveInvoices().some(function(inv){return String(inv.job_id||'')===String(j.id||'')&&String(inv.status||'saved')!=='draft'});if(linked)return true;if(j.invoice_id||j.invoiced_at)return vectaActiveInvoices().some(function(inv){return String(inv.id||'')===String(j.invoice_id||'')});return false}
+function plannerHistoryHtml(date){
+  var seen=new Set(),entries=[];
+  (app.jobs||[]).concat(window.CONTRACTOR_2026_JOBS||[]).forEach(function(job){
+    if(!job||!job.id||seen.has(job.id))return;
+    seen.add(job.id);
+    var current=job.booking_date===date,meta;
+    if(!current){
+      meta=carryOverMeta(job);
+      if(!meta||(meta.original_date!==date&&!(Array.isArray(meta.booked_dates)&&meta.booked_dates.includes(date))))return;
+    }
+    if(vectaJobIsDeletedForLists(job)||isVehicleTaxJob(job)||job.status==='quote')return;
+    entries.push({job:job,time:current?job.drop_time||'':'',carried:!current});
+  });
+  entries.sort(function(a,b){return (a.time||'99').localeCompare(b.time||'99')||String(a.job.registration||'').localeCompare(String(b.job.registration||''))});
+  return '<section class="panel"><h3>Planner history · '+esc(niceDate(date))+'</h3><div class="unallocatedJobList">'+(entries.length?entries.map(function(entry){
+    var j=entry.job,detail=[entry.time,entry.carried?'Carried forward':j.technician,j.work_required].filter(Boolean).join(' · ');
+    return '<button type="button" class="sideJob" data-open-job="'+esc(j.id)+'"><strong>'+esc(j.registration||jobTitle(j))+'</strong> '+esc(j.vehicle||'')+'<br>'+esc(detail)+'</button>';
+  }).join(''):'<p>No bookings recorded for this date.</p>')+'</div></section>';
+}
 function allJobsForDate(){var d=selectedIso();return app.jobs.filter(function(j){return !(typeof window!=='undefined'&&window.VECTA_MECHANIC_DEPLOYMENT===true&&String(j.status||'').toLowerCase()==='work_complete')&&!vectaJobIsDeletedForLists(j)&&String(j.status||'').toLowerCase()!=='quote'&&!j.archived&&!isVehicleTaxJob(j)&&!!j.booking_date&&String(j.booking_date)===d&&!isUnallocatedJob(j)})}
 function configuredMechanicNames(){var seen=new Set();return (app.settings&&Array.isArray(app.settings.mechanics)?app.settings.mechanics:[]).map(function(n){return String(n||'').trim()}).filter(function(n){var key=n.toLowerCase();if(!n||key==='anyone'||key==='unallocated'||seen.has(key))return false;seen.add(key);return true})}
 function configuredMechanicChoice(value){var names=configuredMechanicNames(),raw=String(value||'').trim();if(!raw)return '';var exact=names.find(function(n){return n.toLowerCase()===raw.toLowerCase()});if(exact)return exact;if(/^(other|chris|jordan)$/i.test(raw)&&names.length>1)return names[1];return ''}
@@ -15385,7 +15405,14 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
     if(ev.target.closest('[data-v243-prev-month]')){monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()-1,1,12);render();return}
     if(ev.target.closest('[data-v243-next-month]')){monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1,12);render();return}
     var day=ev.target.closest('[data-v243-calendar-day]');
-    if(day){chosen=day.dataset.v243CalendarDay;render();return}
+    if(day){
+      chosen=day.dataset.v243CalendarDay;
+      if(dashboardMode&&chosen<todayIso()){
+        modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+        field.value=chosen;field.dispatchEvent(new Event('change',{bubbles:true}));
+      }else render();
+      return;
+    }
     if(ev.target.closest('[data-v243-use-date]')){
       field.value=chosen;field.dispatchEvent(new Event('change',{bubbles:true}));
       modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
