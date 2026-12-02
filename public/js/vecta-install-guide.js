@@ -26,13 +26,11 @@ function renderVectaInstallGuide(container){
  <img class="guide-photo" data-install-menu alt="Phone menu and Add to Home Screen instructions">
  <h2>After installing, turn on workshop alerts</h2>
  <p>Open VECTA from your Home Screen, tap <strong>Enable phone alerts</strong>, then tap <strong>Allow</strong> when asked.</p>
- <details><summary>Already blocked notifications?</summary><p data-alert-settings></p></details>
  <img class="guide-photo" src="https://www.vectamotors.co.uk/assets/app-install/notification-example.jpg" alt="Example of a VECTA workshop notification">`;
  const selector=container.querySelector('select');
  function update(){
   const android=selector.value==='android';
   container.querySelector('[data-install-steps]').textContent=android?'Tap the three dots in the bottom-right corner of this page. Choose Install app or Add to Home screen, then confirm. If your menu is at the top, tap the three dots there.':'In Safari, tap the three dots at the bottom of this page, then Share. If you see the Share button already, tap it directly. Choose Add to Home Screen, then Add.';
-  container.querySelector('[data-alert-settings]').textContent=android?'In Chrome, open the VECTA portal. Tap the icon beside the web address → Permissions → Notifications → Allow. Then reopen VECTA and tap Enable phone alerts if shown.':'Open Settings → Notifications → VECTA and turn on Allow Notifications. Then reopen VECTA and tap Enable phone alerts if shown.';
   container.querySelector('[data-install-menu]').src='https://www.vectamotors.co.uk/assets/app-install/'+selector.value+'-install-steps.jpg';
  }
  selector.value=phone;selector.onchange=update;update();
