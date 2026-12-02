@@ -58,7 +58,15 @@
 }
 
 #receiptInstallGuide [data-install-menu] + h2 {
-  margin-top: 48px;
+  margin: 20px 0 8px;
+  font-size: clamp(24px, 2.5vw, 34px);
+  line-height: 1.2;
+}
+#receiptInstallGuide h2 a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: #ed4b56;
+  text-underline-offset: 0.15em;
 }
 
 @media(display-mode:standalone){.installGuideRow,#receiptInstallGuide{display:none!important}}
@@ -81,24 +89,41 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-      "title title alerts"
+      "title title ."
       "phone steps alertText"
-      "home menu example";
+      "home menu example"
+      "alerts alerts example";
     gap: 12px 24px;
     align-items: start;
   }
   #receiptInstallGuide > h1 { grid-area: title; margin: 0; }
-  #receiptInstallGuide [data-install-menu] + h2 { grid-area: alerts; margin: 0; }
+  #receiptInstallGuide [data-install-menu] + h2 { grid-area: alerts; margin: 0; text-align: center; }
   #receiptInstallGuide .guide-phone { grid-area: phone; margin: 0; }
   #receiptInstallGuide [data-install-steps] { grid-area: steps; margin: 0; }
   #receiptInstallGuide > h2 + p { grid-area: alertText; margin: 0; }
   #receiptInstallGuide > h1 + img { grid-area: home; }
   #receiptInstallGuide [data-install-menu] { grid-area: menu; }
-  #receiptInstallGuide > img:last-child { grid-area: example; }
+  #receiptInstallGuide > img:last-of-type { grid-area: example; }
   #receiptInstallGuide .guide-photo { margin: 0 auto; }
 }
 
-body.showInstallGuide > :not(.vectaGuidePage){display:none!important}
+dialog.vectaAlertsGuide {
+  width: min(92vw, 560px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 8px;
+  color: white;
+  background: #080808;
+  border: 1px solid #555;
+  border-radius: 12px;
+  overflow: auto;
+}
+.vectaAlertsGuide::backdrop { background: rgb(0 0 0 / 80%); }
+.vectaAlertsGuide form { display: flex; justify-content: flex-end; }
+.vectaAlertsGuide button { color: white; background: #242424; padding: 8px 16px; border: 1px solid #777; border-radius: 6px; cursor: pointer; }
+.vectaAlertsGuide img { display: block; width: 100%; height: auto; }
+
+body.showInstallGuide > :not(.vectaGuidePage, .vectaAlertsGuide){display:none!important}
 body.showInstallGuide{overflow:auto}
 .vectaGuidePage{box-sizing:border-box;width:100%;max-width:1200px;margin:auto;padding:20px}
 .vectaGuidePage > a{grid-column:1/-1}

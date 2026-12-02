@@ -69,7 +69,6 @@ test('the current Qashqai J12 artwork has four aligned, selectable tyre targets'
  let changes=0;api.mount(form,()=>changes++);
  assert.equal(document.querySelectorAll('.tp-wheel').length,4);
  assert.equal(document.querySelectorAll('.tp-far').length,2);
- assert.equal(document.querySelector('#tyrePositions').dataset.wheelLayout,'artwork');
  const rear=document.querySelector('.tp-far[data-tyre-position="Rear driver"]');
  assert.ok(parseFloat(rear.style.top)>50,'the far rear target sits in the lower body, not near the windows');
  rear.click();assert.equal(changes,1);assert.deepEqual([...form.tyre_positions],['Rear driver']);assert.equal(form.tyre_quantity,1);
@@ -82,8 +81,6 @@ test('an unfamiliar drawing stays visible and each labelled control saves the ex
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg viewBox="0 0 300 220"><g id="wheels"/></svg>');
  img.dataset.vehicleReady='1';api.mount(form,()=>{});
  assert.equal(document.querySelector('.tp-scene').dataset.artworkReady,'true');
- assert.equal(document.querySelector('#tyrePositions').dataset.wheelLayout,'plan');
- assert.ok(document.querySelector('.tp-controls .tp-plan-car'));
  assert.equal(document.querySelectorAll('.tp-wheel').length,0);
  for(const button of document.querySelectorAll('.tp-controls button')){
   button.click();api.mount(form,()=>{});
@@ -255,5 +252,34 @@ test('Audi A4 wheel taps update the selected positions and fitted Pirelli total'
   vm.runInContext('tyreGuideState='+JSON.stringify({status:'matched',result})+';refreshTyrePanel()',context);
   assert.equal(document.querySelector('.tp-controls [data-tyre-position="'+button.dataset.tyrePosition+'"]').getAttribute('aria-pressed'),'true');
   assert.match(document.querySelector('.tyre-guide-card.selected .tyre-guide-total').textContent,new RegExp('£'+quantity*95+'$'));
+ }
+});
+
+test('an unlisted drawing uses its transformed wheel geometry in both orientations',()=>{
+ for(const mirrored of [false,true]){
+  const {context,document,form}=setup(),api=context.VectaTyrePositions;
+  const vehicle={imageUrl:'https://www.haynespro-assets.com/workshop/images/999999.svgz'};
+  document.querySelector('main').innerHTML=api.html(form,vehicle);
+  const source='<svg viewBox="0 0 300 200"><g id="wheels_1_"><path/><path/><path/></g></svg>';
+  const img=document.querySelector('[data-tyre-car]');
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source);img.dataset.vehicleReady='1';
+  context.VectaVehicleImage={sanitiseSvg(){
+   const svg=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+   svg.getBoundingClientRect=()=>({left:0,top:0,width:300,height:200});
+   const centres=[[170,164,18,30],[260,136,9,20],[65,152,18,30]];
+   [...svg.querySelectorAll('path')].forEach((node,i)=>{
+    const [cx,cy,rx,ry]=centres[i];
+    node.getBoundingClientRect=()=>({left:(mirrored?300-cx:cx)-rx,top:cy-ry,width:2*rx,height:2*ry});
+   });
+   return svg;
+  }};
+  api.mount(form,()=>{});
+  const wheels=[...document.querySelectorAll('.tp-wheel')];
+  assert.equal(wheels.length,4);
+  assert.equal(wheels[0].dataset.tyrePosition,mirrored?'Front driver':'Front passenger');
+  for(const wheel of wheels){wheel.click();api.mount(form,()=>{});}
+  assert.equal(form.tyre_quantity,4);
+  assert.equal(document.querySelectorAll('.tp-controls [aria-pressed="true"]').length,4);
+  assert.equal(document.querySelector('.tp-plan-car'),null);
  }
 });
