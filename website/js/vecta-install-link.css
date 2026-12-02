@@ -46,9 +46,10 @@
 }
 #receiptInstallGuide .guide-phone select {
   box-sizing: border-box;
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
+  width: auto;
+  justify-self: start;
+  min-height: 44px;
+  padding: 6px 8px;
   font: inherit;
   color: #fff;
   background-color: #292929;
@@ -74,3 +75,25 @@
   cursor:pointer;
 }
 .installGuideToggle[hidden],section#receiptInstallGuide[hidden],.vecta-installed .installGuideToggle{display:none}
+
+@media (min-width: 900px) {
+  :where(body:not(.bookingActive)) section#receiptInstallGuide:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "title title alerts"
+      "phone steps alertText"
+      "home menu example";
+    gap: 12px 24px;
+    align-items: start;
+  }
+  #receiptInstallGuide > h1 { grid-area: title; margin: 0; }
+  #receiptInstallGuide [data-install-menu] + h2 { grid-area: alerts; margin: 0; }
+  #receiptInstallGuide .guide-phone { grid-area: phone; margin: 0; }
+  #receiptInstallGuide [data-install-steps] { grid-area: steps; margin: 0; }
+  #receiptInstallGuide > h2 + p { grid-area: alertText; margin: 0; }
+  #receiptInstallGuide > h1 + img { grid-area: home; }
+  #receiptInstallGuide [data-install-menu] { grid-area: menu; }
+  #receiptInstallGuide > img:last-child { grid-area: example; }
+  #receiptInstallGuide .guide-photo { margin: 0 auto; }
+}
