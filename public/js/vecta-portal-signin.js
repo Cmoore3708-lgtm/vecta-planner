@@ -29,7 +29,7 @@
     emailForm.hidden = false;
     codeForm.hidden = true;
     notice.textContent = message;
-    email.focus();
+    if(message)email.focus({preventScroll:true});
   }
   async function check() {
     retry.hidden = true;
