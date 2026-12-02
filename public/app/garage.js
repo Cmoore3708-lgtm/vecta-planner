@@ -146,7 +146,7 @@
   const previous=document.body.classList.contains('bookingActive');
   if(active&&!previous)bookingScrollY=window.scrollY||0;
   document.body.classList.toggle('bookingActive',Boolean(active));
-  $('loyaltyBox').classList.toggle('bookingBonusCompact',Boolean(active));
+  $('loyaltyBox').hidden=Boolean(active);
   if(active)bookingViewport();
   else if(previous){document.body.style.removeProperty('--booking-viewport-height');document.body.style.removeProperty('--booking-viewport-top');window.scrollTo?.({top:currentTab==='garage'?bookingScrollY||0:0,behavior:'instant'});bookingScrollY=null;}
  }
@@ -158,14 +158,7 @@
   bookingLayout(booking);
   $('loyaltyTitle').textContent=booking?'Your 5% loyalty bonus':'Your loyalty bonus';
   $('viewLoyalty').textContent='View earned bonus details →';
-  if(booking){
-   const pence=bookingTotal?.pence||0,partial=bookingTotal?.pending,bonus=money(Math.round(pence*5/100));
-   $('loyaltyAmount').textContent=bonus;
-   $('loyaltyLabel').textContent=pence>0?partial?'estimated bonus so far':'from this booking towards your next booking':'back on this booking';
-   if(pence>0&&!partial)$('loyaltyNote').innerHTML='Your bonus from this booking towards your next booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app.';
-   else $('loyaltyNote').textContent=pence>0?'Estimated bonus so far. Updates as prices are confirmed.':'Choose your work to see how much you’ll get back.';
-   return;
-  }
+  if(booking)return;
   $('loyaltyAmount').textContent=loyalty?money(loyalty.earned_bonus_pence):'—';
   $('loyaltyLabel').textContent='bonus earned';
   $('loyaltyNote').textContent=loyalty?loyaltyNote(loyalty):'Loading your loyalty bonus…';

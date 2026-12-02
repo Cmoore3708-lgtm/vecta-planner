@@ -126,7 +126,7 @@
 #receiptInstallGuide [data-guide-heading-link]{display:block;padding:8px 0;color:inherit;text-align:center;font-size:clamp(1rem,7.2cqi,3rem);line-height:1.2;text-decoration:underline;text-underline-offset:.13em}
 #receiptInstallGuide .guide-heading{margin:24px 0 8px;font-size:1.25rem}
 #receiptInstallGuide .guide-instructions{margin:0 0 8px}#receiptInstallGuide h2{margin:0 0 12px}#receiptInstallGuide p{color:white;line-height:1.45}#receiptInstallGuide img{display:block;width:100%;height:auto;margin-top:16px}#receiptInstallGuide label{color:white}#receiptInstallGuide select{font-size:16px}
-</style></head><body><div class="shell"><div class="bookingHeader"><img src="assets/vecta-header.png" alt="VECTA Vehicle Servicing and repairs"><div class="bookingHeaderTagline">For all employees of <strong>NMUK</strong></div></div><div class="card" id="app"></div></div><script src="/js/vecta-tyre-booking.js?v=20261123-all-season"></script><script src="/js/vecta-tyre-positions.js?v=20261202-wheel-mapping"></script><script src="/js/vecta-tyre-photo.js"></script><script src="/js/vecta-install-guide.js"></script><script src="/js/vecta-booking-transfer.js"></script><script src="/js/vecta-haynes-booking.js"></script><script src="/js/vecta-garage-booking.js"></script><script src="/js/vecta-booking-tracking.js"></script><script src="/js/vecta-guide-prices.js"></script><script src="/js/vecta-service-pricing.js?v=gsf-1"></script><script src="/js/vecta-vehicle-image.js"></script><script src="/js/vecta-booking-updates.js?v=20261028-stock-limit"></script><script>
+</style><link rel="stylesheet" href="/js/vecta-booking-bonus.css"><script src="/js/vecta-booking-bonus.js"></script></head><body><div class="shell"><div class="bookingHeader"><img src="assets/vecta-header.png" alt="VECTA Vehicle Servicing and repairs"><div class="bookingHeaderTagline">For all employees of <strong>NMUK</strong></div></div><div class="card" id="app"></div></div><script src="/js/vecta-tyre-booking.js?v=20261123-all-season"></script><script src="/js/vecta-tyre-positions.js?v=20261202-wheel-mapping"></script><script src="/js/vecta-tyre-photo.js"></script><script src="/js/vecta-install-guide.js"></script><script src="/js/vecta-booking-transfer.js"></script><script src="/js/vecta-haynes-booking.js"></script><script src="/js/vecta-garage-booking.js"></script><script src="/js/vecta-booking-tracking.js"></script><script src="/js/vecta-guide-prices.js"></script><script src="/js/vecta-service-pricing.js?v=gsf-1"></script><script src="/js/vecta-vehicle-image.js"></script><script src="/js/vecta-booking-updates.js?v=20261028-stock-limit"></script><script>
 
 const bookingParams=new URLSearchParams(window.location.search),suppliedTypes=[...new Set((bookingParams.get('types')||'').split(',').map(x=>x.trim()).map(x=>['Brakes','Diagnostics / warning light','Something else'].includes(x)?'Other':x).filter(x=>['Service','MOT','Tyres','Other'].includes(x)))];
 const state={step:1,mileage_dialog_open:suppliedTypes.includes('Service'),lookup:'idle',lookupMessage:'',timer:null,customerTimer:null,customer_recognition_status:'idle',customer_lookup_error:'',availability_loading:false,availability_error:'',service_offer_dismissed:false,valet_offer_dismissed:false,mot_calendar_month:'',form:{mini_valet:false,customer_name:'',email:'',phone:'',registration:'',vehicle:'',vehicle_make:'',vehicle_colour:'',engine_size:'',engine_size_manual:'',mileage:'',mileage_unknown:false,last_mot_mileage:'',last_mot_date:'',mot_due:'',mot_advisories:[],inspect_mot_advisories:'',nevos_vehicle:'',job_types:suppliedTypes.slice(),work_required:'',preferred_date_1:'',preferred_date_2:'',preferred_date_3:'',completion_deadline:'',contact_preference:'WhatsApp',service_choice:'',service_extra_choice:'none',service_extra_kind:'',service_extra_registration:'',tyre_choice:'',tyre_size_unknown:false,tyre_size:'',tyre_quantity:1,tyre_guide:null,parts_range:'',parts_preference:'budget',serious_repair_choice:'',returning_contact:'',returning_choice:'',customer_found:false,customer_vehicles:[],latest_service_date:'',available_slots:[],appointment_date:'',appointment_time:'',technician:'',estimated_hours:1}};
@@ -666,18 +666,9 @@ function bookingTotal(){
  if(f.job_types.includes('Other'))pending.push('Additional work');
  return {pence,pending};
 }
-function bookingBonusAmount(pence){
- return new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(Math.round(pence*5/100)/100);
-}
-function receiptBonusMessage(){
- const {pence,pending}=bookingTotal();
- if(!pence)return 'Your bonus will be confirmed once your booking is priced.';
- if(pending.length)return `Your estimated bonus so far is ${bookingBonusAmount(pence)}.`;
- return `You have already earned ${bookingBonusAmount(pence)} from this booking towards your next booking.`;
-}
 function bookingBonusContent(){
- const {pence,pending}=bookingTotal(),bonus=bookingBonusAmount(pence);
- return `<div class="bonusCopy"><small>YOUR BOOKING BONUS · 5% BACK</small><strong>${pence>0?pending.length?`Estimated bonus so far: ${bonus}`:`You will earn ${bonus} from this booking towards your next booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app. <span class="bonusInstallNote">Instructions to follow</span>`:'Earn 5% back on everything you spend.'}</strong>${pending.length||!pence?'<p>Your bonus will update when the remaining prices are confirmed.</p>':''}</div><div class="bonusPhoto"><img src="/assets/bonus-app-phone.webp" alt="VECTA icon on the phone Home Screen"></div>`;
+ if(typeof vectaBookingBonusContent!=='function')return 'Earn 5% back towards your next booking';
+ return vectaBookingBonusContent(Math.round(bookingTotal().pence*5/100));
 }
 function bookingTotalContent(){
  const {pence,pending}=bookingTotal();
@@ -792,7 +783,7 @@ function render(){
  const preserveServicePosition=arguments[0]?.preserveServicePosition&&state.step===2;
  const tyrePicker=preserveServicePosition?document.querySelector('.tyre-picker'):null;
  const serviceTop=preserveServicePosition&&!arguments[0]?.backgroundPriceUpdate?document.querySelector('.service-picker')?.getBoundingClientRect().top:null;
- servicePricing.update();if(servicePricing.getState)servicePriceState=servicePricing.getState();app.innerHTML=`<header class="booking-page-header"><div class="top"><h1>Booking Form</h1></div>${bookingProgressHtml()}</header><div class="step ${state.step>1?'later-step':''} booking-soft-background"><div class="vehicle-photo" data-haynes-slot>${haynesHtml()}</div>${vehicleSummaryHtml()}${stepHtml()}${state.step>=2?'<section class="booking-bonus" data-booking-bonus aria-live="polite" aria-atomic="true">'+bookingBonusContent()+'</section>':''}</div><div class="actions" id="actions"></div>${serviceOfferEligible()?'<div class="mot-notice-backdrop"><div class="mot-notice" role="dialog" aria-modal="true" aria-labelledby="motNoticeTitle"><div class="mot-notice-icon">£5</div><h3 id="motNoticeTitle">Add a Service and save</h3><p>If you book a Service at the same time, you’ll get £5 off the price. Plus with a Full Service your car will get a good clean!</p><button type="button" id="addServiceOffer">Add a Service</button><button type="button" id="closeMotNotice" style="margin-left:12px;background:#475569">No thanks</button></div></div>':''}`;if(tyrePicker)document.querySelector('.tyre-picker')?.replaceWith(tyrePicker);alignVehicleHeader();if(state.step===1)updateTodayTracking();applyAdminCopy();bind();bindV137();if(typeof VectaWorkPhotos!=='undefined')VectaWorkPhotos.mount(state.form,render,renderActions);renderActions();bindMileageDialog();refreshBookingTotal();let addService=document.getElementById('addServiceOffer');if(addService)addService.onclick=()=>{state.service_offer_dismissed=true;if(!state.form.job_types.includes('Service'))state.form.job_types.push('Service');state.mileage_dialog_open=true;state.form.appointment_date='';state.form.appointment_time='';state.form.technician='';render();if(!state.mileage_dialog_open)document.querySelector('.service-picker-head')?.scrollIntoView({block:'center',behavior:'smooth'})};let motClose=document.getElementById('closeMotNotice');if(motClose)motClose.onclick=()=>{state.service_offer_dismissed=true;render()};
+ servicePricing.update();if(servicePricing.getState)servicePriceState=servicePricing.getState();app.innerHTML=`<header class="booking-page-header"><div class="top"><h1>Booking Form</h1></div>${bookingProgressHtml()}</header><div class="step ${state.step>1?'later-step':''} booking-soft-background"><div class="vehicle-photo" data-haynes-slot>${haynesHtml()}</div>${vehicleSummaryHtml()}${stepHtml()}${state.step>=1?'<section class="booking-bonus" data-booking-bonus aria-live="polite" aria-atomic="true">'+bookingBonusContent()+'</section>':''}</div><div class="actions" id="actions"></div>${serviceOfferEligible()?'<div class="mot-notice-backdrop"><div class="mot-notice" role="dialog" aria-modal="true" aria-labelledby="motNoticeTitle"><div class="mot-notice-icon">£5</div><h3 id="motNoticeTitle">Add a Service and save</h3><p>If you book a Service at the same time, you’ll get £5 off the price. Plus with a Full Service your car will get a good clean!</p><button type="button" id="addServiceOffer">Add a Service</button><button type="button" id="closeMotNotice" style="margin-left:12px;background:#475569">No thanks</button></div></div>':''}`;if(tyrePicker)document.querySelector('.tyre-picker')?.replaceWith(tyrePicker);alignVehicleHeader();if(state.step===1)updateTodayTracking();applyAdminCopy();bind();bindV137();if(typeof VectaWorkPhotos!=='undefined')VectaWorkPhotos.mount(state.form,render,renderActions);renderActions();bindMileageDialog();refreshBookingTotal();let addService=document.getElementById('addServiceOffer');if(addService)addService.onclick=()=>{state.service_offer_dismissed=true;if(!state.form.job_types.includes('Service'))state.form.job_types.push('Service');state.mileage_dialog_open=true;state.form.appointment_date='';state.form.appointment_time='';state.form.technician='';render();if(!state.mileage_dialog_open)document.querySelector('.service-picker-head')?.scrollIntoView({block:'center',behavior:'smooth'})};let motClose=document.getElementById('closeMotNotice');if(motClose)motClose.onclick=()=>{state.service_offer_dismissed=true;render()};
  // Retain the loaded tyre artwork above the services, so it cannot collapse
  // during a service change. Restore the service section's viewport position.
  if(preserveServicePosition){
@@ -856,7 +847,7 @@ function showLoyaltyInstallOffer(data){
  const tracking=bookingTrackingHref(data);
  const guide=tracking.startsWith('/track#')?'/app/booking?setup=1'+tracking.slice(6):'/app/home?setup=1';
  dialog.id='receiptInstallGuide';dialog.setAttribute('aria-labelledby','receiptInstallTitle');
- dialog.innerHTML=`<h2 id="receiptInstallTitle">Install VECTA to earn a 5% loyalty bonus</h2><p><strong>Every £100 you spend earns £5.</strong> Manage your bookings, track your car, receive workshop alerts and view your documents.</p><p><strong>${receiptBonusMessage()}</strong><br><small>Your bonus is added to your loyalty balance after payment.</small></p><a class="customer-app-offer-button" href="${esc(guide)}" target="_top">Open my portal to install VECTA</a><form method="dialog"><button type="submit">Maybe later</button></form>`;
+ dialog.innerHTML=`<h2 id="receiptInstallTitle">Install VECTA to earn a 5% loyalty bonus</h2><p><strong>Every £100 you spend earns £5.</strong> Manage your bookings, track your car, receive workshop alerts and view your documents.</p><section class="booking-bonus">${bookingBonusContent()}</section><p><small>Your bonus is added to your loyalty balance after payment.</small></p><a class="customer-app-offer-button" href="${esc(guide)}" target="_top">Open my portal to install VECTA</a><form method="dialog"><button type="submit">Maybe later</button></form>`;
  app.appendChild(dialog);dialog.showModal();
 }
 function bookingReceiptActionsHtml(date,requestId){
@@ -1413,20 +1404,4 @@ dialog.mini-valet-offer[data-selected="true"]{border-color:var(--selection-green
 </style>
 
 <style>
-.booking-bonus{clear:both;display:grid;gap:10px;margin-top:24px;padding:24px;border:1px solid #8f3039;border-radius:14px;background:linear-gradient(120deg,#251013,#121212 65%);color:#fff;overflow-wrap:anywhere}@keyframes bookingBonusPulse {
-  0%,100% {border-color:#8f3039;box-shadow:0 0 0 0 transparent}
-  50% {border-color:#f04b59;box-shadow:0 0 10px 1px rgba(240,75,89,.28)}
-}
-@media (prefers-reduced-motion:no-preference) {
-  .booking-bonus {animation:bookingBonusPulse 3s ease-in-out infinite}
-}
-.booking-bonus{grid-template-columns:minmax(0,1fr) clamp(84px,23%,124px);gap:16px;text-align:left}
-.bonusCopy{display:grid;align-content:center;gap:8px}
-.bonusCopy>small{font-size:12px;font-weight:500;letter-spacing:.08em;color:#ffd5d9}
-.booking-bonus .bonusCopy>strong{display:block;margin:0;padding:0;background:none;border:0;color:#fff;font-size:clamp(17px,3.9vw,24px);line-height:1.32;font-weight:400}
-.bonusCopy>p{margin:0;font-size:13px;line-height:1.6;color:#c7babc}
-.bonusPhoto{position:relative;min-width:0}
-.bonusPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:54% center;border-radius:7px}
-@media(max-width:520px){.booking-bonus{padding:15px;gap:12px;grid-template-columns:minmax(0,1fr) clamp(80px,28%,108px)}.bonusCopy>small{font-size:10px}}
-.vecta-app-booking .booking-bonus{display:none}
 </style>
