@@ -55,3 +55,7 @@
   border: 1px solid #888;
   border-radius: 8px;
 }
+
+#receiptInstallGuide [data-install-menu] + h2 {
+  margin-top: 48px;
+}
