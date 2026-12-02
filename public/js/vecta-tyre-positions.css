@@ -43,7 +43,7 @@
 @media(max-width:760px){.tyre-stock-notice{padding:8px 4px;font-size:11px}}
 
 
-/* Unavailable vehicle artwork leaves only the four labelled position boxes. */
+/* The position diagram remains available while vehicle artwork is loading. */
 .tp-scene[data-artwork-ready="false"]{display:none}
 .tyre-position-selector{overflow-anchor:none}
 
@@ -51,3 +51,29 @@
 .tp-far[aria-pressed=false] .tp-ring::after{border-color:#ff545b55}
 .tp-wheel[aria-pressed=true] .tp-ring::after{border-color:#85ffa1}
 .tp-check{z-index:1}
+
+.tp-plan-car{display:none}
+[data-wheel-layout="plan"] .tp-controls{
+ position:relative;display:grid;grid-template-columns:1fr;gap:28px;
+ width:100%;max-width:420px;margin:14px auto;min-height:136px;align-content:center
+}
+[data-wheel-layout="plan"] .tp-plan-car{
+ display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:64px;height:132px;pointer-events:none
+}
+[data-wheel-layout="plan"] .tp-axle-group{gap:56px}
+[data-wheel-layout="plan"] .tp-controls button{
+ min-height:48px;padding:2px 0;border:0;background:transparent;gap:5px;
+ font-size:12px;line-height:1.2
+}
+[data-wheel-layout="plan"] .tp-controls [data-tyre-position$="passenger"]{
+ grid-column:1;grid-row:1;flex-direction:row-reverse;text-align:right
+}
+[data-wheel-layout="plan"] .tp-controls [data-tyre-position$="driver"]{grid-column:2;grid-row:1}
+[data-wheel-layout="plan"] .tp-dot{
+ width:20px;height:33px;box-sizing:border-box;border:2px solid #ff545b;border-radius:7px;
+ background:#311e24;color:#ffb7ba;font-weight:700
+}
+[data-wheel-layout="plan"] [aria-pressed="true"] .tp-dot{
+ background:#18382a;border-color:#85ffa1;color:#baffcd
+}
