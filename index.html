@@ -15837,8 +15837,7 @@ function noteWithInternalWorkshopNotes(note,value){
 }
 function gatherJob(id){
   var fields=['registration','customer_account','customer_id','customer_name','nmuk_vehicle_type','customer_phone','customer_email','vehicle','mileage','booking_date','drop_time','technician','ramp','estimated_hours','amount_quoted','vat_mode','status','parts_status','job_type','booking_source','work_required','technician_notes','customer_note','mot_due','mot_status','mot_advisories','make','model','fuel_type','colour','engine_size','dvsa_last_checked','dvsa_mot_tests'];
-  /* A preview for Complete or Ready to Invoice must not mutate the saved
-     baseline used by the cloud conflict check in saveJob(). */
+  /* Preserve the conflict-check baseline during completion previews. */
   var savedJob=app.jobs.find(function(x){return x.id===id});
   var j=Object.assign({},savedJob||(window.CONTRACTOR_2026_JOBS||[]).find(function(x){return x.id===id})||{id:id,created_at:new Date().toISOString()});
   var savedInternalNoteSource=j.customer_note;
@@ -15856,8 +15855,7 @@ function gatherJob(id){
       j.customer_note=String(j.customer_note||'').replace(/\n?\[\[VECTA_INTERNAL_NOTE_UPDATE:[^\]]*\]\]/g,'')+(noteRevision?'\n[[VECTA_INTERNAL_NOTE_UPDATE:'+noteRevision+']]':'');
     }
   }var privatePriceItems=syncPrivatePricingTotal(false);var priceHidden=document.getElementById('job_amount_quoted');if(priceHidden)j.amount_quoted=priceHidden.value;j.customer_note=noteWithPrivatePricing(j.customer_note,privatePriceItems);var editedParts=gatherJobPartsEditor(),partsStatusSelect=document.getElementById('job_parts_status'),selectedPartsStatus=partsStatusSelect?String(partsStatusSelect.value||''):'';if(normalisePartsStatus(selectedPartsStatus)==='Not required'){if(partsStoredStatus({customer_note:savedInternalNoteSource})!=='Not required')editedParts=[];j.customer_note=noteWithJobParts(j.customer_note,editedParts);j.parts_status='Not required'}else if(normalisePartsStatus(selectedPartsStatus)==='Parts here'){editedParts.forEach(function(p){p.ordered=true;p.arrived=true});j.customer_note=noteWithJobParts(j.customer_note,editedParts);j.parts_status='Parts here'}else{j.customer_note=noteWithJobParts(j.customer_note,editedParts);j.parts_status=calculatedPartsStatus(editedParts)||normalisePartsStatus(selectedPartsStatus)||'';}j.mot_advisories=dvsaAdvisoryArray(j.mot_advisories);try{j.dvsa_mot_tests=JSON.parse(j.dvsa_mot_tests||'[]')}catch(e){j.dvsa_mot_tests=[]}
-  var nextTime=document.getElementById('job_next_time');
-  if(nextTime?.nextTimeNote)j.customer_note=nextTime.nextTimeNote(j.customer_note);
+  globalThis.window?.VectaNextTime?.capture(j);
   var costField=document.getElementById('job_cost_centre');
   if(costField)j.customer_note=window.VectaJobRules.noteWithNmukCostCentre(j.customer_note,String(j.customer_account||'').toUpperCase()==='NMUK'?costField.value:null);
   var dashboardTitleField=document.getElementById('job_dashboard_title');

@@ -86,5 +86,10 @@
     refresh();
   }
 
-  root.VectaNextTime = {mount, outstanding, read, write};
+  function capture(job){
+    const field = document.getElementById('job_next_time');
+    if (field?.nextTimeNote) job.customer_note = field.nextTimeNote(job.customer_note);
+  }
+
+  root.VectaNextTime = {mount, capture, outstanding, read, write};
 })(globalThis);
