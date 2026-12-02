@@ -98,3 +98,15 @@ body.portal-locked main{display:none}
 #portalSignIn button[type=submit]{background:#b81731;color:white;border:0;border-radius:8px;font-weight:700}
 
 #statusTitle.pendingApproval{border-left:4px solid #eeac35;padding-left:.65rem;color:#ffd483}
+
+#receiptInstallGuide + #portalHeading:not([hidden]) {
+  display: block;
+  margin: 48px 0 16px;
+  padding-top: 24px;
+  border-top: 3px solid #d62e38;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .vehicleSummary.hasVehicleImage {display: flex; flex-direction: column; align-items: stretch}
+  .vehicleSummary.hasVehicleImage .portalVehicle {order: -1; width: 100%}
+}

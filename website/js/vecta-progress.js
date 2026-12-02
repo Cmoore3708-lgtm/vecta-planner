@@ -161,6 +161,7 @@
   }
   function render(data){
     if(window.VectaCustomerPortal?.isCancelled())return;
+    el('live').dataset.progress='ready';
     const instructions=el('customerInstructions'),list=el('customerInstructionsList');list.replaceChildren();
     for(const line of data.customer_instructions||[]){const p=document.createElement('p');p.textContent=line;list.append(p);}
     instructions.hidden=!list.children.length;
@@ -188,7 +189,10 @@
       el('error').hidden=false;el('error').textContent=(error.message||'Progress is temporarily unavailable.')+' '+(error.permanent?'':'Your last displayed update may be out of date.');
       el('paperwork').hidden=true;el('invoice').removeAttribute('href');el('progressScene').classList.add('stale');
       clearWorkshopPhotos();
-      if(error.permanent){el('customerInstructions').hidden=true;el('identity').hidden=true;el('steps').hidden=true;el('progressScene').hidden=true;el('sceneCaption').hidden=true;el('statusTitle').textContent=registration?'No booking found today':'Tracking link unavailable';el('statusDescription').textContent=registration?'Check your registration or contact the workshop.':'Please open the latest link in your booking email or contact the workshop.';el('freshness').textContent='';}
+      if(error.permanent){el('customerInstructions').hidden=true;el('live').dataset.progress='unavailable';el('identity').hidden=true;el('steps').hidden=true;el('progressScene').hidden=true;el('sceneCaption').hidden=true;el('statusTitle').textContent=registration?'No booking found today':'Open your booking';el('statusDescription').textContent=registration?'Check your registration or contact the workshop.':'Open your latest booking email and tap the button to view your booking, or contact the workshop.';el('freshness').textContent='';
+        el('error').hidden=true;
+        if(!registration){window.VectaCustomerPortal?.showBookingHeader?.();timer=setTimeout(refresh,60000);}
+      }
       else{failures++;timer=setTimeout(refresh,Math.min(300000,60000*failures));}
     }finally{busy=false;el('refresh').disabled=false;}
   }

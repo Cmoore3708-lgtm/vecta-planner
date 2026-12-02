@@ -51,3 +51,26 @@ test('portal reuses the personalised image and ignores stale image loads when th
  await window.VectaCustomerPortal.refresh();assert.equal(mounts.length,3);
  data.booking={...data.booking,image_url:''};await window.VectaCustomerPortal.refresh();assert.equal(frame.children.length,0);assert.equal(frame.hidden,true);
 });
+
+test('a verified booking keeps its vehicle header when progress is unavailable in either response order',async()=>{
+ for(const progressFirst of [true,false]){
+  const {document}=parseHTML(readFileSync('public/app/booking.html','utf8'));
+  const window={addEventListener(){}},location={hash:'#fixture',search:''};
+  const data={booking:{...job,image_url:url},events:[],approvals:[],original:null};
+  const context={document,window,location,Intl,Date,URLSearchParams,AbortSignal,clearTimeout(){},setTimeout(){},
+   fetch:async(path,init)=>JSON.parse(init.body).action==='portal-status'?{ok:true,json:async()=>data}:{ok:false,status:404,json:async()=>({error:'Unavailable'})}};
+  const scripts=['vecta-progress','vecta-customer-portal'];
+  for(const name of progressFirst?scripts:scripts.reverse()){
+   await vm.runInNewContext(readFileSync('public/js/'+name+'.js','utf8'),context);
+   await new Promise(resolve=>setImmediate(resolve));
+  }
+  const get=id=>document.getElementById(id);
+  assert.equal(get('live').dataset.progress,'unavailable');
+  assert.equal(get('identity').hidden,false);
+  assert.equal(get('registration').textContent,job.registration);
+  assert.equal(get('vehicle').textContent,job.vehicle);
+  assert.equal(get('portalVehicle').firstElementChild.getAttribute('src'),url);
+  assert.equal(get('statusTitle').textContent,'Your booking');
+  assert.equal(get('error').hidden,true);
+ }
+});

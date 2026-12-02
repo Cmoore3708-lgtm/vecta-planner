@@ -113,9 +113,22 @@
    window.VectaVehicleImage.mount(frame);
   }else img.src=url;
  }
+ function showBookingHeader(){
+  const b=current?.booking;if(!b)return false;
+  $('identity').hidden=false;
+  $('registration').textContent=b.registration||'';
+  $('vehicle').textContent=[b.vehicle,b.image_colour].filter(Boolean).join(' · ');
+  if(!b.cancelled && $('live').dataset.progress!=='ready'){
+   $('bookingDate').textContent=b.booking_date?'Booking date: '+date(b.booking_date):'';
+   $('statusTitle').textContent='Your booking';
+   $('statusDescription').textContent='';
+   if($('live').dataset.progress==='unavailable')$('error').hidden=true;
+  }
+  return true;
+ }
  function render(data){
   current=data;if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-verified'));root.hidden=false;$('portalConversation').hidden=false;
-  const b=data.booking;cancelled=b.cancelled;renderVehicleImage(b);
+  const b=data.booking;cancelled=b.cancelled;showBookingHeader();renderVehicleImage(b);
   document.title='Your customer portal | Vecta Motors';
   $('portalHeading').hidden=false;$('portalHeading').textContent='Your customer portal';
   $('portalAuthorisation').dataset.signal=data.preferences?.serious_repairs==='change_parts'?'green':'red';
@@ -172,5 +185,5 @@
  };
  $('portalLatest').onclick=()=>{visibleCount=5;renderHistory();$('portalConversationTitle').setAttribute('tabindex','-1');$('portalConversationTitle').focus({preventScroll:true});$('portalConversation').scrollIntoView({block:'start'});};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else refresh();});window.addEventListener('online',refresh);window.addEventListener('vecta-approval-decided',refresh);
- window.VectaCustomerPortal={refresh,isCancelled:()=>cancelled};refresh();
+ window.VectaCustomerPortal={refresh,showBookingHeader,isCancelled:()=>cancelled};refresh();
 })();
