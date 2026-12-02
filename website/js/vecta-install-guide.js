@@ -39,10 +39,43 @@ function renderVectaInstallGuide(container){
 }
 const offer=document.querySelector('.installGuideLink');
 if(offer && location.hash)offer.href='/app/home?setup=1'+location.hash;
-if(/^\/app\/(?:booking|home)(?:\.html)?\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('setup')==='1' && !vectaAppInstalled()){
- const container=document.createElement('section');container.className='appPanel';container.id='receiptInstallGuide';
- const row=document.querySelector('.installGuideRow');
- row.after(container);
- row.hidden=true;
- renderVectaInstallGuide(container);
+if(offer && /^\/app\/(?:booking|home)(?:\.html)?\/?$/.test(location.pathname)){
+ const preference='vecta.portal.install-guide.hidden.v1';
+ const row=offer.closest('.installGuideRow');
+ const toggle=document.createElement('button');
+ toggle.type='button';
+ toggle.className='installGuideToggle';
+ const guide=document.createElement('section');
+ guide.className='appPanel';
+ guide.id='receiptInstallGuide';
+ toggle.setAttribute('aria-controls',guide.id);
+ row.after(toggle,guide);
+ let expanded=new URLSearchParams(location.search).get('setup')==='1';
+ let dismissed=false;
+ function refreshPreference(){
+  try{dismissed=localStorage.getItem(preference)==='yes';}catch{}
+  display();
+ }
+ function display(){
+  const installed=vectaAppInstalled();
+  const open=expanded && !dismissed && !installed;
+  row.hidden=dismissed || open || installed;
+  toggle.hidden=installed;
+  toggle.textContent=dismissed?'View install instructions':'Hide install instructions';
+  toggle.setAttribute('aria-expanded',String(open));
+  guide.hidden=!open;
+  if(open && !guide.hasChildNodes())renderVectaInstallGuide(guide);
+ }
+ toggle.addEventListener('click',()=>{
+  dismissed=!dismissed;
+  expanded=!dismissed;
+  try{if(dismissed)localStorage.setItem(preference,'yes');else localStorage.removeItem(preference);}catch{}
+  display();
+ });
+ window.addEventListener('pageshow',refreshPreference);
+ window.addEventListener('storage',event=>{
+  if(event.key===preference || event.key===installMarker || event.key===null)refreshPreference();
+ });
+ window.addEventListener('appinstalled',()=>{toggle.hidden=true;});
+ refreshPreference();
 }
