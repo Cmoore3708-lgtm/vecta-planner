@@ -26,7 +26,7 @@ function renderVectaInstallGuide(container){
  <label class="guide-phone">Your phone <select><option value="iphone">iPhone</option><option value="android">Android</option></select></label>
  <p data-install-steps></p>
  <img class="guide-photo" data-install-menu alt="Phone menu and Add to Home Screen instructions">
- <h2><a href="/app/vecta-alert-instructions.svg">After installing turn on Vecta alerts</a></h2>
+ <h2><a href="/assets/app-install/vecta-alert-instructions.svg">After installing turn on Vecta alerts</a></h2>
  <p>Open VECTA from your Home Screen, tap <strong>Enable phone alerts</strong>, then tap <strong>Allow</strong> when asked.</p>
  <img class="guide-photo" src="https://www.vectamotors.co.uk/assets/app-install/notification-example.jpg" alt="Example of a VECTA workshop notification">`;
  const selector=container.querySelector('select');
