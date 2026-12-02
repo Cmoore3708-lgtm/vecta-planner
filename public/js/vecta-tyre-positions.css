@@ -6,7 +6,8 @@
 .tp-wheels{position:absolute;inset:0;z-index:5}
 .tyre-position-selector .tp-wheel{position:absolute;min-width:30px;min-height:40px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transform:translate(-50%,-50%);z-index:2;cursor:pointer}
 .tp-ring{position:absolute;inset:0;border-radius:50%;background:#ff69690a;box-shadow:0 0 12px 4px #ef67675c,inset 0 0 12px 3px #ef67674a;transform:rotate(7deg);transition:box-shadow .2s}
-.tp-far .tp-ring{background:#17191b;box-shadow:0 0 12px 3px #ff5b5bb0,0 0 25px 6px #ff45456b,inset 0 0 12px #ff666650}
+.tp-far .tp-ring{background:transparent;box-shadow:0 0 5px 1px #ff5b5b29}
+.tp-far .tp-tyre{opacity:.32}
 .tp-tyre{position:absolute;width:140%;max-width:none;height:116%;left:-20%;top:-8%;object-fit:fill;filter:grayscale(1) contrast(.8) brightness(.7);transform:rotate(-7deg)}
 .tp-check{display:none;position:absolute;right:-8px;top:-4px;width:20px;height:20px;border-radius:50%;background:#8dffab;color:#12251a;font-size:12px;font-weight:700;line-height:20px;transform:rotate(-7deg)}
 .tp-brand{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:74px;height:25px;pointer-events:none}
@@ -14,7 +15,7 @@
 .tp-brand img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.tp-brand .tyre-guide-brand{color:#17191b;font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .tyre-position-selector .tp-wheel[aria-pressed=true]{z-index:3}
 .tp-wheel[aria-pressed=true] .tp-ring{background:#65ff8a16;box-shadow:0 0 15px 5px #75ff9b80,inset 0 0 13px 3px #75ff9b65}
-.tp-far[aria-pressed=true] .tp-ring{background:#17191b}
+.tp-far[aria-pressed=true] .tp-ring{background:#65ff8a10;box-shadow:0 0 7px 2px #75ff9b50}
 .tp-wheel[aria-pressed=true] .tp-check,.tp-wheel[aria-pressed=true] .tp-brand{display:block}
 .tp-axle-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
 .tp-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;max-width:580px;margin:0 auto}
@@ -47,5 +48,6 @@
 .tyre-position-selector{overflow-anchor:none}
 
 .tp-ring::after{content:"";position:absolute;inset:0;border:2px solid #ff545b;border-radius:50%;pointer-events:none}
+.tp-far[aria-pressed=false] .tp-ring::after{border-color:#ff545b55}
 .tp-wheel[aria-pressed=true] .tp-ring::after{border-color:#85ffa1}
 .tp-check{z-index:1}
