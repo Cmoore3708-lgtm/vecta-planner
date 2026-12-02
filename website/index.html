@@ -80,7 +80,10 @@
     .appPhotoGarage img{transform:scale(1.12);transform-origin:center bottom}
     .appGallery p{color:var(--muted);line-height:1.55;margin:12px 0 0}
     .appInstallAction{text-align:center;margin:28px 0 0}
-    @media(max-width:680px){.appGallery{grid-template-columns:1fr;max-width:380px;margin:auto;gap:28px}}
+    @media(max-width:680px){
+      .appGallery{grid-template-columns:1fr;max-width:380px;margin:auto;gap:28px}
+      .appGallery>div>img,.appGallery .appPhotoCrop{width:80%;margin-inline:auto}
+    }
 </style>
 <script src="/js/vecta-website-visit.js" defer></script>
 </head>
