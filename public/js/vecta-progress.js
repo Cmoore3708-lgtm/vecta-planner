@@ -159,13 +159,21 @@
       image.alt=photo.caption||'Workshop photo '+(i+1);card.querySelector('figcaption').textContent=photo.caption||'Workshop photo '+(i+1);
     });
   }
+  function formatBookedTyres(text){
+    const quote=/^Tyre size: ([^\n]+)\nTyre preference: [^\n]*\nTyre quantity: (\d+)\n(?:Tyre positions: ([^\n]*)\n)?(?:Saved guide price|Fully fitted price): ([^\n]+)\nTyre: ([^\n]+)(?:\n+Tyres(?=\n|$))?/gm;
+    return text.replace(quote,(_,size,quantity,positions,price,brand)=>{
+      const details=['Tyre size: '+size,'Brand: '+brand.replace(/\.$/,''),'Quantity: '+quantity];
+      if(positions)details.push(positions);
+      return details.join('\n')+'\n\nPrice: '+price;
+    });
+  }
   function render(data){
     if(window.VectaCustomerPortal?.isCancelled())return;
     el('live').dataset.progress='ready';
     const instructions=el('customerInstructions'),list=el('customerInstructionsList');list.replaceChildren();
     for(const line of data.customer_instructions||[]){const p=document.createElement('p');p.textContent=line;list.append(p);}
     instructions.hidden=!list.children.length;
-    el('identity').hidden=false;el('registration').textContent=data.registration;el('vehicle').textContent=[data.vehicle,data.image_colour].filter(Boolean).join(' · ');const customerJobDescription=String(data.job_description||'').replace(/\bVECTA service package\b/gi,'service package').split(/\n\s*\n/).filter(section=>!/(?:^|\n)\s*(?:Service (?:guide price|price agreed):|Quote:\s*[\da-f-]{36}|Oil specification:|Guide price — includes estimated parts costs\.)/im.test(section)&&!/(?:GSF vehicle-applied oil recommendation|\[[A-Z0-9-]+\]\s*(?:·|×)|\bRequired\s+\d+(?:\.\d+)?L;\s*charged\s+\d+)/i.test(section)).join('\n\n').trim();el('jobDescription').textContent=customerJobDescription;el('jobSummary').hidden=!customerJobDescription;el('bookingDate').textContent=data.booking_date?'Booking date: '+date(data.booking_date):'';
+    el('identity').hidden=false;el('registration').textContent=data.registration;el('vehicle').textContent=[data.vehicle,data.image_colour].filter(Boolean).join(' · ');const customerJobDescription=String(data.job_description||'').replace(/\bVECTA service package\b/gi,'service package').split(/\n\s*\n/).filter(section=>!/(?:^|\n)\s*(?:Service (?:guide price|price agreed):|Quote:\s*[\da-f-]{36}|Oil specification:|Guide price — includes estimated parts costs\.)/im.test(section)&&!/(?:GSF vehicle-applied oil recommendation|\[[A-Z0-9-]+\]\s*(?:·|×)|\bRequired\s+\d+(?:\.\d+)?L;\s*charged\s+\d+)/i.test(section)).join('\n\n').trim();el('jobDescription').textContent=formatBookedTyres(customerJobDescription);el('jobSummary').hidden=!customerJobDescription;el('bookingDate').textContent=data.booking_date?'Booking date: '+date(data.booking_date):'';
     el('statusTitle').classList.toggle('pendingApproval',!!data.awaiting_approval);el('statusTitle').textContent=data.title;el('statusDescription').textContent=data.description||'';el('steps').hidden=data.stage==='scheduled';
     const index={waiting:0,underway:1,checking:1,ready:2}[data.stage]??-1;
     document.querySelectorAll('[data-step]').forEach((step,i)=>{step.classList.toggle('current',i===index);step.classList.toggle('done',i<index);if(i===index)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');});
