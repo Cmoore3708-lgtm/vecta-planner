@@ -304,7 +304,12 @@
     border-color: #54575c;
     box-shadow: var(--workshop-rim);
   }
-  .shell .work-photos > p, .shell .availability-box > p, .shell .returning-box > p {
+  .shell .success .receipt-vehicle {
+    background: linear-gradient(105deg, #101318ee, #15171cdc), var(--workshop-bay) center / cover;
+  }
+  .shell .success .receipt-work :is(p, li), .shell .success .booking-receipt small,
+  .shell .slot:not(.selected) span, .shell .work-photos > p,
+  .shell .availability-box > p, .shell .returning-box > p {
     color: #cbd0d7;
   }
   .shell .work-photos button, .shell .service-mileage-summary button,
