@@ -126,22 +126,89 @@
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>setTimeout(start,0),{once:true});else setTimeout(start,0);
 })(window);
 
-window.vectaPlannerHistoryHtml=function(date,jobs,{carryOverMeta,vectaJobIsDeletedForLists,isVehicleTaxJob,esc,niceDate,jobTitle}){
-  var seen=new Set(),entries=[];
-  (jobs||[]).concat(window.CONTRACTOR_2026_JOBS||[]).forEach(function(job){
-    if(!job||!job.id||seen.has(job.id))return;
+window.vectaHistoryBookings=function(date,jobs,rules){
+  const seen=new Set(),rows=[],lanes=rules.plannerLaneMechanics();
+  for(const job of (jobs||[]).concat(window.CONTRACTOR_2026_JOBS||[])){
+    if(!job||!job.id||seen.has(job.id))continue;
     seen.add(job.id);
-    var current=job.booking_date===date,meta;
-    if(!current){
-      meta=carryOverMeta(job);
-      if(!meta||(meta.original_date!==date&&!(Array.isArray(meta.booked_dates)&&meta.booked_dates.includes(date))))return;
+    const carried=job.booking_date!==date;
+    if(carried){
+      const meta=rules.carryOverMeta(job);
+      if(!meta||(meta.original_date!==date&&!meta.booked_dates?.includes(date)))continue;
     }
-    if(vectaJobIsDeletedForLists(job)||isVehicleTaxJob(job)||job.status==='quote')return;
-    entries.push({job:job,time:current?job.drop_time||'':'',carried:!current});
-  });
-  entries.sort(function(a,b){return (a.time||'99').localeCompare(b.time||'99')||String(a.job.registration||'').localeCompare(String(b.job.registration||''))});
-  return '<section class="panel"><h3>Planner history · '+esc(niceDate(date))+'</h3><div class="unallocatedJobList">'+(entries.length?entries.map(function(entry){
-    var j=entry.job,detail=[entry.time,entry.carried?'Carried forward':j.technician,j.work_required].filter(Boolean).join(' · ');
-    return '<button type="button" class="sideJob" data-open-job="'+esc(j.id)+'"><strong>'+esc(j.registration||jobTitle(j))+'</strong> '+esc(j.vehicle||'')+'<br>'+esc(detail)+'</button>';
-  }).join(''):'<p>No bookings recorded for this date.</p>')+'</div></section>';
+    if(rules.vectaJobIsDeletedForLists(job)||rules.isVehicleTaxJob(job)||job.status==='quote')continue;
+    const completed=!carried&&(rules.jobCompletionEvidence(job)||['ready_to_invoice','work_complete'].includes(job.status));
+    const name=String(job.technician||'').trim();
+    const technician=carried?'Anyone':lanes.find(lane=>lane.toLowerCase()===name.toLowerCase())||(/^other$/i.test(name)?lanes[1]:null)||'Anyone';
+    rows.push({...job,technician,drop_time:carried?'':job.drop_time,historyBooking:{completed,carried}});
+  }
+  return rows;
+};
+
+// Use the ordinary desktop, phone and mechanics renderers. Decorate only the
+// dated cards and leave all scheduling adjustments in the detached view.
+window.vectaPlannerHistoryHtml=function(markup,rows,hourPixels){
+  const template=document.createElement('template');
+  template.innerHTML=markup;
+  const root=template.content,byId=new Map(rows.map(row=>[String(row.id),row]));
+  root.querySelector('.mobilePlanner')?.setAttribute('data-history-day','');
+  for(const lane of root.querySelectorAll('.lane'))lane.setAttribute('data-history-day','');
+  for(const card of root.querySelectorAll('.lane [data-job-id],.mobileGroup:not(.mobileGroup-unallocated-jobs):not(.mobileGroup-quotes) .mobileJob,.mechanicBoardColumns .mobileJob')){
+    const id=card.dataset.jobId||card.dataset.openJob,row=byId.get(id);
+    if(!row)continue;
+    card.dataset.historyCard='';
+    card.dataset.openJob=id;
+    card.removeAttribute('draggable');
+    for(const handle of card.querySelectorAll('.resizeHandle,.resizeTopHandle'))handle.remove();
+    const state=row.historyBooking;
+    const label=[state.carried?'Carried forward':state.completed?'✓ Completed':'',row.drop_time?String(row.drop_time).slice(0,5):'Time unrecorded'].filter(Boolean).join(' · ');
+    const tag=document.createElement('small');
+    tag.textContent=label;
+    tag.style.cssText='display:block;font-weight:700;font-size:11px;line-height:1.2';
+    const identity=card.querySelector('.plannerJobLeft,.mobileJobTop,.miniTaskRow')||card;
+    identity.append(tag);
+    if(state.completed){
+      card.style.setProperty('background','#dcfce7','important');
+      card.style.setProperty('background-image','none','important');
+      card.style.setProperty('border-color','#15803d','important');
+      tag.style.color='#14532d';
+    }
+  }
+
+  // Completion can free a slot for another booking. Expand the shared time
+  // axis where archived cards would otherwise cover one another in a lane.
+  const grid=root.querySelector('.plannerGrid'),times=Array.from(root.querySelectorAll('.timeCol .time'));
+  if(grid&&times.length){
+    const at=new Map(),bottom=new Map();
+    for(const card of grid.querySelectorAll('[data-history-card]')){
+      const y=parseFloat(card.style.top)||0;
+      if(!at.has(y))at.set(y,[]);
+      at.get(y).push(card);
+    }
+    const ticks=times.map((_,i)=>i*hourPixels),axis=new Map();
+    let extra=0;
+    for(const y of Array.from(new Set([...at.keys(),...ticks])).sort((a,b)=>a-b)){
+      const cards=at.get(y)||[];
+      let start=y+extra;
+      for(const card of cards)start=Math.max(start,bottom.get(card.parentElement)||0);
+      extra=start-y;axis.set(y,start);
+      let lastStart=start;
+      for(const card of cards){
+        const lane=card.parentElement,top=Math.max(start,bottom.get(lane)||0);
+        card.style.top=top+'px';
+        lastStart=Math.max(lastStart,top);
+        const height=parseFloat(card.style.height)||parseFloat(card.style.getPropertyValue('--task-height'))||hourPixels;
+        bottom.set(lane,top+height+5);
+      }
+      extra+=lastStart-start;
+    }
+    const end=Math.max(ticks.length*hourPixels+extra,...bottom.values());
+    for(let i=0;i<times.length;i++){
+      const next=i+1<times.length?axis.get(ticks[i+1]):end;
+      times[i].style.setProperty('height',(next-axis.get(ticks[i]))+'px','important');
+    }
+    grid.style.setProperty('--planner-body-height',end+'px');
+    grid.querySelector('.timeCol').style.height=end+'px';
+  }
+  return template.innerHTML;
 };

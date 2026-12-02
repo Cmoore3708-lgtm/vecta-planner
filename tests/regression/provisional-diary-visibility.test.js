@@ -16,7 +16,7 @@ const hold={id:'chris-hold',registration:'TEST001',vehicle:'Nissan Qashqai',tech
 export function diaryContext(mechanic=false){
  const entry=mechanic?mechanicVariant(main):main,c=summaryContext(entry,mechanic);
  Object.assign(c,{selectedDate:'2026-11-10',mechanicBoardSelection:'',PLANNER_PX_PER_HOUR:60,
-  selectedIso:()=>c.selectedDate,isVehicleTaxJob:()=>false,jobCompletionEvidence:j=>!!j.completed_at,
+  todayIso:()=>"2026-11-10",selectedIso:()=>c.selectedDate,isVehicleTaxJob:()=>false,jobCompletionEvidence:j=>!!j.completed_at,
   vectaJobIsDeletedForLists:j=>['deleted','cancelled'].includes(j.status),isJobInvoiced:j=>!!j.invoice_id,
   unallocatedJobs:()=>[],unallocatedPanelHtml:()=>'',quoteJobs:()=>[],myTasksHtml:()=>'',plannerMetricsHtml:()=>'',
   plannerWindowConfig:()=>({startMinutes:480,dayLast:1080,gridPosition:0}),plannerLiveControlsHtml:()=>'',
@@ -123,3 +123,51 @@ test('grey provisional cards remain visible in their assigned diary on phone, ta
   assert.deepEqual(results.filter(result=>!/ PASS$/.test(result)),[],results.join('\n'));
  }finally{fs.rmSync(directory,{force:true,recursive:true})}
 });
+
+test('historical bookings use the ordinary cards and keep simultaneous completions accessible',{
+ skip:!process.env.GITHUB_ACTIONS&&!process.env.VECTA_CHROME_BIN,timeout:120000
+},async()=>{
+ const dir=fs.mkdtempSync(path.join(tmpdir(),'vecta-history-diary-'));
+ const source=fs.readFileSync('public/js/calendar-job-popup.js','utf8').split('window.vectaHistoryBookings=')[1];
+ try{
+  const frames=[];
+  for(const mechanic of [false,true]){
+   const c=diaryContext(mechanic);
+   vm.runInContext('window.vectaHistoryBookings='+source,c);
+   c.carryOverMeta=()=>null;
+   c.todayIso=()=>'2026-11-12';
+   c.plannerTimeRows=()=>'<div class="time">08:00</div><div class="time">09:00</div>';
+   c.app.jobs=['completed','invoiced','ready_to_invoice','booked'].map((status,i)=>({...hold,id:'row-'+i,status,completed_at:i===0?'2026-11-10':null,invoice_id:i===1?'paid':null,source:'website booking',drop_time:i===3?'09:00':'08:00'}));
+   const rows=c.allJobsForDate();
+   assert.equal(rows.length,4);
+   const html=diaryFixture(mechanic).split('<main id="content">')[0]+'<main id="content"></main><script>window.vectaHistoryBookings='+source+'\ncontent.innerHTML=window.vectaPlannerHistoryHtml('+JSON.stringify(c.plannerHtml())+','+JSON.stringify(rows)+',60);('+checkHistory.toString()+')('+mechanic+');</script>';
+   for(const width of [390,820,1440]){
+    const file=(mechanic?'mechanic':'main')+width+'.html';
+    fs.writeFileSync(path.join(dir,file),html);
+    frames.push('<iframe width="'+width+'" height="1000" src="'+file+'"></iframe>');
+   }
+  }
+  fs.writeFileSync(path.join(dir,'report.html'),'<!doctype html><pre id="results"></pre><script>onmessage=e=>results.textContent+=e.data+"\\n"</script>'+frames.join(''));
+  const {stdout}=await promisify(execFile)(process.env.VECTA_CHROME_BIN||'google-chrome',['--headless','--disable-gpu','--no-sandbox','--no-first-run','--user-data-dir='+dir+'/profile','--virtual-time-budget=5000','--dump-dom',pathToFileURL(path.join(dir,'report.html')).href],{maxBuffer:1024*1024,timeout:90000});
+  const results=stdout.match(/<pre id="results">([^<]*)<\/pre>/)?.[1].trim().split('\n')||[];
+  assert.equal(results.length,frames.length,results.join('\n'));
+  assert.ok(results.every(line=>line.endsWith(' PASS')),results.join('\n'));
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+function checkHistory(mechanic){
+ try{
+  const group=[...document.querySelectorAll(mechanic?'.mechanicBoardGroup':'.lane,.mobileGroup')].find(node=>node.getBoundingClientRect().width&&node.querySelector('[data-history-card]'));
+  const cards=[...group.querySelectorAll('[data-history-card]')];
+  if(cards.length!==4)throw Error('missing ordinary cards');
+  const rects=[];
+  for(const card of cards){
+   const done=card.dataset.openJob!=='row-3';
+   if((getComputedStyle(card).backgroundColor==='rgb(220, 252, 231)')!==done||card.textContent.includes('✓ Completed')!==done)throw Error('completion styling');
+   const r=card.getBoundingClientRect();
+   if(r.width<=0||r.height<=0||rects.some(other=>r.top<other.bottom-1&&other.top<r.bottom-1))throw Error('overlapping or hidden job');
+   rects.push(r);
+  }
+  parent.postMessage(location.pathname+' PASS','*');
+ }catch(error){parent.postMessage(location.pathname+' '+error.message,'*')}
+}
