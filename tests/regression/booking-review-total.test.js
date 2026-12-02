@@ -140,7 +140,8 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£415.99');
  assert.match(c.bookingBonusContent(),/You will earn £20.80 from this booking/);
- assert.match(c.bookingBonusContent(),/Based on an estimated £415.99 including VAT/);
+ assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
+ assert.match(c.bookingBonusContent(),/app\. <span class="bonusInstallNote">Instructions to follow<\/span>/);
  c.state.form.mini_valet=false;
  assert.match(c.bookingBonusContent(),/You will earn £19.30 from this booking/);
  assert.match(browser({job_types:['MOT']}).bookingBonusContent(),/You will earn £3.25/);

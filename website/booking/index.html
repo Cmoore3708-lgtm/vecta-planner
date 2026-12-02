@@ -106,6 +106,7 @@
 
 .mot-sooner-contact{margin:16px 0 22px;line-height:1.6;color:#fff}.mot-sooner-contact a{display:inline-flex;align-items:center;min-height:44px;margin:0 4px;padding:6px 14px;border-radius:8px;background:#25d366;color:#071b0d;font-weight:800;text-decoration:none}.mot-sooner-contact a:hover{background:#70ed9b}.mot-sooner-contact a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .tyre-brand-choice .tyre-season-label{display:block;font-size:.75rem;line-height:1.35;font-weight:700;white-space:nowrap;color:inherit}
+.bonusInstallNote{font-size:.72em;font-weight:400}
 .bonusWordmark{display:inline-block;width:4.25em;height:1.02em;vertical-align:-.09em;object-fit:cover;object-position:center top;color:#ff646c}
 </style><link rel="stylesheet" href="/js/vecta-tyre-booking.css?v=20261028-axle-roll"><link rel="stylesheet" href="/js/vecta-tyre-photo.css"><link rel="stylesheet" href="/js/vecta-work-photos.css?v=20261023-copy"><script src="/js/vecta-work-photos.js?v=20261023-copy"></script><link rel="stylesheet" href="/js/vecta-tyre-positions.css?v=20261202-wheel-outlines"><style>
 .advisory-response{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.advisory-tyre-options{padding:16px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#182433}.advisory-tyre-options strong{display:block;line-height:1.4;margin-bottom:12px}.advisory-tyre-options button{display:block;width:100%;margin:9px 0 0;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#182433;font-size:14px;line-height:1.4;text-align:left;cursor:pointer}.advisory-tyre-options button.selected{border-color:#15803d;background:#ecfdf5}.advisory-tyre-options p{font-size:13px;line-height:1.5;margin:12px 0 0}@media(max-width:640px){.advisory-response{grid-template-columns:1fr}}
@@ -676,7 +677,7 @@ function receiptBonusMessage(){
 }
 function bookingBonusContent(){
  const {pence,pending}=bookingTotal(),bonus=bookingBonusAmount(pence);
- return `<small>YOUR BOOKING BONUS · 5% BACK</small><strong>${pence>0?pending.length?`Estimated bonus so far: ${bonus}`:`You will earn ${bonus} from this booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app.`:'Earn 5% back on everything you spend.'}</strong><p>${pence>0?`Based on ${state.form.job_types.includes('Service')?'an estimated ':''}${tyreMoney(pence)} including VAT${pending.length?' of priced work so far':''}. `:''}${pending.length||!pence?'Your bonus will update when the remaining prices are confirmed. ':''}Added to your loyalty balance after payment. Guide prices and their bonus remain estimates.</p>`;
+ return `<small>YOUR BOOKING BONUS · 5% BACK</small><strong>${pence>0?pending.length?`Estimated bonus so far: ${bonus}`:`You will earn ${bonus} from this booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app. <span class="bonusInstallNote">Instructions to follow</span>`:'Earn 5% back on everything you spend.'}</strong>${pending.length||!pence?'<p>Your bonus will update when the remaining prices are confirmed.</p>':''}`;
 }
 function bookingTotalContent(){
  const {pence,pending}=bookingTotal();
