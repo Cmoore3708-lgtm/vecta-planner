@@ -72,11 +72,6 @@ if(offer){
   const row=offer.closest('.installGuideRow');
   const entry=document.getElementById('view-current');
   if(entry)entry.before(row);
-  const link=document.createElement('a');
-  link.className='installGuideToggle';
-  link.href=setup.href;
-  link.textContent='View install instructions';
-  row.after(link);
 
   const seen='vecta.portal.install-guide.seen.v1';
   const explicit=new URLSearchParams(location.search).get('setup')==='1';
