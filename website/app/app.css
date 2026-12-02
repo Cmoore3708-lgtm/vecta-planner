@@ -5,3 +5,7 @@
 #receiptInstallGuide {padding:16px} #receiptInstallGuide h2 {font-size:1.1rem;margin-top:1.2em} #receiptInstallGuide img {display:block;width:100%;max-width:440px;height:auto} #receiptInstallGuide summary {cursor:pointer}
 
 #appRecovery{padding:0 14px;margin:0 0 12px;border-radius:10px}#appRecovery>summary{padding:12px 0;min-height:20px;line-height:20px;color:var(--white);font-weight:650}#appRecovery[open]{padding-bottom:14px}#appExpiredGarage{display:inline-block;padding:12px 0;color:inherit;text-decoration:underline}
+
+#appNotifications{padding:14px 16px}
+#appAlertsTitle{margin:0 0 10px}
+#appAlertHelp{flex-basis:100%}

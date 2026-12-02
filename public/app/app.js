@@ -46,12 +46,13 @@
   return worker;
  }
  function keyBytes(value){const bytes=atob(value.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(bytes,c=>c.charCodeAt(0));}
+ const supportsAlerts=()=> 'Notification' in window && 'PushManager' in window && (!ios||standalone());
  async function notificationState(){
   if(!verified)return;
   $('appNotifications').hidden=false;
-  if(!('Notification' in window)||!('PushManager' in window)||ios&&!standalone()){$('appAlerts').disabled=true;$('appAlertsNote').textContent=phoneAlertSettings||'Phone alerts are unavailable in this browser. Your booking and messages still work here.';return;}
+  if(!supportsAlerts()){$('appAlertsNote').textContent=ios&&!standalone()?'Add VECTA to your Home Screen, then open it from there and tap Enable phone alerts.':phoneAlertSettings||'Phone alerts are unavailable in this browser. Your booking and messages still work here.';return;}
   try{
-   config=await api('app-push-config');if(!config.enabled){$('appAlerts').disabled=true;$('appAlertsNote').textContent='Alerts are disabled on this preview.';return;}
+   config=await api('app-push-config');if(!config.enabled){$('appAlertsNote').textContent='Alerts are disabled on this preview.';return;}
    const sub=await (await registration()).pushManager.getSubscription();
    if(sub&&Notification.permission==='granted'){
     await api('app-push-subscribe',{subscription:sub.toJSON()});$('appAlerts').textContent='Turn alerts off';$('appAlerts').dataset.enabled='true';$('appAlertsNote').textContent='Alerts are on for this booking. You can turn them off at any time.';
@@ -69,14 +70,18 @@
   link.clear();$('appRecovery').hidden=false;status('This link has expired. Open your latest booking email.');
  });
  $('appAlerts').onclick=async()=>{
-  if(notificationBusy||!verified)return;notificationBusy=true;$('appAlerts').disabled=true;
+  if(notificationBusy||!verified)return;
+  $('appAlertHelp').hidden=false;
+  $('appAlerts').setAttribute('aria-expanded','true');
+  if(!supportsAlerts()||config?.enabled===false)return;
+  notificationBusy=true;$('appAlerts').disabled=true;
   try{
    if($('appAlerts').dataset.enabled==='true'){
     const sub=await (await registration()).pushManager.getSubscription();
     if(sub){await sub.unsubscribe();await api('app-push-unsubscribe',{subscription:sub.toJSON()}).catch(()=>{});}
    }else{
     // Keep the permission request directly within the user's tap (required by iOS).
-    const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Alerts were not enabled. You can still check all updates in the app.');
+    const permission=await Notification.requestPermission();if(permission!=='granted')throw Error(phoneAlertSettings||'Allow notifications in your browser settings, then tap Enable phone alerts again.');
     if(!config)config=await api('app-push-config');if(!config.enabled)throw Error('Alerts are disabled on this preview.');
     const reg=await registration();const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(config.publicKey)});
     try{await api('app-push-subscribe',{subscription:sub.toJSON()});}catch(error){await sub.unsubscribe();throw error;}
