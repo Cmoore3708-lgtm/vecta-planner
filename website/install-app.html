@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Open your VECTA portal</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Open your VECTA portal</title><script>
+if (window.history && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+window.addEventListener?.('pageshow', event => {
+  if (event.persisted && !document.querySelector(':target')) window.scrollTo({top: 0, behavior: 'instant'});
+});
+</script></head>
 <body><a href="/app/home?setup=1">Open my VECTA portal</a>
 <script>
  const path=location.hash?'/app/booking':'/app/home';

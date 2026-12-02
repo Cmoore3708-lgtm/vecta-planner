@@ -83,7 +83,12 @@
     @media(max-width:680px){.appGallery{grid-template-columns:1fr;max-width:380px;margin:auto;gap:28px}}
 </style>
 <script src="/js/vecta-website-visit.js" defer></script>
-</head>
+<script>
+if (window.history && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+window.addEventListener?.('pageshow', event => {
+  if (event.persisted && !document.querySelector(':target')) window.scrollTo({top: 0, behavior: 'instant'});
+});
+</script></head>
 <body>
 <header class="siteHeader">
   <div class="siteHeaderInner">
