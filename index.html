@@ -16004,17 +16004,39 @@ async function deleteJobCompletely(id,options){
   var label=jobVehicleLabel(j),date=j.booking_date?niceDate(j.booking_date):'no booking date';
   var recognised=vectaSoftDeletedRevenueRecord(j);
   if(!confirm(cancellingProvisional?'Cancel this provisional booking for '+label+' ('+date+')?\n\nThe reserved slot will be released and the fleet work will remain due. You can restore it from Deleted Jobs.':'Move this job for '+label+' ('+date+') to Deleted Jobs?\n\nThe job will NOT be removed from Supabase. Linked invoices, service paperwork and financial history will NOT be deleted. You can restore the job later.'))return;
-  var before=JSON.parse(JSON.stringify(j));
   var meta={deleted_at:new Date().toISOString(),archived:!!j.archived,booking_date:j.booking_date||null,technician:j.technician||'',ramp:j.ramp||'',status:j.status||'booked',financial_record:!!recognised};
-  j.customer_note=vectaWriteSoftDeleteMeta(j.customer_note,meta);j.archived=true;j.updated_at=new Date().toISOString();
-  invalidateFinanceDashboardCache();saveLocal();closeModals();render();
-  try{
-    await upsertRemote('jobs',j,{silent:true});
-    if(remoteClient){var check=await remoteClient.from('jobs').select('id,customer_note,archived,status').eq('id',j.id).limit(1);if(check.error)throw check.error;if(!check.data||!check.data.length||!/\[\[VECTA_SOFT_DELETE:/i.test(String(check.data[0].customer_note||''))||check.data[0].archived!==true)throw new Error('Supabase did not confirm the soft deletion.');}
-    await vectaWriteTerminalJobState(j,'deleted',{deleted_at:meta.deleted_at,registration:normReg(j.registration||''),soft_delete:true});
-    if(typeof reconcileWebsiteProvisionalInbox==='function')reconcileWebsiteProvisionalInbox(j);
-    saveLocal();render();
-  }catch(e){Object.assign(j,before);invalidateFinanceDashboardCache();saveLocal();render();alert('The deletion was not confirmed in Supabase, so nothing has been deleted.\n\n'+(e.message||e));}
+  var patch={customer_note:vectaWriteSoftDeleteMeta(j.customer_note,meta),archived:true,updated_at:meta.deleted_at};
+  var saved;
+  for(var attempt=0;attempt<2&&!saved;attempt++){
+    try{
+      var write=remoteClient.from('jobs').update(patch).eq('id',id);
+      write=current.updated_at?write.eq('updated_at',current.updated_at):write.is('updated_at',null);
+      var result=await write.select('id,archived,customer_note,updated_at');
+      if(result.error)throw result.error;
+      saved=result.data&&result.data[0];
+    }catch(error){console.warn('Checking deletion after interrupted write',error);}
+    if(!saved){
+      try{
+        var read=await remoteClient.from('jobs').select('*').eq('id',id).limit(1);
+        if(read.error)throw read.error;
+        var latest=read.data&&read.data[0];
+        if(latest&&latest.archived&&isSoftDeletedJob(latest))saved=latest;
+        else if(!latest||latest.updated_at!==current.updated_at){
+          if(latest)Object.assign(j,normaliseCompletedJobState(fromRemote(latest)));
+          invalidateFinanceDashboardCache();saveLocal();render();
+          alert('This job has changed. Refresh the planner and check its current status.');return;
+        }
+      }catch(error){console.warn('Could not verify deletion',error);}
+    }
+  }
+  if(!saved||!saved.archived||!isSoftDeletedJob(saved)){
+    alert('Could not confirm the deletion. Refresh the planner and check Deleted Jobs before trying again.');return;
+  }
+  Object.assign(j,{customer_note:saved.customer_note,archived:true,updated_at:saved.updated_at});
+  invalidateFinanceDashboardCache();
+  await vectaWriteTerminalJobState(j,'deleted',{deleted_at:meta.deleted_at,registration:normReg(j.registration||''),soft_delete:true});
+  if(typeof reconcileWebsiteProvisionalInbox==='function')reconcileWebsiteProvisionalInbox(j);
+  saveLocal();closeModals();render();
 }
 
 function roundPlannerMinutesUp(minutes){return Math.ceil(Number(minutes||0)/15)*15}
