@@ -19,7 +19,7 @@ test('tyre review retains a matching quote but discards it when size, range or q
  vm.runInContext(html.slice(html.indexOf('function savedTyreGuide('),html.indexOf('function tyreBookingDescription('))+html.slice(html.indexOf('function tyreReviewHtml('),html.indexOf('function partsRangeHtml(')),c);
  for(const detail of ['225/40R18','Premium','Michelin','Pilot Sport','£280'])assert.ok(c.tyreReviewHtml().includes(detail));assert.doesNotMatch(c.tyreReviewHtml(),/£140|price per tyre/i);assert.equal((c.tyreReviewHtml().match(/£280/g)||[]).length,1);assert.doesNotMatch(c.tyreReviewHtml(),/guide/i);assert.doesNotMatch(c.tyreReviewHtml(),/If the brand changes it’s due to limited stock levels/);
  for(const [key,value] of [['tyre_size','205/55R16'],['tyre_choice','Budget'],['tyre_quantity',1]]){const old=form[key];form[key]=value;assert.equal(c.savedTyreGuide(),null);assert.doesNotMatch(c.tyreReviewHtml(),/Michelin/);form[key]=old}
- quote.priceSource='saved';quote.servedAt=new Date().toISOString();quote.checkedAt=new Date(Date.now()-2*86400000).toISOString();assert.match(c.tyreReviewHtml(),/Saved guide total/);assert.match(c.tyreReviewHtml(),/last checked/);
+ quote.priceSource='saved';quote.servedAt=new Date().toISOString();quote.checkedAt=new Date(Date.now()-2*86400000).toISOString();assert.match(c.tyreReviewHtml(),/Saved guide total/);assert.doesNotMatch(c.tyreReviewHtml(),/Saved guide prices|last checked|availability to be confirmed/i);
  delete quote.priceSource;delete quote.servedAt;quote.checkedAt=new Date(Date.now()-300001).toISOString();assert.equal(c.savedTyreGuide(),null);assert.doesNotMatch(c.tyreReviewHtml(),/£280/);
 });
 
