@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="690" viewBox="0 0 640 690" role="img" aria-labelledby="title description">
+  <title id="title">Turn on Vecta alerts</title>
+  <desc id="description">Open VECTA from your phone’s Home Screen. Tap Enable phone alerts in the app. When your phone asks for notification permission, tap Allow.</desc>
+  <rect width="640" height="690" fill="#080808"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#fafafa">
+    <text x="40" y="76" font-size="48" font-weight="700">Turn on Vecta alerts</text>
+    <path d="M40 103h560" stroke="#df3037" stroke-width="4"/>
+    <g font-size="30" font-weight="700">
+      <text x="40" y="179">1. Open the VECTA app</text>
+      <text x="40" y="318">2. Tap the button in the app</text>
+      <text x="40" y="499">3. Allow notifications</text>
+    </g>
+    <g font-size="25">
+      <text x="40" y="228">Use the VECTA icon on your Home Screen.</text>
+      <rect x="40" y="350" width="280" height="68" rx="12" fill="#bc1722"/>
+      <text x="180" y="393" text-anchor="middle" font-weight="700">Enable phone alerts</text>
+      <text x="40" y="547">When your phone asks, tap Allow.</text>
+      <rect x="40" y="576" width="124" height="62" rx="12" fill="#252525" stroke="#717171"/>
+      <text x="102" y="616" text-anchor="middle" font-weight="700">Allow</text>
+    </g>
+  </g>
+</svg>

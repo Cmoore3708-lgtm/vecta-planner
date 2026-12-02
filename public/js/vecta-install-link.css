@@ -58,7 +58,15 @@
 }
 
 #receiptInstallGuide [data-install-menu] + h2 {
-  margin-top: 48px;
+  margin: 20px 0 8px;
+  font-size: clamp(24px, 2.5vw, 34px);
+  line-height: 1.2;
+}
+#receiptInstallGuide h2 a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: #ed4b56;
+  text-underline-offset: 0.15em;
 }
 
 @media(display-mode:standalone){.installGuideRow,#receiptInstallGuide{display:none!important}}
@@ -81,14 +89,15 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-      "title title alerts"
+      "title title ."
       "phone steps alertText"
-      "home menu example";
+      "home menu example"
+      "alerts alerts example";
     gap: 12px 24px;
     align-items: start;
   }
   #receiptInstallGuide > h1 { grid-area: title; margin: 0; }
-  #receiptInstallGuide [data-install-menu] + h2 { grid-area: alerts; margin: 0; }
+  #receiptInstallGuide [data-install-menu] + h2 { grid-area: alerts; margin: 0; text-align: center; }
   #receiptInstallGuide .guide-phone { grid-area: phone; margin: 0; }
   #receiptInstallGuide [data-install-steps] { grid-area: steps; margin: 0; }
   #receiptInstallGuide > h2 + p { grid-area: alertText; margin: 0; }
