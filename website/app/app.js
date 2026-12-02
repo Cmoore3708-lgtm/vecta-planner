@@ -94,7 +94,7 @@
   $('appForget').disabled=true;
   try{const garageSignedIn=!!localStorage.getItem('vecta.garage.session.v1');const sub=garageSignedIn?null:await (await registration()).pushManager.getSubscription();if(sub){await sub.unsubscribe();await api('app-push-unsubscribe',{subscription:sub.toJSON()}).catch(()=>{});}}catch{}
   try{await api('garage-forget-booking');}catch{status('Connect to the internet and try removing this booking again.');$('appForget').disabled=false;return;}
-  link.clear();location.replace('/app/home');
+  link.clear();window.top.location.replace('/app/home?account=1');
  };
  $('appRecovery').hidden=!!token;
  if(!token){$('registrationForm').hidden=true;$('statusTitle').textContent='Your workshop, one tap away';$('statusDescription').textContent='Link your booking below to see your vehicle’s progress, messages and invoice.';}

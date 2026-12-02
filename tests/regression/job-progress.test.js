@@ -164,7 +164,7 @@ test('an open customer page replaces description text on its automatic refresh w
   const context={document,window:{addEventListener(){}},location:{hash:'#token'},Intl,Date,AbortSignal,Error,setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},fetch:async(url,options)=>{assert.equal(options.cache,'no-store');return {ok:true,json:async()=>data};}};
   vm.runInNewContext(fs.readFileSync(new URL('../../public/js/vecta-progress.js',import.meta.url),'utf8'),context);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(document.getElementById('jobDescription').textContent,'Full service');
+  assert.equal(document.getElementById('jobDescription').textContent,'Full Service\nEngine oil, oil filter, air filter and cabin filter replaced. Fluids checked and topped up. Full inspection and safety report. Service book stamped.');
   for(const description of ['Oil changed.\nChecking brakes.','Road test complete. <b>Ready for final checks</b>','']){
     data={...data,job_description:description};
     assert.equal(timers.at(-1).delay,60000);await timers.at(-1).fn();
