@@ -41,7 +41,11 @@ body.bookingActive{position:fixed;inset:var(--booking-viewport-top,0px) 0 auto;h
 .loyaltyBox[hidden]{display:none}
 
 .garageHeader .brand{width:min(65vw,300px)}
-.tabs{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:16px}
+.tabs{grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:16px}
 .tabs button{white-space:normal;line-height:1.2}
 .tabs button:disabled{opacity:.65}
 .bookingActive .installGuideRow,.bookingActive #receiptInstallGuide{display:none}
+
+#documentVehicle{display:block;width:100%;max-width:24rem;padding:12px;background:var(--charcoal);color:var(--white);border:1px solid var(--line);border-radius:8px;font:inherit}
+#documentList{display:grid;gap:8px}
+@media(max-width:700px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tabs button{padding:5px 3px;min-height:42px}}
