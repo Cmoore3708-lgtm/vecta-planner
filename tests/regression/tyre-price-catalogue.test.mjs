@@ -57,7 +57,7 @@ test('public relay fallback → booking cards → saved selection retains price 
   const ctx=vm.createContext({document,state:{form},VectaTyreBooking:client(),renderActions(){},esc:String,Intl,Date});
   const html=read('website/booking/index.html');vm.runInContext(html.slice(html.indexOf('let tyreGuideState='),html.indexOf('function pricingHtml(')),ctx);
   document.querySelector('main').innerHTML=ctx.tyreOptionsHtml();vm.runInContext('tyreGuideState={status:"matched",result:'+JSON.stringify(res.body)+'};refreshTyrePanel()',ctx);
-  assert.match(document.querySelector('#tyreGuideStatus').textContent,/Saved guide prices/);assert.equal(document.querySelector('.tyre-guide-price').textContent,'£62');
+  assert.equal(document.querySelector('#tyreGuideStatus h3').textContent,'Select your tyre brand:');assert.equal(document.querySelector('.tyre-guide-price').textContent,'£62');
   document.querySelector('[data-tyre-brand="COMFORSER"]').click();assert.equal(form.tyre_guide.priceSource,'saved');assert.equal(form.tyre_guide.totalPence,24800);
   assert.match(ctx.tyreBookingDescription(),/Saved guide price.*£248 total/);assert.match(ctx.tyreBookingDescription(),/Confirm price and availability/);assert.equal(ctx.tyreStockLimit('budget'),null);
   form.nevos_vehicle='yes';document.querySelector('main').innerHTML=ctx.tyreOptionsHtml();assert.equal(document.querySelector('[data-tyre-choice="Budget"]').disabled,true);
