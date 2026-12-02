@@ -140,10 +140,11 @@ test('priced NEVOS rows append distinct description lines, preserve customer not
  assert.equal(document.querySelectorAll('.nevos-repair button').length,0);
  for(const line of expected){
   [...document.querySelectorAll('[data-nevos-service]')].find(b=>b.dataset.nevosService===line).click();
+  assert.equal(form.job_types.includes('Tyres'),line==='New tyres from £120');
   assert.equal(document.querySelector('[data-field="work_required"]').value,form.work_required);
  }
  assert.equal(form.work_required,'Please keep the keys at reception.\nExisting note\n'+expected.join('\n'));
- assert.deepEqual(Array.from(form.job_types),['MOT','Other']);
+ assert.deepEqual(Array.from(form.job_types),['MOT','Other','Tyres']);
  document.querySelector('[data-nevos-service]').click();
  assert.equal(form.work_required.split('\n').filter(line=>line===expected[0]).length,1,'Repeated clicks do not duplicate a requested service');
  assert.equal(document.querySelectorAll('.nevos-service-button.added').length,5);
