@@ -25,11 +25,11 @@
     grant();
 
   }
-  function showEmail(message) {
+  function showEmail(message, focus = false) {
     emailForm.hidden = false;
     codeForm.hidden = true;
     notice.textContent = message;
-    email.focus();
+    if (focus) email.focus();
   }
   async function check() {
     retry.hidden = true;
@@ -76,7 +76,7 @@
     try { localStorage.setItem(key, session); } catch {}
     enter();
   });
-  document.getElementById('portalChangeEmail').onclick = () => showEmail('');
+  document.getElementById('portalChangeEmail').onclick = () => showEmail('', true);
   retry.onclick = check;
   document.body.classList.add('portal-locked');
   panel.hidden = false;
