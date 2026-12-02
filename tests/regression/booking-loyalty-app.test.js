@@ -23,7 +23,7 @@ test('My Garage switches between booking bonus and earned balance, rejects unrel
  assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),'844px');
  viewport.height=460;viewport.offsetTop=24;viewportListeners.resize();assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),'460px');assert.equal(document.body.style.getPropertyValue('--booking-viewport-top'),'24px');
  assert.equal($('loyaltyTitle').textContent,'Your 5% loyalty bonus');assert.equal($('loyaltyAmount').textContent,'£0.00');
- send({});assert.equal($('loyaltyAmount').textContent,'£8.00');assert.match($('loyaltyNote').textContent,/You’ll get this back from your booking/);
+ send({});assert.equal($('loyaltyAmount').textContent,'£8.00');assert.match($('loyaltyNote').textContent,/from this booking - when you install the/);
  send({pence:999999},{origin:'https://wrong.invalid'});send({pence:999999},{source:{}});send({pence:999999,registration:'XY99ZZZ'});send({pence:-1});send({pence:NaN});
  assert.equal($('loyaltyAmount').textContent,'£8.00');
  send({pence:13000});assert.equal($('loyaltyAmount').textContent,'£6.50');

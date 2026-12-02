@@ -11,7 +11,7 @@ function browser(form={}) {
   liveServiceQuote:()=>null,serviceExtraAddedPence:()=>0,selectedTyreGuide:()=>null,savedTyreGuide:()=>null,
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
   serviceVehicleHtml:()=>'',esc:s=>s});
- for(const name of ['serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
+ for(const name of ['serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusAmount','receiptBonusMessage','bookingBonusContent','bookingTotalContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),c);
  }
@@ -180,4 +180,11 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
  }
  c.liveServiceQuote=()=>({totalPence:17200});
  assert.equal(amount(c),'£262');
+});
+
+test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
+ assert.equal(browser({job_types:['MOT']}).receiptBonusMessage(),'You have already earned £3.25 from this booking.');
+ assert.match(browser({job_types:['MOT','Other']}).receiptBonusMessage(),/estimated bonus so far is £3.25/);
+ assert.doesNotMatch(browser({job_types:['Other']}).receiptBonusMessage(),/already earned|£0/);
+ assert.match(html,/\$\{receiptBonusMessage\(\)\}[^\n]*Open my portal to install VECTA/);
 });

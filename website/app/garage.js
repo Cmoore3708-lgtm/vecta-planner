@@ -136,7 +136,8 @@
    const pence=bookingTotal?.pence||0,partial=bookingTotal?.pending,bonus=money(Math.round(pence*5/100));
    $('loyaltyAmount').textContent=bonus;
    $('loyaltyLabel').textContent=pence>0?partial?'estimated bonus so far':'from this booking':'back on this booking';
-   $('loyaltyNote').textContent=pence>0?(partial?'Estimated bonus so far. Updates as prices are confirmed.':'You’ll get this back from your booking.'):'Choose your work to see how much you’ll get back.';
+   if(pence>0&&!partial)$('loyaltyNote').innerHTML='Your bonus from this booking - when you install the <img class="bonusWordmark" src="/assets/vecta-header.png" alt="VECTA"> app.';
+   else $('loyaltyNote').textContent=pence>0?'Estimated bonus so far. Updates as prices are confirmed.':'Choose your work to see how much you’ll get back.';
    return;
   }
   $('loyaltyAmount').textContent=loyalty?money(loyalty.earned_bonus_pence):'—';
