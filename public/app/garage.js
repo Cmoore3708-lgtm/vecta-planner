@@ -235,6 +235,7 @@
   $('rewardsContent').innerHTML='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.earned_bonus_pence))+'</div><p>Total loyalty bonus earned</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section><section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
  }
 
+ const rewardsLanding=new URLSearchParams(window.location?.search).get('tab')==='rewards';
  const registrationLanding=new URLSearchParams(window.location?.search).get('register')==='1';
  let creatingPortal=false,verifiedRegistration=false;
  function showAccess(register){
@@ -275,7 +276,7 @@
   return {name,phone,registration,contact_preference:$('registerContact').value};
  }
  async function enterPortal(){
-  await refresh();await tab('current');
+  await refresh();await tab(rewardsLanding?'rewards':'current');
   window.scrollTo?.({top:0,behavior:'instant'});
   notificationState();
  }
@@ -327,13 +328,13 @@
   const fragment=window.location?.hash?.slice(1);
   if(fragment && fragment!=='open-booking' && openBooking(fragment))return;
   let saved='';try{saved=localStorage.getItem(bookingKey)||'';}catch{}
-  if(!session && !registrationLanding && window.location && !standalone() && !new URLSearchParams(window.location.search).has('account') && openBooking(saved))return;
+  if(!session && !rewardsLanding && !registrationLanding && window.location && !standalone() && !new URLSearchParams(window.location.search).has('account') && openBooking(saved))return;
   if(!session && standalone()){
    try{await api('garage-resume');}catch(error){if(error.status!==401)message(error.message);return;}
    session='cookie';
    try{localStorage.setItem(key,session);}catch{}
   }
-  if(session){await refresh();await notificationState();}
+  if(session){await refresh();if(rewardsLanding)await tab('rewards');await notificationState();}
  }
  function resumeCurrentBooking(){
   if(!standalone()||!garage||$('modal').open)return;

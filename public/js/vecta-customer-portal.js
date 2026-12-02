@@ -137,7 +137,7 @@
   $('portalAmend').hidden=!b.can_amend;$('portalPreferences').hidden=!b.can_amend;$('portalAddWork').hidden=!b.can_amend;$('portalCancel').hidden=!b.can_cancel;$('portalMessage').hidden=!b.can_message;
   $('portalDeadline').textContent=b.cancelled?'Your cancellation is recorded below.':b.can_cancel?'Cancel online until '+date(b.cancellation_deadline)+'.':!b.can_amend?'For booking changes, please contact the workshop.':'Online cancellation has closed. Please call us if you need to cancel.';
   const bonus=$('portalBonusCard');
-  if(bonus && typeof vectaBookingBonusContent==='function')bonus.innerHTML=vectaBookingBonusContent(b.bonus_pence);
+  if(bonus && typeof vectaBookingBonusContent==='function')bonus.innerHTML=vectaBookingBonusContent(b.bonus_pence, {inPortal:true});
   const estimate=$('portalBookingEstimate');
   if(estimate){estimate.hidden=!b.estimate||b.estimate==='To be confirmed';estimate.textContent=!estimate.hidden?'Estimated cost: '+b.estimate:'';}
   const o=data.original;if(o){$('portalOriginalDate').textContent='Booking created: '+date(o.created_at);$('portalOriginalWork').textContent='Booked for '+date(o.booking_date)+'\n'+o.work_required;$('portalOriginalLegacy').hidden=!o.legacy;}

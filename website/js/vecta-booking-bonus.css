@@ -23,3 +23,5 @@
 .portalLoyalty .bonusInstall strong {display:inline; font:inherit; font-weight:700}
 .vecta-installed .booking-bonus :is(.bonusInstall,.bonusInstructions,.bonusPhoneImage) {display:none}
 .vecta-installed .booking-bonus .bonusCopy {grid-column:1/-1}
+.portalLoyalty a.booking-bonus {text-decoration:none}
+.booking-bonus .bonusLinkText {grid-column:1/-1;margin:0;padding-top:10px;border-top:1px solid #673139;text-align:center;text-decoration:underline}
