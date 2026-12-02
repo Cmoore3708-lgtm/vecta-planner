@@ -3,6 +3,8 @@
  const positions=['Front passenger','Rear passenger','Front driver','Rear driver'];
  // Wheel centres and radii for identified supplier drawings, in SVG viewBox units.
  const profiles={
+  // Audi A4 (8E, 8H). The rear driver wheel is hidden by the body.
+  '319005449':[[170.6,170.4,16,27],[262.7,140.3,8.5,21],[63.9,161.5,16,27],[180,133.4,8.5,20]],
   '319004632':[[166,165,17,29],[254,136,9,18],[68,152,15,25],[156,130,8,17]],
   '319106279':[[170,157,20,34],[261.8,132.2,11,27],[78,148,17,29],[169.8,133.2,10,24]],
   '319004648':[[170,164,19,33],[263,138,9,22],[58.5,152.4,16,29],[158,136.4,9,21]],
