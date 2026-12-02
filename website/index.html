@@ -74,6 +74,10 @@
     .appGallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
     .appGallery h3{margin:0 0 12px;font-size:20px}
     .appGallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:#11151d;border-radius:12px}
+    .appPhotoCrop{aspect-ratio:4/5;overflow:hidden;border-radius:12px}
+    .appPhotoCrop img{height:100%;border-radius:0;object-fit:cover}
+    .appPhotoInstall img{object-position:85% center;transform:scale(1.08);transform-origin:85% center}
+    .appPhotoGarage img{transform:scale(1.12);transform-origin:center bottom}
     .appGallery p{color:var(--muted);line-height:1.55;margin:12px 0 0}
     .appInstallAction{text-align:center;margin:28px 0 0}
     @media(max-width:680px){.appGallery{grid-template-columns:1fr;max-width:380px;margin:auto;gap:28px}}
@@ -138,7 +142,7 @@
     </div>
     <div class="appGallery">
       <div><h3>Install the Vecta app</h3>
-        <img loading="lazy" src="/assets/app-install/vecta-home-screen.jpg" alt="A hand holding a phone, with a red arrow pointing to the Vecta app icon">
+        <div class="appPhotoCrop appPhotoInstall"><img loading="lazy" src="/assets/app-install/vecta-home-screen.jpg" alt="A hand holding a phone, with a red arrow pointing to the Vecta app icon"></div>
         <p>Add Vecta to your phone’s home screen for quick access to your customer portal.</p>
       </div>
       <div><h3>Receive updates</h3>
@@ -146,7 +150,7 @@
         <p>Turn on notifications to hear when your booking is confirmed or the workshop sends you a message.</p>
       </div>
       <div><h3>Manage your vehicle</h3>
-        <img loading="lazy" src="/assets/app-install/iphone-bonus.jpg" alt="My Garage showing a Nissan Qashqai and its loyalty bonus">
+        <div class="appPhotoCrop appPhotoGarage"><img loading="lazy" src="/assets/app-install/iphone-bonus.jpg" alt="My Garage showing a Nissan Qashqai and its loyalty bonus"></div>
         <p>Check your loyalty balance, download previous invoices and service sheets, view your MOT history and tax due dates, and upload insurance documents.</p>
       </div>
     </div>
