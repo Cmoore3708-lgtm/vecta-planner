@@ -221,8 +221,15 @@
   const booking=currentTab==='book'&&prefill;
   bookingLayout(booking);
   $('loyaltyTitle').textContent=booking?'Your 5% loyalty bonus':'Your loyalty bonus';
-  $('viewLoyalty').textContent='View earned bonus details →';
+  $('viewLoyalty').textContent='View bonus details →';
   if(booking)return;
+  const pending=loyalty?.pending_bookings||[];
+  if(pending.length){
+   $('loyaltyAmount').textContent=money(pending.reduce((total,b)=>total+b.bonus_pence,0));
+   $('loyaltyLabel').textContent=pending.length===1?'Booking bonus':'Pending booking bonuses';
+   $('loyaltyNote').textContent='Available when '+(pending.length===1?'your invoice is paid.':'each invoice is paid.');
+   return;
+  }
   $('loyaltyAmount').textContent=loyalty?money(loyalty.earned_bonus_pence):'—';
   $('loyaltyLabel').textContent='bonus earned';
   $('loyaltyNote').textContent=loyalty?loyaltyNote(loyalty):'Loading your loyalty bonus…';
@@ -232,7 +239,10 @@
  }
  async function rewards(){
   const data=await refreshLoyalty();
-  $('rewardsContent').innerHTML='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.earned_bonus_pence))+'</div><p>Total loyalty bonus earned</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section><section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
+  const pending=data.pending_bookings||[];
+  const pendingCards=pending.map(b=>'<section class="rewardHero"><span class="loyaltyRate">BOOKING BONUS</span><div class="rewardScore">'+esc(money(b.bonus_pence))+'</div><p>Available when your invoice is paid.</p><small>'+esc(b.registration)+' · '+esc(date(b.date))+'</small></section>').join('');
+  const earned='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.earned_bonus_pence))+'</div><p>Total loyalty bonus earned</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section>';
+  $('rewardsContent').innerHTML=pendingCards+(pending.length&&!data.earned_bonus_pence?'':earned)+'<section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
  }
 
  const rewardsLanding=new URLSearchParams(window.location?.search).get('tab')==='rewards';
