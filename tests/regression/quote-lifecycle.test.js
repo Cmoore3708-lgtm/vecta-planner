@@ -17,7 +17,7 @@ for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
 }
 const quote={id:'quote-1',status:'quote',amount_quoted:250,registration:'AB12 CDE',booking_date:'2026-09-29',technician:'Alfie'};
 const booked={id:'job-1',status:'booked',amount_quoted:250,registration:'XY12 ZZZ',booking_date:'2026-09-29',technician:'Alfie'};
-const context={app:{jobs:[quote,booked]},selectedIso:()=> '2026-09-29',vectaJobIsDeletedForLists:()=>false,isVehicleTaxJob:()=>false,isUnallocatedJob:()=>false,financeBaseJob:j=>j};
+const context={app:{jobs:[quote,booked]},todayIso:()=> '2026-09-29',selectedIso:()=> '2026-09-29',vectaJobIsDeletedForLists:()=>false,isVehicleTaxJob:()=>false,isUnallocatedJob:()=>false,financeBaseJob:j=>j};
 vm.createContext(context);vm.runInContext(source,context);
 
 test('quotes appear in their own list and cannot occupy a planner day or finance job list',()=>{
