@@ -52,8 +52,9 @@ test('count API is manager-only; collector cannot read totals; Preview cannot wr
 
 test('ignore-my-visits persists across page loads, removes today once and suppresses all later collection', async () => {
   const storage=new Map(),calls=[];
-  function open(search='') {
+  function open(search='',cookie='') {
     const {document}=parseHTML('<html><body></body></html>');
+    document.cookie=cookie;
     const context={document,URL,Intl,Date,AbortSignal,localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},location:{hostname:'www.vectamotors.co.uk',href:'https://www.vectamotors.co.uk/'+search},history:{state:null,replaceState(){}},navigator:{onLine:true},window:{addEventListener(){}},setInterval(){},fetch:async url=>{calls.push(url);return {ok:true};}};
     vm.runInNewContext(fs.readFileSync(new URL('../../public/js/vecta-website-visit.js',import.meta.url),'utf8'),context);
     return document;
@@ -64,6 +65,8 @@ test('ignore-my-visits persists across page loads, removes today once and suppre
   assert.match(optedOut.getElementById('vectaVisitorPreferenceNotice').textContent,/now ignored/);
   assert.deepEqual(calls,['https://vecta-planner.vercel.app/api/admin-website?visitors=1&exclude=1']);
   open();open('?reg=EXAMPLE');assert.equal(calls.length,1);
+  assert.match(optedOut.cookie,/Domain=vectamotors\.co\.uk/);
+  storage.clear();open('', 'vecta_ignore_my_visits=1');assert.equal(calls.length,1);
   open('?vecta_visitors=include');await new Promise(resolve=>setImmediate(resolve));
   assert.equal(storage.has('vecta_ignore_my_visits'),false);
   assert.equal(calls.at(-1),'https://vecta-planner.vercel.app/api/admin-website?visitors=1');

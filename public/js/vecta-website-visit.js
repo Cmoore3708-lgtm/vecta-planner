@@ -4,15 +4,30 @@
   if (!['vectamotors.co.uk', 'www.vectamotors.co.uk', 'vecta-website.vercel.app', 'vecta-planner.vercel.app'].includes(location.hostname)) return;
   var optOutKey = 'vecta_ignore_my_visits', ignored = false;
   var url = new URL(location.href), preference = url.searchParams.get('vecta_visitors');
-  try {
-    if (preference === 'exclude') localStorage.setItem(optOutKey, '1');
-    if (preference === 'include') localStorage.removeItem(optOutKey);
-    ignored = localStorage.getItem(optOutKey) === '1';
-  } catch {
-    if (preference === 'exclude') {
-      ignored = true;
-      notice('Your visits are ignored on this page, but this browser could not save the preference. Allow site storage and try again.');
-    }
+  function cookieIgnored() {
+    try { return (document.cookie || '').split(';').some(function (part) { return part.trim() === optOutKey + '=1'; }); }
+    catch { return false; }
+  }
+  function optedOut() {
+    if (cookieIgnored()) return true;
+    try { return localStorage.getItem(optOutKey) === '1'; } catch { return false; }
+  }
+  function saveCookie(exclude) {
+    var domain = /^(www\.)?vectamotors\.co\.uk$/.test(location.hostname) ? '; Domain=vectamotors.co.uk' : '';
+    try { document.cookie = optOutKey + '=' + (exclude ? '1' : '') + '; Path=/; Secure; SameSite=Lax; Max-Age=' + (exclude ? 31536000 : 0) + domain; } catch {}
+  }
+  if (preference === 'exclude' || preference === 'include') {
+    saveCookie(preference === 'exclude');
+    try {
+      if (preference === 'exclude') localStorage.setItem(optOutKey, '1');
+      else localStorage.removeItem(optOutKey);
+    } catch {}
+  }
+  ignored = optedOut();
+  if (ignored && !cookieIgnored()) saveCookie(true);
+  if (preference === 'exclude' && !ignored) {
+    ignored = true;
+    notice('Your visits are ignored on this page, but this browser could not save the preference. Allow site storage and try again.');
   }
   if (preference === 'exclude' || preference === 'include') {
     url.searchParams.delete('vecta_visitors');
@@ -27,14 +42,14 @@
   if (navigator.webdriver || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
   var sentDay = '', pending = false;
   window.addEventListener('vecta:website-booking-created', function (event) {
-    try { if (localStorage.getItem(optOutKey) === '1') return; } catch {}
+    if (optedOut()) return;
     var receipt = event.detail && event.detail.receipt;
     if (typeof receipt !== 'string' || receipt.length > 500) return;
     // A signed receipt from the booking server proves a request was saved.
     fetch('https://vecta-planner.vercel.app/api/admin-website?visitors=1', request({ receipt: receipt })).catch(function () {});
   });
   function record() {
-    try { if (localStorage.getItem(optOutKey) === '1') return; } catch {}
+    if (optedOut()) return;
     if (pending || document.visibilityState === 'hidden' || !navigator.onLine) return;
     var day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
     if (sentDay === day) return;
