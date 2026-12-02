@@ -21,8 +21,7 @@ function renderVectaInstallGuide(container){
  const phone=/android/i.test(navigator.userAgent)?'android':'iphone';
  container.innerHTML=`<h1>How to install the app</h1>
  <img class="guide-photo" src="https://www.vectamotors.co.uk/assets/app-install/vecta-home-screen.jpg" alt="The Vecta app icon on a phone Home Screen">
- <h2>Add this page to your Home Screen</h2>
- <label>Your phone <select><option value="iphone">iPhone</option><option value="android">Android</option></select></label>
+ <label class="guide-phone">Your phone <select><option value="iphone">iPhone</option><option value="android">Android</option></select></label>
  <p data-install-steps></p>
  <img class="guide-photo" data-install-menu alt="Phone menu and Add to Home Screen instructions">
  <h2>After installing, turn on workshop alerts</h2>
