@@ -295,3 +295,36 @@
     padding: 4px 6px;
   }
 }
+
+@media screen {
+  .shell .step :is(.work-photos, .availability-box, .returning-choice, .returning-box, .final-reminder, .mot-calendar),
+  .shell .success .booking-receipt {
+    background: var(--workshop-panel);
+    color: #f5f6f7;
+    border-color: #54575c;
+    box-shadow: var(--workshop-rim);
+  }
+  .shell .work-photos > p, .shell .availability-box > p, .shell .returning-box > p {
+    color: #cbd0d7;
+  }
+  .shell .work-photos button, .shell .service-mileage-summary button,
+  .shell .step .returning-buttons button:not(.selected),
+  .shell .mot-calendar-day:not(.selected):not(:disabled):not(.blank),
+  .shell .slot:not(.selected):not(:disabled) {
+    color: #f3f4f6;
+    background: linear-gradient(160deg, #32363c, #15181c 70%);
+    border-color: #62666d;
+  }
+  .shell .mot-calendar-weekdays span, .shell .mot-calendar-day.blank {
+    color: #c1c6cc;
+    background: #191c20;
+    border-color: #404449;
+  }
+  .shell .work-photos button:focus-visible { outline-color: #ff8893; }
+  .shell .step input[data-field]:not([type]):not(.reg),
+  .shell .step input[type="text"]:not(.reg), .shell .tyre-size-field input {
+    background: var(--workshop-field);
+    color: #f6f7f8;
+    border-color: #656970;
+  }
+}
