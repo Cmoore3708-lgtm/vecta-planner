@@ -71,15 +71,12 @@
     .portalDialog{width:min(480px,calc(100% - 28px));max-height:calc(100dvh - 32px);padding:28px;border:2px solid var(--selection-green,#35d58a);border-radius:18px;background:#121212;color:var(--white);box-shadow:0 20px 80px #0009}.portalDialog::backdrop{background:#000c;backdrop-filter:blur(4px)}.portalDialog h2{font-size:26px;line-height:1.2;margin:0 44px 14px 0}.portalClose{position:absolute;right:12px;top:12px;width:44px;height:44px;border:1px solid #444;border-radius:50%;background:#222;color:#fff;font-size:28px;cursor:pointer}.portalDialog p{font-size:15px;line-height:1.6;color:var(--muted)}.portalDialog label{display:block;margin:22px 0 10px;font-size:14px;font-weight:750}.portalDialog .plate{grid-template-columns:46px 1fr}.portalDialog .plate input{font-size:clamp(24px,7vw,36px);letter-spacing:.06em;padding:0 6px}.portalSubmit{width:100%;margin-top:18px;min-height:48px;cursor:pointer}.portalSubmit:disabled{opacity:.7;cursor:default}.portalDialog :focus-visible{outline:3px solid #fff;outline-offset:3px}.portalDialog .portalHelp{font-size:13px;margin-bottom:0}.portalHelp a{text-decoration:underline;text-underline-offset:3px;color:#fff}#portalEntryStatus:empty{display:none}#portalEntryStatus{color:#fff;padding:14px;border:1px solid #555;border-radius:8px}.portalDialog input:disabled{opacity:1;-webkit-text-fill-color:#101010}@media(max-width:380px){.portalDialog{padding:20px}.portalDialog h2{font-size:24px}}
     /* Temporary recruitment notice: remove with #mechanicRecruitment when the role is filled. */
     .recruitment{padding:0 0 38px}.recruitmentLink{display:block;width:fit-content;max-width:100%;margin:0 auto;padding:18px 24px;border:2px solid var(--selection-green,#35d58a);border-radius:15px;background:var(--charcoal);color:var(--white);text-align:center;box-shadow:0 0 12px rgba(53,213,138,.15);transition:background .2s,box-shadow .2s}.recruitmentLink strong{display:block;font-size:clamp(20px,3vw,26px);line-height:1.3;font-weight:900}.recruitmentLink span{display:block;margin-top:8px;color:var(--red);font-size:16px;line-height:1.5;font-weight:750;text-decoration:underline;text-underline-offset:4px}.recruitmentLink:hover{background:#152019;box-shadow:0 0 20px rgba(53,213,138,.3)}.recruitmentLink:focus-visible{outline:3px solid var(--white);outline-offset:5px}
-    .appGallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-    .appGallery h3{margin:0 0 12px;font-size:20px}
-    .appGallery svg{display:block;width:100%;aspect-ratio:4/5}
-    .appGallery p{color:var(--muted);line-height:1.55;margin:12px 0 0}
-    .appInstallAction{text-align:center;margin:28px 0 0}
-    @media(max-width:680px){
-      .appGallery{grid-template-columns:1fr;max-width:380px;margin:auto;gap:28px}
-      .appGallery svg{width:80%;margin-inline:auto}
-    }
+    .appInstallPromo{padding:20px 0}
+    .appInstallPromo a{display:flex;align-items:center;gap:16px;width:fit-content;max-width:100%;margin:auto;color:var(--white);text-decoration:none}
+    .appInstallPromo img{display:block;width:clamp(76px,18vw,104px);height:auto;mix-blend-mode:screen}
+    .appInstallPromo h2{margin:0;font-size:22px}
+    .appInstallPromo p{margin:4px 0 8px;color:var(--muted)}
+    .appInstallPromo span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
 </style>
 <script src="/js/vecta-website-visit.js" defer></script>
 </head>
@@ -135,34 +132,14 @@
   <div class="recruitment" id="mechanicRecruitment"><div class="wrap">
     <a class="recruitmentLink" href="mailto:Chris@VectaMotors.co.uk?subject=Mechanic%20application&amp;body=Tell%20us%20all%20about%20yourself%2C%20your%20experience%20and%20why%20you%20would%20be%20a%20good%20fit%20for%20our%20team%3A%0D%0A%0D%0A"><strong>We are looking for a new mechanic.</strong> <span>Click here to apply.</span></a>
   </div></div>
-  <section aria-labelledby="vecta-app-title"><div class="wrap">
-    <div class="sectionHead"><h2 id="vecta-app-title">The Vecta app</h2>
-      <p>Earn 5% back on paid workshop bills to put towards future visits.</p>
-    </div>
-    <div class="appGallery">
-      <div><h3>Install the Vecta app</h3>
-        <svg viewBox="65 14 310 387.5" role="img" aria-label="A hand holding a phone, with a red arrow pointing to the Vecta app icon">
-          <defs><clipPath id="clip-install"><path clip-rule="evenodd" d="M0 325 L5 322 Q16 290 17 250 L18 228 Q17 218 23 203 Q35 176 42 150 Q46 140 57 126 L66 114 Q71 84 80 80 Q90 75 101 90 L101 48 Q101 17 134 17 L254 17 Q286 17 286 49 L286 122 Q309 121 316 134 Q324 151 305 164 Q340 145 353 104 Q368 65 363 38 Q363 33 366 34 Q370 34 370 59 Q369 121 328 161 Q319 170 308 175 Q330 197 312 218 L305 224 Q327 233 321 254 Q318 269 307 274 Q325 285 315 303 Q307 317 287 324 L287 332 Q286 362 255 362 L207 362 L198 372 L0 372 Z M84 207 Q88 191 90 169 Q97 160 100 143 L100 194 Z"/></clipPath></defs>
-          <image href="/assets/app-install/vecta-home-screen.jpg" width="400" height="404" clip-path="url(#clip-install)"/>
-        </svg>
-        <p>Add Vecta to your phone’s home screen for quick access to your customer portal.</p>
+  <section class="appInstallPromo" aria-labelledby="vecta-app-title"><div class="wrap">
+    <a href="/app/home?setup=1&amp;register=1">
+      <img src="/assets/bonus-app-phone-black.webp" width="480" height="532" loading="lazy" alt="">
+      <div><h2 id="vecta-app-title">The Vecta app</h2>
+        <p>Earn 5% back on paid workshop bills.</p>
+        <span>View app installation instructions</span>
       </div>
-      <div><h3>Receive updates</h3>
-        <svg viewBox="0 0 400 500" role="img" aria-label="Workshop notification for CM14 KEL with a photo of the car">
-          <defs><clipPath id="clip-updates"><path clip-rule="evenodd" d="M0 251 Q9 219 17 198 Q32 178 41 162 Q49 118 59 117 Q72 114 82 130 L82 36 Q82 4 113 4 L287 4 Q317 4 318 36 L318 175 Q342 169 354 185 Q369 208 344 225 L328 233 Q349 230 358 249 Q370 282 343 300 Q368 310 362 339 Q358 357 343 363 Q362 375 359 395 Q356 414 319 429 L319 453 Q318 482 289 482 L223 482 L202 500 H0 Z M61 279 L82 263 L82 211 Q77 223 71 228 Q70 254 61 279 Z"/></clipPath></defs>
-          <image href="/assets/app-install/notification-example.jpg" width="400" height="500" clip-path="url(#clip-updates)"/>
-        </svg>
-        <p>Turn on notifications to hear when your booking is confirmed or the workshop sends you a message.</p>
-      </div>
-      <div><h3>Manage your vehicle</h3>
-        <svg viewBox="21 54 358 447.5" role="img" aria-label="My Garage showing a Nissan Qashqai and its loyalty bonus">
-          <defs><clipPath id="clip-garage"><path clip-rule="evenodd" d="M84 98 Q84 58 124 58 H276 Q315 58 315 99 V184 H317 V234 H315 V450 Q315 490 276 490 H125 Q84 490 84 450 V246 H81 V214 H84 V205 H81 V174 H84 V158 H81 V141 H84 Z"/></clipPath></defs>
-          <image href="/assets/app-install/iphone-bonus.jpg" width="400" height="500" clip-path="url(#clip-garage)"/>
-        </svg>
-        <p>Check your loyalty balance, download previous invoices and service sheets, view your MOT history and tax due dates, and upload insurance documents.</p>
-      </div>
-    </div>
-    <p class="appInstallAction"><a class="cta" href="/app/home?setup=1&amp;register=1">Install the Vecta app</a></p>
+    </a>
   </div></section>
 </main>
 <footer class="footer"><div class="wrap foot"><div class="brand">VECTA<small>© 2026 Vecta Motors</small></div><div class="footnav"><a class="trackingRegLink" href="#footerRegistration">Track your car</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#location">Find Us</a></div></div></footer>
