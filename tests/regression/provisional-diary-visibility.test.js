@@ -134,13 +134,16 @@ test('historical bookings use the ordinary cards and keep simultaneous completio
   for(const mechanic of [false,true]){
    const c=diaryContext(mechanic);
    vm.runInContext('window.vectaHistoryBookings='+source,c);
+   const completion=main.slice(main.indexOf('function jobCompletionEvidence('),main.indexOf('var vectaCompletionDateRepairs'));
+   vm.runInContext(completion,c);
    c.carryOverMeta=()=>null;
    c.todayIso=()=>'2026-11-12';
    c.plannerTimeRows=()=>'<div class="time">08:00</div><div class="time">09:00</div>';
    c.app.jobs=['completed','invoiced','ready_to_invoice','booked'].map((status,i)=>({...hold,id:'row-'+i,status,completed_at:i===0?'2026-11-10':null,invoice_id:i===1?'paid':null,source:'website booking',drop_time:i===3?'09:00':'08:00'}));
    const rows=c.allJobsForDate();
    assert.equal(rows.length,4);
-   const html=diaryFixture(mechanic).split('<main id="content">')[0]+'<main id="content"></main><script>window.vectaHistoryBookings='+source+'\ncontent.innerHTML=window.vectaPlannerHistoryHtml('+JSON.stringify(c.plannerHtml())+','+JSON.stringify(rows)+',60);('+checkHistory.toString()+')('+mechanic+');</script>';
+   const bind=main.slice(main.indexOf('function bindJobOpenControls('),main.indexOf('function bindMechanicNameFilter('));
+   const html=diaryFixture(mechanic).split('<main id="content">')[0]+'<main id="content"></main><script>window.vectaHistoryBookings='+source+'\ncontent.innerHTML=window.vectaPlannerHistoryHtml('+JSON.stringify(c.plannerHtml())+','+JSON.stringify(rows)+',60);'+bind+';function openJobModal(id){window.openedJob=id}bindJobOpenControls(content);('+checkHistory.toString()+')('+mechanic+');</script>';
    for(const width of [390,820,1440]){
     const file=(mechanic?'mechanic':'main')+width+'.html';
     fs.writeFileSync(path.join(dir,file),html);
@@ -162,6 +165,8 @@ function checkHistory(mechanic){
   if(cards.length!==4)throw Error('missing ordinary cards');
   const rects=[];
   for(const card of cards){
+   card.click();
+   if(window.openedJob!==card.dataset.openJob)throw Error('wrong job card');
    const done=card.dataset.openJob!=='row-3';
    if((getComputedStyle(card).backgroundColor==='rgb(220, 252, 231)')!==done||card.textContent.includes('✓ Completed')!==done)throw Error('completion styling');
    const r=card.getBoundingClientRect();
