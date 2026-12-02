@@ -28,7 +28,12 @@ function renderVectaInstallGuide(container){
  <img class="guide-photo" data-install-menu alt="Phone menu and Add to Home Screen instructions">
  <h2><a href="/assets/app-install/vecta-alert-instructions.svg">After installing turn on Vecta alerts</a></h2>
  <p>Open VECTA from your Home Screen, tap <strong>Enable phone alerts</strong>, then tap <strong>Allow</strong> when asked.</p>
- <img class="guide-photo" src="https://www.vectamotors.co.uk/assets/app-install/notification-example.jpg" alt="Example of a VECTA workshop notification">`;
+ <img class="guide-photo" data-alert-example width="840" height="1050" alt="Example of a VECTA workshop notification">`;
+ const example=container.querySelector('[data-alert-example]');
+ example.addEventListener('error',()=>{
+  example.src='https://www.vectamotors.co.uk/assets/app-install/notification-example.jpg';
+ },{once:true});
+ example.src='/app/notification-example.webp';
  const alertsLink=container.querySelector('h2 a');
  const dialog=document.createElement('dialog');
  dialog.className='vectaAlertsGuide';
@@ -85,9 +90,9 @@ if(offer){
    guide.id='receiptInstallGuide';
    renderVectaInstallGuide(guide);
    const back=document.createElement('a');
-   back.className='installGuideToggle';
+   back.className='guidePortalButton';
    back.href=explicit?portal.href:location.href;
-   back.textContent='Back to my portal';
+   back.textContent='View customer portal';
    guide.append(back);
    document.body.append(guide);
    document.body.classList.add('showInstallGuide');

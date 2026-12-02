@@ -127,3 +127,20 @@ body.showInstallGuide > :not(.vectaGuidePage, .vectaAlertsGuide){display:none!im
 body.showInstallGuide{overflow:auto}
 .vectaGuidePage{box-sizing:border-box;width:100%;max-width:1200px;margin:auto;padding:20px}
 .vectaGuidePage > a{grid-column:1/-1}
+
+#receiptInstallGuide .guidePortalButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  justify-self: center;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  min-height: 48px;
+  margin: 16px auto 0;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: #bf1425;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
