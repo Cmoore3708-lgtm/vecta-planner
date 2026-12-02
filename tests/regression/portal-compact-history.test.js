@@ -19,5 +19,15 @@ test('customer history shows five newest entries, pages backwards and keeps the 
  await more.onclick();assert.equal(ids().length,10);assert.equal(more.hidden,true);assert.equal(requests.at(-1).before,'3');
  data.events.push(event(11));await window.VectaCustomerPortal.refresh();assert.equal(ids().length,11);assert.equal(ids()[0],'event-11');assert.equal(ids().at(-1),'event-1');assert.equal(more.hidden,true);
  await window.VectaCustomerPortal.refresh();assert.equal(ids().length,11);assert.equal(more.hidden,true,'polling must not restore the already exhausted earlier-page cursor');
- assert.equal(document.getElementById('portalReply').hidden,false);data.booking.can_message=false;await window.VectaCustomerPortal.refresh();assert.equal(document.getElementById('portalReply').hidden,true);
+ assert.equal(document.getElementById('portalMessage').hidden,false);data.booking.can_message=false;await window.VectaCustomerPortal.refresh();assert.equal(document.getElementById('portalMessage').hidden,true);
+});
+
+test('booking bonus includes saved tyre prices and other priced work before payment',async()=>{
+ const {bookingBonusPence}=await import('../../lib/customer-portal.js');
+ const work_required='Tyre quantity: 2\nSaved guide price: £59 per tyre; £118 total including VAT.\nTyre: MASSIMO OTTP 91V.';
+ for(const [approximate_cost,expected] of [[null,590],[30,740],[180,1490]]){
+  assert.equal(bookingBonusPence({request:{approximate_cost,work_required}}),expected);
+ }
+ assert.equal(bookingBonusPence({request:{approximate_cost:null}}),null);
+ assert.equal(bookingBonusPence({job:{amount_quoted:100,vat_mode:'ex_vat'}}),600);
 });

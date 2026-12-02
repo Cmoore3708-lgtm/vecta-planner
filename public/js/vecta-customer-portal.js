@@ -56,7 +56,6 @@
   const ordered=historyEvents().sort((a,b)=>b.created_at.localeCompare(a.created_at)||Number(b.seq||0)-Number(a.seq||0)),key=JSON.stringify([ordered,current?.approvals,visibleCount]);
   $('portalOlder').hidden=ordered.length<=visibleCount&&!older;$('portalLatest').hidden=visibleCount<=5;
   if(key===historyKey)return;historyKey=key;const expanded=new Set([...history.querySelectorAll('.portalEvent[open]')].map(card=>card.dataset.eventId));history.replaceChildren();
-  if(!ordered.length){const empty=node('p','No messages yet. Send us a message whenever you need to.');empty.className='portalEmpty';history.append(empty);}
   for(const item of ordered.slice(0,visibleCount)){
    if(item.kind==='correspondence'){
     const card=node('article');card.className='portalEvent';card.dataset.eventId=item.id;
@@ -135,10 +134,14 @@
   $('portalAuthorisationTitle').textContent=data.preferences?.serious_repairs==='change_parts'?'Additional parts pre-authorised':'Additional parts not pre-authorised';
   $('portalAuthorisationText').textContent=data.preferences?.serious_repairs==='change_parts'?'If we find a serious repair and cannot reach you, you have asked us to change the parts.':'We need your approval before fitting additional parts.';
   $('portalParts').textContent=data.preferences?'Your parts preference: '+({budget:'Budget',mid_range:'Mid range',oem:'OEM'}[data.preferences.parts]):'No parts preference recorded.';
-  $('portalAmend').hidden=!b.can_amend;$('portalPreferences').hidden=!b.can_amend;$('portalAddWork').hidden=!b.can_amend;$('portalCancel').hidden=!b.can_cancel;$('portalMessage').hidden=!b.can_message;$('portalReply').hidden=!b.can_message;
+  $('portalAmend').hidden=!b.can_amend;$('portalPreferences').hidden=!b.can_amend;$('portalAddWork').hidden=!b.can_amend;$('portalCancel').hidden=!b.can_cancel;$('portalMessage').hidden=!b.can_message;
   $('portalDeadline').textContent=b.cancelled?'Your cancellation is recorded below.':b.can_cancel?'Cancel online until '+date(b.cancellation_deadline)+'.':!b.can_amend?'For booking changes, please contact the workshop.':'Online cancellation has closed. Please call us if you need to cancel.';
+  const bonus=$('portalBonusAmount');
+  if(bonus)bonus.textContent=Number.isSafeInteger(b.bonus_pence)
+   ?new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(b.bonus_pence/100)+' towards your next booking'
+   :'5% of your final bill';
   const estimate=$('portalBookingEstimate');
-  if(estimate){estimate.hidden=!b.estimate;estimate.textContent=b.estimate?'Estimated cost: '+b.estimate:'';}
+  if(estimate){estimate.hidden=!b.estimate||b.estimate==='To be confirmed';estimate.textContent=!estimate.hidden?'Estimated cost: '+b.estimate:'';}
   const o=data.original;if(o){$('portalOriginalDate').textContent='Booking created: '+date(o.created_at);$('portalOriginalWork').textContent='Booked for '+date(o.booking_date)+'\n'+o.work_required;$('portalOriginalLegacy').hidden=!o.legacy;}
   for(const e of data.events)events.set(e.id,e);if(!historyLoaded){older=data.older_cursor;historyLoaded=true;}renderHistory();
   const pending=data.approvals.find(item=>item.status==='pending'&&!announced.has(item.id));
@@ -165,7 +168,6 @@
   dialog.showModal();(action==='preferences'?$('portalPartChoice'):$('portalText')).focus();
  }
  for(const [id,action] of [['portalMessage','message'],['portalAmend','amendment'],['portalAddWork','additional_work'],['portalCancel','cancelled'],['portalPreferences','preferences']])$(id).onclick=()=>compose(action);
- $('portalReply').onclick=()=>compose('message');
  $('portalFormClose').onclick=()=>dialog.close();
  form.onsubmit=async e=>{
   e.preventDefault();if(sending)return;sending=true;$('portalSubmit').disabled=true;$('portalFormStatus').textContent='Saving…';
@@ -183,7 +185,7 @@
   try{const data=await api('portal-status',{before:older});for(const e of data.events)events.set(e.id,e);older=data.older_cursor;visibleCount+=5;renderHistory();}
   catch(e){if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-unavailable',{detail:{status:e.status}}));$('portalError').textContent=e.message;}finally{$('portalOlder').disabled=false;}
  };
- $('portalLatest').onclick=()=>{visibleCount=5;renderHistory();$('portalConversationTitle').setAttribute('tabindex','-1');$('portalConversationTitle').focus({preventScroll:true});$('portalConversation').scrollIntoView({block:'start'});};
+ $('portalLatest').onclick=()=>{visibleCount=5;renderHistory();$('portalHistory').setAttribute('tabindex','-1');$('portalHistory').focus({preventScroll:true});$('portalConversation').scrollIntoView({block:'start'});};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else refresh();});window.addEventListener('online',refresh);window.addEventListener('vecta-approval-decided',refresh);
  window.VectaCustomerPortal={refresh,showBookingHeader,isCancelled:()=>cancelled};refresh();
 })();
