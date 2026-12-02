@@ -140,18 +140,18 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£415.99');
- assert.match(c.bookingBonusContent(),/Estimated bonus so far: £20.80/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £20.80/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
  assert.match(c.bookingBonusContent(),/When you install the <img [^>]+alt="VECTA"> app/);
  c.state.form.mini_valet=false;
- assert.match(c.bookingBonusContent(),/Estimated bonus so far: £19.30/);
- assert.match(browser({job_types:['MOT']}).bookingBonusContent(),/Estimated bonus so far: £3.25/);
- assert.match(browser({mini_valet:true}).bookingBonusContent(),/Estimated bonus so far: £8.00/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £19.30/);
+ assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £3.25/);
+ assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £8.00/);
 });
 
 test('incomplete prices show an estimate, never a guaranteed full bonus or a zero reward',()=>{
  const c=browser({job_types:['MOT','Tyres'],tyre_size_unknown:true});
- assert.match(c.bookingBonusContent(),/Estimated bonus so far: £3.25/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated bonus so far: £3.25/);
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
  assert.match(c.bookingBonusContent(),/Towards your next booking/);
