@@ -14,8 +14,13 @@
 .bonusEstimate{margin-top:4px;color:#dacdd0;font-size:13px}
 .booking-bonus .bonusAmount{display:block;margin:3px 0 0;padding:0;border:0;background:none;color:#fff;font-size:clamp(36px,7vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.04em}
 .bonusCopy>p{margin:0;font-size:13px;line-height:1.6;color:#c7babc}
-.bonusPhoto{position:relative;min-width:0;grid-column:2;grid-row:3 / span 3;min-height:78px}
-.bonusPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;border-radius:7px}
+.bonusDetails{grid-column:1;grid-row:3}
+.booking-bonus .bonusDestination,.booking-bonus .bonusInstructions,.booking-bonus .bonusPhoto figcaption{font-size:13px;line-height:1.5;color:#c7babc}
+.booking-bonus .bonusDestination{margin:10px 0 0}
+.booking-bonus .bonusPhoto{grid-column:2;grid-row:3;min-width:0;margin:0;text-align:center}
+.booking-bonus .bonusPhoneImage{display:block;width:100%;height:auto;border-radius:7px;background:#000}
+.booking-bonus .bonusPhoto figcaption{margin-top:5px}
+.bonusPhoto figcaption span{white-space:nowrap}
+.booking-bonus .bonusPhoto .bonusWordmark{display:inline-block;width:4.25em;height:1.02em;vertical-align:-.09em;object-fit:contain}
+.booking-bonus .bonusInstructions{grid-column:1 / -1;margin:0;text-align:center}
 @media(max-width:520px){.booking-bonus{padding:15px;gap:8px 12px;grid-template-columns:minmax(0,1fr) clamp(88px,32%,124px)}}
-.booking-bonus .bonusCopy img.bonusWordmark{display:inline-block;width:4.25em;height:1.02em;vertical-align:-.09em;object-fit:contain;color:#ff646c}
-.bonusDestination{display:block}
