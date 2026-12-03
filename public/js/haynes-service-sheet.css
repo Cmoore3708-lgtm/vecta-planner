@@ -255,6 +255,7 @@
 
 
 @media print{
+ .servicePrint .ssEngineOilSummary em,
  .servicePrint .ssOilReference,.servicePrint .ssEngineOilSummary[hidden]{display:none!important}
  .servicePrint .ssEngineOilSummary:not([hidden]){display:flex!important;font-size:10px;line-height:1.1;padding:1px 4px}
  .servicePrint .ssFluidsHorizontal:has(.ssOilReference){grid-template-columns:repeat(3,minmax(0,1fr))!important}
