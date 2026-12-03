@@ -6,6 +6,7 @@
 }
 .booking-bonus .bonusCopy h2 {margin:0; font-size:clamp(16px,3.8vw,23px); line-height:1.15; color:white}
 .booking-bonus .bonusAmount {display:block; margin:6px 0; color:white; font-size:clamp(32px,7vw,56px); line-height:1.04; letter-spacing:-.045em; overflow-wrap:anywhere}
+.booking-bonus .bonusAmount.bonusPending {font-size:clamp(18px,4vw,25px)}
 .booking-bonus .bonusDestination,.booking-bonus .bonusInstructions {margin:0; font-size:14px; line-height:1.4; color:#e2dbdd}
 .booking-bonus .bonusPhoneImage {display:block; justify-self:end; width:100%; max-width:145px; height:auto; margin:0; border-radius:8px}
 .booking-bonus .bonusInstall,.booking-bonus .bonusInstructions {grid-column:1/-1; border-top:1px solid #673139; padding-top:10px}

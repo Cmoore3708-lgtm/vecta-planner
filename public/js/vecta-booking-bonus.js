@@ -2,9 +2,9 @@ function vectaBookingBonusContent(bonusPence, {inPortal = false} = {}) {
  const hasEstimate = Number.isSafeInteger(bonusPence) && bonusPence > 0;
  const amount = hasEstimate
   ? new Intl.NumberFormat('en-GB', {style:'currency', currency:'GBP'}).format(bonusPence / 100)
-  : '5%';
+  : 'Awaiting price';
  return `<div class="bonusCopy"><h2>${hasEstimate && !inPortal ? 'Estimated loyalty bonus' : 'Your loyalty bonus'}</h2>
-  <strong class="bonusAmount">${amount}</strong>
+  <strong class="bonusAmount${hasEstimate ? '' : ' bonusPending'}">${amount}</strong>
   <p class="bonusDestination">Towards your next booking</p></div>
   <img class="bonusPhoneImage" src="/assets/bonus-app-phone-black.webp" alt="VECTA app on a phone">
   <p class="bonusInstall">Install the <strong>VECTA</strong> app to earn <strong>5% back.</strong></p>

@@ -12,7 +12,7 @@ function browser(form={}) {
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
   serviceVehicleHtml:()=>'',esc:s=>s});
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
- for(const name of ['serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
+ for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),c);
  }
@@ -157,6 +157,7 @@ test('incomplete prices show an estimate, never a guaranteed full bonus or a zer
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
  assert.match(c.bookingBonusContent(),/Towards your next booking/);
+ assert.equal(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusAmount').textContent,'Awaiting price');
  assert.doesNotMatch(c.bookingBonusContent(),/£0/);
 });
 
@@ -187,6 +188,16 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
 });
 
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
- assert.match(html,/const receiptBonus=bookingBonusContent\(\);servicePricing.reset\(\)/);
+ const c=browser({job_types:['Other']});
+ assert.match(c.bookingBonusContent(590),/£5.90/);
+ assert.match(html,/receiptBonus=bookingBonusContent\(d.bonus_pence\?\?submittedBonus\)/);
+ assert.match(html,/bookingConfirmationSummaryHtml\(receiptBonus\)/);
+ assert.match(html,/showLoyaltyInstallOffer\(d,receiptBonus\)/);
  assert.match(html,/\$\{bonusHtml\}<\/section><a [^\n]*Open your Customer Portal/);
+});
+
+test('fixed-price NEVOS selections earn their bonus and tyre guide minimums are excluded',()=>{
+ const c=browser({job_types:['Other'],nevos_vehicle:'yes',mini_valet:true,work_required:'Mini valet £30\nTyre rotation £24\nTyre rotation £24\nNew tyres from £120'});
+ assert.equal(amount(c),'£54');
+ assert.equal(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusAmount').textContent,'£2.70');
 });
