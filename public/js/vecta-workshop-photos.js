@@ -210,7 +210,7 @@
    }).catch(error=>{photosError=error.message;throw error;}).finally(()=>{photoLoad=null;showEvidence();});
    return photoLoad;
   }
-  async function refresh(){if(busy)return;loadApprovalHistory();lock(true);status.textContent='Loading workshop photos…';try{await load();status.textContent=photos.length?photos.length+' of 12 photos uploaded.':(mechanic?'No workshop photos yet. Add a photo of anything the customer should see.':'');}catch(error){status.textContent=error.message;}finally{lock(false);}}
+  async function refresh(){if(busy)return;loadApprovalHistory();status.textContent='Loading workshop photos…';try{await load();if(busy)return;status.textContent=photos.length?photos.length+' of 12 photos uploaded.':(mechanic?'No workshop photos yet. Add a photo of anything the customer should see.':'');}catch(error){if(!busy)status.textContent=error.message;}}
   async function mutate(action,body,message){if(busy)return false;lock(true);status.textContent='Saving…';try{await request(job,action,body);await load();status.textContent=message;return true;}catch(error){status.textContent=error.message;return false;}finally{lock(false);}}
   async function prepareFiles(input){
    const files=Array.from(input.files||[]);input.value='';if(busy||pendingRequest||quoteUpload||!files.length)return;

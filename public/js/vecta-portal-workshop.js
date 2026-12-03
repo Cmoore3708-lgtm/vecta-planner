@@ -260,13 +260,13 @@
    const modes=node('div');modes.className='portalComposeModes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Message type');
    const messageMode=button('Send message',()=>setMode('message')),quoteMode=button('Send quote',()=>setMode('quote'));
    modes.append(messageMode,quoteMode);
-   const priceLabel=node('label','Cost including VAT (£)'),price=node('input');price.type='text';price.inputMode='decimal';price.placeholder='0.00';price.maxLength=9;priceLabel.className='portalQuotePrice';priceLabel.append(price);priceLabel.hidden=true;
+   const priceLabel=node('label','Cost including VAT (£)'),price=node('input');price.type='text';price.inputMode='decimal';price.placeholder='0.00';price.maxLength=12;priceLabel.className='portalQuotePrice';priceLabel.append(price);priceLabel.hidden=true;
    const partsLabel=node('label','Parts to add to the job (optional, one per line)'),parts=node('textarea');parts.rows=2;parts.maxLength=6000;partsLabel.className='portalQuoteParts';partsLabel.append(parts);partsLabel.hidden=true;
    const orderLabel=node('label'),orderParts=node('input');orderLabel.className='portalPartsRequired';orderParts.type='checkbox';orderParts.checked=true;orderLabel.append(orderParts,node('span','Parts need ordering after approval'));orderLabel.hidden=true;
    const extraItems=node('div'), addItem=button('+ Add another item',()=>{
     const row=node('fieldset'),description=node('textarea'),amount=node('input');
     const descriptionLabel=node('label','Description'),amountLabel=node('label','Cost including VAT (£)');
-    description.maxLength=1200;description.rows=2;amount.inputMode='decimal';amount.placeholder='0.00';amount.maxLength=9;
+    description.maxLength=1200;description.rows=2;amount.inputMode='decimal';amount.placeholder='0.00';amount.maxLength=12;
     descriptionLabel.append(description);amountLabel.append(amount);
     row.append(descriptionLabel,amountLabel,button('Remove item',()=>row.remove()));extraItems.append(row);description.focus();
    });
@@ -278,6 +278,16 @@
    api('approval-list',{job_id:job.id}).then(data=>{contact=data.whatsapp;if(contact?.phone&&!contact.unavailable){permissionBox.checked=contact.allowed;permissionText.textContent='Customer agreed to WhatsApp updates on the number ending '+contact.phone.slice(-4);permissionLabel.hidden=false;}}).catch(()=>{});
    permissionBox.onchange=async()=>{permissionBox.disabled=true;send.disabled=true;try{await api('approval-whatsapp-permission',{job_id:job.id,phone:contact.phone,contact_binding:contact.contact_binding,allowed:permissionBox.checked});contact.allowed=permissionBox.checked;permissionStatus.textContent='WhatsApp preference saved.';}catch(e){permissionBox.checked=contact.allowed;permissionStatus.textContent=e.message;}finally{permissionBox.disabled=false;send.disabled=false;}};
    let id=crypto.randomUUID(),sending=false,mode='message',quoteAttempt=null,replyAttempt=null;
+   form.noValidate=true;
+   note.className='portalSendReceipt';note.setAttribute('aria-live','polite');
+   function notice(message,state){
+    note.dataset.state=state;note.textContent=message;
+    note.scrollIntoView?.({block:'nearest'});
+   }
+   const quotePrice=value=>{
+    const match=/^£?\s*(\d{1,6}|\d{1,3},\d{3})(\.\d{1,2})?$/.exec(value.trim());
+    return match?match[1].replace(',','')+(match[2]||''):'';
+   };
    function setMode(value){
     if(sending||quoteAttempt)return;replyTarget=null;mode=value;const quote=mode==='quote';
     messageMode.setAttribute('aria-pressed',String(!quote));quoteMode.setAttribute('aria-pressed',String(quote));
@@ -299,26 +309,27 @@
    };
    setMode('message');
    orderParts.onchange=input.oninput=price.oninput=parts.oninput=()=>{if(!sending&&!quoteAttempt){id=crypto.randomUUID();replyAttempt=null;}};
-   form.onsubmit=async e=>{
+   send.onclick=form.onsubmit=async e=>{
     e.preventDefault();if(sending||permissionBox.disabled)return;
-    if(photos?.busy()){note.textContent='Please finish the current photo or finding before sending.';return;}
+    if(photos?.busy()){notice('Please finish the current photo or finding before sending.','error');return;}
     const quote=mode==='quote';
     const message=input.value.trim()||(!quote&&photos?.hasDraft()?'Workshop photos added. You can view them on your vehicle progress page.':'');
-    if(!message||message.length>(quote?1200:3000)){note.textContent=quote?'Describe the work in up to 1,200 characters.':'Type a message or add a photo (up to 3,000 characters).';input.focus();return;}
-    if(quote&&!/^\d{1,6}(?:\.\d{1,2})?$/.test(price.value.trim())){note.textContent='Enter the estimated price in pounds, including VAT.';price.focus();return;}
+    if(quote&&['provisional','quote'].includes(job.status)){notice('Confirm this booking in the planner before sending a work quote.','error');return;}
+    if(!message||message.length>(quote?1200:3000)){input.focus();notice(quote?'Enter the work description before sending.':'Type a message or add a photo (up to 3,000 characters).','error');return;}
+    if(quote&&!quotePrice(price.value)){price.focus();notice('Enter the cost including VAT, for example £120.50.','error');return;}
     const partRows=parts.value.split(/\n/).map(value=>value.trim()).filter(Boolean).map(description=>({description,quantity:1}));
-    if(quote&&(partRows.length>30||partRows.some(part=>part.description.length>200))){note.textContent='Enter up to 30 parts, using up to 200 characters per line.';return;}
+    if(quote&&(partRows.length>30||partRows.some(part=>part.description.length>200))){notice('Enter up to 30 parts, using up to 200 characters per line.','error');return;}
     if(quote&&!quoteAttempt){
      const additional=[];
      for(const row of extraItems.children){
-      const description=row.querySelector('textarea').value.trim(),estimate=row.querySelector('input').value.trim();
-      if(!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(estimate)){note.textContent='Enter a description and cost for each item.';return;}
+      const description=row.querySelector('textarea').value.trim(),estimate=quotePrice(row.querySelector('input').value);
+      if(!description||!estimate){row.querySelector(description?'input':'textarea').focus();notice('Enter a description and cost for item '+(additional.length+2)+'.','error');return;}
       additional.push({approval_id:crypto.randomUUID(),message:description,estimate});
      }
-     quoteAttempt={additional,completed:0,approval_id:id,message,estimate:price.value.trim(),parts:partRows,parts_need_ordering:orderParts.checked,photo_ids:photos?.quotePhotoIds?.()||[]};
+     quoteAttempt={additional,completed:0,approval_id:id,message,estimate:quotePrice(price.value),parts:partRows,parts_need_ordering:orderParts.checked,photo_ids:photos?.quotePhotoIds?.()||[]};
     }
     if(!quote)replyAttempt??={id,message,reply_to_event_ids:replyTarget?[replyTarget]:outstanding(visibleEvents()).filter(item=>list.querySelector('[data-event-id="'+item.id+'"]')?.hasAttribute('open')).map(item=>item.id)};
-    sending=true;send.disabled=true;permissionBox.disabled=true;input.readOnly=true;note.textContent=quote?'Saving your quote and preparing customer alerts…':'Saving your message and preparing customer alerts…';
+    sending=true;send.disabled=true;permissionBox.disabled=true;input.readOnly=true;send.textContent='Sending…';notice(quote?'Saving your quote and preparing customer alerts…':'Saving your message and preparing customer alerts…','busy');
     try{
      messageMode.disabled=quoteMode.disabled=true;price.readOnly=parts.readOnly=true;orderParts.disabled=true;
      if(quote){
@@ -336,7 +347,7 @@
        quoteAttempt.completed=i+1;
       }
       extraItems.replaceChildren();addItem.disabled=false;
-      note.replaceChildren(node('p','Quote saved in the customer portal. Waiting for the customer’s decision.'));
+      note.dataset.state='saved';note.replaceChildren(node('p','Quote saved in the customer portal. Waiting for the customer’s decision.'));
       const delivery=node('div');note.append(delivery);if(window.VectaFindings)window.VectaFindings.showResult(delivery,result);else showAlerts(delivery,result,job.id);
       photos?.completeQuote?.();quoteAttempt=null;input.value='';price.value='';parts.value='';orderParts.checked=true;id=crypto.randomUUID();window.VectaFindings?.notify();await refresh();return;
      }
@@ -345,8 +356,8 @@
      const result=await api('portal-reply',{job_id:job.id,...replyAttempt});
      rememberAcknowledged(result.acknowledged_ids||[]);replyAttempt=null;replyTarget=null;labelText.textContent='Message';refreshQueue?.();
      photos?.complete();input.value='';id=crypto.randomUUID();note.replaceChildren(node('p','Message saved in the customer portal.'));const delivery=node('div');showAlerts(delivery,result.alerts,job.id);note.append(delivery);if(result.acknowledgement_pending)note.append(node('p','Your reply is saved. The incoming message remains outstanding until its acknowledgement syncs; use Acknowledge message to retry.'));await refresh();
-    }catch(error){note.textContent=error.message;}
-    finally{sending=false;photos?.lock(false);send.disabled=false;permissionBox.disabled=false;input.readOnly=!!quoteAttempt;price.readOnly=parts.readOnly=!!quoteAttempt;orderParts.disabled=!!quoteAttempt;messageMode.disabled=quoteMode.disabled=!!quoteAttempt;if(quoteAttempt)note.append(node('p','The quote is not confirmed. Press Send quote & alerts again to safely retry the same quote.'));}
+    }catch(error){notice(error.message,'error');}
+    finally{send.textContent=quote?'Send quote & alerts':'Send message & alerts';note.scrollIntoView?.({block:'nearest'});sending=false;photos?.lock(false);send.disabled=false;permissionBox.disabled=false;input.readOnly=!!quoteAttempt;price.readOnly=parts.readOnly=!!quoteAttempt;orderParts.disabled=!!quoteAttempt;messageMode.disabled=quoteMode.disabled=!!quoteAttempt;if(quoteAttempt)note.append(node('p','The quote is not confirmed. Press Send quote & alerts again to safely retry the same quote.'));}
    };
   }
   async function openMessage(item){
