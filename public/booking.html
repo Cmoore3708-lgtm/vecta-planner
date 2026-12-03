@@ -1348,8 +1348,7 @@ window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('chan
 .shell #other-work-help li:has([data-work-option])::before{display:none}
 #other-work-help [data-work-option]{display:flex;align-items:center;gap:.45em;width:100%;min-height:44px;padding:5px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 [data-work-option]::before{content:'+';color:#ff6373}
-#other-work-help [data-work-option][aria-pressed=true]{background:#153e2b;color:#a2f5c5}
-[data-work-option][aria-pressed=true]::before{content:'✓';color:#7af3ae}
+#other-work-help [data-work-option][aria-pressed=true]{color:#a2f5c5}
 [data-work-option]:focus-visible{outline:2px solid #8ef1b8;outline-offset:-2px}
 .other-work-services li::marker{color:#ef3340}
 @media(min-width:768px){
