@@ -365,6 +365,58 @@
   }
 }
 
+/* Identified vehicle in the customer booking header. */
+@media screen {
+  .shell .step.identified-vehicle > .vehicle-photo:not(:empty) {
+    background: #13161a;
+    color: #f4f5f6;
+    border: 1px solid #42464c;
+    border-radius: 12px;
+    box-shadow: none;
+    clip-path: none;
+    margin-bottom: 20px;
+  }
+
+  .shell .identified-vehicle .vehicle-photo :is(.haynes-card, .haynes-image, .vehicle-top) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .shell .identified-vehicle .haynes-vehicle b { color: #f4f5f6; }
+  .shell .identified-vehicle .haynes-meta { color: #c3c9d1; }
+  .shell .identified-vehicle .registration-manufacturer-logo {
+    background: #dfe2e5;
+    border-radius: 6px;
+  }
+
+  .shell .step.identified-vehicle:not(.later-step) .vehicle-photo .haynes-card,
+  .shell .step.identified-vehicle.later-step .vehicle-photo .haynes-vehicle {
+    grid-template-columns: minmax(208px, .64fr) minmax(0, 1.36fr);
+    align-items: center;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .shell .step.identified-vehicle:not(.later-step) .vehicle-photo .haynes-card,
+  .shell .step.identified-vehicle.later-step .vehicle-photo .haynes-vehicle {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle > div {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-image {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-image img {
+    width: 100%;
+    height: clamp(155px, 49vw, 245px);
+    object-fit: contain;
+    object-position: center;
+  }
+}
+
 /* Approved photographic layouts on customer pages. */
 @media screen {
 body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0%,#24131755,transparent 34rem);color:#f5f3ef}
