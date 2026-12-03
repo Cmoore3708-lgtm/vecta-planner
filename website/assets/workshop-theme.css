@@ -155,7 +155,6 @@
   .service-picker .service-interval { z-index: 2; padding: 0; text-shadow: 0 1px 4px #000; }
   .service-picker .service-interval-top { justify-content: flex-start; gap: 4px; }
   .service-picker .service-calendar svg { width: 22px; }
-  .service-picker .service-compact .free-clean { font-size: .58rem; padding: 3px; }
   .service-picker .service-interval b { font-size: .85rem; }
   .service-picker .service-vehicle-stage { grid-column: 2; align-self: center; }
   .service-compact-middle:has(.service-customer-car[data-vehicle-ready="1"]) .service-studio-photo { display: none; }
@@ -509,6 +508,10 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
 }
 
 .service-picker .service-compact .free-clean {
+  font-size: .68rem;
+  padding: 4px 6px;
+  position: relative;
+  inset-inline-start: 6px;
   border-color: #ff4655;
   background: #260d12;
   box-shadow: 0 0 7px #ef334055;
@@ -516,7 +519,7 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
 }
 @media (prefers-reduced-motion: no-preference) {
   .service-picker .service-compact .free-clean {
-    animation: washHooverOutline 2s ease-in-out infinite;
+    animation: washHooverOutline 1.2s ease-in-out infinite;
   }
 }
 @keyframes washHooverOutline {
