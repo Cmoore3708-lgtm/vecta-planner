@@ -299,7 +299,7 @@ test('actual website shows a matched service price and submits its signed snapsh
   assert.equal(document.querySelector('[data-field="work_required"]'),bookingField);
   assert.equal(vm.runInContext('estimateCost()',root),145.32);
   assert.match(document.querySelector('.service-option.selected').textContent,/Estimate including VAT£145.32/);
-  assert.match(document.querySelector('.guide-price-card').textContent,/ESTIMATE INCLUDING VAT/);
+  assert.equal(document.querySelector('.guide-price-card'),null);
   assert.equal(document.querySelector('.parts-choice [checked]').value,'budget');
   for(const [tier,pence] of [['oem',19000],['budget',14532],['mid_range',17000]]){
     document.querySelector('[name="parts_preference"][value="'+tier+'"]').onchange();
@@ -307,6 +307,7 @@ test('actual website shows a matched service price and submits its signed snapsh
     assert.match(document.querySelector('.service-option.selected').textContent,new RegExp('£'+(pence/100)));
   }
   vm.runInContext("state.step=5;state.form.serious_repair_choice='book_later';state.form.customer_name='Test';state.form.phone='Test';state.form.email='test@example.test';state.form.work_required='Full Service';render()",root);
+  assert.match(document.querySelector('.review-price .guide-price-card').textContent,/ESTIMATE INCLUDING VAT/);
   await document.querySelector('#send').onclick();assert.ok(writes[0].service_price_token);
   assert.equal(writes[0].approximate_cost,170);assert.equal(writes[0].service_estimate_version,2);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
   assert.ok(document.querySelector('.success'));
