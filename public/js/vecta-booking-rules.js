@@ -96,7 +96,32 @@
     return '<aside data-authorised="'+authorised+'" class="jobCustomerInstructions"><strong>Can we replace parts? '+(authorised?'Yes':'No')+'</strong></aside>';
   }
 
+function mechanicWorkLines(text){
+  return text.split(/\r?\n/).map(function(line){
+    if(/^Tyre size unknown\./i.test(line)&&/confirm the price/i.test(line))return 'Tyre size unknown. Check size and discuss options before fitting.';
+    if(/^(?:Price to be confirmed|Fully fitted price:|(?:Booking guide total|Service guide price|Service price agreed|Cost price|Estimated additional cost):|(?:We will|We’ll|We'll) confirm the price|Guide price based on|Guide price —|Quote:.*Policy:)/i.test(line))return '';
+    return line.replace(/\s*All prices include fitting.*$/i,'')
+      .replace(/\s*(?:(?:[£$€]|\bGBP)\s*\d[\d,.]*|\b\d[\d,.]*\s*(?:GBP|pounds)\b)(?:\s*(?:inc(?:luding)?\.?|ex(?:cluding)?\.?)\s*VAT)?/gi,'').trimEnd();
+  }).filter(Boolean).join('\n').trim();
+}
+  function mechanicServiceSummary(boardText,templates,website,sameAsTypes){
+    var serviceTemplates=['Full Service','Interim Service'].map(function(type){
+      return templates&&templates[type]?templates[type].work_required:'';
+    });
+    return boardText.split(/\r?\n/).map(function(line){
+      var value=line.trim();
+      if((website&&sameAsTypes(value.replace(/\.$/,'')))||serviceTemplates.includes(value))return '';
+      if(/\[[^\]]*\]\s*[×x]\s*\d+(?:\.\d+)?\s*$/i.test(value))return '';
+      if(/^Oil specification:\s*GSF vehicle-applied oil recommendation\.?$/i.test(value))return '';
+      var oil=value.match(/^(.*?)\s*\[[^\]]*\]\s*·\s*Required\s+(\d+(?:\.\d+)?)\s*L(?:; charged\s+.*)?$/i);
+      if(oil)return 'Oil: '+oil[1].replace(/\s*[-–]\s*\d+(?:\.\d+)?\s*L$/i,'')+' · '+oil[2]+' L required';
+      return line;
+    }).filter(Boolean).join('\n');
+  }
+
   root.VectaBookingRules=Object.freeze({
+    mechanicWorkLines:mechanicWorkLines,
+    mechanicServiceSummary:mechanicServiceSummary,
     customerPartsLabel:customerPartsLabel,
     customerInstructionsHtml:customerInstructionsHtml,
     validCustomerPreferences:validCustomerPreferences,

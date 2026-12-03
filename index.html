@@ -13571,14 +13571,7 @@ function updateCurrentTimeLine(){
 function plannerLiveControlsHtml(config){if(!config.isToday)return '';var text=config.mode==='unfinished'?'Live view starts at '+timeFromMinutes(config.startMinutes)+' — earliest unfinished job remains visible':config.mode==='now'?'Live view follows the current time — no unfinished jobs remain above the red line':'Full-day view';var button=plannerShowFullDay?'<button id="plannerFollowLive" type="button">Follow current time</button>':'<button id="plannerFullDay" type="button">Show full day</button>';return '<div class="plannerLiveControls"><span class="plannerLiveStatus"><i class="plannerLiveDot"></i>'+esc(text)+'</span>'+button+'</div>'}
 function mobilePlannerHtml(mechanics,jobs,provisionalPanel){var groups=[];mechanics.forEach(function(m){groups.push({name:m,list:jobs.filter(function(j){return plannerTechnicianName(j,mechanics)===m}).sort(byTime),off:(window.vectaMobileTimeOffHtml?window.vectaMobileTimeOffHtml(m,selectedIso()):'')})});groups.push({name:'Unallocated Jobs',list:unallocatedJobs(),off:''});groups.push({name:'Quotes',list:quoteJobs(),off:''});return '<div class="mobilePlanner">'+groups.map(function(g){var groupClass='mobileGroup mobileGroup-'+String(g.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-');return '<div class="'+groupClass+'"><div class="mobileGroupHead"><span>'+esc(g.name)+'</span><span class="pill">'+g.list.length+'</span></div>'+g.off+(g.list.length?g.list.map(function(j){var html=mobileJobCardHtml(j,g.name);return String(g.name||'').trim().toLowerCase()==='other'?'<div class="mobileOtherJobWrap">'+html+'</div>':html}).join(''):'<div class="empty">No jobs here.</div>')+'</div>'}).join('')+(provisionalPanel||'')+'<div class="panel"><h3>General Notes</h3><textarea class="notesArea" id="notesArea" placeholder="Workshop notes...">'+esc(app.notes||'')+'</textarea></div></div>'}
 function laneHtml(mech,jobs){var mechanics=(app.settings.mechanics&&app.settings.mechanics.length?app.settings.mechanics:['Alfie','Other','Anyone']);return '<div class="lane" data-tech="'+esc(mech)+'">'+(window.vectaTimeOffBlocksHtml?window.vectaTimeOffBlocksHtml(mech,selectedIso()):'')+jobs.filter(function(j){return plannerTechnicianName(j,mechanics)===mech}).map(jobCardHtml).join('')+'</div>'}
-function mechanicWorkLines(text){
-  return text.split(/\r?\n/).map(function(line){
-    if(/^Tyre size unknown\./i.test(line)&&/confirm the price/i.test(line))return 'Tyre size unknown. Check size and discuss options before fitting.';
-    if(/^(?:Price to be confirmed|Fully fitted price:|(?:Booking guide total|Service guide price|Service price agreed|Cost price|Estimated additional cost):|(?:We will|We’ll|We'll) confirm the price|Guide price based on|Guide price —|Quote:.*Policy:)/i.test(line))return '';
-    return line.replace(/\s*All prices include fitting.*$/i,'')
-      .replace(/\s*(?:(?:[£$€]|\bGBP)\s*\d[\d,.]*|\b\d[\d,.]*\s*(?:GBP|pounds)\b)(?:\s*(?:inc(?:luding)?\.?|ex(?:cluding)?\.?)\s*VAT)?/gi,'').trimEnd();
-  }).filter(Boolean).join('\n').trim();
-}
+function mechanicWorkLines(text){return window.VectaBookingRules.mechanicWorkLines(text)}
 function mechanicWorkView(j){
   var website=isWebsiteBookingJob(j),raw=String(j.work_required||''),labels=jobTypeLabels(j).filter(function(label){return normaliseJobTypeKey(label)!=='general'});
   var description=website?window.VectaBookingRules.bookingWorkDescription(raw):raw;
@@ -13613,7 +13606,11 @@ function mechanicWorkView(j){
     if(detail)board.push(detail);
   });
   var editorText=retained.length?editable.join('\n\n'):description;
-  return {labels:labels,details:reference.filter(Boolean).join('\n\n'),board:!website&&!retained.length?raw:board.join('\n\n'),editor:editorText};
+  var boardText=!website&&!retained.length?raw:board.join('\n\n');
+  if(window.VECTA_MECHANIC_DEPLOYMENT&&labels.some(function(label){return /service/i.test(label)})){
+    boardText=window.VectaBookingRules.mechanicServiceSummary(boardText,typeof templates==='undefined'?null:templates,website,sameAsTypes);
+  }
+  return {labels:labels,details:reference.filter(Boolean).join('\n\n'),board:boardText,editor:editorText};
 }
 function mechanicListJob(j){
   var view=mechanicWorkView(j);
