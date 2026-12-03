@@ -158,3 +158,32 @@ test('priced NEVOS rows append distinct description lines, preserve customer not
  assert.equal(form.work_required,'Mini valet £30','An empty description gets no leading blank line');
  assert.deepEqual(Array.from(form.job_types),['Other']);
 });
+
+test('other work choices toggle description lines and reflect manual edits',()=>{
+ const {document}=parseHTML('<html><body><main></main></body></html>');
+ const form={job_types:[],work_required:'Check noise when cold'};
+ const context=vm.createContext({document,state:{step:2,form},esc,
+  bindServiceExtra(){},bindHaynes(){},bindAdvisoryChoices(){},bindTyreCards(){},bindTyreSearch(){},renderActions(){}});
+ vm.runInContext(fn('otherWorkOptionsHtml','workTypeCardsHtml')+fn('bind','bookingMissingRequirements'),context);
+ context.render=()=>{
+  document.querySelector('main').innerHTML=context.otherWorkOptionsHtml()+'<textarea data-field="work_required"></textarea>';
+  document.querySelector('textarea').value=form.work_required;
+  context.bind();
+ };
+ context.render();
+ const option=name=>document.querySelector('[data-work-option="'+name+'"]');
+ const names=[...document.querySelectorAll('[data-work-option]')].map(button=>button.textContent);
+ assert.equal(names.length,10);
+ for(const name of names){
+  option(name).click();
+  assert.equal(option(name).getAttribute('aria-pressed'),'true');
+ }
+ assert.equal(document.querySelector('textarea').value,['Check noise when cold',...names].join('\n'));
+ option('Brakes').click();
+ assert.equal(option('Brakes').getAttribute('aria-pressed'),'false');
+ assert.equal(form.work_required,['Check noise when cold',...names.filter(name=>name!=='Brakes')].join('\n'));
+ const description=document.querySelector('textarea');
+ description.value='Brakes\nCustomer notes';description.oninput({target:description});
+ assert.equal(option('Brakes').getAttribute('aria-pressed'),'true');
+ assert.equal(option('Diagnostics').getAttribute('aria-pressed'),'false');
+});
