@@ -103,3 +103,13 @@ test('registration-only reads return the saved choice and never consult the mode
  const r=await request([{id:'vehicle_artwork:AB12CDE',value:saved},{id:'vehicle_identity:AB12CDE',value:vehicle}],{reg:vehicle.registration,saved:'1'});
  assert.equal(r.body.vehicle.imageUrl,saved.imageUrl);
 });
+
+test('a registered Insignia drawing matches the job trim even when only Haynes supplies the generation',async()=>{
+ const rows=[{id:'vehicle_artwork:AB12CDE',value:{...vehicle,make:'Vauxhall',model:'Insignia Mk II (Z18)'}}];
+ const query={reg:vehicle.registration,make:'VAUXHALL',model:'INSIGNIA SE NAV TURBO D',saved:'1'};
+ assert.equal((await request(rows,query)).body.vehicle.imageUrl,asset);
+ for(const model of ['ASTRA SE NAV','INSIGNIA MK III SE NAV']){
+  assert.equal((await request(rows,{...query,model})).body.status,'NOT_FOUND');
+ }
+ assert.equal((await request(rows,{...query,make:'Ford'})).body.status,'NOT_FOUND');
+});
