@@ -644,6 +644,7 @@ function fullServiceSelected(){return state.form.job_types.includes('Service')&&
 
 function otherWorkOptionsHtml(){
  const f=state.form,nevos=f.nevos_vehicle==='yes';
+ if(!nevos)return `<section class="other-work-options" aria-labelledby="otherWorkTitle"><div class="other-work-services"><h3 id="otherWorkTitle">Other work we do</h3><ul id="other-work-help"><li>ECU remaps</li><li>Bodywork repairs</li><li>Diagnostics</li><li>Exhausts</li><li>Brakes</li><li>Suspension</li><li>Towbars</li><li>Valeting</li><li>Batteries</li><li>Puncture repairs</li></ul></div></section>`;
  const vehicle=haynesState.vehicle||f.haynes_identity,source=vehicle?.imageUrl||'';
  const hasImage=!f.job_types.includes('Tyres')&&/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.svgz?$/.test(source);
  const studioCar=!f.job_types.includes('Tyres')&&globalThis.VectaVehicleImage?.studioImageFor?.(state.form.registration);
@@ -656,8 +657,7 @@ function otherWorkOptionsHtml(){
   <li class="nevos-repair"><strong>Dent repairs:</strong><span>Our Paint-less dent repairer literally works magic on dents</span></li>
   <li class="nevos-repair"><strong>Local paint/crash damage:</strong><span>We can repair your NEVOS bodywork damage to OEM standard.</span></li>
  </ul>`;
- if(nevos)return `<section class="other-work-options nevos-services-options" aria-labelledby="otherWorkTitle">${car}<div class="other-work-services"><h3 id="otherWorkTitle">We offer a range of services for NEVOS customers:</h3>${nevosServices}</div></section>`;
- return `<section class="other-work-options" aria-labelledby="otherWorkTitle">${car}<div class="other-work-services"><h3 id="otherWorkTitle">Other work we do</h3><ul id="other-work-help"><li>ECU remaps</li><li>Bodywork repairs</li><li>Diagnostics</li><li>Exhausts</li><li>Brakes</li><li>Suspension</li><li>Towbars</li><li>Valeting</li><li>Batteries</li><li>Puncture repairs</li></ul></div></section>`;
+ return `<section class="other-work-options nevos-services-options" aria-labelledby="otherWorkTitle">${car}<div class="other-work-services"><h3 id="otherWorkTitle">We offer a range of services for NEVOS customers:</h3>${nevosServices}</div></section>`;
 }
 function nevosServiceMenu(){return [['Mini valet','£30'],['Pre handover valet & inspection','£50'],['Tyre rotation','£24'],['Puncture repairs','£20'],['New tyres','from £120']];}
 function workTypeCardsHtml(nevosBlocksService){let f=state.form;let meta={
