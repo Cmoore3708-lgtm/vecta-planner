@@ -94,7 +94,7 @@
 <main id="top">
   <div class="hero"><div class="wrap">
     <div class="heroText"><div class="photoLead"><img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK"><div class="eyebrow">ON-SITE AT NMUK</div><h1 id="adminHeroTitle"><span>Finally, the garage service</span><span>you’ve been waiting for.</span></h1><p><strong class="heroLead" id="adminHeroSubtitle">We fix your car while you're at work.</strong></p></div>
-      <section class="copy experience homeConfidence"><div class="eyebrow">Book with confidence</div><h2>We are the longest standing contractor at NMUK.</h2><p id="adminIntro">We have been trusted to manage the fleet here at NMUK for over 30 years. Now you get to benefit from our experience and first class service.</p><div class="ticks"><div class="tick"><div><b>All makes and models</b><span>Not just Nissan.</span></div></div><div class="tick"><div><b>No taking time off work</b><span>Your car is being fixed while you're at work.</span></div></div><div class="tick"><div><b>Convenient on-site workshop</b><span>No arranging lifts or waiting around at a garage.</span></div></div></div></section>
+      <section class="copy experience homeConfidence"><div class="eyebrow">Book with confidence</div><h2>We are the longest standing contractor at NMUK.</h2><p id="adminIntro">We have been trusted to manage the fleet here at NMUK for over 30 years. <strong>Now you get to benefit from our experience and first class service.</strong></p><div class="ticks"><div class="tick"><div><b>All makes and models</b><span>Not just Nissan.</span></div></div><div class="tick"><div><b>No taking time off work</b><span>Your car is being fixed while you're at work.</span></div></div><div class="tick"><div><b>Convenient on-site workshop</b><span>No arranging lifts or waiting around at a garage.</span></div></div></div></section>
       <div class="cards heroCards">
         <div class="card bookingWorkCard" data-home-type="Service" role="button" tabindex="0" aria-pressed="false"><h3>SERVICE</h3><p>All makes and models</p></div>
         <div class="card bookingWorkCard" data-home-type="MOT" role="button" tabindex="0" aria-pressed="false"><h3>MOT</h3><p>Carried out at another Garage</p></div>
@@ -199,7 +199,16 @@
     const {content={}}=await r.json();
     if(content.heroTitle) document.getElementById('adminHeroTitle').textContent=content.heroTitle;
     if(content.heroSubtitle) document.getElementById('adminHeroSubtitle').textContent=content.heroSubtitle;
-    if(content.intro) document.getElementById('adminIntro').textContent=content.intro;
+    if(content.intro){
+      const intro = document.getElementById('adminIntro');
+      const benefit = intro.querySelector('strong');
+      const start = content.intro.indexOf(benefit.textContent);
+      if(start < 0){
+        intro.textContent = content.intro;
+      }else{
+        intro.replaceChildren(content.intro.slice(0, start), benefit, content.intro.slice(start + benefit.textContent.length));
+      }
+    }
   }catch(e){ console.warn('VECTA content settings unavailable; using built-in content.'); }
 })();
 </script></body></html>
