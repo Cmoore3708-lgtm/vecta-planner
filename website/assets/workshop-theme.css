@@ -344,6 +344,25 @@
     color: #f6f7f8;
     border-color: #656970;
   }
+
+  .shell .tyre-picker .tyre-size-parts {
+    background: #101318;
+    border-color: #656b74;
+  }
+  .shell .tyre-size-parts > span { color: #b7bec8; }
+  .shell .tyre-picker .tyre-size-parts input[data-tyre-part] {
+    background: #20252c;
+    border: 1px solid #737b87;
+    border-radius: 6px;
+    color: #fff;
+    caret-color: #fff;
+  }
+  .shell .tyre-size-parts input::placeholder { color: #b8c0cb; }
+  .shell .tyre-picker .tyre-size-parts input[data-tyre-part]:focus {
+    border-color: #ff8893;
+    outline: 2px solid #ff8893;
+    outline-offset: -2px;
+  }
 }
 
 /* Approved photographic layouts on customer pages. */
