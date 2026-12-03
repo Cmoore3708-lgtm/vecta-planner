@@ -23,14 +23,14 @@
  let activeNotice=null;
  function showNextNotice(){
   if(document.hidden||document.querySelector('dialog[open]'))return;
-  const item=current?.events.find(e=>e.actor==='workshop'&&(e.kind==='message'||confirmed(e))&&!seen(e));
+  const item=current?.events.slice().reverse().find(e=>e.actor==='workshop'&&(e.kind==='message'||confirmed(e))&&!seen(e));
   if(!item)return;
   activeNotice=item;
   $('portalEmailTitle').textContent=confirmed(item)?'Congratulations, your booking is confirmed by the workshop.':'You have a new message from the workshop.';
   $('portalEmailDate').textContent=date(item.created_at);$('portalEmailDate').dateTime=item.created_at;
   const read=node('button','Read full message');read.type='button';read.className='portalApproval';
   read.onclick=()=>{activeNotice=null;showEmail(item);};
-  $('portalEmailBody').replaceChildren(read);emailDialog.showModal();
+  $('portalEmailBody').replaceChildren(eventBody(item),read);emailDialog.showModal();
  }
  function showEmail(item){
   acknowledge(item);
@@ -68,8 +68,9 @@
    const timestamp=node('time',date(item.created_at));timestamp.dateTime=item.created_at;
    const heading=node('summary');heading.className='portalEventHeading';heading.append(node('strong',window.VectaMessageSummary?.title(item)||(labels[item.kind]||'Update')),timestamp);
    if(item.actor==='workshop')heading.addEventListener('click',()=>{if(!card.open)acknowledge(item);});
-   card.append(heading,eventBody(item));if(expanded.has(item.id))card.setAttribute('open','');history.append(card);
+   card.append(heading,eventBody(item));if(expanded.has(item.id)||(!history.dataset.initialised&&item===ordered[0]&&item.actor==='workshop'&&item.kind==='message'))card.setAttribute('open','');history.append(card);
   }
+  if(ordered.length)history.dataset.initialised='true';
  }
  function eventBody(item){
    const body=node('div');body.className='portalEventBody';
@@ -132,7 +133,7 @@
  function renderWorkList(items){
   if(items.length<2&&!listAttempt){$('portalWorkList')?.remove();listKey='';return;}
   let panel=$('portalWorkList');
-  if(!panel){panel=node('section');panel.id='portalWorkList';root.prepend(panel);}
+  if(!panel){panel=node('section');panel.id='portalWorkList';($('portalTopUpdates')||root).prepend(panel);}
   const key=JSON.stringify([items,[...choices],listSending,!!listAttempt]);
   if(key===listKey)return;listKey=key;
   panel.replaceChildren(node('h2','Additional work'));
@@ -180,6 +181,15 @@
   panel.append(submit);
  }
  function render(data){
+  if(!$('portalTopUpdates')){
+   const main=root.closest('main'),heading=$('portalConversationTitle')?.parentElement;
+   if(main&&heading){
+    const top=node('section');top.id='portalTopUpdates';top.className='card portalConversation';
+    main.prepend(top);top.append(heading,history);
+    const controls=$('portalOlder')?.parentElement;if(controls)top.append(controls);
+   }
+  }
+  const updates=$('portalTopUpdates');if(updates)updates.hidden=!(data.events.length||data.approvals.length||events.size);
   current=data;if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-verified'));root.hidden=false;$('portalConversation').hidden=false;
   const b=data.booking;cancelled=b.cancelled;showBookingHeader();renderVehicleImage(b);
   document.title='Your customer portal | Vecta Motors';
