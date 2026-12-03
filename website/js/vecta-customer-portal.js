@@ -28,9 +28,7 @@
   activeNotice=item;
   $('portalEmailTitle').textContent=confirmed(item)?'Congratulations, your booking is confirmed by the workshop.':'You have a new message from the workshop.';
   $('portalEmailDate').textContent=date(item.created_at);$('portalEmailDate').dateTime=item.created_at;
-  const read=node('button','Read full message');read.type='button';read.className='portalApproval';
-  read.onclick=()=>{activeNotice=null;showEmail(item);};
-  $('portalEmailBody').replaceChildren(eventBody(item),read);emailDialog.showModal();
+  $('portalEmailBody').replaceChildren(eventBody(item));emailDialog.showModal();
  }
  function showEmail(item){
   acknowledge(item);

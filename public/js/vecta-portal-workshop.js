@@ -143,16 +143,16 @@
   dialog.append(responseBody(item),button('Close',()=>dialog.close()));document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
   rememberOpened(item);
  }
- function eventCard(item,canForward,alerts,onReply){
+ function eventCard(item,canForward,alerts,onReply,expanded=false){
   if(item.kind==='approval_response'&&['approved','declined'].includes(decisionOf(item))){
    const card=node('div');card.className='portalWorkshopEvent portalResponseLink';card.dataset.eventId=item.id;
    const approved=decisionOf(item)==='approved';card.dataset.signal=approved?'green':'red';
    card.append(button((approved?'✓ Work authorised':'✕ Work declined')+' · View response',()=>showResponse(item)),node('time',date(item.created_at)));return card;
   }
-  const c=node('details');c.className='portalWorkshopEvent';c.dataset.eventId=item.id;
+  const c=node(expanded?'article':'details');c.className='portalWorkshopEvent';c.dataset.eventId=item.id;
   const decision=item.decision||item.details?.status;
   const titles={message:'Message',preferences:'Parts authorisation',amendment:'Amendment requested',additional_work:'Additional work requested',cancelled:'Booking cancelled',approval_response:decision==='approved'?'Work authorised':decision==='declined'?'Work not authorised':'Customer decision',approval_request:'Approval requested',booking_update:'Booking updated',correspondence:'Workshop message'};
-  const heading=node('summary');heading.className='portalWorkshopEventHeading';
+  const heading=node(expanded?'div':'summary');heading.className='portalWorkshopEventHeading';
   const timestamp=node('time',date(item.created_at));timestamp.dateTime=item.created_at;
   heading.append(node('strong',(decision==='approved'?'✓ ':decision==='declined'?'✕ ':'')+(window.VectaMessageSummary?.title(item)||titles[item.kind]||'Job update')),timestamp);
   const progress=window.VectaMessageSummary?.progress?.(item);
@@ -497,7 +497,7 @@
     if(active&&active.id===next.id&&(viewingEvent===next.id||active.forwarded===next.forwarded&&active.synced===synced)){syncPopupVisibility();return;}
     active={...next,synced};
     const decision=next.kind==='approval_response'&&['approved','declined'].includes(decisionOf(next));popup.classList.toggle('portalQuotePopup',decision);
-    if(decision)popup.replaceChildren(responseBody(next));else popup.replaceChildren(node('strong',(mechanic()?'Job update':'Customer message')+' · '+next.registration),eventCard(next,!mechanic()));
+    if(decision)popup.replaceChildren(responseBody(next));else popup.replaceChildren(node('strong',(mechanic()?'Job update':'Customer message')+' · '+next.registration),eventCard(next,!mechanic(),null,null,true));
     if(decision&&mechanic())popup.prepend(button('Close',()=>rememberOpened(next)));
     const message=node('p',synced?'':'Message saved. Reconnecting to update this device’s job card…');message.setAttribute('role','status');
     const open=button(next.job_id?'Open job card':'View booking message',async()=>{
