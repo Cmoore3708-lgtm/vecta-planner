@@ -94,8 +94,8 @@
 
 
 /* Highlight the price lookup while the quote is pending. */
-.service-compact .price.service-price-status{font-size:13px;font-weight:750;line-height:1.4;max-width:145px;color:#ff797f;animation:service-price-pulse .75s ease-in-out infinite}
-@keyframes service-price-pulse{0%,100%{color:#ff797f;text-shadow:none}50%{color:#ffa1a5;text-shadow:0 0 9px #ff364c}}
+.service-compact .price.service-price-status{font-size:13px;font-weight:750;line-height:1.4;max-width:145px;color:#ff9299;animation:service-price-pulse 1.2s ease-in-out infinite}
+@keyframes service-price-pulse{0%,100%{opacity:1}50%{opacity:.48}}
 @media(prefers-reduced-motion:reduce){.service-compact .price.service-price-status{animation:none}}
 .service-compact .free-clean{border:2px solid #ef3340;animation:freeCleanPulse 1.2s ease-in-out infinite}
 @keyframes freeCleanPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 #ef334000}50%{opacity:.8;box-shadow:0 0 10px 2px #ef334080}}
@@ -401,7 +401,9 @@ function tyreOptionsHtml(){
 let servicePriceState={status:typeof VectaServicePricing==='undefined'?'disabled':'idle',quote:null},bookingSubmitting=false;
 let guidePricesLoading=typeof VectaGuidePrices!=='undefined';
 const servicePricing=typeof VectaServicePricing==='undefined'?{update(){},reset(){},currentQuote(){return null;}}:VectaServicePricing.createController({batch:true,getForm:()=>state.form,onChange:value=>{
- const sameStatus=value.status===servicePriceState.status;
+ // Both pending states display the same message. Keep its pulse and the cards in place.
+ const sameStatus=value.status===servicePriceState.status||
+   (servicePriceState.status==='loading'&&value.status==='guide_pending');
  servicePriceState=value;
  if(!sameStatus||value.status==='matched')refreshServicePrices();
 }});
@@ -410,11 +412,14 @@ function refreshServicePrices(){
  // Patch pricing in place so a background response cannot move focus or rebuild the booking form.
  const picker=document.querySelector('.service-picker');
  if(picker){
-  const next=document.createElement('div');next.innerHTML=serviceOptionsHtml();
+  const template=document.createElement('template');
+  template.innerHTML=serviceOptionsHtml();
+  const next=template.content;
   for(const card of picker.querySelectorAll('[data-service-choice]')){
    const selector='[data-service-choice="'+card.dataset.serviceChoice+'"] .service-compact-price';
    const price=next.querySelector(selector);
-   if(price)card.querySelector('.service-compact-price').innerHTML=price.innerHTML;
+   const current=card.querySelector('.service-compact-price');
+   if(price&&current&&current.innerHTML!==price.innerHTML)current.replaceChildren(...price.childNodes);
   }
   const notice=picker.querySelector('.service-live-price-status'),updated=next.querySelector('.service-live-price-status');
   if(notice&&!updated)notice.remove();
@@ -1266,8 +1271,8 @@ input[type="checkbox"]:checked,input[type="radio"]:checked{--pulse-rgb:53,213,13
  /* Keep service cards still during touch scrolling and asynchronous price changes. */
  .service-compact-head{min-height:80px}
  .service-picker .service-feature:before,.service-picker .service-compact.selected,
- .service-picker .service-price-notice,.service-picker .free-clean,
- .service-picker .price.service-price-status{animation:none}
+ .service-picker .service-price-notice,.service-picker .free-clean{animation:none}
+ .service-compact-price{flex:0 0 43%;min-width:0}
  @keyframes vecta-tick-pulse{0%,100%{scale:1}50%{scale:1.13}}
  @keyframes vecta-frame-pulse{0%,100%{border-color:rgb(var(--pulse-rgb))}50%{border-color:var(--pulse-bright)}}
 }
