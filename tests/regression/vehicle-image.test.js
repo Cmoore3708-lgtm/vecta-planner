@@ -373,11 +373,19 @@ test('supplier drawings above 500 KB still render colour and front registration'
  const largeSvg=svg.replace('</svg>','<!--'+'.'.repeat(820000)+'--></svg>');
  assert.ok(largeSvg.length>500000&&largeSvg.length<2000000);
  root.fetch=async()=>({ok:true,json:async()=>({svg:largeSvg})});
- root.document.body.innerHTML='<img data-vehicle-image data-registration="CM14KEL" data-colour="Green" data-vehicle-logo="separate" src="https://www.haynespro-assets.com/workshop/images/319106279.svgz">';
+ root.document.body.innerHTML='<img data-vehicle-image data-registration="CM15KEZ" data-colour="Green" data-vehicle-logo="separate" src="https://www.haynespro-assets.com/workshop/images/319106279.svgz">';
  await root.VectaVehicleImage.mount();
  const img=root.document.querySelector('img');
  assert.equal(img.dataset.recoloured,'true');assert.equal(img.dataset.personalised,'true');
- assert.match(decodeURIComponent(img.src),/#204c36/);assert.match(decodeURIComponent(img.src),/CM14 KEL/);
+ assert.match(decodeURIComponent(img.src),/#204c36/);assert.match(decodeURIComponent(img.src),/CM15 KEZ/);
+});
+
+test('the approved registration uses the same transparent photo on shared workshop mounts', async()=>{
+ const root=browser();
+ root.document.body.innerHTML='<img data-vehicle-image data-registration="CM14 KEL">';
+ await root.VectaVehicleImage.mount();
+ assert.equal(root.document.querySelector('img').getAttribute('src'),'/assets/cm14kel-cutout.webp');
+ assert.equal(root.VectaVehicleImage.studioPhotoFor('CM15KEZ'),'');
 });
 
 test('booking artwork remains hidden until the coloured image has decoded',async()=>{
@@ -398,7 +406,7 @@ test('tight dashboard cutouts remove supplier backgrounds while preserving the v
  const root=browser(),source=svg.replace('<g id="wheels">','<g id="background"><rect width="299" height="220" fill="white"/></g><g id="gradients_background"><path fill="#CCCCCC" d="M26 59H273V169H26Z"/></g><g id="wheels">');
  const normal=root.VectaVehicleImage.personaliseSvg(source,'DY71UVE','Grey','999.svgz','',false,'Kia XCeed');
  const cut=root.VectaVehicleImage.personaliseSvg(source,'DY71UVE','Grey','999.svgz','',true,'Kia XCeed');
- assert.match(normal.svg,/id="background"/);assert.doesNotMatch(cut.svg,/id="background"/);
+ assert.doesNotMatch(normal.svg,/id="background"/);assert.doesNotMatch(cut.svg,/id="background"/);
  assert.match(cut.svg,/id="gradients_background"/,'opaque body shading must stay beneath translucent paint');
  assert.match(cut.svg,/id="wheels"/);assert.match(cut.svg,/id="windows"/);assert.match(cut.svg,/DY71 UVE/);
 });

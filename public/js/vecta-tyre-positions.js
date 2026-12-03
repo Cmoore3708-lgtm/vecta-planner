@@ -101,11 +101,11 @@
     const source=studio?'':decodeURIComponent(img.src.slice(img.src.indexOf(',')+1));
     const measure=!profiles[asset]&&root.VectaVehicleImage?.sanitiseSvg;
     const svg=studio?null:measure?measure(source):new root.DOMParser().parseFromString(source,'image/svg+xml').documentElement;
-    const vb=studio?[0,0,553,301]:(svg.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number);if(vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0)return;
+    const vb=studio?[0,0,1774,887]:(svg.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number);if(vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0)return;
     const [x,y,w,h]=vb,scene=host.querySelector('.tp-scene');
     scene.style.aspectRatio=w+'/'+h;
     scene.dataset.artworkReady='true';
-    const profile=studio?[[331,216,26,62],[451,188,17,51],[87,231,21,38],[226,207,16,36]]:profiles[asset]||(measure&&measuredWheels(svg,vb));
+    const profile=studio?[[1042,696,99,178],[1586,636,56,151],[320,737,68,94],[814,667,52,95]]:profiles[asset]||(measure&&measuredWheels(svg,vb));
     // A drawing with no measurable wheel geometry still shows the actual vehicle
     // and use the labelled controls rather than placing a target on the wrong axle.
     if(!profile){
