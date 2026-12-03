@@ -262,7 +262,7 @@ function serviceExtraAddedPence(){return serviceExtraSelection()==='replace'?(se
 function serviceExtraSummary(){
  const kind=serviceExtraKind(),choice=serviceExtraSelection();if(!kind||choice==='none')return '';
  const label=kind==='fuel_filter'?'Fuel filter':'Spark plugs',offer=serviceExtraOffer();
- const price=offer?'Estimated extra £'+(offer.totalPence/100).toLocaleString('en-GB',{maximumFractionDigits:2})+' including fitting and VAT.':kind==='spark_plug'?'':'We will confirm the price before fitting.';
+ const price=offer?'Estimated extra £'+(offer.totalPence/100).toLocaleString('en-GB',{maximumFractionDigits:2})+' including fitting and VAT.':'This item is excluded from your estimate. We will confirm the price before fitting.';
  return label+': '+(choice==='check'?'check manufacturer’s guidance; replace if due.':'replacement requested.')+(price?' '+price:'');
 }
 function serviceExtraReviewHtml(){

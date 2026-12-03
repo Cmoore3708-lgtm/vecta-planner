@@ -90,6 +90,7 @@ export function servicePriceHandler({env = process.env, queue = gsfQueue, histor
         return res.status(200).json({status:'MATCHED',quotes});
       }
       const price = publicServicePrice(priceVerifiedServiceCosts(result, policy));
+      if(supportsServiceExtra(input.service))price.serviceExtra=serviceExtraPrice(result,policy);
       return res.status(200).json({status:'MATCHED', quote:signServicePrice(price,env.GSF_SERVICE_QUOTE_SECRET,now(),result)});
     } catch (error) {
       return res.status(error.message === 'INVALID_REQUEST' ? 400 : 200).json({status:error.message === 'INVALID_REQUEST' ? 'INVALID_REQUEST' : 'UNAVAILABLE'});

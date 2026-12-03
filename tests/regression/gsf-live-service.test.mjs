@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {catalogueSelection,lookupLiveService} from '../../workers/gsf/live-service.mjs';
+import {catalogueSelection,lookupLiveService,sparkPlugQuantity} from '../../workers/gsf/live-service.mjs';
 import {calculateServicePrice} from '../../lib/service-pricing.js';
 import {servicePriceHandler} from '../../api/service-price.js';
 import {gsfWorkerHandler} from '../../api/gsf-worker.js';
@@ -60,4 +60,30 @@ test('selecting Service fetches one Major parts set, displays all packages and s
   assert.equal(booking.approximateCost,total/100);
  }
  assert.equal(fetches,1);assert.equal(queueCalls,1);controller.reset();
+});
+
+test('interim spark plugs use the selected product attributes and the confirmed set size',async()=>{
+ const registration='NU67VSE',calls=[];
+ const result=await lookupLiveService({}, {registration,service:'Oil & Filter Change',mileage:null,range:'Mid Range'}, {
+  now:()=>now,
+  capture:async(_,reg,category)=>{
+   if(category!=='Spark Plug')return capture(reg,category);
+   const row=capture(reg,'Oil Filter');
+   const {searchTerm}=catalogueSelection(row,'oil_filter',reg);
+   row.attributes={status:'ATTRIBUTES_CAPTURED',groupSku:searchTerm,rows:[{attribute:'Quantity per vehicle',value:'3'}]};
+   return row;
+  },
+  readFresh:async(_,s)=>{
+   calls.push(s.kind);
+   return {kind:s.kind,sku:s.searchTerm,brand:'Fixture',description:s.description,quantityMilli:s.quantityMilli,
+    unitNetPence:Math.ceil(s.expectedPricePence*1000/s.packQuantityMilli),vatBasis:'EX_VAT',inStock:true};
+  }
+ });
+ assert.ok(calls.includes('spark_plug'));
+ assert.equal(result.optionalParts[0].quantityMilli,3000);
+ const evidence={visibleText:'SKU: PART1 Required quantity: 4 SKU: PART2',attributes:{status:'ATTRIBUTES_CAPTURED',groupSku:'PART2',rows:[{attribute:'Required quantity',value:'3'}]}};
+ assert.equal(sparkPlugQuantity(evidence,'PART1'),null);
+ assert.equal(sparkPlugQuantity(evidence,'PART2'),3);
+ evidence.visibleText='SKU: PART2 Required quantity: 4';
+ assert.equal(sparkPlugQuantity(evidence,'PART2'),null);
 });
