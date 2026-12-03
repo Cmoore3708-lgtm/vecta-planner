@@ -24,7 +24,7 @@ test('My Garage switches between booking bonus and earned balance, rejects unrel
  viewport.height=460;viewport.offsetTop=24;viewportListeners.resize();assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),'460px');assert.equal(document.body.style.getPropertyValue('--booking-viewport-top'),'24px');
  send({});send({pence:6500,pending:true});
  assert.equal($('loyaltyBox').hidden,true,'the booking frame owns the estimate card');
- await click('[data-tab="garage"]');assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyBox').hidden,false);assert.equal(scrolls.at(-1).top,450);assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),undefined);assert.equal($('loyaltyAmount').textContent,'£12.50');assert.equal($('loyaltyLabel').textContent,'bonus earned');
+ await click('[data-tab="garage"]');assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyBox').hidden,false);assert.equal(scrolls.at(-1).top,0);assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),undefined);assert.equal($('loyaltyAmount').textContent,'£12.50');assert.equal($('loyaltyLabel').textContent,'bonus earned');
  await click('[data-tab="book"]');assert.equal($('loyaltyBox').hidden,true);
  send({type:'vecta-booking-confirmed'});await flush();assert.equal($('loyaltyBox').hidden,true);
  $('bookingChange').onclick();assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyAmount').textContent,'£12.50');
