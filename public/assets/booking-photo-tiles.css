@@ -26,3 +26,18 @@
   color: #eee;
   margin: 4px 0 0;
 }
+
+.heroCards .bookingWorkCard[data-home-type="MOT"],
+.work-type-options .work-type-option[data-type="MOT"] {
+  container-type: inline-size;
+  --caption-size: 12px;
+}
+.work-type-options .work-type-option[data-type="MOT"] {
+  --caption-size: 11px;
+}
+.heroCards .bookingWorkCard[data-home-type="MOT"] p,
+.work-type-options .work-type-option[data-type="MOT"] small {
+  white-space: nowrap;
+  font-size: min(var(--caption-size), 6.8cqi);
+  margin-inline: 0;
+}
