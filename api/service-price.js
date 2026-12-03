@@ -7,7 +7,7 @@ import {receiptRpc} from '../lib/booking-receipts.js';
 import {servicePriceRequest, serviceRequiredKinds, cleanServiceQuoteCosts, cleanPartialServiceCosts, COMPARISON_SERVICES, priceVerifiedServiceCosts, publicServicePrice, pricingPolicy} from '../lib/service-pricing.js';
 import {signServicePrice, verifyServicePrice} from '../lib/service-price-token.js';
 import {gsfQueue,serviceCostHistory} from '../lib/gsf-queue.js';
-import {serviceExtraPrice} from '../lib/service-extras.js';
+import {serviceExtraPrice,supportsServiceExtra} from '../lib/service-extras.js';
 
 export function servicePriceHandler({env = process.env, queue = gsfQueue, history = serviceCostHistory, now = Date.now} = {}) {
   return async (req, res) => {
@@ -84,7 +84,7 @@ export function servicePriceHandler({env = process.env, queue = gsfQueue, histor
           const guidePrice=items.some(item=>item.estimated||item.pricingOnly);
           const selected={...costs,request,requiredKinds,items,guidePrice,fitmentVerified:!guidePrice};
           const price=publicServicePrice(priceVerifiedServiceCosts(selected,policy));
-          if(service==='Full Service')price.serviceExtra=serviceExtraPrice(costs,policy);
+          if(supportsServiceExtra(service))price.serviceExtra=serviceExtraPrice(costs,policy);
           return signServicePrice(price,env.GSF_SERVICE_QUOTE_SECRET,now(),costs);
         });
         return res.status(200).json({status:'MATCHED',quotes});

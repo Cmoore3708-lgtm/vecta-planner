@@ -241,7 +241,7 @@ function illuminateServiceCarHeadlights(){
 
 function serviceExtraKind(){
  const f=state.form;
- if(!f.job_types.includes('Service')||f.service_choice!=='Full Service'||f.nevos_vehicle==='yes'||f.fuel_registration!==f.registration.toUpperCase().replace(/[^A-Z0-9]/g,''))return null;
+ if(!f.job_types.includes('Service')||!['Oil & Filter Change','Full Service'].includes(f.service_choice)||f.nevos_vehicle==='yes'||f.fuel_registration!==f.registration.toUpperCase().replace(/[^A-Z0-9]/g,''))return null;
  const fuel=String(f.fuel_type||'').trim().toLowerCase();
  if(/diesel/.test(fuel))return 'fuel_filter';
  if(/petrol/.test(fuel))return 'spark_plug';
@@ -251,7 +251,7 @@ function serviceExtraKind(){
  return /hybrid/.test(fuel)&&nissanEpower?'spark_plug':null;
 }
 function serviceExtraOffer(){
- const kind=serviceExtraKind(),offer=liveServiceQuote('Full Service')?.serviceExtra;
+ const kind=serviceExtraKind(),offer=liveServiceQuote(state.form.service_choice)?.serviceExtra;
  return kind&&offer?.kind===kind&&Number.isSafeInteger(offer.totalPence)&&offer.totalPence>0?offer:null;
 }
 function serviceExtraSelection(){
@@ -297,11 +297,13 @@ function serviceOptionsHtml(){
   const card=(choice,title,tier,desc,features,freeClean=false,recommended=false)=>{
     const pricePending=['loading','guide_pending'].includes(servicePriceState.status)&&liveServiceQuote(choice)?.request.service!==choice;
     const interval=choice==='Oil & Filter Change'?'6 months / 6,000 miles':choice==='Major Service'?'24 months / 24,000 miles':'12 months / 12,000 miles';
-    return `<button type="button" class="service-option service-compact ${tier} ${f.service_choice===choice?'selected':''}" data-service-choice="${choice}" aria-pressed="${f.service_choice===choice}"><span class="service-compact-head"><span class="service-title-row"><strong>${title}</strong></span><span class="service-compact-price">${choice==='EV Servicing'?'<span class="price">Price on request</span><span class="ev-price-guide">Estimate £90 - £150</span>':`<span class="price-label">${liveServiceQuote(choice)?.request.service===choice?'Estimate including VAT':serviceGuideFallback()&&band&&!band.individual?'Estimate including VAT':''}</span><span class="price${pricePending?' service-price-status':''}" aria-live="polite">${servicePriceLabel(choice,band)}</span>`}</span></span><span class="service-compact-middle"><span class="service-interval"><span class="service-interval-top"><span class="service-calendar">${calendar}</span>${freeClean?'<span class="free-clean">FREE<br>WASH &amp; HOOVER</span>':''}</span><span class="service-interval-caption">Ideal every</span><b>${interval}</b></span>${customerArtwork}</span>${majorServiceFuelFilterNote(choice)}<span class="service-features">${features.map(x=>`<span class="service-feature">${x}</span>`).join('')}</span></button>`;
+    const button=`<button type="button" class="service-option service-compact ${tier} ${f.service_choice===choice?'selected':''}" data-service-choice="${choice}" aria-pressed="${f.service_choice===choice}"><span class="service-compact-head"><span class="service-title-row"><strong>${title}</strong></span><span class="service-compact-price">${choice==='EV Servicing'?'<span class="price">Price on request</span><span class="ev-price-guide">Estimate £90 - £150</span>':`<span class="price-label">${liveServiceQuote(choice)?.request.service===choice?'Estimate including VAT':serviceGuideFallback()&&band&&!band.individual?'Estimate including VAT':''}</span><span class="price${pricePending?' service-price-status':''}" aria-live="polite">${servicePriceLabel(choice,band)}</span>`}</span></span><span class="service-compact-middle"><span class="service-interval"><span class="service-interval-top"><span class="service-calendar">${calendar}</span>${freeClean?'<span class="free-clean">FREE<br>WASH &amp; HOOVER</span>':''}</span><span class="service-interval-caption">Ideal every</span><b>${interval}</b></span>${customerArtwork}</span>${majorServiceFuelFilterNote(choice)}<span class="service-features">${features.map(x=>`<span class="service-feature">${x}</span>`).join('')}</span></button>`;
+    if(ev)return button;
+    return `<div class="service-with-extra">${button}${f.service_choice===choice?serviceExtraHtml():''}</div>`;
   };
   return `<div class="service-picker"><div class="service-picker-head">${ev?'':'<div class="service-price-notice"><span class="service-notice-label">SERVICE PRICE UPDATE</span><p>Engine oil prices have almost doubled since 2025</p></div>'}<h3>Select a Service</h3></div>${enginePicker}<div class="service-options">
     ${ev?'':card('Oil & Filter Change','Interim Service','bronze','Engine oil & Filter change with all other fluids checked and topped up - ideal every 6 months or 6,000 miles.',['Engine oil changed','Oil filter replaced','All other fluids topped up and tested','Service book stamped'],false,false)}
-    ${ev?'':`<div class="service-full-with-extra">${card('Full Service','Full Service','silver','Our annual comprehensive service covering the key safety and service items.',['Engine oil & filter change','Air filter change','Cabin/Pollen filter change','All other fluids topped up and tested','Comprehensive health check & report','Service book stamped'],true,false)}${serviceExtraHtml()}</div>`}
+    ${ev?'':card('Full Service','Full Service','silver','Our annual comprehensive service covering the key safety and service items.',['Engine oil & filter change','Air filter change','Cabin/Pollen filter change','All other fluids topped up and tested','Comprehensive health check & report','Service book stamped'],true,false)}
 
     ${ev?card('EV Servicing','EV Servicing','silver','Servicing for electric vehicles.',['Cabin/Pollen filter change','All fluids checked and topped up','Full computer diagnostic scan','Comprehensive health check & report','Service book stamped']):''}
   </div>${livePriceNotice}</div>`;
@@ -1269,7 +1271,7 @@ window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('chan
 </script>
 
 <style id="service-extra-compact">
-.service-options{align-items:start}.service-full-with-extra{min-width:0}.service-full-with-extra>.service-option{width:100%}
+.service-options{align-items:start}.service-with-extra{min-width:0}.service-with-extra>.service-option{width:100%}
 .service-extra-strip{background:#252c33;color:#fff;border:1px solid #59616b;border-radius:10px;padding:8px 12px;margin:8px 0 0;text-align:left}
 .service-extra-title{display:flex;align-items:center;gap:8px;height:28px}
 .service-extra-estimate{margin-left:auto;display:flex;align-items:baseline;gap:5px;white-space:nowrap}.service-extra-estimate small{font:12px Arial,sans-serif;color:#e0e5eb}.service-extra-estimate strong{font:700 18px Arial,sans-serif;color:#fff}
