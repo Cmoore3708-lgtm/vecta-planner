@@ -365,6 +365,69 @@
   }
 }
 
+/* Identified vehicle in the customer booking header. */
+@media screen {
+  .shell .step.identified-vehicle > .vehicle-photo:not(:empty) {
+    background: #13161a;
+    color: #f4f5f6;
+    border: 1px solid #42464c;
+    border-radius: 12px;
+    box-shadow: none;
+    clip-path: none;
+    margin-bottom: 20px;
+  }
+
+  .shell .identified-vehicle .vehicle-photo :is(.haynes-card, .haynes-image, .vehicle-top) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .shell .identified-vehicle .haynes-vehicle b { color: #f4f5f6; }
+  .shell .identified-vehicle .haynes-meta { color: #c3c9d1; }
+  .shell .identified-vehicle .registration-manufacturer-logo {
+    background: #dfe2e5;
+    border-radius: 6px;
+  }
+
+  .shell .step.identified-vehicle .vehicle-photo .haynes-card,
+  .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle > div {
+    display: contents;
+  }
+  .shell .step.identified-vehicle .haynes-vehicle .vehicle-top {
+    order: -2;
+    margin: 0;
+    align-self: flex-start;
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-image {
+    order: -1;
+    align-self: center;
+    flex: none;
+    width: min(88%, 465px);
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-image img {
+    width: 100%;
+    height: clamp(136px, 43vw, 235px);
+    object-fit: contain;
+    object-position: center;
+  }
+  .shell .identified-vehicle .haynes-meta { margin: 0; }
+  .shell .identified-vehicle .registration-brand-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .shell .identified-vehicle .registration-manufacturer-logo {
+    flex: none;
+    width: 30px !important;
+    height: 30px !important;
+  }
+}
+
 /* Approved photographic layouts on customer pages. */
 @media screen {
 body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0%,#24131755,transparent 34rem);color:#f5f3ef}
