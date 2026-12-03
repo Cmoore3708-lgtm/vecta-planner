@@ -519,7 +519,7 @@
  #content .livePriorityBacklog .unallocatedVehicleHeader>.uniformRegPlate{grid-row:1}
  #content .livePriorityBacklog .unallocatedVehicleHeader .dashboardCustomerName{grid-column:2;grid-row:1;margin-top:0;max-width:100%}
  #content .livePriorityBacklog .unallocatedVehicleHeader .unallocatedVehicleName{grid-column:1/-1;grid-row:2;width:min(100%,var(--planner-identity-text-width,100%))!important}
- #content .livePriorityBacklog .unallocatedSideJob>.haynesDashboardImage{top:var(--planner-artwork-top,34px)!important;background:transparent!important;border:0!important;box-shadow:none!important}
+ #content .livePriorityBacklog .unallocatedSideJob>.haynesDashboardImage{top:var(--planner-artwork-top,34px)!important;height:min(100px,max(0px,calc(100% - var(--planner-artwork-top,34px) - 6px)))!important;background:transparent!important;border:0!important;box-shadow:none!important}
  #content .livePriorityBacklog .unallocatedSideJob>.sideJobType{width:min(100%,var(--planner-types-text-width,100%))!important}
  #content .livePriorityBacklog .unallocatedSideJob>strong{display:block;width:min(100%,var(--planner-price-text-width,100%))!important}
  #content .livePriorityBacklog .unallocatedSideJob.plannerArtworkWrapped>b,

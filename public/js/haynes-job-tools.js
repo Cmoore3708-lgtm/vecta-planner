@@ -374,7 +374,7 @@ function trackTimedArtwork(card,img){
   if(customer&&plate){
    const cardBox=card.getBoundingClientRect();
    let top=Math.max(customer.getBoundingClientRect().bottom,plate.getBoundingClientRect().bottom)-cardBox.top+6;
-   if(!sidebar&&img.naturalWidth&&img.naturalHeight){
+   if(img.naturalWidth&&img.naturalHeight){
     // Start at full size near the top. Use the actual letters, rather than the
     // whole grid cell, to leave unused space beside a short customer name free.
     card.style.setProperty('--planner-artwork-top','4px');

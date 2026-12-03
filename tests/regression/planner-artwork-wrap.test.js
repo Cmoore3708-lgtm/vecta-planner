@@ -62,11 +62,11 @@ test('unallocated work wraps to the vehicle and releases full width below it, in
   const values=new Map(),classes=new Set();let shapeBox;
   const exclusion={style:{},remove(){}};
   const work={textContent:'Complete repair instructions',clientHeight:600,scrollTop:0,getBoundingClientRect:()=>({left:10,right:310,top:70,width:300}),querySelector:()=>exclusion,addEventListener(){}};
-  const customer={getBoundingClientRect:()=>({left:110,top:5,bottom:40})};
+  const customer={getBoundingClientRect:()=>({left:110,right:310,top:5,bottom:40})};
   const plate={getBoundingClientRect:()=>({top:5,bottom:30})};
   const make={getBoundingClientRect:()=>({left:10,top:46,bottom:60})};
   const card={matches:()=>true,getBoundingClientRect:()=>({top:0}),style:{setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},querySelector:s=>s===':scope > b, :scope > p'?work:s==='.dashboardCustomerName'?customer:s==='.uniformRegPlate'?plate:s==='.unallocatedVehicleName'?make:null};
-  const img={isConnected:true,naturalWidth:200,naturalHeight:100,getBoundingClientRect:()=>({top:46,right:310,width:160,height:80}),addEventListener(){}};
+  const img={isConnected:true,naturalWidth:200,naturalHeight:100,getBoundingClientRect:()=>({top:parseFloat(values.get('--planner-artwork-top'))||4,right:310,width:160,height:80}),addEventListener(){}};
   const ctx={timedArtwork:new WeakMap(),root:{},plannerArtworkProfile:()=>sampled,plannerArtworkPolygon:(p,b)=>{shapeBox=b;return polygon(p,b);}};
   vm.runInNewContext(functions.get('trackTimedArtwork'),ctx);ctx.trackTimedArtwork(card,img);
   assert.equal(values.get('--planner-artwork-top'),'46px','a wrapped customer name keeps its entire row above the car');
@@ -78,12 +78,13 @@ test('unallocated work wraps to the vehicle and releases full width below it, in
  }
 });
 
-test('allocated cars rise beside short names but stay clear of long or wrapped names',()=>{
+test('allocated and sidebar cars rise beside short names but stay clear of long or wrapped names',()=>{
+ for(const sidebar of [false,true])
  for(const [right,bottom,expected] of [[160,25,4],[270,25,31],[270,42,48]]){
   const values=new Map();let samples=0;
   const customer={getBoundingClientRect:()=>({left:110,right:300,top:8,bottom})};
   const plate={getBoundingClientRect:()=>({left:10,right:104,top:5,bottom:30})};
-  const card={matches:s=>s==='.job,.unallocatedSideJob',getBoundingClientRect:()=>({top:0}),style:{setProperty:(k,v)=>values.set(k,v),removeProperty(){}},classList:{remove(){}},querySelector:s=>s==='.plannerJobCustomer'?customer:s==='.plannerPlateAndMot'?plate:null};
+  const card={matches:s=>s==='.job,.unallocatedSideJob'||(sidebar&&s==='.unallocatedSideJob'),getBoundingClientRect:()=>({top:0}),style:{setProperty:(k,v)=>values.set(k,v),removeProperty(){}},classList:{remove(){}},querySelector:s=>s===(sidebar?'.dashboardCustomerName':'.plannerJobCustomer')?customer:s===(sidebar?'.uniformRegPlate':'.plannerPlateAndMot')?plate:null};
   const img={isConnected:true,naturalWidth:200,naturalHeight:100,getBoundingClientRect:()=>({top:parseFloat(values.get('--planner-artwork-top'))||4,right:310,width:160,height:80}),addEventListener(){}};
   const ctx={timedArtwork:new WeakMap(),root:{},document:{createRange:()=>({selectNodeContents(){},getClientRects:()=>[{left:110,right,top:8,bottom}]})},plannerArtworkProfile:()=>{samples++;return {width:100,height:5,left:[80,40,10,10,100]};}};
   vm.runInNewContext(functions.get('trackTimedArtwork'),ctx);ctx.trackTimedArtwork(card,img);
