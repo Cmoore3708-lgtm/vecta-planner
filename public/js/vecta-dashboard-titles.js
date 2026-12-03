@@ -99,7 +99,20 @@ function plannerJobDescription(j){
     return text;
   }).filter(Boolean).join('\n').trim();
 }
-    return {plannerJobDescription,dashboardTitleText,savedDashboardTitle,noteWithDashboardTitle,automaticDashboardTitle,dashboardJobTitle,dashboardTitleEditorHtml,bindDashboardTitleEditor};
+function completedListTime(job){
+  for(var value of [job.completed_at,job.completedAt,job.completion_time,job.finished_at]){
+    if(!value)continue;
+    var time=Date.parse(value);
+    if(Number.isFinite(time))return time;
+  }
+  return null;
+}
+var completedListDateFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'});
+function completedListDate(job){
+  var time=completedListTime(job);
+  return time===null?'Completion date not recorded':'Completed '+completedListDateFormat.format(time);
+}
+    return {completedListTime,completedListDate,plannerJobDescription,dashboardTitleText,savedDashboardTitle,noteWithDashboardTitle,automaticDashboardTitle,dashboardJobTitle,dashboardTitleEditorHtml,bindDashboardTitleEditor};
   }
   root.VectaDashboardTitles={create:create};
 })(typeof window!=='undefined'?window:globalThis);

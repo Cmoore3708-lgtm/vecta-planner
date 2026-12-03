@@ -10749,7 +10749,7 @@ function vectaJobsMatchingRows(){
     if(!previous)vectaRenderInvoiceLookup=vectaCreateInvoiceLookup();
     var query=String(jobsSearchQuery||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     var rows=jobsForList(jobsListMode).filter(function(j){return !query||String(j.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(query)>-1});
-    if(jobsListMode==='completed')rows.sort(function(a,b){return (completedListTime(b)??-Infinity)-(completedListTime(a)??-Infinity)});
+    if(jobsListMode==='completed')rows.sort(function(a,b){return (dashboardTitles.completedListTime(b)??-Infinity)-(dashboardTitles.completedListTime(a)??-Infinity)});
     return rows;
   }finally{vectaRenderInvoiceLookup=previous}
 }
@@ -13740,19 +13740,6 @@ function topFor(j){var mins=clockMinutes(j.drop_time||'08:00')-plannerStartMinut
 /* Keep jobs tightly stacked while leaving a small, consistent visual separation between cards. */
 var PLANNER_JOB_VISUAL_GAP_PX=5;
 function heightFor(j){return j&&j.card_type==='mini_task'?Math.max(30,Number(j.estimated_hours||.5)*PLANNER_PX_PER_HOUR-PLANNER_JOB_VISUAL_GAP_PX):Math.max(12,Number(j.estimated_hours||1)*PLANNER_PX_PER_HOUR-PLANNER_JOB_VISUAL_GAP_PX)}
-function completedListTime(job){
-  for(var value of [job.completed_at,job.completedAt,job.completion_time,job.finished_at]){
-    if(!value)continue;
-    var time=Date.parse(value);
-    if(Number.isFinite(time))return time;
-  }
-  return null;
-}
-var completedListDateFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'});
-function completedListDate(job){
-  var time=completedListTime(job);
-  return time===null?'Completion date not recorded':'Completed '+completedListDateFormat.format(time);
-}
 function completedListTitle(job){
   var labels=jobTypeLabels(job).filter(function(label){return !/^general$/i.test(label)});
   if(labels.length)return labels.map(function(label){return singleJobTypeChip(label)}).join(' ');
@@ -13774,7 +13761,7 @@ function jobRows(list,mode){
     var identity='<div class="jobListIdentity">'+jobVehicleBadge(j)+thumbnail+'<div class="jobListVehicle"><b>'+esc(j.no_vehicle?'No Vehicle':(j.vehicle||'Vehicle'))+'</b><br><span class="muted">'+esc(j.customer_name||'')+' '+esc(j.customer_phone||'')+'</span></div></div>';
     var work=mode==='completed'?'<div class="jobWorkBlock">'+completedListTitle(j)+'</div>':'<div class="jobWorkBlock">'+jobTypeChip(j)+'<span>'+esc(j.work_required||(mechanic?'':'No work description entered'))+'</span></div>';
     var total=mechanic?'':'<strong class="jobListTotal">'+(j.amount_quoted==null||String(j.amount_quoted).trim()===''?'Unpriced':money(Number(j.amount_quoted)))+'</strong>';
-    var when=mode==='completed'?completedListDate(j):[j.booking_date,j.drop_time].filter(Boolean).join(' ');
+    var when=mode==='completed'?dashboardTitles.completedListDate(j):[j.booking_date,j.drop_time].filter(Boolean).join(' ');
     var details='<div class="jobListDetails"><span>'+esc(when)+'</span><span>'+esc(j.technician||'Unallocated')+'</span>'+total+''+action+'</div>';
     return '<div class="rowCard jobTypeCoded" style="'+jobTypeInlineStyle(j)+'" '+(deleted?'':'data-open-job="'+esc(j.id)+'"')+'>'+identity+work+details+'</div>';
   }).join('')+'</div>';
