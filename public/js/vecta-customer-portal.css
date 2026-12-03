@@ -122,3 +122,15 @@ body.portal-locked main{display:none}
   font-size: clamp(17px, 2.8vw, 21px);
   font-weight: 700;
 }
+
+#portalEmailDialog:has(#portalEmailBody > button.portalApproval:only-child){
+ position:fixed;
+ inset-block-start:max(12px,env(safe-area-inset-top));
+ inset-block-end:auto;
+ margin-block:0;
+ margin-inline:auto;
+}
+#portalEmailDialog:has(#portalEmailBody > button.portalApproval:only-child)::backdrop{
+ background:rgba(0,0,0,.18);
+ backdrop-filter:none;
+}
