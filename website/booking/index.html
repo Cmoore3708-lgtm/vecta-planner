@@ -1247,6 +1247,10 @@ input[type="checkbox"]:checked,input[type="radio"]:checked{box-shadow:0 0 12px r
 .service-price-notice{margin:0 0 18px;--pulse-rgb:255,41,61;--pulse-bright:#ff8993;padding:18px;border:2px solid #c93a48;border-radius:12px;background:#291b20;animation:vecta-frame-pulse 3.4s ease-in-out infinite;text-shadow:none}
 .service-notice-label{display:block;color:#ffadb2;font-size:11px;font-weight:700;letter-spacing:1.8px;margin-bottom:9px}
 .service-picker-head .service-price-notice p{color:#fff;margin:0}
+@media (max-width:720px){
+ .service-price-notice{container-type:inline-size;padding-inline:10px}
+ .service-picker-head .service-price-notice p{font-size:min(14px,4.45cqi)}
+}
 .work-type-option.on:after,.tyre-option.selected:after,.parts-range-option.selected:before,.tyre-brand-choice.selected .tyre-brand-check,.service-feature:before,.vehicle-identified-tick,.progress-number.complete{animation:vecta-tick-pulse 3.4s ease-in-out infinite;transform-origin:center}
 .vehicle-identified-tick{display:inline-block}
 input[type="checkbox"]:checked,input[type="radio"]:checked{--pulse-rgb:53,213,138;--pulse-bright:#92ffbf;animation:vecta-frame-pulse 3.4s ease-in-out infinite}
