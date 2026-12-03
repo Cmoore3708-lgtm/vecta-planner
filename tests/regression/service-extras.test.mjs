@@ -17,10 +17,10 @@ function costs(fuel='diesel'){
  const items=[item('oil',1000,5000),item('oil_filter'),item('air_filter'),item('cabin_filter'),...(fuel==='diesel'?[item('fuel_filter',2000)]:[])];
  return {request,recipeId:'fixture',vehicle:'Test vehicle',fuelType:fuel,oilSpecification:'Test oil',requiredKinds:items.map(i=>i.kind),items,fitmentVerified:true,scopeVerified:true,oilVerified:true,checkedAt:new Date(now).toISOString()};
 }
-async function offers(raw=costs()){
+async function offers(raw=costs(),service='Full Service'){
  const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
  await servicePriceHandler({now:()=>now,env:{GSF_SERVICE_PRICING_ENABLED:'true',GSF_SERVICE_QUOTE_SECRET:secret,GSF_SERVICE_PRICING_POLICY:JSON.stringify(policy)},queue:async()=>({status:'MATCHED',result:raw})})({method:'POST',body:{...request,service:'Full Service',allServices:true}},res);
- assert.equal(res.body.status,'MATCHED');return res.body.quotes.find(q=>q.request.service==='Full Service');
+ assert.equal(res.body.status,'MATCHED');return res.body.quotes.find(q=>q.request.service===service);
 }
 function body(quote,choice='replace',kind='fuel_filter'){
  return {registration:request.registration,service_choice:'Full Service',mileage_unknown:true,parts_range:'Mid Range',service_price_token:quote.token,service_extra_kind:kind,service_extra_choice:choice};
@@ -66,7 +66,7 @@ test('no live quote still retains the decision and asks for approval of the pric
  const decision=bookingServiceExtra({service_choice:'Full Service',service_extra_kind:'fuel_filter',service_extra_choice:'check'});
  assert.match(serviceExtraSnapshot(decision,null),/replace if due/);
  assert.match(serviceExtraSnapshot(decision,null),/Obtain price approval before replacement/);
- assert.equal(bookingServiceExtra({service_choice:'Oil & Filter Change',service_extra_choice:'replace'}),null);
+ assert.equal(bookingServiceExtra({service_choice:'EV Servicing',service_extra_choice:'replace'}),null);
  assert.throws(()=>bookingServiceExtra({service_choice:'Full Service',service_extra_choice:'invalid'}));
 });
 test('approved slim section switches diesel/petrol and ignores a choice from another registration',()=>{
@@ -95,7 +95,7 @@ test('approved slim section switches diesel/petrol and ignores a choice from ano
  root.liveServiceQuote=()=>({serviceExtra:{kind:'spark_plug',totalPence:9000}});assert.match(root.serviceExtraHtml(),/We estimate the cost of fitting your spark plugs will be £90\./);root.liveServiceQuote=()=>null;
  state.form.registration='OTHER123';assert.equal(root.serviceExtraHtml(),'');assert.equal(root.serviceExtraSelection(),'none');
  state.form.registration='TEST123';state.form.fuel_type='Electricity';assert.equal(root.serviceExtraHtml(),'');
- state.form.fuel_type='Diesel';state.form.service_choice='Oil & Filter Change';assert.equal(root.serviceExtraHtml(),'');
+ state.form.fuel_type='Diesel';state.form.service_choice='Oil & Filter Change';assert.match(root.serviceExtraHtml(),/Fuel filter/);
 });
 test('CM14 KEL e-POWER offers spark plugs with guide prices while generic hybrids and EVs stay unclassified',()=>{
  const html=readFileSync(new URL('../../website/booking/index.html',import.meta.url),'utf8');
@@ -114,7 +114,7 @@ test('CM14 KEL e-POWER offers spark plugs with guide prices while generic hybrid
  state.form.vehicle_make='NISSAN';state.form.fuel_type='Electricity';assert.equal(root.serviceExtraKind(),null);
  state.form.fuel_type='Diesel Hybrid';assert.equal(root.serviceExtraKind(),'fuel_filter');
  state.form.fuel_type='Hybrid Electric (Clean)';state.form.registration='OTHER123';assert.equal(root.serviceExtraKind(),null);
- state.form.registration='CM14KEL';state.form.service_choice='Oil & Filter Change';assert.equal(root.serviceExtraKind(),null);
+ state.form.registration='CM14KEL';state.form.service_choice='Oil & Filter Change';assert.equal(root.serviceExtraKind(),'spark_plug');
  state.form.service_choice='Full Service';state.form.nevos_vehicle='yes';assert.equal(root.serviceExtraKind(),null);
 });
 test('the service picker keeps Interim and Full and places the extra outside the clickable Full button',()=>{
@@ -125,7 +125,12 @@ test('the service picker keeps Interim and Full and places the extra outside the
  const {document}=parseHTML(root.serviceOptionsHtml());
  assert.equal(document.querySelectorAll('[data-service-choice]').length,2);
  assert.match(document.querySelector('[data-service-choice="Oil & Filter Change"]').textContent,/Interim Service/);
- assert.ok(document.querySelector('.service-full-with-extra>[data-extra]'));
+ assert.equal(document.querySelectorAll('[data-extra]').length,1);
+ assert.ok(document.querySelector('[data-service-choice="Full Service"] + [data-extra]'));
+ root.state.form.service_choice='Oil & Filter Change';
+ const interim=parseHTML(root.serviceOptionsHtml()).document;
+ assert.equal(interim.querySelectorAll('[data-extra]').length,1);
+ assert.ok(interim.querySelector('[data-service-choice="Oil & Filter Change"] + [data-extra]'));
  assert.equal(document.querySelector('[data-extra]').closest('button'),null);
  assert.ok(document.querySelector('img[alt="Your car"]'));
 });
@@ -134,5 +139,19 @@ test('rounding keeps exact £5 totals and rounds one penny above upward',()=>{
  for(const [cost,expected] of [[5000,9000],[5001,9500],[4999,9000]]){
   const result=serviceExtraPrice({fuelType:'diesel',items:[item('fuel_filter',cost)]},{vatBps:0});
   assert.equal(result.totalPence,expected);
+ }
+});
+
+test('interim replacement uses the signed interim price and adds the requested part once',async()=>{
+ const service='Oil & Filter Change';
+ for(const fuel of ['petrol','diesel']){
+  const raw=costs(fuel);
+  if(fuel==='petrol')raw.optionalParts=[{...item('spark_plug',1000,4000),fitmentVerified:true,quantityVerified:true}];
+  const quote=await offers(raw,service),kind=fuel==='diesel'?'fuel_filter':'spark_plug';
+  for(const choice of ['replace','check','none']){
+   const saved=bookingServicePrice({...body(quote,choice,kind),service_choice:service},[service],secret);
+   assert.equal(saved.approximateCost,(quote.totalPence+(choice==='replace'?quote.serviceExtra.totalPence:0))/100);
+   assert.equal(saved.quote.items.filter(i=>i.kind===kind).length,choice==='replace'?1:0);
+  }
  }
 });
