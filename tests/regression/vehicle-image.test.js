@@ -57,6 +57,12 @@ test('body recolour preserves wheels, windows and outlines; plate contains only 
   assert.equal(doc.querySelector('#windows path').getAttribute('fill'),'#222222');
   assert.equal(doc.querySelectorAll('#transparant_colour path')[1].getAttribute('fill'),'none');
   assert.equal(doc.querySelector('#vecta-front-registration text').textContent,'FX69 XWU');
+  const plate=doc.querySelector('#vecta-front-registration');
+  const [registration,country]=plate.querySelectorAll('text');
+  assert.equal(country.textContent,'GB');
+  assert.equal(country.getAttribute('fill'),'#ffffff');
+  assert.equal(plate.querySelector('path').getAttribute('fill'),'#0752a5');
+  assert.ok(Number(country.getAttribute('x'))<Number(registration.getAttribute('x')));
   assert.doesNotMatch(r.svg,/script|onload|foreignObject|iframe|https:\/\/evil/);
   assert.equal(root.document.body.children.length,0);
   const next=root.VectaVehicleImage.personaliseSvg(svg,'NU67VSE','RED');
