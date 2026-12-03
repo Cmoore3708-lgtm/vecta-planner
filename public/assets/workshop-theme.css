@@ -507,3 +507,19 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
     overflow-wrap: anywhere;
   }
 }
+
+.service-picker .service-compact .free-clean {
+  border-color: #ff4655;
+  background: #260d12;
+  box-shadow: 0 0 7px #ef334055;
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .service-picker .service-compact .free-clean {
+    animation: washHooverOutline 2s ease-in-out infinite;
+  }
+}
+@keyframes washHooverOutline {
+  0%, 100% { box-shadow: 0 0 0 0 #ef334080, 0 0 5px #ef334044; }
+  50% { box-shadow: 0 0 0 3px #ef334066, 0 0 14px #ef3340bb; }
+}
