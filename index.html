@@ -16142,7 +16142,8 @@ async function completeNmukJobAndNotify(id,notify){
     var previous=(app.jobs||[]).find(function(j){return String(j.id)===String(id)}),draft=gatherJob(id),baseline=window.__vectaJobEditorBaseline;
     if(baseline&&String(baseline.id)===String(id))previous=baseline.job;
     var eligible=draft.status==='completed'&&!(previous&&(previous.status==='completed'||previous.archived))&&nmukCompletionEmail(draft);
-    return await saveJob(id,function(saved){if(notify!==false&&eligible&&saved.status==='completed')return openNmukCompletionDraft(saved.id);});
+    var reviewEmail=notify!==false||String(draft.nmuk_vehicle_type||'').trim().toUpperCase()==='INTERNAL';
+    return await saveJob(id,function(saved){if(reviewEmail&&eligible&&saved.status==='completed')return openNmukCompletionDraft(saved.id);});
   }finally{delete nmukCompletionSaves[String(id)];}
 }
 async function nmukCompletionRequest(payload){
