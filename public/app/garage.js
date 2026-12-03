@@ -207,7 +207,7 @@
  function bookingLayout(active){
   const previous=document.body.classList.contains('bookingActive');
   document.body.classList.toggle('bookingActive',Boolean(active));
-  $('loyaltyBox').hidden=Boolean(active);
+  $('loyaltyBox').hidden=Boolean(active)||currentTab==='rewards';
   if(active)bookingViewport();
   else if(previous){document.body.style.removeProperty('--booking-viewport-height');document.body.style.removeProperty('--booking-viewport-top');window.scrollTo?.({top:0,behavior:'instant'});}
  }
