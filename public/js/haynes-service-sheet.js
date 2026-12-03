@@ -19,11 +19,13 @@ function serviceReply(jobId,query){
  if(key&&serviceRequests.has(key))return serviceRequests.get(key);
  const pending=(async()=>{
   const params=new URLSearchParams(query);
+  if(jobId)params.set('job',jobId);
   const until=Date.now()+95000;
   let reply;
   do{
    reply=await fetch('/api/availability?'+params,{cache:'no-store'}).then(r=>r.json());
    if(reply.status!=='PENDING')break;
+   params.delete('retry');
    if(reply.id)params.set('id',reply.id);
    await new Promise(r=>setTimeout(r,1000));
   }while(Date.now()<until);
@@ -77,21 +79,29 @@ function mountOilLookup(host,jobId,reg,onOil){
  function remember(data){try{root.localStorage?.setItem(cacheKey,JSON.stringify(data));}catch{}}
  function fail(message){
   text.textContent=message||oilWarning;
-  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry oil lookup';retry.onclick=()=>load();actions.replaceChildren(retry);
+  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry oil lookup';retry.onclick=()=>load(true);actions.replaceChildren(retry);
  }
- async function load(){
+ async function load(retry=false){
   const run=++generation;
    host.classList.remove('oilResolved');
-  actions.replaceChildren();text.textContent='Checking HaynesPro Lubricants…';
+  actions.replaceChildren();text.textContent='Loading job oil details…';
+  if(!retry){
+   try{
+    const cached=JSON.parse(root.localStorage?.getItem(cacheKey)||'null');
+    if(cached?.registration===reg&&cached.oil?.length)render(cached);
+   }catch{}
+  }
   try{
-   const reply=await jobOilReply(url);
+   const query=new URLSearchParams(url);if(retry)query.set('retry','1');
+   const reply=await jobOilReply(query);
    if(!active(run))return;
    const data=reply.result;
    if(reply.status!=='MATCHED'||data?.registration!==reg)throw Error(reply.status);
    if(data.oil?.length){remember(data);render(data);return;}
    if(!/^t_\d+$/.test(data.typeId||''))throw Error();
    text.textContent=data.workerUpdateRequired?'Open the vehicle’s Lubricants page for its oil details.':'Check the engine oil on the vehicle’s Lubricants page.';
-   const link=document.createElement('a');link.href='https://www.workshopdata.com/touch/site/layout/lubricants?typeId='+encodeURIComponent(data.typeId);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open Lubricants';actions.replaceChildren(link);
+   const link=document.createElement('a');link.href='https://www.workshopdata.com/touch/site/layout/lubricants?typeId='+encodeURIComponent(data.typeId);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open Lubricants';
+   const retryButton=document.createElement('button');retryButton.type='button';retryButton.textContent='Retry oil lookup';retryButton.onclick=()=>load(true);actions.replaceChildren(link,retryButton);
   }catch(error){
    if(!active(run))return;
    try{const cached=JSON.parse(root.localStorage?.getItem(cacheKey)||'null');if(cached?.registration===reg&&cached.oil?.length){render(cached);text.textContent+=' · Saved result';return;}}catch{}
@@ -361,13 +371,14 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  clearRequired();
  if(archived){try{showRequired(JSON.parse(panel.getAttribute('data-required-parts')||'null')||body.querySelector('.ssHaynesParts')?.textContent.split(' · ')||[]);}catch{clearRequired();}}
  const clearAuto=()=>{panel.querySelector('.ssOilChoice')?.remove();panel.removeAttribute('data-haynes-oil');panel.removeAttribute('data-oil-selection');sheet.querySelectorAll('[data-haynes-auto]').forEach(e=>{if(jobOil&&Array.from(oilFields()).slice(0,2).includes(e))return;if(e.textContent===e.getAttribute('data-haynes-auto'))e.textContent='';e.removeAttribute('data-haynes-auto');});updateSummary();};
- async function load(){
+ async function load(retry=false){
   if(!sheet.isConnected)return;
   const run=++sequence,current=mileage(sheet);sheet.querySelector('.ssHaynesRecommendations')?.remove();clearAuto();clearRequired();body.innerHTML='';panel.removeAttribute('data-confirmed');panel.setAttribute('data-mileage',String(current));
   if(!current){status.textContent='Enter the current mileage to download service requirements.';return;}
-  status.textContent='Downloading HaynesPro service requirements…';
+  status.textContent='Loading service requirements…';
   try{
    const query=serviceQuery(registration,current,period,system,guidedFlow,menuChoices);
+   if(retry)query.set('retry','1');
    const d=await serviceReply(sheet.getAttribute('data-job-id'),query);
    if(run!==sequence||!sheet.isConnected||mileage(sheet)!==current)return;
    if(d.status!=='MATCHED')throw Error(d.status);
@@ -404,10 +415,10 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    moveAdditional();
    if(data.menuFlow==='guided'){body.querySelector('[data-period]').closest('label').hidden=true;const reset=document.createElement('button');reset.type='button';reset.className='ssHaynesRefresh';reset.textContent='Change Haynes choices';reset.onclick=()=>{menuChoices=[];period='';system='';panel.removeAttribute('data-haynes-menu-choices');load();};body.prepend(reset);}else{bindSchedule();body.querySelector('[data-period]').onchange=e=>{period=e.target.value;load();};}
    if(!jobOil)fillOil(data.oil);
-  }catch(e){if(run!==sequence||!sheet.isConnected)return;status.textContent=({WORKER_UPDATE_REQUIRED:'Update the Workshop PC Haynes worker to download service requirements.',LOGIN_REQUIRED:'Sign in to HaynesPro again using the Workshop PC worker login.',VERIFICATION_REQUIRED:'Complete HaynesPro verification in the Workshop PC worker browser.',SCHEDULE_REQUIRED:'No supported UK service schedule was found. Check this vehicle directly in HaynesPro.',AMBIGUOUS:'HaynesPro found more than one vehicle variant. Check the correct variant in HaynesPro.',OFFLINE:'The Workshop PC Haynes worker is offline. Start it and retry.',NOT_CONFIGURED:'The HaynesPro service relay is not configured for this site.',BUSY:'HaynesPro is busy. Wait for the current lookup and retry.',DAILY_LIMIT:'The daily HaynesPro service lookup limit has been reached.',PENDING:'The HaynesPro service lookup timed out. Check the PC worker and retry.'}[e.message]||'HaynesPro service requirements unavailable. Check the PC worker and retry.');body.innerHTML='<button type="button" class="ssHaynesRefresh">Retry Haynes</button>';body.querySelector('button').onclick=load;}
+  }catch(e){if(run!==sequence||!sheet.isConnected)return;status.textContent=({WORKER_UPDATE_REQUIRED:'Update the Workshop PC Haynes worker to download service requirements.',LOGIN_REQUIRED:'Sign in to HaynesPro again using the Workshop PC worker login.',VERIFICATION_REQUIRED:'Complete HaynesPro verification in the Workshop PC worker browser.',SCHEDULE_REQUIRED:'No supported UK service schedule was found. Check this vehicle directly in HaynesPro.',AMBIGUOUS:'HaynesPro found more than one vehicle variant. Check the correct variant in HaynesPro.',OFFLINE:'The Workshop PC Haynes worker is offline. Start it and retry.',NOT_CONFIGURED:'The HaynesPro service relay is not configured for this site.',BUSY:'HaynesPro is busy. Wait for the current lookup and retry.',DAILY_LIMIT:'The daily HaynesPro service lookup limit has been reached.',PENDING:'The HaynesPro service lookup timed out. Check the PC worker and retry.'}[e.message]||'HaynesPro service requirements unavailable. Check the PC worker and retry.');body.innerHTML='<button type="button" class="ssHaynesRefresh">Retry Haynes</button>';body.querySelector('button').onclick=()=>load(true);}
  }
  const field=sheet.querySelector('.ssMileageEntry');if(field)field.addEventListener('input',()=>{sequence++;sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
- if(archived){const schedule=body.querySelector('[data-schedule]');if(schedule)schedule.onchange=e=>{system=e.target.value;period='';load();};const select=body.querySelector('[data-period],select:not([data-schedule])');if(!electric&&!panel.querySelector('.ssOilChoice')&&Array.from(sheet.querySelectorAll('.ssFluidsHorizontal .ssField')).slice(0,2).some(e=>!e.textContent.trim())){period=select?.value||'';load();}if(select)select.onchange=e=>{period=e.target.value;load();};}
+ if(archived){const schedule=body.querySelector('[data-schedule]');if(schedule)schedule.onchange=e=>{system=e.target.value;period='';load();};const select=body.querySelector('[data-period],select:not([data-schedule])');if(select)select.onchange=e=>{period=e.target.value;load();};}
  else load();
 };
 })(window);
