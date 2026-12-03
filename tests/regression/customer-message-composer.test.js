@@ -132,3 +132,17 @@ test('itemised quotes validate every row before publishing and send one alert fo
  assert.notEqual(requests[0].approval_id,requests[1].approval_id);
  assert.equal(h.form.querySelector('fieldset'),null);
 });
+
+test('pressing Send explains a missing price and accepts a pasted UK price',async()=>{
+ const h=app();await tick();
+ const button=text=>[...h.form.querySelectorAll('button')].find(b=>b.textContent===text);
+ button('Send quote').click();h.input.value='Replace pads';
+ const send=button('Send quote & alerts');
+ await send.onclick({preventDefault(){}});
+ assert.match(h.form.querySelector('.portalSendReceipt').textContent,/Enter the cost/);
+ assert.equal(h.calls.some(c=>c.action==='approval-stage'),false);
+ h.form.querySelector('.portalQuotePrice input').value='£1,200.50';
+ await send.onclick({preventDefault(){}});
+ assert.equal(h.calls.find(c=>c.action==='approval-request').estimate,'1200.50');
+ assert.equal(h.form.querySelector('.portalSendReceipt').dataset.state,'saved');
+});
