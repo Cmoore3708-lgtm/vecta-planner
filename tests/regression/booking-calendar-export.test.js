@@ -40,12 +40,12 @@ test('confirmation calendar link exports the selected registration, work and dat
  }
 });
 
-test('spark plug confirmation distinguishes an unpriced extra from a priced estimate',()=>{
+test('spark plug confirmation omits price-before-fitting sentence while preserving estimates',()=>{
  const source=fs.readFileSync('website/booking/index.html','utf8');
  const c=vm.createContext({serviceExtraKind:()=> 'spark_plug',serviceExtraSelection:()=> 'check',serviceExtraOffer:()=>null});
  vm.runInContext(source.slice(source.indexOf('function serviceExtraSummary('),source.indexOf('function serviceExtraHtml(')),c);
- assert.match(c.serviceExtraSummary(),/Spark plugs: check manufacturer’s guidance; replace if due\./);
- assert.match(c.serviceExtraSummary(),/This item is excluded from your estimate\. We will confirm the price before fitting\./);
+ assert.match(c.serviceExtraSummary(),/Spark plugs: check manufacturer’s guidance; replace if due\.$/);
+ assert.doesNotMatch(c.serviceExtraSummary(),/confirm the price before fitting/);
  c.serviceExtraOffer=()=>({totalPence:8500});assert.match(c.serviceExtraSummary(),/Estimated extra £85 including fitting and VAT/);
  c.serviceExtraOffer=()=>null;c.serviceExtraKind=()=> 'fuel_filter';assert.match(c.serviceExtraSummary(),/We will confirm the price before fitting/);
 });
