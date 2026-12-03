@@ -8,7 +8,10 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 function calendar(form={}){const context=vm.createContext({state:{form:{registration:'AB12 CDE',vehicle:'Toyota Hilux',job_types:['MOT','Other'],work_required:'Rattle on braking',...form}},esc,URLSearchParams});vm.runInContext(html.slice(html.indexOf('function calendarEscape('),html.indexOf('async function submit(')),context);return context;}
 test('homepage leads with the workshop photo and retains four booking choices',()=>{
  const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));
- const hero=document.querySelector('.hero');assert.ok(hero.querySelector('.heroText .bookingRegForm'));assert.ok(hero.querySelector('.photoLead .heroPhoto'));assert.equal(hero.querySelector('.photoLead').nextElementSibling,hero.querySelector('.bookingRegForm'));assert.equal(hero.querySelector('.bookingRegForm').nextElementSibling,hero.querySelector('.heroCards'));
+ const hero=document.querySelector('.hero');assert.ok(hero.querySelector('.heroText .bookingRegForm'));assert.ok(hero.querySelector('.photoLead .heroPhoto'));
+ assert.ok(hero.querySelector('.photoLead + .heroCards + .bookingRegForm:last-child'));
+ assert.equal(hero.nextElementSibling.id,'how');
+ assert.equal(document.querySelectorAll('.bookingRegForm').length,2);
  assert.equal(hero.querySelectorAll('[data-home-type]').length,4);assert.equal(hero.querySelectorAll('.bookingRegForm').length,1);
 });
 test('progress labels identify the current step and completed steps at every stage',()=>{
