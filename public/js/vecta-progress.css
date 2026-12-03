@@ -72,3 +72,13 @@ header.trackerHeader{padding:16px 22px 18px;background:#000;text-align:center;bo
 #approvalDialog button:focus-visible,#quoteReply:focus-visible{outline:3px solid #e4c58a;outline-offset:3px}
 
 .installGuideLink{display:inline-block;background:#b81731;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700}
+
+#portalWorkList{background:#19222b;color:#f2f6fa;border:1px solid #566576;border-radius:14px;padding:16px;margin-bottom:16px}
+.workQuoteItem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 0;border-bottom:1px solid #465361}
+.workQuoteItem strong{white-space:pre-line;overflow-wrap:anywhere}
+.workQuoteItem div,.workQuoteItem b{grid-column:1/-1}
+.workQuoteItem button{min-height:44px;margin:0 8px 0 0;background:transparent;color:#fff;border:1px solid currentColor;border-radius:8px;padding:6px 12px}
+.workQuoteItem [data-choice=approved]{color:#95e9b1}
+.workQuoteItem [data-choice=declined]{color:#ffacb2}
+.workQuoteItem [data-choice=approved][aria-pressed=true]{background:#176138;color:white}
+.workQuoteItem [data-choice=declined][aria-pressed=true]{background:#922d3c;color:white}
