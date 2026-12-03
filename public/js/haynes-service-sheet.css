@@ -240,6 +240,9 @@
 
 .ssEngineOilSummary:not([hidden]){display:flex;align-items:center;gap:6px;padding:2px 4px;font-size:13px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}
 .ssEngineOilSummary .jobEngineOilIcon{display:inline-flex;width:20px;flex:0 0 20px}
+.ssEngineOilSummary>span:last-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+.ssEngineOilSummary>span:last-child span{font-weight:400}
+.ssEngineOilSummary em{font-style:normal;color:#853900}
 .ssEngineOilSummary svg{width:100%;height:auto}
 .ssJobOilLookup.oilResolved{display:none}
 .ssOilChoice{max-width:100%;margin:.25rem 0}
@@ -252,7 +255,8 @@
 
 
 @media print{
- .servicePrint .ssEngineOilSummary,.servicePrint .ssOilReference{display:none!important}
+ .servicePrint .ssOilReference,.servicePrint .ssEngineOilSummary[hidden]{display:none!important}
+ .servicePrint .ssEngineOilSummary:not([hidden]){display:flex!important;font-size:10px;line-height:1.1;padding:1px 4px}
  .servicePrint .ssFluidsHorizontal:has(.ssOilReference){grid-template-columns:repeat(3,minmax(0,1fr))!important}
  .servicePrint.ssHaynesCompact .ssOps td,.servicePrint.ssHaynesCompact .ssHealthChecks td{height:20px!important}
  .servicePrint.ssHaynesCompact .ssHaynesLowerGrid th,.servicePrint.ssHaynesCompact .ssHaynesLowerGrid td{height:21px!important}
