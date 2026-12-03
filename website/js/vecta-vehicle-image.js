@@ -195,8 +195,8 @@ function vehicleMatches(value, expected={}) {
     const svg = sanitiseSvg(source), paint = svg.querySelector('[id="transparant_colour"], [id="transparent_colour"]');
     // Haynes' gradients_background is the opaque body beneath its translucent
     // paint, not a canvas background. Removing it exposes the far-side wheels.
+    svg.querySelectorAll('[id="background"]').forEach(node=>node.remove());
     if (tight) {
-      svg.querySelectorAll('[id="background"]').forEach(node=>node.remove());
       // Unpainted supplier geometry still contributes to getBBox(), even off canvas.
       for (const shape of svg.querySelectorAll('path, polygon, polyline, rect, circle, ellipse, line')) {
         if (shape.closest('defs, clipPath')) continue;
@@ -308,14 +308,24 @@ function vehicleMatches(value, expected={}) {
     }finally{preparing=false;}
   }
   function mount(scope = root.document) {
-    const studio=!!root.document?.querySelector?.('link[href*="workshop-theme.css"]');
     return Promise.all(Array.from(scope.querySelectorAll('img[data-vehicle-image]')).map(async img => {
       const url = img.dataset.vehicleSource || img.getAttribute('src') || '';
       const match = url.match(/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/(\d+\.svgz?)$/);
-      if (!match) return;
       const registration = normaliseReg(img.dataset.registration), colour = img.dataset.colour || '';
+      const photo = studioPhotoFor(registration);
+      if (photo) {
+        mountTokens.delete(img);
+        if (url && url !== photo) img.dataset.vehicleSource = url;
+        delete img.dataset.personalising;
+        if (img.getAttribute('src') !== photo) img.src = photo;
+        img.dataset.vehicleReady = '1';
+        img.dataset.vehicleRender = photo;
+        img.alt = 'Green Nissan Qashqai CM14 KEL';
+        return;
+      }
+      if (!match) return;
       const tight=img.dataset.vehicleCrop==='tight';
-      const baseKey = match[1]+(studio?'|customer-studio-v2|':'|render-v5|')+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
+      const baseKey = match[1]+'|glossy-cutout-v3|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
       const key=(brand?baseKey+'|logo-v2-below:'+brand:baseKey)+'|name:'+String(img.dataset.vehicleName||'');
       if(img.dataset.personalising===key||img.dataset.vehicleRender===key&&img.dataset.vehicleReady==='1')return;
       const token={};mountTokens.set(img,token);img.dataset.personalising=key;
@@ -338,7 +348,7 @@ function vehicleMatches(value, expected={}) {
                 if(validRender(fallback)){cacheRender(renderKey,fallback);return fallback;}
               }
               const source=await sourceFor(match[1]);
-              const rendered = personaliseSvg(source,registration,colour,match[1],logo,tight,img.dataset.vehicleName||'',studio);
+              const rendered = personaliseSvg(source,registration,colour,match[1],logo,tight,img.dataset.vehicleName||'',true);
               rendered.url = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(rendered.svg);
               cacheRender(renderKey,rendered);
               persistentWrite('render:'+renderKey,{url:rendered.url,plateAdded:rendered.plateAdded,recoloured:rendered.recoloured}).then(saved=>{if(!saved)saveRenders();});
@@ -381,7 +391,7 @@ function vehicleMatches(value, expected={}) {
     }));
   }
   function studioPhotoFor(registration) {
-    return normaliseReg(registration)==='CM14KEL' ? '/assets/service-studio.webp' : '';
+    return normaliseReg(registration)==='CM14KEL' ? '/assets/cm14kel-cutout.webp' : '';
   }
   function studioImageFor(registration, journey=false) {
     const source=studioPhotoFor(registration);

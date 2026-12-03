@@ -27,14 +27,14 @@ test('rendered colour and plate survive offline browser reopening without fetchi
  }
  assert.equal(calls,1);
 });
-test('customer studio lighting follows each vehicle paint and plate and has its own cache entry',async()=>{
+test('workshop and customer lookups share glossy lighting with registration-specific paint and plates',async()=>{
  const root=browser();
  root.fetch=async()=>({ok:true,json:async()=>({svg})});
  const reg='FX69XWU';
  root.document.body.innerHTML='<img data-vehicle-image data-colour="Blue" data-registration="'+reg+'" src="https://www.haynespro-assets.com/workshop/images/123.svgz">';
  const img=root.document.querySelector('img');
  await root.VectaVehicleImage.mount();
- const plain=img.src;
+ const workshopImage=img.src;
  root.document.head.innerHTML='<link rel="stylesheet" href="/assets/workshop-theme.css">';
  for(const [registration,colour,paint,plate] of [[reg,'Blue','#1c4778','FX69 XWU'],['YB11DCE','Red','#ac1727','YB11 DCE']]){
   img.dataset.registration=registration;img.dataset.colour=colour;
@@ -44,7 +44,8 @@ test('customer studio lighting follows each vehicle paint and plate and has its 
   assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'url(#vecta-studio-paint)');
   assert.ok(Array.from(doc.querySelectorAll('#vecta-studio-paint stop')).some(stop=>stop.getAttribute('stop-color')===paint));
   assert.ok(doc.querySelector('#vecta-studio-glass'));
-  assert.notEqual(img.src,plain);
+  if(registration===reg)assert.equal(img.src,workshopImage);
+  else assert.notEqual(img.src,workshopImage);
  }
 });
 test('body recolour preserves wheels, windows and outlines; plate contains only this registration',()=>{
@@ -194,7 +195,8 @@ test('manufacturer artwork shares one download and render across cards and survi
   const urls=[...root.document.querySelectorAll('img')].map(img=>img.src);assert.equal(new Set(urls).size,1);
   const doc=new DOMParser().parseFromString(decodeURIComponent(urls[0].split(',').slice(1).join(',')),'image/svg+xml');
   const mark=doc.querySelector('#vecta-manufacturer-logo image');assert.match(mark.getAttribute('href'),/^data:image\/png;base64,/);
-  assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'#ac1727');
+  assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'url(#vecta-studio-paint)');
+  assert.ok(doc.querySelector('#vecta-studio-paint stop[stop-color="#ac1727"]'));
   const badge=doc.querySelector('#vecta-manufacturer-logo rect');
   assert.ok(Number(badge.getAttribute('y'))>=220,'badge sits beneath the car drawing');
   assert.ok(Number(badge.getAttribute('width'))>299*.3,'badge is substantially larger');
@@ -373,11 +375,19 @@ test('supplier drawings above 500 KB still render colour and front registration'
  const largeSvg=svg.replace('</svg>','<!--'+'.'.repeat(820000)+'--></svg>');
  assert.ok(largeSvg.length>500000&&largeSvg.length<2000000);
  root.fetch=async()=>({ok:true,json:async()=>({svg:largeSvg})});
- root.document.body.innerHTML='<img data-vehicle-image data-registration="CM14KEL" data-colour="Green" data-vehicle-logo="separate" src="https://www.haynespro-assets.com/workshop/images/319106279.svgz">';
+ root.document.body.innerHTML='<img data-vehicle-image data-registration="CM15KEZ" data-colour="Green" data-vehicle-logo="separate" src="https://www.haynespro-assets.com/workshop/images/319106279.svgz">';
  await root.VectaVehicleImage.mount();
  const img=root.document.querySelector('img');
  assert.equal(img.dataset.recoloured,'true');assert.equal(img.dataset.personalised,'true');
- assert.match(decodeURIComponent(img.src),/#204c36/);assert.match(decodeURIComponent(img.src),/CM14 KEL/);
+ assert.match(decodeURIComponent(img.src),/#204c36/);assert.match(decodeURIComponent(img.src),/CM15 KEZ/);
+});
+
+test('the approved registration uses the same transparent photo on shared workshop mounts', async()=>{
+ const root=browser();
+ root.document.body.innerHTML='<img data-vehicle-image data-registration="CM14 KEL">';
+ await root.VectaVehicleImage.mount();
+ assert.equal(root.document.querySelector('img').getAttribute('src'),'/assets/cm14kel-cutout.webp');
+ assert.equal(root.VectaVehicleImage.studioPhotoFor('CM15KEZ'),'');
 });
 
 test('booking artwork remains hidden until the coloured image has decoded',async()=>{
@@ -398,7 +408,7 @@ test('tight dashboard cutouts remove supplier backgrounds while preserving the v
  const root=browser(),source=svg.replace('<g id="wheels">','<g id="background"><rect width="299" height="220" fill="white"/></g><g id="gradients_background"><path fill="#CCCCCC" d="M26 59H273V169H26Z"/></g><g id="wheels">');
  const normal=root.VectaVehicleImage.personaliseSvg(source,'DY71UVE','Grey','999.svgz','',false,'Kia XCeed');
  const cut=root.VectaVehicleImage.personaliseSvg(source,'DY71UVE','Grey','999.svgz','',true,'Kia XCeed');
- assert.match(normal.svg,/id="background"/);assert.doesNotMatch(cut.svg,/id="background"/);
+ assert.doesNotMatch(normal.svg,/id="background"/);assert.doesNotMatch(cut.svg,/id="background"/);
  assert.match(cut.svg,/id="gradients_background"/,'opaque body shading must stay beneath translucent paint');
  assert.match(cut.svg,/id="wheels"/);assert.match(cut.svg,/id="windows"/);assert.match(cut.svg,/DY71 UVE/);
 });
