@@ -197,6 +197,16 @@
   readButton.classList.add('portalMarkRead');readButton.hidden=true;
   const header=node('div');header.className='portalWorkshopHeading';header.append(heading,readButton);
   panel.append(header,consent,notifications,status,list);after.after(panel);
+  const workList=node('section');list.before(workList);
+  function renderWorkList(items){
+   workList.replaceChildren();if(items.length<2)return;
+   workList.append(node('h4','Additional work'));
+   for(const item of items){
+    const row=node('p'),decision=node('strong',({approved:'✓ Approved',declined:'✕ Declined',pending:'Awaiting reply'})[item.status]||'Closed');
+    if(['approved','declined'].includes(item.status))decision.style.color=item.status==='approved'?'#12713c':'#ac2638';
+    row.append(node('span',item.message+' · £'+(item.estimated_pence/100).toFixed(2)+' · '),decision);workList.append(row);
+   }
+  }
   let busy=false,key='',older=null,visibleCount=5,paged=false;const displayed=new Map(),receipts=new Map();let latestIds=[],initialMessageOpened=false;
   const orderedEvents=()=>[...displayed.values()].filter(item=>window.VectaMessageSummary?.visible?.(item)!==false).sort((a,b)=>b.created_at.localeCompare(a.created_at)||Number(b.seq||0)-Number(a.seq||0));
   const visibleEvents=()=>orderedEvents().slice(0,visibleCount);
@@ -232,6 +242,7 @@
      for(const id of latestIds)if((Number(displayed.get(id)?.seq)||0)>=floor){displayed.delete(id);receipts.delete(id);}
      latestIds=data.events.map(item=>item.id);
     }
+    if(!mechanic()&&!before)renderWorkList(data.approvals||[]);
     receiveAcknowledgements(data.events);
     for(const item of data.events)displayed.set(item.id,item);
     for(const receipt of data.alerts||[])receipts.set(receipt.event_id,receipt);
@@ -249,10 +260,17 @@
    const modes=node('div');modes.className='portalComposeModes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Message type');
    const messageMode=button('Send message',()=>setMode('message')),quoteMode=button('Send quote',()=>setMode('quote'));
    modes.append(messageMode,quoteMode);
-   const priceLabel=node('label','Estimated price including VAT (£)'),price=node('input');price.type='text';price.inputMode='decimal';price.placeholder='0.00';price.maxLength=9;priceLabel.className='portalQuotePrice';priceLabel.append(price);priceLabel.hidden=true;
+   const priceLabel=node('label','Cost including VAT (£)'),price=node('input');price.type='text';price.inputMode='decimal';price.placeholder='0.00';price.maxLength=9;priceLabel.className='portalQuotePrice';priceLabel.append(price);priceLabel.hidden=true;
    const partsLabel=node('label','Parts to add to the job (optional, one per line)'),parts=node('textarea');parts.rows=2;parts.maxLength=6000;partsLabel.className='portalQuoteParts';partsLabel.append(parts);partsLabel.hidden=true;
    const orderLabel=node('label'),orderParts=node('input');orderLabel.className='portalPartsRequired';orderParts.type='checkbox';orderParts.checked=true;orderLabel.append(orderParts,node('span','Parts need ordering after approval'));orderLabel.hidden=true;
-   form.append(modes,label,priceLabel,partsLabel,orderLabel,attachments,permissionLabel,permissionStatus,send,note);
+   const extraItems=node('div'), addItem=button('+ Add another item',()=>{
+    const row=node('fieldset'),description=node('textarea'),amount=node('input');
+    const descriptionLabel=node('label','Description'),amountLabel=node('label','Cost including VAT (£)');
+    description.maxLength=1200;description.rows=2;amount.inputMode='decimal';amount.placeholder='0.00';amount.maxLength=9;
+    descriptionLabel.append(description);amountLabel.append(amount);
+    row.append(descriptionLabel,amountLabel,button('Remove item',()=>row.remove()));extraItems.append(row);description.focus();
+   });
+   form.append(modes,label,priceLabel,partsLabel,orderLabel,attachments,extraItems,addItem,permissionLabel,permissionStatus,send,note);
    const composer=node('details');composer.className='portalWorkshopComposer';composer.append(node('summary','Message customer'),form);panel.insertBefore(composer,list);
    let photos=null;
    Object.assign(controller,{form,attachments,bindPhotos(value){photos=value;input.required=false;}});
@@ -263,7 +281,7 @@
    function setMode(value){
     if(sending||quoteAttempt)return;replyTarget=null;mode=value;const quote=mode==='quote';
     messageMode.setAttribute('aria-pressed',String(!quote));quoteMode.setAttribute('aria-pressed',String(quote));
-    labelText.textContent=quote?'Work required':'Message';input.maxLength=quote?1200:3000;
+    extraItems.hidden=addItem.hidden=!quote;labelText.textContent=quote?'Work description':'Message';input.maxLength=quote?1200:3000;
     input.placeholder=quote?'Describe what needs doing and why…':'Type your message to the customer…';
     priceLabel.hidden=!quote;price.required=quote;price.disabled=!quote;attachments.hidden=false;partsLabel.hidden=!quote;orderLabel.hidden=!quote;
     send.textContent=quote?'Send quote & alerts':'Send message & alerts';note.replaceChildren();
@@ -290,16 +308,34 @@
     if(quote&&!/^\d{1,6}(?:\.\d{1,2})?$/.test(price.value.trim())){note.textContent='Enter the estimated price in pounds, including VAT.';price.focus();return;}
     const partRows=parts.value.split(/\n/).map(value=>value.trim()).filter(Boolean).map(description=>({description,quantity:1}));
     if(quote&&(partRows.length>30||partRows.some(part=>part.description.length>200))){note.textContent='Enter up to 30 parts, using up to 200 characters per line.';return;}
-    if(quote)quoteAttempt??={approval_id:id,message,estimate:price.value.trim(),parts:partRows,parts_need_ordering:orderParts.checked,photo_ids:photos?.quotePhotoIds?.()||[]};
+    if(quote&&!quoteAttempt){
+     const additional=[];
+     for(const row of extraItems.children){
+      const description=row.querySelector('textarea').value.trim(),estimate=row.querySelector('input').value.trim();
+      if(!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(estimate)){note.textContent='Enter a description and cost for each item.';return;}
+      additional.push({approval_id:crypto.randomUUID(),message:description,estimate});
+     }
+     quoteAttempt={additional,completed:0,approval_id:id,message,estimate:price.value.trim(),parts:partRows,parts_need_ordering:orderParts.checked,photo_ids:photos?.quotePhotoIds?.()||[]};
+    }
     if(!quote)replyAttempt??={id,message,reply_to_event_ids:replyTarget?[replyTarget]:outstanding(visibleEvents()).filter(item=>list.querySelector('[data-event-id="'+item.id+'"]')?.hasAttribute('open')).map(item=>item.id)};
     sending=true;send.disabled=true;permissionBox.disabled=true;input.readOnly=true;note.textContent=quote?'Saving your quote and preparing customer alerts…':'Saving your message and preparing customer alerts…';
     try{
      messageMode.disabled=quoteMode.disabled=true;price.readOnly=parts.readOnly=true;orderParts.disabled=true;
      if(quote){
+      addItem.disabled=true;for(const row of extraItems.children)row.disabled=true;
       if(photos&&!await photos.uploadQuote(quoteAttempt.approval_id))throw Error('The quote has not been sent. Check the photo notice and retry.');
       photos?.lock(true);
       await api('approval-stage',{job_id:job.id,approval_id:quoteAttempt.approval_id,message:quoteAttempt.message,photo_ids:quoteAttempt.photo_ids,parts:quoteAttempt.parts,parts_need_ordering:quoteAttempt.parts_need_ordering});
-      const result=await api('approval-request',{job_id:job.id,...quoteAttempt});
+      const {additional,completed,...first}=quoteAttempt;
+      // Publish the first row first, reserving delivery for the final row.
+      const rows=[first,...additional];let result;
+      for(let i=completed;i<rows.length;i++){
+       const row=rows[i];
+       if(i)await api('approval-stage',{job_id:job.id,...row,photo_ids:[],parts:[],parts_need_ordering:false});
+       result=await api('approval-request',{job_id:job.id,...row,...(i<rows.length-1?{defer_alert:true}:{})});
+       quoteAttempt.completed=i+1;
+      }
+      extraItems.replaceChildren();addItem.disabled=false;
       note.replaceChildren(node('p','Quote saved in the customer portal. Waiting for the customer’s decision.'));
       const delivery=node('div');note.append(delivery);if(window.VectaFindings)window.VectaFindings.showResult(delivery,result);else showAlerts(delivery,result,job.id);
       photos?.completeQuote?.();quoteAttempt=null;input.value='';price.value='';parts.value='';orderParts.checked=true;id=crypto.randomUUID();window.VectaFindings?.notify();await refresh();return;

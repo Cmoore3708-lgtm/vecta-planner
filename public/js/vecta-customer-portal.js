@@ -127,6 +127,58 @@
   }
   return true;
  }
+ const choices=new Map();
+ let listSending=false,listAttempt=null,listKey='',listOpened=false;
+ function renderWorkList(items){
+  if(items.length<2&&!listAttempt){$('portalWorkList')?.remove();listKey='';return;}
+  let panel=$('portalWorkList');
+  if(!panel){panel=node('section');panel.id='portalWorkList';root.prepend(panel);}
+  const key=JSON.stringify([items,[...choices],listSending,!!listAttempt]);
+  if(key===listKey)return;listKey=key;
+  panel.replaceChildren(node('h2','Additional work'));
+  const total=items.reduce((sum,item)=>sum+(item.status==='approved'||(item.status==='pending'&&choices.get(item.id)==='approved')?item.estimated_pence:0),0);
+  const money=pence=>'£'+(pence/100).toFixed(2);
+  for(const item of items){
+   const row=node('div');row.className='workQuoteItem';
+   row.append(node('strong',item.message),node('span',money(item.estimated_pence)));
+   if(item.status==='pending'){
+    const buttons=node('div');
+    for(const [decision,label] of [['approved','✓ Approve'],['declined','✕ Decline']]){
+     const control=node('button',label);control.type='button';control.dataset.choice=decision;
+     control.setAttribute('aria-pressed',String(choices.get(item.id)===decision));control.disabled=listSending||!!listAttempt;
+     control.onclick=()=>{choices.set(item.id,decision);renderWorkList(current.approvals);};buttons.append(control);
+    }
+    row.append(buttons);
+   }else{
+    const receipt=node('b',({approved:'✓ Approved',declined:'✕ Declined'})[item.status]||'Closed');
+    receipt.dataset.choice=item.status;row.append(receipt);
+   }
+   panel.append(row);
+  }
+  panel.append(node('p','Approved work total including VAT · '+money(total)));
+  const pending=items.filter(item=>item.status==='pending');
+  if(!pending.length&&!listAttempt)return;
+  const submit=node('button',listSending?'Sending…':listAttempt?'Retry reply':'Send reply');
+  submit.type='button';submit.disabled=listSending||(!listAttempt&&pending.some(item=>!choices.has(item.id)));
+  submit.onclick=async()=>{
+   if(listSending)return;
+   listAttempt??=pending.map(item=>({approval_id:item.id,decision:choices.get(item.id),reply_id:crypto.randomUUID(),reply:''}));
+   listSending=true;renderWorkList(current.approvals);
+   let error='';
+   try{
+    while(listAttempt.length){
+     const next=listAttempt[0],result=await api('approval-decide',next);
+     const item=current.approvals.find(item=>item.id===next.approval_id);
+     if(!['approved','declined'].includes(result.approval.status))throw Error('Your choice could not be confirmed. Please retry.');
+     if(item)item.status=result.approval.status;
+     choices.delete(next.approval_id);listAttempt.shift();
+    }
+    listAttempt=null;
+   }catch(e){error=e.message;}
+   finally{listSending=false;renderWorkList(current.approvals);panel.append(node('p',error||'Your reply has been sent to the workshop.'));refresh();}
+  };
+  panel.append(submit);
+ }
  function render(data){
   current=data;if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-verified'));root.hidden=false;$('portalConversation').hidden=false;
   const b=data.booking;cancelled=b.cancelled;showBookingHeader();renderVehicleImage(b);
@@ -147,7 +199,13 @@
   const o=data.original;if(o){$('portalOriginalDate').textContent='Booking created: '+date(o.created_at);$('portalOriginalWork').textContent='Booked for '+date(o.booking_date)+'\n'+o.work_required;$('portalOriginalLegacy').hidden=!o.legacy;}
   for(const e of data.events)events.set(e.id,e);if(!historyLoaded){older=data.older_cursor;historyLoaded=true;}renderHistory();
   const pending=data.approvals.find(item=>item.status==='pending'&&!announced.has(item.id));
-  if(pending&&!$('approvalDialog').open&&!dialog.open&&!emailDialog.open){announced.add(pending.id);showApproval(pending);}
+  renderWorkList(data.approvals);
+  if(data.approvals.length>1&&!listOpened){
+   listOpened=true;
+   if(initialApproval&&$('approvalDialog').open&&!$('quoteReply').value)$('approvalDialog').close();
+   if(pending)$('portalWorkList')?.scrollIntoView?.({block:'start'});
+  }
+  if(data.approvals.length===1&&pending&&!$('approvalDialog').open&&!dialog.open&&!emailDialog.open){announced.add(pending.id);showApproval(pending);}
   showNextNotice();
   if(cancelled){$('identity').hidden=false;$('registration').textContent=b.registration;$('vehicle').textContent=b.vehicle;$('bookingDate').textContent='Booking date: '+date(b.booking_date);$('statusTitle').textContent='Your booking is cancelled';$('statusDescription').textContent='Your reason and cancellation are saved in your conversation.';$('error').hidden=true;$('steps').hidden=true;$('progressScene').hidden=true;$('sceneCaption').hidden=true;}
  }

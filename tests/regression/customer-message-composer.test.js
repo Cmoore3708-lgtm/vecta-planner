@@ -119,3 +119,16 @@ test('partial quote photo failure and uncertain send retry keep the exact attach
  h.state.quoteFailure=true;await h.send();const stage=h.calls.find(c=>c.action==='approval-stage');assert.equal(stage.photo_ids.length,2);
  h.state.quoteFailure=false;await h.send();const uploads=h.calls.filter(c=>c.action==='photos-upload');assert.equal(uploads.length,3);assert.equal(uploads[1].photo_id,uploads[2].photo_id);assert.ok(uploads.every(c=>c.review_id===stage.approval_id));assert.deepEqual(h.calls.filter(c=>c.action==='approval-stage')[0],h.calls.filter(c=>c.action==='approval-stage')[1]);assert.equal(h.form.querySelector('[data-photo-choose]').disabled,false);
 });
+
+test('itemised quotes validate every row before publishing and send one alert for the list',async()=>{
+ const h=app();await tick();
+ const click=text=>[...h.form.querySelectorAll('button')].find(b=>b.textContent===text).click();
+ click('Send quote');h.input.value='Front pads';h.form.querySelector('.portalQuotePrice input').value='120';
+ click('+ Add another item');const row=h.form.querySelector('fieldset');row.querySelector('textarea').value='Rear wiper';
+ await h.send();assert.equal(h.calls.filter(c=>c.action==='approval-stage').length,0);
+ row.querySelector('input').value='18.50';await h.send();
+ const requests=h.calls.filter(c=>c.action==='approval-request');
+ assert.deepEqual(requests.map(r=>[r.message,r.estimate,!!r.defer_alert]),[['Front pads','120',true],['Rear wiper','18.50',false]]);
+ assert.notEqual(requests[0].approval_id,requests[1].approval_id);
+ assert.equal(h.form.querySelector('fieldset'),null);
+});
