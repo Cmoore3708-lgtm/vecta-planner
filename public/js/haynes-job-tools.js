@@ -807,7 +807,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
  function automaticLookup(){
   clearTimeout(refreshTimer);
   const saved=savedMatch();
-  if(saved||oilJob?.lookup_local_only){
+  if(saved||oilJob?.lookup_local_only||(oilJob?.id&&root.isRoadGoingServiceJob?.(oilJob))){
    if(saved)showMatch(saved);
    const description=currentDescription(),requested=current(),run=sequence;
    if(!active(requested,run)||hasAssignedArtwork(description)||image(saved?.imageUrl))return;
