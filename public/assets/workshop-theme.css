@@ -172,6 +172,9 @@
   }
   .shell .review > div > small, .shell .review .review-appointment b,
   .shell .review .booking-total-note, .shell .review .guide-price-card small { color: #ced1d6; }
+  .shell .review .guide-price-card p,
+  .shell .review .review-service-extra,
+  .shell .review .review-service-extra p { color: #edf0f3; }
   .shell .review .guide-price-card strong { color: #ff808a; }
   .shell .review .review-total { border-color: #59856e; }
   .shell .review .booking-total-amount { color: #f8faf9; }
@@ -326,11 +329,25 @@
   }
   .shell .work-photos button, .shell .service-mileage-summary button,
   .shell .step .returning-buttons button:not(.selected),
-  .shell .mot-calendar-day:not(.selected):not(:disabled):not(.blank),
   .shell .slot:not(.selected):not(:disabled) {
     color: #f3f4f6;
     background: linear-gradient(160deg, #32363c, #15181c 70%);
     border-color: #62666d;
+  }
+  .shell .mot-calendar-day.available:not(.selected) {
+    background: #d4e8da;
+    color: #163e29;
+    border-color: #9db9a6;
+  }
+  .shell .mot-calendar-day.available:not(.selected):is(:hover, :focus-visible) {
+    background: #b6d7c1;
+  }
+  .shell .mot-calendar-day.unavailable:disabled {
+    background: #484b50;
+    color: #d5d7db;
+    border-color: #65686d;
+    opacity: 1;
+    -webkit-text-fill-color: currentColor;
   }
   .shell .mot-calendar-weekdays span, .shell .mot-calendar-day.blank {
     color: #c1c6cc;
