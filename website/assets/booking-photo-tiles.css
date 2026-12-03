@@ -41,3 +41,18 @@
   font-size: min(var(--caption-size), 6.8cqi);
   margin-inline: 0;
 }
+
+@media (hover: none), (pointer: coarse) {
+  .work-type-options button.work-type-option {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border-width: 2px;
+    transform: none;
+    transition: none;
+  }
+  .work-type-options button.work-type-option.on,
+  .work-type-options button.work-type-option.on::after {
+    animation: none;
+  }
+}
