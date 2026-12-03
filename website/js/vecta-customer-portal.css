@@ -123,14 +123,14 @@ body.portal-locked main{display:none}
   font-weight: 700;
 }
 
-#portalEmailDialog:has(#portalEmailBody > button.portalApproval:only-child){
+#portalEmailDialog,#approvalDialog{
  position:fixed;
  inset-block-start:max(12px,env(safe-area-inset-top));
  inset-block-end:auto;
  margin-block:0;
  margin-inline:auto;
 }
-#portalEmailDialog:has(#portalEmailBody > button.portalApproval:only-child)::backdrop{
+#portalEmailDialog::backdrop,#approvalDialog::backdrop{
  background:rgba(0,0,0,.18);
  backdrop-filter:none;
 }
