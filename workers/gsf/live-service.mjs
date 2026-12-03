@@ -51,6 +51,21 @@ export function catalogueSelection(capture,kind,registration,{allowPriceOnly=fal
  }
  throw firstFailure;
 }
+export function sparkPlugQuantity(evidence,sku){
+ const label=/^(?:required quantity|quantity required|quantity per (?:vehicle|engine)|number of pieces required)$/i;
+ const counts=[];
+ const attrs=evidence.attributes;
+ if(attrs?.status==='ATTRIBUTES_CAPTURED'&&attrs.groupSku===sku){
+  for(const row of attrs.rows)if(label.test(row.attribute.trim()))counts.push(String(row.value).trim());
+ }
+ // Catalogue-wide text is evidence only for a single, identified SKU.
+ const skus=[...new Set([...String(evidence.visibleText||'').matchAll(/\bSKU:\s*([A-Za-z0-9._/-]+)/gi)].map(match=>match[1]))];
+ if(skus.length===1&&skus[0]===sku){
+  for(const match of evidence.visibleText.matchAll(/\b(?:required quantity|quantity required|quantity per (?:vehicle|engine)|number of pieces required)\s*[:=-]?\s*(\d+(?:[.,]\d+)?)\b/gi))counts.push(match[1]);
+ }
+ const [first]=counts;
+ return counts.length&&counts.every(n=>/^\d+$/.test(n)&&Number(n)===Number(first))&&Number(first)>=1&&Number(first)<=16?Number(first):null;
+}
 async function freshProduct(page,selected){
  await openSelectedProduct(page,selected);
  let product;const deadline=Date.now()+15000;
@@ -119,22 +134,35 @@ export async function lookupLiveService(page,raw,{capture=captureServiceCategory
  const partial=requiredKinds.some(kind=>!items.some(item=>item.kind===kind));
  const guidePrice=items.some(item=>item.estimated||item.pricingOnly);
  const optionalParts=[];
- // Older PC workers can keep returning the core service unchanged. New workers
- // also attempt plugs, but only an explicit GSF required quantity can be priced.
- if(request.service==='Major Service'&&/^petrol(?: hybrid)?$/.test(fuelType)&&Date.now()-began<100000){
-  let optionalTimer;
+ // All petrol service packages can offer plugs. Keep the optional lookup on
+ // its own page so a slow catalogue cannot interfere with the next vehicle.
+ const remainingMs=Math.min(40000,140000-(Date.now()-began));
+ if(/^petrol(?: hybrid)?$/.test(fuelType)&&remainingMs>0){
+  let optionalTimer,plugPage;
   try{
-   await Promise.race([(async()=>{
-   const evidence=await capture(page,request.registration,'Spark Plug');
-   const selected=catalogueSelection(evidence,'spark_plug',request.registration);
-   const quantities=[...String(evidence.visibleText||'').matchAll(/\b(?:required quantity|quantity required|quantity per vehicle)\s*[:=-]?\s*(\d+)\b/gi)].map(m=>Number(m[1]));
-   if(selected.fuelType===fuelType&&quantities.length&&new Set(quantities).size===1&&quantities[0]>=1&&quantities[0]<=16){
-    selected.quantityMilli=quantities[0]*1000;
-    optionalParts.push({...await readFresh(page,selected),fitmentVerified:true,quantityVerified:true});
-   }
-   })(),new Promise((_,reject)=>{optionalTimer=setTimeout(()=>reject(Error('OPTIONAL_TIMEOUT')),10000);})]);
-  }catch { /* Optional lookup failure must not lose the Full/Interim price. */ }
-  finally {clearTimeout(optionalTimer);}
+   plugPage=page.context ? await page.context().newPage() : page;
+   const lookup=async()=>{
+    const evidence=await capture(plugPage,request.registration,'Spark Plug');
+    const selected=catalogueSelection(evidence,'spark_plug',request.registration);
+    const quantity=sparkPlugQuantity(evidence,selected.searchTerm);
+    if(selected.fuelType!==fuelType)fail('SPARK_PLUG_FUEL_MISMATCH');
+    if(!quantity)fail('SPARK_PLUG_SET_SIZE_UNCONFIRMED');
+    selected.quantityMilli=quantity*1000;
+    const product=await readFresh(plugPage,selected);
+    return {...product,fitmentVerified:true,quantityVerified:true};
+   };
+   const product=await Promise.race([lookup(),new Promise((_,reject)=>{
+    optionalTimer=setTimeout(()=>reject(Error('OPTIONAL_TIMEOUT')),remainingMs);
+   })]);
+   if(product)optionalParts.push(product);
+  }catch(error){
+   const reason=error.diagnosticReason||error.message;
+   console.info('GSF spark plug lookup:',/^[A-Z_]{3,64}$/.test(reason)?reason:'CAPTURE_FAILED');
+  }
+  finally{
+   clearTimeout(optionalTimer);
+   if(plugPage&&plugPage!==page)await plugPage.close().catch(()=>{});
+  }
  }
  return (partial?cleanPartialServiceCosts:cleanServiceQuoteCosts)({request,...(partial?{partial:true}:{}),...(guidePrice?{guidePrice:true}:{}),recipeId:'gsf-selected-vehicle-v1',vehicle:serviceVehicleLabel(first,request.registration),
   fuelType,oilSpecification:request.service==='EV Major Service'?'':'GSF vehicle-applied oil recommendation',requiredKinds,items,optionalParts,

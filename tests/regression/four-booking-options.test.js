@@ -42,19 +42,19 @@ test('receipt preserves the already rendered vehicle image, chosen service, tyre
  document.querySelector('figure').remove();receipt=parseHTML(context.bookingConfirmationSummaryHtml()).document;assert.equal(receipt.querySelector('img'),null);assert.match(receipt.toString(),/Nissan Qashqai/);
 });
 
-test('Something else shows the customer car and examples without the extra NEVOS link',()=>{
+test('Something else shows the service examples without the vehicle picture or NEVOS link',()=>{
  const form={parts_preference:'mid_range',job_types:['Other'],registration:'CM14KEL',vehicle:'Nissan Qashqai',vehicle_colour:'white'};
  const context=vm.createContext({state:{form},haynesState:{vehicle:{imageUrl:'https://www.haynespro-assets.com/workshop/images/319106279.svg',make:'Nissan',model:'Qashqai'}},esc});
  vm.runInContext(fn('otherWorkOptionsHtml','workTypeCardsHtml'),context);
  const {document}=parseHTML(context.otherWorkOptionsHtml()),image=document.querySelector('img');
- assert.equal(image.dataset.registration,'CM14KEL');assert.equal(image.dataset.colour,'white');assert.equal(image.dataset.vehicleSource,'https://www.haynespro-assets.com/workshop/images/319106279.svg');
+ assert.equal(image,null);
  assert.equal(document.querySelector('.tp-wheels,[data-tyre-car],[data-service-car],[data-tyre-position]'),null);
  assert.deepEqual([...document.querySelectorAll('#other-work-help>li')].map(x=>x.textContent),['ECU remaps','Bodywork repairs','Diagnostics','Exhausts','Brakes','Suspension','Towbars','Valeting','Batteries','Puncture repairs']);
  assert.equal(document.querySelector('details'),null);
  form.job_types=['Tyres','Other'];
  const combined=parseHTML(context.otherWorkOptionsHtml()).document;
  assert.equal(combined.querySelector('img'),null,'Tyres selected: avoid repeating the customer car in Something else');assert.equal(combined.querySelectorAll('#other-work-help>li').length,10);assert.equal(combined.querySelector('details summary'),null);
- form.job_types=['Other'];assert.ok(parseHTML(context.otherWorkOptionsHtml()).document.querySelector('img'),'deselecting Tyres restores the Something else car');
+ form.job_types=['Other'];assert.equal(parseHTML(context.otherWorkOptionsHtml()).document.querySelector('img'),null);
  form.job_types=['Tyres'];assert.ok(parseHTML(context.otherWorkOptionsHtml()).document.querySelector('#otherWorkTitle'));assert.equal(parseHTML(context.otherWorkOptionsHtml()).document.querySelector('img'),null);
 });
 
@@ -97,7 +97,7 @@ test('other work examples show for every work selection with the existing car ru
   vm.runInContext(fn('otherWorkOptionsHtml','workTypeCardsHtml'),context);
   const {document}=parseHTML(context.otherWorkOptionsHtml());
   assert.equal(document.querySelector('h3').textContent,'Other work we do');
-  assert.equal(Boolean(document.querySelector('img')),!job_types.includes('Tyres'));
+  assert.equal(document.querySelector('img'),null);
  }
  assert.ok(html.includes('${otherWorkOptionsHtml()}<label>Describe what work'));
 });

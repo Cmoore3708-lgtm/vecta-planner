@@ -405,7 +405,7 @@
   }
   .shell .step.identified-vehicle .vehicle-photo .haynes-image {
     order: -1;
-    align-self: center;
+    align-self: flex-end;
     flex: none;
     width: min(88%, 465px);
   }
@@ -413,7 +413,7 @@
     width: 100%;
     height: clamp(136px, 43vw, 235px);
     object-fit: contain;
-    object-position: center;
+    object-position: right center;
   }
   .shell .identified-vehicle .haynes-meta { margin: 0; }
   .shell .identified-vehicle .registration-brand-row {
