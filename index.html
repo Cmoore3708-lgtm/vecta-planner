@@ -15409,15 +15409,35 @@ function previousVehicleWork(reg,currentJobId){
   source.sort(function(a,b){return String(jobDate(b)).localeCompare(String(jobDate(a)))||String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||''))});
   return source[0]||null;
 }
+function previousVehicleWorkSummary(raw,mechanic){
+  var lines=String(raw||'').split(/\r?\n/),summary=[],supplierQuote=false;
+  for(var entry of lines){
+    var line=entry.trim();
+    if(!line){supplierQuote=false;continue}
+    if(/^Service (?:guide price|price agreed):\s*£/i.test(line)){
+      supplierQuote=true;
+      if(!mechanic)summary.push(line.replace(/^Service (?:guide price|price agreed):/i,'Service price:'));
+      continue;
+    }
+    if(supplierQuote&&(/^(?:Quote:.*Policy:|Oil specification:)/i.test(line)||/\[[^\]]+\].*(?:Required\s+\d|[×x]\s*\d)/i.test(line)))continue;
+    if(/^(?:NEVOS vehicle:\s*NO|Current mileage unknown\.(?: Check mileage on arrival and carry out the selected (?:VECTA )?service package\. Discuss additional items separately\.)?)$/i.test(line))continue;
+    if(/^Tyre preference:/i.test(line)&&lines.some(function(value){return /^\s*(?:Tyre|Brand):\s*\S/i.test(value)}))continue;
+    line=line.replace(/^Tyre:\s*/i,'Brand: ').replace(/^Tyre quantity:/i,'Quantity:').replace(/^Tyre positions:\s*/i,'').replace(/^Saved guide price:/i,'Guide price:').replace(/\s*Last checked \d{1,2}\/\d{1,2}\/\d{4}\.?(?:\s*Confirm price and availability before ordering\.)?$/i,'').replace(/^Confirm price and availability before ordering\.$/i,'');
+    if(mechanic&&/^Guide price:/i.test(line))continue;
+    if(line)summary.push(line);
+  }
+  return summary.join('\n');
+}
 function previousVehicleWorkPanelHtml(reg,currentJobId){
   var prev=previousVehicleWork(reg,currentJobId),regNorm=normReg(reg||'');
   if(!regNorm)return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span></div><div class="jobPreviousWorkEmpty">Enter a registration to view the vehicle’s previous work.</div></section>';
   if(!prev)return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span></div><div class="jobPreviousWorkEmpty">No previous Workshop Pro job found for '+esc(regNorm)+'.</div></section>';
   var date=String(prev.completed_at||prev.booking_date||prev.updated_at||prev.created_at||'').slice(0,10),
-      work=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true?mechanicWorkView(prev).board:String(prev.work_required||prev.job_type||'Previous job'),
+      mechanic=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true,
+      work=previousVehicleWorkSummary(prev.work_required,mechanic),
       types=jobTypeLabels(prev).join(' · '),
       status=(prev.archived||String(prev.status||'').toLowerCase()==='completed'||prev.completed_at)?'Completed':'Previous job';
-  return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span><b>'+esc(status)+'</b></div><div class="jobPreviousWorkBody"><strong>'+(date?esc(niceDate(date)):'Date not recorded')+'</strong>'+(types?'<small>'+esc(types)+'</small>':'')+'<p>'+esc(work)+'</p></div></section>';
+  return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span><b>'+esc(status)+'</b></div><div class="jobPreviousWorkBody"><strong>'+(date?esc(niceDate(date)):'Date not recorded')+'</strong>'+(types?'<small>'+esc(types)+'</small>':'')+(work?'<p>'+esc(mechanic?mechanicWorkView(Object.assign({},prev,{work_required:work})).board:work)+'</p>':'')+'</div></section>';
 }
 function updatePreviousVehicleWorkPanel(reg,currentJobId){
   var old=document.getElementById('jobPreviousWorkSection');if(!old)return;
