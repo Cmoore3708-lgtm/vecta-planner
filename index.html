@@ -13613,7 +13613,22 @@ function mechanicWorkView(j){
     if(detail)board.push(detail);
   });
   var editorText=retained.length?editable.join('\n\n'):description;
-  return {labels:labels,details:reference.filter(Boolean).join('\n\n'),board:!website&&!retained.length?raw:board.join('\n\n'),editor:editorText};
+  var boardText=!website&&!retained.length?raw:board.join('\n\n');
+  if(window.VECTA_MECHANIC_DEPLOYMENT&&labels.some(function(label){return /service/i.test(label)})){
+    var serviceTemplates=['Full Service','Interim Service'].map(function(type){
+      return typeof templates!=='undefined'&&templates[type]?templates[type].work_required:'';
+    });
+    boardText=boardText.split(/\r?\n/).map(function(line){
+      var value=line.trim();
+      if((website&&sameAsTypes(value.replace(/\.$/,'')))||serviceTemplates.includes(value))return '';
+      if(/\[[^\]]*\]\s*[×x]\s*\d+(?:\.\d+)?\s*$/i.test(value))return '';
+      if(/^Oil specification:\s*GSF vehicle-applied oil recommendation\.?$/i.test(value))return '';
+      var oil=value.match(/^(.*?)\s*\[[^\]]*\]\s*·\s*Required\s+(\d+(?:\.\d+)?)\s*L(?:; charged\s+.*)?$/i);
+      if(oil)return 'Oil: '+oil[1].replace(/\s*[-–]\s*\d+(?:\.\d+)?\s*L$/i,'')+' · '+oil[2]+' L required';
+      return line;
+    }).filter(Boolean).join('\n');
+  }
+  return {labels:labels,details:reference.filter(Boolean).join('\n\n'),board:boardText,editor:editorText};
 }
 function mechanicListJob(j){
   var view=mechanicWorkView(j);

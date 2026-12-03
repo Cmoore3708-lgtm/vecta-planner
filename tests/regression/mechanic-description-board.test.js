@@ -207,3 +207,17 @@ test('a full service and mini valet take less space at phone, iPad and desktop w
   for(const r of results){assert.ok(r.clean&&r.shortHeight>0&&r.shortHeight+80<r.oldHeight,JSON.stringify(r));console.log('Compact mechanic card '+JSON.stringify(r));}
  }finally{fs.rmSync(directory,{recursive:true,force:true})}
 });
+
+test('mechanic service cards show the actual oil fill and instructions without the supplier list',()=>{
+ const {c,document}=setup();
+ c.isWebsiteBookingJob=()=>true;
+ const template='Full Service - annual comprehensive service including Engine oil, oil filter, cabin filter. Full health check and detailed report. Service book stamped';
+ c.templates={'Full Service':{work_required:template}};
+ const work=['Full Service.\nSpark plugs: Check first — replace if due.',
+   'Service guide price: £185 including VAT.\nOil specification: ACEA C3\nDriveTec DURA PRO Fully Synthetic motor oil 5W-30 - 5L [DT5305DTN] · Required 4.2L; charged 5L\nFRAM OIL FILTER - SPIN-ON [PH4998] × 1\nDriveTec Cabin Filter [C12.0133] × 1',
+   template,'Contact customer before replacement.'].join('\n\n');
+ const job={job_type:'Full Service',work_required:work};
+ document.getElementById('content').innerHTML=c.mechanicJobCardHtml(job);
+ assert.equal(document.querySelector('.mechanicJobDescription').textContent,'Spark plugs: Check first — replace if due.\nOil specification: ACEA C3\nOil: DriveTec DURA PRO Fully Synthetic motor oil 5W-30 · 4.2 L required\nContact customer before replacement.');
+ assert.match(c.mechanicWorkView(job).details,/PH4998/);
+});
