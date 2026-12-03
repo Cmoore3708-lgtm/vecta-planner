@@ -503,7 +503,6 @@ function bindHaynes(){mountRegistrationLogo();watchServiceCarImages();VectaVehic
 let activeRegistrationLookup=null;
 function scheduleLookup(){activeRegistrationLookup=null;todayTracking.reset();state.form.engine_size='';state.form.engine_size_manual='';state.form.vehicle_colour='';haynesLookup.reset();clearTimeout(state.timer);let reg=state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg.length<5){state.lookup='idle';refreshHaynes();return}state.lookup='idle';state.lookupMessage='';refreshHaynes();state.timer=setTimeout(()=>{void todayTracking.check(reg);haynesLookup.prefetch(reg)},650)}
 function engineSizeFromLookup(data){let direct=data&&(data.engineSize||data.engine_size||data.engineCapacity||data.engine_capacity||data.cylinderCapacity||data.cylinder_capacity);if(direct)return direct;let found='';function scan(value,depth){if(found||depth>5||value==null)return;if(Array.isArray(value)){value.forEach(x=>scan(x,depth+1));return}if(typeof value!=='object')return;Object.keys(value).some(key=>{if(/(?:engine|cylinder).*(?:size|capacity)|(?:size|capacity).*(?:engine|cylinder)/i.test(key)&&engineCc(value[key])){found=value[key];return true}scan(value[key],depth+1);return !!found})}scan(data,0);return found}
-function startBookingTransfer(){VectaBookingTransfer.waitForVehicle(()=>({failed:state.lookup==='error'||(state.lookup==='success'&&['unavailable','ambiguous','rejected'].includes(haynesState.status)),ready:state.lookup==='success'&&['matched','confirmed'].includes(haynesState.status),hasImage:!!haynesState.vehicle?.imageUrl}))}
 async function lookup(reg){
   if(activeRegistrationLookup?.reg===reg)return activeRegistrationLookup.promise;
   const request={reg};activeRegistrationLookup=request;
@@ -513,7 +512,7 @@ async function lookup(reg){
 async function lookupRegistration(request){
   const reg=request.reg;
   const current=()=>activeRegistrationLookup===request&&state.step===1&&state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'')===reg;
-  void todayTracking.check(reg);state.lookup='loading';startBookingTransfer();
+  void todayTracking.check(reg);state.lookup='loading';VectaBookingTransfer.show();
   const deadline=Date.now()+30000;
   try{
     let data;
@@ -560,6 +559,7 @@ async function lookupRegistration(request){
     void haynesLookup.lookup(reg);
   }catch(error){
     if(!current())return;
+    VectaBookingTransfer.close();
     state.lookup='error';state.lookupMessage='Our vehicle lookup is offline. Please enter your registration and your car’s make and model below to continue.';refreshHaynes();
   }
 }
@@ -817,6 +817,7 @@ function reconcileServiceChoice(){
 }
 let displayedBookingStep;
 function render(){
+ if((state.step>1||!directBooking&&state.lookup==='idle')&&document.querySelector('.booking-transfer'))VectaBookingTransfer.close();
  const openingStep=displayedBookingStep!==undefined&&displayedBookingStep!==state.step;
  displayedBookingStep=state.step;
  // A dismissal lasts for this visit to Review, including redraws while prices load.
