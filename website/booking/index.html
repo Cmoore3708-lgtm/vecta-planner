@@ -671,7 +671,7 @@ function otherWorkOptionsHtml(){
 function nevosServiceMenu(){return [['Mini valet','£30'],['Pre handover valet & inspection','£50'],['Tyre rotation','£24'],['Puncture repairs','£20'],['New tyres','from £120']];}
 function workTypeCardsHtml(nevosBlocksService){let f=state.form;let meta={
 'Service':['Service','All makes and models'],
-'MOT':['MOT','Done at another garage'],
+'MOT':['MOT','Carried out at another Garage'],
 'Tyres':['Tyres',nevosBlocksService?'Premium tyres only':'From budget to premium'],
 'Other':['Something else','Repairs, warning lights or any other problem']};let order=['Service','MOT','Tyres','Other'];return `<div class="work-type-options">${order.map(t=>{let m=meta[t],disabled=t==='Service'&&nevosBlocksService;return `<button type="button" class="work-type-option ${f.job_types.includes(t)?'on':''} ${disabled?'disabled':''}" data-type="${t}" aria-pressed="${f.job_types.includes(t)}" ${disabled?'disabled aria-disabled="true"':''}><strong>${m[0]}</strong><small>${m[1]}</small></button>`}).join('')}</div>`}
 function miniValetReviewHtml(){
