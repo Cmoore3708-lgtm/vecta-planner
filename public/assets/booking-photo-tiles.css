@@ -26,37 +26,3 @@
   color: #eee;
   margin: 4px 0 0;
 }
-
-@media screen and (prefers-reduced-motion: no-preference) {
-  .vecta-enter-left, .vecta-enter-right {
-    animation: vectaMotionSlide 680ms cubic-bezier(.18,.8,.25,1) var(--vecta-motion-delay,0ms) backwards;
-  }
-  .vecta-enter-left { --vecta-motion-offset: -12px; }
-  .vecta-enter-right { --vecta-motion-offset: 12px; }
-  @keyframes vectaMotionSlide {
-    from { translate: var(--vecta-motion-offset) 0; opacity: .5; }
-    to { translate: 0; opacity: 1; }
-  }
-  .vecta-plate-light, #how .vecta-step-trace { position: relative; }
-  .vecta-plate-light::after, #how .vecta-step-trace::after {
-    content: ""; position: absolute; pointer-events: none;
-    animation-duration: 680ms; animation-delay: var(--vecta-motion-delay,0ms);
-    animation-fill-mode: both;
-  }
-  .vecta-plate-light::after {
-    inset: 0; border-radius: inherit;
-    background: linear-gradient(110deg,transparent 40%,#fff9 50%,transparent 60%) 100% 0 / 300% 100%;
-    animation-name: vectaMotionShine;
-  }
-  @keyframes vectaMotionShine { from { background-position: 100% 0; } to { background-position: 0 0; } }
-  #how .vecta-step-trace::after {
-    bottom: 3px; left: 5%; width: 90%; height: 2px; background: var(--red);
-    transform-origin: left; animation-name: vectaMotionTrace;
-  }
-  @keyframes vectaMotionTrace {
-    from { transform: scaleX(0); opacity: 0; }
-    25% { opacity: 1; }
-    75% { transform: scaleX(1); opacity: 1; }
-    to { transform: scaleX(1); opacity: 0; }
-  }
-}
