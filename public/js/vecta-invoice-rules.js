@@ -30,7 +30,7 @@
     var nx=x(10),baseY=yy(workshop),topY=yy(november.nmukTotal);
     fuelLine='<line x1="'+nx+'" x2="'+nx+'" y1="'+baseY+'" y2="'+topY+'" stroke="#16a34a" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 8"/>'+
       '<circle cx="'+nx+'" cy="'+topY+'" r="5" fill="white" stroke="#16a34a" stroke-width="3"/>';
-    caption='<p class="nmukFuelCaption"><b>November 2026</b> · Workshop '+money(workshop)+' · <span>Fuel order +'+money(fuel)+'</span> · Total '+money(november.nmukTotal)+'</p>';
+    caption='<p style="font-size:13px;line-height:1.6;color:#374151;margin:6px 0 0"><b>November 2026</b> · Workshop '+money(workshop)+' · <span style="white-space:nowrap"><i aria-hidden="true" style="display:inline-block;width:18px;border-top:3px dotted #16a34a;vertical-align:middle;margin-right:5px"></i>Fuel order +'+money(fuel)+'</span> · Total '+money(november.nmukTotal)+'</p>';
   }
   return '<div class="nmukChartLegend">'+legend+'</div><svg class="nmukLineChart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="NMUK monthly revenue by year">'+grid+labels+lines+fuelLine+'</svg>'+caption}
   root.VectaInvoiceRules={nmukLineChartSvg:nmukLineChartSvg,nmukBreakdownRows:nmukBreakdownRows,bulkFuelAdjustment:bulkFuelAdjustment,RESTORE_DAYS:RESTORE_DAYS,isVoid:isVoid,isActive:isActive,voidAgeDays:voidAgeDays,canRestore:canRestore};
