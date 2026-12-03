@@ -225,6 +225,39 @@ function vehicleMatches(value, expected={}) {
     }
     paint.parentNode.insertBefore(reflections,paint.nextSibling);
   }
+  function appendFrontPlate(svg, registration, asset, vehicleName, body, windows, front) {
+    if (registration && body?.width > 0 && windows?.width > 0) {
+      // Supplier drawings face left unless an explicit front layer proves otherwise.
+      // Window offsets are unreliable on panel vans and tall SUVs.
+      const left = front?.width > 0 ? front.x+front.width/2 < body.x+body.width/2 : true;
+      const van = /\b(?:NV400|NV300|NV200|MASTER|MOVANO|SPRINTER|TRANSIT|CRAFTER|TRANSPORTER|VIVARO|TRAFIC|PRIMASTAR|DUCATO|BOXER|RELAY|VITO)\b/i.test(vehicleName);
+      const position = platePositions[asset];
+      const width = position?.width ?? body.width*(van ? .13 : .21), height = position?.height ?? body.height*(van ? .065 : .095);
+      const x = position?.x ?? (left ? body.x+body.width*.055 : body.x+body.width*.735);
+      const y = position?.y ?? body.y+body.height*.80;
+      const skew = position?.skew ?? (left ? 8 : -8);
+      const plate = svg.ownerDocument.createElementNS(NS,'g');
+      plate.setAttribute('id','vecta-front-registration');
+      plate.setAttribute('transform',`translate(${x} ${y}) skewY(${skew})`);
+      const rect = svg.ownerDocument.createElementNS(NS,'rect');
+      for (const [key,value] of Object.entries({width,height,rx:height*.1,fill:'#ffffff',stroke:'#202020','stroke-width':'.5'})) rect.setAttribute(key,value);
+      const bandWidth = width * .17;
+      const band = svg.ownerDocument.createElementNS(NS,'path');
+      const radius = height * .1;
+      band.setAttribute('d',`M ${radius} 0 H ${bandWidth} V ${height} H ${radius} Q 0 ${height} 0 ${height-radius} V ${radius} Q 0 0 ${radius} 0 Z`);
+      band.setAttribute('fill','#0752a5');
+      const text = svg.ownerDocument.createElementNS(NS,'text');
+      for (const [key,value] of Object.entries({x:(width+bandWidth)/2,y:height*.75,fill:'#111111','font-family':'Arial, sans-serif','font-weight':'700','font-size':height*.75,'text-anchor':'middle',textLength:(width-bandWidth)*.90,lengthAdjust:'spacingAndGlyphs'})) text.setAttribute(key,value);
+      text.textContent = formatReg(normaliseReg(registration));
+      const gb = text.cloneNode(false);
+      for (const [key,value] of Object.entries({x:bandWidth/2,y:height*.69,fill:'#ffffff','font-size':height*.52,textLength:bandWidth*.82})) gb.setAttribute(key,value);
+      gb.textContent = 'GB';
+      plate.append(rect,band,text,gb);
+      svg.appendChild(plate);
+      return true;
+    }
+    return false;
+  }
   function personaliseSvg(source, registration, colour, asset, logo, tight = false, vehicleName = '', studio = false) {
     const svg = sanitiseSvg(source), paint = svg.querySelector('[id="transparant_colour"], [id="transparent_colour"]');
     // Haynes' gradients_background is the opaque body beneath its translucent
@@ -258,27 +291,8 @@ function vehicleMatches(value, expected={}) {
         applyStudioFinish(svg,svg.querySelector('[id="windows"]'),'vecta-studio-glass',[[0,'#10171b'],[.24,'#29333c'],[.36,'#52606a'],[.39,'#73818a'],[.42,'#34414a'],[.68,'#1f292e'],[1,'#0c1115']]);
       }
       const body = paint?.getBBox(), windows = svg.querySelector('[id="windows"]')?.getBBox();
-      if (registration && body?.width > 0 && windows?.width > 0) {
-        // Supplier drawings face left unless an explicit front layer proves otherwise.
-        // Window offsets are unreliable on panel vans and tall SUVs.
-        const front = svg.querySelector('[id="front_bumper"], [id="front-bumper"], [id="front"]')?.getBBox();
-        const left = front?.width > 0 ? front.x+front.width/2 < body.x+body.width/2 : true;
-        const van = /\b(?:NV400|NV300|NV200|MASTER|MOVANO|SPRINTER|TRANSIT|CRAFTER|TRANSPORTER|VIVARO|TRAFIC|PRIMASTAR|DUCATO|BOXER|RELAY|VITO)\b/i.test(vehicleName);
-        const position = platePositions[asset];
-        const width = position?.width ?? body.width*(van ? .13 : .21), height = position?.height ?? body.height*(van ? .065 : .095);
-        const x = position?.x ?? (left ? body.x+body.width*.055 : body.x+body.width*.735);
-        const y = position?.y ?? body.y+body.height*.80;
-        const skew = position?.skew ?? (left ? 8 : -8);
-        const plate = root.document.createElementNS(NS,'g');
-        plate.setAttribute('id','vecta-front-registration');
-        plate.setAttribute('transform',`translate(${x} ${y}) skewY(${skew})`);
-        const rect = root.document.createElementNS(NS,'rect');
-        for (const [key,value] of Object.entries({width,height,rx:height*.1,fill:'#ffffff',stroke:'#202020','stroke-width':'.5'})) rect.setAttribute(key,value);
-        const text = root.document.createElementNS(NS,'text');
-        for (const [key,value] of Object.entries({x:width/2,y:height*.75,fill:'#111111','font-family':'Arial, sans-serif','font-weight':'700','font-size':height*.75,'text-anchor':'middle',textLength:width*.87,lengthAdjust:'spacingAndGlyphs'})) text.setAttribute(key,value);
-        text.textContent = formatReg(normaliseReg(registration));
-        plate.append(rect,text); svg.appendChild(plate); plateAdded = true;
-      }
+      const front = svg.querySelector('[id="front_bumper"], [id="front-bumper"], [id="front"]')?.getBBox();
+      plateAdded = appendFrontPlate(svg,registration,asset,vehicleName,body,windows,front);
       // Supplier canvases include empty space above shorter cars. Fleet opts into
       // bounds measured from the complete drawing, including wheels and front plate.
       if (tight) {
@@ -360,7 +374,7 @@ function vehicleMatches(value, expected={}) {
       }
       if (!match) return;
       const tight=img.dataset.vehicleCrop==='tight';
-      const baseKey = match[1]+'|glossy-cutout-v4|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
+      const baseKey = match[1]+'|glossy-cutout-gb-v5|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
       const key=(brand?baseKey+'|logo-v2-below:'+brand:baseKey)+'|name:'+String(img.dataset.vehicleName||'');
       if(img.dataset.personalising===key||img.dataset.vehicleRender===key&&img.dataset.vehicleReady==='1')return;
       const token={};mountTokens.set(img,token);img.dataset.personalising=key;
@@ -432,5 +446,5 @@ function vehicleMatches(value, expected={}) {
     const source=studioPhotoFor(registration);
     return source?`<img${journey?' class="booking-customer-car studio-road-photo"':''} src="${source}" alt="Green Nissan Qashqai" data-vehicle-ready="1">`:'';
   }
-  root.VectaVehicleImage = {studioImageFor,studioPhotoFor,mount,prepareSources,vehicleMatches,personaliseSvg,sanitiseSvg,colourHex,normaliseReg,resolveColour,rememberColour,manufacturer,colourNames:Object.keys(colours).filter(name=>name!=='GRAY')};
+  root.VectaVehicleImage = {appendFrontPlate,studioImageFor,studioPhotoFor,mount,prepareSources,vehicleMatches,personaliseSvg,sanitiseSvg,colourHex,normaliseReg,resolveColour,rememberColour,manufacturer,colourNames:Object.keys(colours).filter(name=>name!=='GRAY')};
 })(typeof window === 'undefined' ? globalThis : window);

@@ -27,7 +27,11 @@ test('X80 JFC confirmation embeds a red PNG from its saved drawing without a sup
   const {colour,...identity}=art;
   const {image,reads}=await render([row('vehicle_artwork',art),row('vehicle_identity',identity),row('vehicle_colour',{registration:'X80JFC',make:art.make,colour:'Red'})]);
   assert.equal(reads,1);assert.deepEqual(await pixel(image),[172,23,39]);
-  assert.deepEqual(await pixel(image,40,10),[34,34,34]);assert.deepEqual(await pixel(image,12,42),[51,51,51]);
+  assert.deepEqual(await pixel(image,40,10),[34,34,34]);assert.deepEqual(await pixel(image,12,37),[51,51,51]);
+  const {data}=await sharp(Buffer.from(image,'base64')).removeAlpha().raw().toBuffer({resolveWithObject:true});
+  let bluePixels=0;
+  for(let i=0;i<data.length;i+=3)if(data[i]===7&&data[i+1]===82&&data[i+2]===165)bluePixels++;
+  assert.ok(bluePixels>20,'the email PNG includes the blue GB band on the car');
   const mail=confirmationContent(job,'https://example.invalid/portal',image);
   assert.match(mail.html,/cid:booking-vehicle/);assert.equal(mail.attachments[0].content,image);
 });
