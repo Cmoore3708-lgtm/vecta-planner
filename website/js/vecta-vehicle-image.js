@@ -308,7 +308,6 @@ function vehicleMatches(value, expected={}) {
     }finally{preparing=false;}
   }
   function mount(scope = root.document) {
-    const studio=!!root.document?.querySelector?.('link[href*="workshop-theme.css"]');
     return Promise.all(Array.from(scope.querySelectorAll('img[data-vehicle-image]')).map(async img => {
       const url = img.dataset.vehicleSource || img.getAttribute('src') || '';
       const match = url.match(/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/(\d+\.svgz?)$/);
@@ -326,7 +325,7 @@ function vehicleMatches(value, expected={}) {
       }
       if (!match) return;
       const tight=img.dataset.vehicleCrop==='tight';
-      const baseKey = match[1]+(studio?'|customer-cutout-v3|':'|cutout-v6|')+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
+      const baseKey = match[1]+'|glossy-cutout-v3|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
       const key=(brand?baseKey+'|logo-v2-below:'+brand:baseKey)+'|name:'+String(img.dataset.vehicleName||'');
       if(img.dataset.personalising===key||img.dataset.vehicleRender===key&&img.dataset.vehicleReady==='1')return;
       const token={};mountTokens.set(img,token);img.dataset.personalising=key;
@@ -349,7 +348,7 @@ function vehicleMatches(value, expected={}) {
                 if(validRender(fallback)){cacheRender(renderKey,fallback);return fallback;}
               }
               const source=await sourceFor(match[1]);
-              const rendered = personaliseSvg(source,registration,colour,match[1],logo,tight,img.dataset.vehicleName||'',studio);
+              const rendered = personaliseSvg(source,registration,colour,match[1],logo,tight,img.dataset.vehicleName||'',true);
               rendered.url = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(rendered.svg);
               cacheRender(renderKey,rendered);
               persistentWrite('render:'+renderKey,{url:rendered.url,plateAdded:rendered.plateAdded,recoloured:rendered.recoloured}).then(saved=>{if(!saved)saveRenders();});

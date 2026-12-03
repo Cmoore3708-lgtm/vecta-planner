@@ -27,14 +27,14 @@ test('rendered colour and plate survive offline browser reopening without fetchi
  }
  assert.equal(calls,1);
 });
-test('customer studio lighting follows each vehicle paint and plate and has its own cache entry',async()=>{
+test('workshop and customer lookups share glossy lighting with registration-specific paint and plates',async()=>{
  const root=browser();
  root.fetch=async()=>({ok:true,json:async()=>({svg})});
  const reg='FX69XWU';
  root.document.body.innerHTML='<img data-vehicle-image data-colour="Blue" data-registration="'+reg+'" src="https://www.haynespro-assets.com/workshop/images/123.svgz">';
  const img=root.document.querySelector('img');
  await root.VectaVehicleImage.mount();
- const plain=img.src;
+ const workshopImage=img.src;
  root.document.head.innerHTML='<link rel="stylesheet" href="/assets/workshop-theme.css">';
  for(const [registration,colour,paint,plate] of [[reg,'Blue','#1c4778','FX69 XWU'],['YB11DCE','Red','#ac1727','YB11 DCE']]){
   img.dataset.registration=registration;img.dataset.colour=colour;
@@ -44,7 +44,8 @@ test('customer studio lighting follows each vehicle paint and plate and has its 
   assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'url(#vecta-studio-paint)');
   assert.ok(Array.from(doc.querySelectorAll('#vecta-studio-paint stop')).some(stop=>stop.getAttribute('stop-color')===paint));
   assert.ok(doc.querySelector('#vecta-studio-glass'));
-  assert.notEqual(img.src,plain);
+  if(registration===reg)assert.equal(img.src,workshopImage);
+  else assert.notEqual(img.src,workshopImage);
  }
 });
 test('body recolour preserves wheels, windows and outlines; plate contains only this registration',()=>{
@@ -194,7 +195,8 @@ test('manufacturer artwork shares one download and render across cards and survi
   const urls=[...root.document.querySelectorAll('img')].map(img=>img.src);assert.equal(new Set(urls).size,1);
   const doc=new DOMParser().parseFromString(decodeURIComponent(urls[0].split(',').slice(1).join(',')),'image/svg+xml');
   const mark=doc.querySelector('#vecta-manufacturer-logo image');assert.match(mark.getAttribute('href'),/^data:image\/png;base64,/);
-  assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'#ac1727');
+  assert.equal(doc.querySelector('#transparant_colour path').getAttribute('fill'),'url(#vecta-studio-paint)');
+  assert.ok(doc.querySelector('#vecta-studio-paint stop[stop-color="#ac1727"]'));
   const badge=doc.querySelector('#vecta-manufacturer-logo rect');
   assert.ok(Number(badge.getAttribute('y'))>=220,'badge sits beneath the car drawing');
   assert.ok(Number(badge.getAttribute('width'))>299*.3,'badge is substantially larger');
