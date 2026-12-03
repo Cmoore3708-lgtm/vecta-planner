@@ -134,6 +134,11 @@
       "destination": "/vecta-site-booking.html"
     },
     {
+      "source": "/directions",
+      "has": [{ "type": "host", "value": "www.vectamotors.co.uk" }],
+      "destination": "/vecta-site-directions.html"
+    },
+    {
       "source": "/privacy",
       "has": [
         {
