@@ -8,7 +8,7 @@ import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const chrome=['/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
+const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>p&&existsSync(p));
 test('Polestar header fits and the completed Peugeot service sheet prints on one A4 page',{skip:!chrome,timeout:30000},async()=>{
  const dir=mkdtempSync(join(tmpdir(),'vecta-print-'));
  const shell=readFileSync('index.html','utf8').split('</head>')[0];
@@ -126,14 +126,14 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
     sizeServicePaper();
     const box=s=>document.querySelector(s).getBoundingClientRect();
     const header=box('.ssHeader'),info=box('.ssHaynesHeaderInfo'),oil=box('.ssEngineOilSummary');
-    return info.left>=header.left-1&&info.right<=header.right+1&&info.height<55&&header.height<230&&(matchMedia('print').matches?oil.height===0:oil.height>0&&oil.top>=header.bottom-1);
+    return info.left>=header.left-1&&info.right<=header.right+1&&info.height<55&&header.height<230&&oil.height>0&&oil.top>=header.bottom-1;
    })()`});assert.ok(bounds.result.value,'Peugeot layout at '+width+' '+media);
   }
   const printed=await command('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
    const visible=s=>document.querySelector(s).getBoundingClientRect().height>0;
-   return visible('.ssRoad')&&visible('.ssFooter')&&!visible('.ssOilReference')&&!visible('.ssEngineOilSummary')&&visible('.ssHaynesFluidChecks');
+   return visible('.ssRoad')&&visible('.ssFooter')&&!visible('.ssOilReference')&&visible('.ssEngineOilSummary')&&visible('.ssHaynesFluidChecks');
   })()`});
-  assert.equal(printed.result.value,true,'print the road test, footer and fluid checks without the oil reference');
+  assert.equal(printed.result.value,true,'print the road test, footer and fluid checks with the oil summary');
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const bytes=Buffer.from(pdf.data,'base64');
   const pdfPages=(await PDFDocument.load(bytes)).getPages();

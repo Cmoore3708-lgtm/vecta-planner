@@ -39,6 +39,13 @@ function serviceReply(jobId,query){
 }
 const serviceQuery=(registration,current,period='',system='',guided=true,choices=[])=>new URLSearchParams({haynes:'service',reg:registration,mileage:String(current),period:guided?'':period,system:guided?'':system,scheduleMode:'choose',menuFlow:guided?'guided':'',menuChoices:JSON.stringify(choices)});
 
+// Share only in-flight reads. A later visit must see a newly selected oil row.
+const oilRequests=new Map();
+function jobOilReply(query){
+ const key=query.toString();
+ if(!oilRequests.has(key))oilRequests.set(key,serviceReply(null,query).finally(()=>oilRequests.delete(key)));
+ return oilRequests.get(key);
+}
 function mountOilLookup(host,jobId,reg,onOil){
  const url=new URLSearchParams({haynes:'oil',job:String(jobId),reg});
  let generation=0;
@@ -77,7 +84,7 @@ function mountOilLookup(host,jobId,reg,onOil){
    host.classList.remove('oilResolved');
   actions.replaceChildren();text.textContent='Checking HaynesPro Lubricants…';
   try{
-   const reply=await serviceReply(null,url);
+   const reply=await jobOilReply(url);
    if(!active(run))return;
    const data=reply.result;
    if(reply.status!=='MATCHED'||data?.registration!==reg)throw Error(reply.status);
@@ -191,7 +198,14 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  fluids?.before(summary);
  const summaryText=document.createElement('span');
  summary.replaceChildren(engineOilIcon(),summaryText);
- const updateSummary=()=>{const fields=oilFields();summary.hidden=electric;summaryText.textContent='Engine oil · '+oilSummary(fields[0]?.textContent,fields[1]?.textContent);};
+ const updateSummary=()=>{
+  const [spec,fill]=Array.from(oilFields());
+  summary.hidden=electric;
+  const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
+  const source=specification&&(spec?.dataset.jobOil===specification||spec?.getAttribute('data-haynes-auto')===specification)?' · HaynesPro':'';
+  const warning=oilSummary(specification,capacity).includes(oilWarning)?oilWarning:'';
+  summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>Grade / specification <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
+ };
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
  const jobId=sheet.getAttribute('data-job-id');

@@ -31,6 +31,19 @@ function jobPartDisplayName(p){
   else if(/\b(?:cost unavailable|availability unconfirmed)\b/i.test(description))name+=' (check)';
   return name;
 }
+function jobPartRowHtml(p,uid){
+  p=p||{};
+  var description=String(p.description||''),name=jobPartDisplayName(p),panelId='job-part-details-'+uid();
+  return '<div class="jobPartRow" data-job-part data-part-id="'+esc(p.id||uid())+'" data-part-original-description="'+esc(description)+'" data-part-display-description="'+esc(name)+'"'+(Number.isSafeInteger(p.oil_estimate_pence)?' data-oil-estimate="'+p.oil_estimate_pence+'"':'')+(p.tyre_selection?' data-tyre-selection="'+esc(JSON.stringify(p.tyre_selection))+'"':'')+'>'+
+    '<input type="text" data-part-description aria-label="Part description" placeholder="Part description" title="'+esc(description)+'" value="'+esc(name)+'">'+
+    '<label class="jobPartCost"><span aria-hidden="true">£</span><input type="number" data-part-cost-price aria-label="Unit cost excluding VAT (£)" placeholder="Cost" min="0" step="0.01" value="'+esc(p.cost_price==null?'':Number(p.cost_price).toFixed(2))+'"></label>'+
+    '<button type="button" class="jobPartDetailsToggle" data-toggle-part-details aria-label="Details, quantity and ordering for '+esc(name||'this part')+'" aria-expanded="false" aria-controls="'+esc(panelId)+'" title="Part details">⋯</button>'+
+    (Number.isSafeInteger(p.oil_estimate_pence)&&!window.VECTA_MECHANIC_DEPLOYMENT?'<small style="grid-column:1/-1">Oil estimate · £'+(p.oil_estimate_pence/100).toFixed(2)+' inc VAT · '+(/^ESTIMATED COST/i.test(description)?'Guide allowance':'GSF pricing')+' · included in service estimate</small>':'')+
+    '<div class="jobPartDetailPanel" id="'+esc(panelId)+'" data-part-detail-panel hidden><label class="jobPartQuantity">Qty <input type="number" data-part-quantity aria-label="Part quantity" min="1" step="1" value="'+esc(p.quantity||1)+'"></label>'+
+    '<label class="jobPartCheck"><input type="checkbox" data-part-ordered-edit '+(p.ordered?'checked':'')+'>Ordered</label><label class="jobPartCheck"><input type="checkbox" data-part-arrived-edit '+(p.arrived?'checked':'')+'>Arrived</label>'+
+    '<button type="button" class="jobPartRemove" data-remove-job-part aria-label="Remove part" title="Remove part">×</button>'+
+    (description!==name?'<p class="jobPartSupplierDetail">'+esc(description)+'</p>':'')+'</div></div>';
+}
  function types(){return editor.api.jobTypeValues(value('job_job_type'));}
  function registration(){return value('job_registration').toUpperCase().replace(/\s/g,'');}
  function input(){const service=types().find(t=>/^(Interim|Full) Service$/i.test(t));return service?{registration:registration(),service,mileage:null,range:editor.api.jobPartsRangeDisplay(editor?.job)||'Mid Range'}:null;}
@@ -241,5 +254,5 @@ function jobPartDisplayName(p){
   button.onclick=()=>openTyres(null);
   settings.after(button);
  }
- root.VectaJobPricing={addDesktopTyreTab,install,selected,removeTyres,renderAdvisor,partDisplayName:jobPartDisplayName};
+ root.VectaJobPricing={addDesktopTyreTab,install,selected,removeTyres,renderAdvisor,partDisplayName:jobPartDisplayName,partRowHtml:jobPartRowHtml};
 })(window);

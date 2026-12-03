@@ -14,6 +14,8 @@ const quote=signServicePrice(publicServicePrice(calculateServicePrice(costs,requ
 test('parts use actual ex-VAT purchase prices, selected scope and oil pack sizes',()=>{
  const rows=bookingServiceParts(quote,[{result:costs}]);
  assert.equal(rows[0].cost_price,43.41);assert.equal(rows[0].quantity,2);assert.match(rows[0].description,/Fill 6.7L; priced 7L/);
+ assert.equal(rows[0].oil_estimate_pence,9480); // 7 charged litres from a £43.41 / 5 L pack, plus oil markup and VAT.
+ assert.equal(rows[1].oil_estimate_pence,undefined);
  assert.equal(rows[1].cost_price,4.94);assert.equal(rows[1].ordered,false);
  const unrelated={...costs,request:{...request,registration:'OTHER123'}};
  assert.ok(bookingServiceParts(quote,[{result:unrelated}]).every(x=>x.cost_price===null));
