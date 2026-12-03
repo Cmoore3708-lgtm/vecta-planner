@@ -21,6 +21,14 @@ test('completion opens review only after confirmed save and never opens an email
  const {ctx,events}=setup();await ctx.completeNmukJobAndNotify('j');assert.deepEqual(events.map(e=>e[0]),['save','draft']);
  assert.match(html,/if\(savedResult===true&&typeof onConfirmed==='function'\)await onConfirmed\(j\)/);
 });
+test('standard completion reviews Internal collection email and leaves Pool email optional',async()=>{
+ for(const [type,notify,expected] of [['Internal',false,['save','draft']],['Pool',false,['save']],['Pool',true,['save','draft']]]){
+  const {ctx,events,draft}=setup();
+  draft.nmuk_vehicle_type=type;
+  await ctx.completeNmukJobAndNotify('j',notify);
+  assert.deepEqual(events.map(event=>event[0]),expected);
+ }
+});
 test('failed or queued saves and already completed jobs never open the draft',async()=>{
  const {ctx,events,job}=setup();ctx.saveJob=async()=>false;await ctx.completeNmukJobAndNotify('j');assert.equal(events.length,0);
  ctx.saveJob=async()=>true;await ctx.completeNmukJobAndNotify('j');assert.equal(events.length,0);
