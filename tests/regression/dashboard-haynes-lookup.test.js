@@ -82,8 +82,8 @@ test('late colour replaces a locked render and retains the supplier source and r
 });
 
 
-test('CM14 KEL lookup renders green artwork with its front registration using the actual renderer',async()=>{
- for(const first of ['mot','haynes']){
+test('dashboard lookups preserve the approved photo and registration-specific glossy supplier art',async()=>{
+ for(const plate of ['CM14 KEL','AB14 XYZ'])for(const first of ['mot','haynes']){
   const resolves={};const tasks=[];
   const drawing='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 299 220"><g id="wheels"><path fill="#333333" d="M0 0"/></g><g id="transparant_colour"><path fill="#CCCCCC" d="M0 0"/></g><g id="windows"><path fill="#222222" d="M0 0"/></g></svg>';
   const {window,document}=setup(url=>url.includes('haynes-image')?Promise.resolve({ok:true,json:async()=>({svg:drawing})}):new Promise(resolve=>resolves[url.includes('haynes-vehicle')?'haynes':'mot']=resolve));
@@ -92,14 +92,20 @@ test('CM14 KEL lookup renders green artwork with its front registration using th
   vm.runInNewContext(readFileSync(new URL('../../public/js/vecta-vehicle-image.js',import.meta.url),'utf8'),{window,setTimeout,clearTimeout});
   const mount=window.VectaVehicleImage.mount;window.VectaVehicleImage.mount=host=>{const task=mount(host);tasks.push(task);return task;};
   const source='https://www.haynespro-assets.com/workshop/images/319106279.svgz';window.VectaHaynesJobTools.safeImage=()=>source;
-  const opened=window.VectaHaynesDashboardLookup.openTechnical('CM14 KEL');
-  const responses={mot:{registration:'CM14KEL',primaryColour:'Green'},haynes:{status:'MATCHED',vehicle:{...vehicle,registration:'CM14KEL',imageUrl:source}}};
+  const opened=window.VectaHaynesDashboardLookup.openTechnical(plate);
+  const responses={mot:{registration:plate.replace(' ',''),primaryColour:'Green'},haynes:{status:'MATCHED',vehicle:{...vehicle,registration:plate.replace(' ',''),imageUrl:source}}};
   const finish=key=>resolves[key]({ok:true,json:async()=>responses[key]});
   finish(first);await new Promise(resolve=>setImmediate(resolve));await Promise.all(tasks);
   finish(first==='mot'?'haynes':'mot');await opened;await Promise.all(tasks);
-  const img=document.querySelector('[data-identity] img');const rendered=new DOMParser().parseFromString(decodeURIComponent(img.src.split(',').slice(1).join(',')),'image/svg+xml');
-  assert.equal(rendered.querySelector('#transparant_colour path').getAttribute('fill'),'#204c36');
-  assert.equal(rendered.querySelector('#vecta-front-registration text').textContent,'CM14 KEL');
+  const img=document.querySelector('[data-identity] img');if(plate==='CM14 KEL'){
+   assert.equal(img.getAttribute('src'),'/assets/cm14kel-cutout.webp');
+   assert.equal(img.alt,'Green Nissan Qashqai CM14 KEL');
+   continue;
+  }
+  const rendered=new DOMParser().parseFromString(decodeURIComponent(img.src.split(',').slice(1).join(',')),'image/svg+xml');
+  assert.equal(rendered.querySelector('#transparant_colour path').getAttribute('fill'),'url(#vecta-studio-paint)');
+  assert.ok(rendered.querySelector('#vecta-studio-paint stop[stop-color="#204c36"]'));
+  assert.equal(rendered.querySelector('#vecta-front-registration text').textContent,plate);
  }
 });
 
