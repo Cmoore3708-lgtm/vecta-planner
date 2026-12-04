@@ -15,12 +15,20 @@
     var common=left.filter(function(x){return right.indexOf(x)>=0;});
     return common.length>=2&&common.length/Math.max(left.length,right.length)>=0.65;
   }
+  function isPunctureOnly(description){
+    var work=normalise(description).replace(/\b(?:n s|o s|ns|os|nsf|nsr|osf|osr|nearside|offside|near side|off side|front|rear|left|right|driver|drivers|passenger|side|tyres?|wheels?)\b/g,' ').replace(/\s+/g,' ').trim();
+    return /^(?:punctures?(?: repair(?:s|ed)?)?|repair(?:s|ed)? (?:a |the )?punctures?)$/.test(work);
+  }
   function overlaps(a,b){
     var registration=reg(a);
     if(!registration||registration==='NMUK'||registration!==reg(b)||String(a.id)===String(b.id))return [];
     var da=Date.parse(a.completed_at||a.booking_date||''),db=Date.parse(b.completed_at||b.booking_date||'');
     if(!Number.isFinite(da)||!Number.isFinite(db)||Math.abs(da-db)>31*86400000)return [];
-    var matches=[];items(a).forEach(function(x){items(b).forEach(function(y){if(similar(x.description,y.description))matches.push({left:x,right:y});});});
+    // Ignore routine repeat punctures in the overlap warning, not in billed items.
+    var left=items(a).filter(function(item){return !isPunctureOnly(item.description);});
+    var right=items(b).filter(function(item){return !isPunctureOnly(item.description);});
+    if(!left.length||!right.length)return [];
+    var matches=[];left.forEach(function(x){right.forEach(function(y){if(similar(x.description,y.description))matches.push({left:x,right:y});});});
     // Service templates and manually priced service descriptions can use different words.
     if(!matches.length&&/service/i.test(a.job_type||'')&&/service/i.test(b.job_type||''))matches.push({left:{description:a.job_type},right:{description:b.job_type}});
     return matches;

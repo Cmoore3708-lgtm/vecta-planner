@@ -8,7 +8,7 @@ import {parseHTML} from 'linkedom';
 const traverse=traverseModule.default||traverseModule;
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const rules=fs.readFileSync(new URL('../../public/js/vecta-billing-integrity.js',import.meta.url),'utf8');
-const wanted=['vectaGuardJobUpsert','upsertRemote','queueRemoteOperation','vectaLikelyNewOfflineJob','fleetEomBillingMonth','vectaFleetDuplicatePairs','vectaOpenFleetDuplicateReview'];
+const wanted=['vectaGuardJobUpsert','upsertRemote','queueRemoteOperation','vectaLikelyNewOfflineJob','fleetEomBillingMonth','vectaFleetDuplicatePairs','vectaOpenFleetDuplicateReview','vectaCheckFleetBilling'];
 let source='';
 for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
  if(!wanted.some(n=>m[1].includes('function '+n+'(')))continue;
@@ -49,6 +49,38 @@ test('different dates, wording and prices still expose partial overlaps while ke
  const matches=c.VectaBillingIntegrity.overlaps(a,b);assert.equal(matches.length,2);assert.equal(b.amount_quoted,500);assert.equal(c.VectaBillingIntegrity.items(b).length,3);
  assert.equal(c.VectaBillingIntegrity.overlaps(a,{...b,booking_date:'2026-10-19'}).length,0);
  assert.equal(c.VectaBillingIntegrity.overlaps(a,{...b,registration:'OTHER'}).length,0);
+});
+test('routine puncture repairs on repeat visits stay billable without a month-end overlap warning',()=>{
+ const c=context();
+ const a={id:'a',registration:'EX12 ABC',status:'completed',booking_date:'2026-11-11',job_type:'Other',work_required:'Puncture repair',amount_quoted:20};
+ const b={...a,id:'b',booking_date:'2026-11-12',work_required:'Repair a tyre puncture (N/S front)'};
+ const puncture={description:'Puncture repair - OSR',price:20};
+ const d={...priced('d','2026-11-18',[puncture]),registration:a.registration};
+ const rows=[a,b,d].map(job=>({job,customer:'NMUK',amount:job.amount_quoted}));
+ assert.equal(c.vectaFleetDuplicatePairs(rows,[a,b,d]).length,0);
+ assert.equal(rows.reduce((total,row)=>total+row.amount,0),60);
+ assert.deepEqual(Array.from(c.VectaBillingIntegrity.items(d),entry=>entry.description),[puncture.description]);
+ assert.equal(c.VectaBillingIntegrity.overlaps(d,{...a,job_type:'Major Service'}).length,0);
+});
+test('a puncture does not hide overlapping non-puncture charges or mixed work',()=>{
+ const c=context(),puncture={description:'Puncture repair',price:20},brakes={description:'Replace rear brake pads',price:120};
+ const a=priced('a','2026-11-11',[puncture,brakes]),b=priced('b','2026-11-12',[puncture,brakes]);
+ const matches=c.VectaBillingIntegrity.overlaps(a,b);
+ assert.deepEqual(Array.from(matches,match=>match.left.description),[brakes.description]);
+ assert.equal(c.vectaFleetDuplicatePairs([{job:a,customer:'NMUK'}],[a,b]).length,1);
+ const mixed={...a,job_type:'Other',customer_note:'',work_required:'Puncture repair and replace rear brake pads'};
+ assert.equal(c.VectaBillingIntegrity.overlaps(mixed,{...mixed,id:'b'}).length,1);
+});
+test('month-end accepts separate punctures but still rejects the same job twice or an already-invoiced job',async()=>{
+ const a={id:'a',registration:'EX12 ABC',status:'completed',booking_date:'2026-11-11',job_type:'Other',work_required:'Puncture repair',amount_quoted:20};
+ const b={...a,id:'b',booking_date:'2026-11-12'};
+ const jobs=[a,b],rows=jobs.map(job=>({job,customer:'NMUK',amount:job.amount_quoted}));
+ const invoices=[],c=context({remoteClient:{},vectaFetchAllRemoteRows:async table=>table==='jobs'?jobs:invoices});
+ assert.equal(await c.vectaCheckFleetBilling('NMUK','2026-11',rows),true);
+ await assert.rejects(c.vectaCheckFleetBilling('NMUK','2026-11',[rows[0],rows[0]]),/same job more than once/);
+ invoices.push({id:'prior-invoice',fleet_job_ids:['a'],fleet_customer:'NMUK',fleet_month:'2026-10'});
+ c.fleetNormaliseCustomer=value=>value;
+ await assert.rejects(c.vectaCheckFleetBilling('NMUK','2026-11',rows),/already linked to invoice/);
 });
 test('recorded separate-work reason expires when either card or its price changes',()=>{
  const c=context();const a=priced('a','2026-08-19',[{description:'Major Service',price:170}]),b=priced('b','2026-08-20',[{description:'Major Service',price:140}]);
