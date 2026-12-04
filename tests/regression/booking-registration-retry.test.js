@@ -10,7 +10,7 @@ const lookupCode=html.slice(html.indexOf('async function lookup(reg)'),html.inde
 const json=(body,status=200,headers={})=>Response.json(body,{status,headers});
 function customer(fetch,timer=fn=>queueMicrotask(fn)){
  const state={step:1,form:{registration:'AA12ABC'}},message={textContent:''};
- const ctx=vm.createContext({state,fetch,setTimeout:timer,AbortSignal,document:{getElementById:()=>message},todayTracking:{check(){}},startBookingTransfer(){},engineSizeFromLookup:()=>1600,VectaVehicleImage:{resolveColour:()=>''},render(){},refreshHaynes(){},haynesLookup:{lookup(){}}});
+ const ctx=vm.createContext({state,fetch,setTimeout:timer,AbortSignal,document:{getElementById:()=>message},todayTracking:{check(){}},VectaBookingTransfer:{show(){},close(){}},engineSizeFromLookup:()=>1600,VectaVehicleImage:{resolveColour:()=>''},render(){},refreshHaynes(){},haynesLookup:{lookup(){}}});
  vm.runInContext('let activeRegistrationLookup=null;'+lookupCode,ctx);
  return {ctx,state,message};
 }

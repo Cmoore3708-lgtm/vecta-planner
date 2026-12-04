@@ -191,9 +191,9 @@ test('receipt shows the booking reward before the install link and handles outst
  const c=browser({job_types:['Other']});
  assert.match(c.bookingBonusContent(590),/£5.90/);
  assert.match(html,/receiptBonus=bookingBonusContent\(d.bonus_pence\?\?submittedBonus\)/);
- assert.match(html,/bookingConfirmationSummaryHtml\(receiptBonus\)/);
- assert.match(html,/showLoyaltyInstallOffer\(d,receiptBonus\)/);
- assert.match(html,/\$\{bonusHtml\}<\/section><a [^\n]*Open your Customer Portal/);
+ assert.match(html,/Booking reference:[^\n]*receiptLoyaltyHtml\(d,receiptBonus,!!garageBookingBridge\)/);
+ assert.match(html,/How to install the VECTA app/);
+ assert.match(html,/showReceiptCalendarPrompt\(d.date\|\|f.appointment_date\)/);
 });
 
 test('fixed-price NEVOS selections earn their bonus and tyre guide minimums are excluded',()=>{
