@@ -23,6 +23,8 @@
 }
 .portalLoyalty:has(.booking-bonus) {padding:0; border:0; background:none}
 .portalLoyalty .bonusInstall strong {display:inline; font:inherit; font-weight:700}
+/* The receipt provides its own booking-specific install link. */
+.receipt-install .booking-bonus .bonusInstructions {display:none}
 .vecta-installed .booking-bonus :is(.bonusInstall,.bonusInstructions,.bonusPhoneImage) {display:none}
 .vecta-installed .booking-bonus .bonusCopy {grid-column:1/-1}
 .portalLoyalty a.booking-bonus {text-decoration:none}
