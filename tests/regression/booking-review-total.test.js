@@ -144,7 +144,11 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
  assert.match(card.querySelector('.bonusInstall').textContent,/Install the VECTA app to earn 5% back/);
- assert.equal(card.querySelector('.bonusInstructions').textContent,'App installation instructions to follow.');
+ const guide=card.querySelector('.bonusInstructions a');
+ assert.match(guide.textContent,/How to install the VECTA app/);
+ assert.equal(guide.getAttribute('href'),'/app/home?setup=1&register=1');
+ assert.equal(guide.getAttribute('target'),'_blank');
+ assert.equal(guide.getAttribute('rel'),'noopener');
  c.state.form.mini_valet=false;
  assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£19.30/);
  assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.25/);
@@ -200,4 +204,11 @@ test('fixed-price NEVOS selections earn their bonus and tyre guide minimums are 
  const c=browser({job_types:['Other'],nevos_vehicle:'yes',mini_valet:true,work_required:'Mini valet £30\nTyre rotation £24\nTyre rotation £24\nNew tyres from £120'});
  assert.equal(amount(c),'£54');
  assert.equal(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusAmount').textContent,'£2.70');
+});
+
+test('the live install guide is also offered before pricing without nesting a link in the portal bonus',()=>{
+ const c=browser({job_types:['Other']});
+ assert.ok(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusInstructions a'));
+ assert.match(c.vectaBookingBonusContent(350,{inPortal:true}),/Click here to see your bonus/);
+ assert.equal(parseHTML(c.vectaBookingBonusContent(350,{inPortal:true})).document.querySelector('a'),null);
 });

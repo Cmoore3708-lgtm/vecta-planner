@@ -117,6 +117,13 @@ test('homepage omits the portal panel and email-link dialog',()=>{
   assert.ok(document.querySelector('#footerRegistration'));
   assert.ok(document.querySelector('.appInstallPromo a'));
 });
+test('all homepage tracking links go directly to the tracking page, separate from the booking forms',()=>{
+ const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));
+ const links=[...document.querySelectorAll('a.trackingRegLink')];
+ assert.equal(links.length,3);
+ for(const link of links)assert.equal(link.getAttribute('href'),'/track');
+ assert.equal(document.querySelectorAll('form.bookingRegForm').length,2);
+});
 test('Enter sends normalised registration once; success never reveals or navigates to private data',async()=>{
   let calls=0,resolve;const b=browser((url,options)=>{calls++;assert.equal(url,'/api/job-progress');assert.deepEqual(JSON.parse(options.body),{action:'portal-entry',registration:'AB12CDE'});return new Promise(r=>resolve=r);});
   b.click('portalEntryLink');b.input.value='ab12 cde';b.submit();b.submit();assert.equal(calls,1);assert.equal(b.button.disabled,true);
