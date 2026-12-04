@@ -9,7 +9,7 @@ function calendar(form={}){const context=vm.createContext({state:{form:{registra
 test('homepage leads with the workshop photo and retains four booking choices',()=>{
  const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));
  const hero=document.querySelector('.hero');assert.ok(hero.querySelector('.heroText .bookingRegForm'));assert.ok(hero.querySelector('.photoLead .heroPhoto'));
- assert.ok(hero.querySelector('.photoLead + .homeConfidence + .heroCards + .bookingRegForm:last-child'));
+ assert.ok(hero.querySelector('.photoLead + .homeBenefits + .heroCards + .bookingRegForm:last-child'));
  assert.equal(hero.nextElementSibling.id,'how');
  assert.equal(document.querySelectorAll('.bookingRegForm').length,2);
  assert.equal(hero.querySelectorAll('[data-home-type]').length,4);assert.equal(hero.querySelectorAll('.bookingRegForm').length,1);

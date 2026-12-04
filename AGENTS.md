@@ -14,6 +14,10 @@ Chris requested: "Can you change the rules so I don’t have to keep saying I ap
 - Existing specific restrictions on live supplier tests, supplier settings and workshop-PC installations continue to apply unless Chris authorises those actions. Preparing and releasing requested worker code does not itself authorise disrupting the working PC or supplier sessions.
 - This standing authorisation replaces the former requirement for separate approval of each tested preview/Main release. It applies to subsequent tasks in this repository until Chris changes it.
 
+## Customer website changes and delivery
+- Use the GitHub repository and its Vercel deployments for customer website edits. Chris has repeatedly asked to keep the unrelated VECTA Motion Preview card out of replies. Avoid listing or opening ChatGPT Sites for this work, including during project discovery. Return a short text update unless Chris requests a visual.
+- Carry authorised releases through recoverable check failures. Diagnose and repair stale test fixtures while preserving the behaviours they verify, then rerun the gate and verify production.
+
 ## Dashboard display is approved and locked
 
 Read `DASHBOARD-LAYOUT-LOCK.md` before changing the planner, dashboard header, desktop/phone job cards, shared dashboard styles, or mechanics build.
