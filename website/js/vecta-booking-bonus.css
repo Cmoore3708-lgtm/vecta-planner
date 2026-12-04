@@ -13,6 +13,7 @@
 .booking-bonus .bonusInstall {margin:0; font-size:17px; line-height:1.35; color:white}
 .booking-bonus .bonusInstall strong:first-child {color:#ff6872}
 .booking-bonus .bonusInstructions {text-align:center}
+.booking-bonus .bonusInstructions a {color:inherit; text-decoration:underline; text-underline-offset:.2em}
 @keyframes bookingBonusPulse {
  0%,100% {border-color:#8f3039;box-shadow:0 0 0 0 transparent}
  50% {border-color:#f04b59;box-shadow:0 0 10px 1px rgba(240,75,89,.28)}
@@ -22,6 +23,8 @@
 }
 .portalLoyalty:has(.booking-bonus) {padding:0; border:0; background:none}
 .portalLoyalty .bonusInstall strong {display:inline; font:inherit; font-weight:700}
+/* The receipt provides its own booking-specific install link. */
+.receipt-install .booking-bonus .bonusInstructions {display:none}
 .vecta-installed .booking-bonus :is(.bonusInstall,.bonusInstructions,.bonusPhoneImage) {display:none}
 .vecta-installed .booking-bonus .bonusCopy {grid-column:1/-1}
 .portalLoyalty a.booking-bonus {text-decoration:none}
