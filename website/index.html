@@ -91,6 +91,86 @@
   .hero .heroCards .card.bookingWorkCard {
     background-image:linear-gradient(0deg,#060507 0%,rgba(0,0,0,.72) 18%,transparent 65%),linear-gradient(120deg,rgba(220,28,46,.27),transparent 35%,transparent 70%,rgba(206,20,41,.27)),var(--tile-photo);
   }
+
+  @media screen and (min-width: 1024px) {
+    #top, .footer .foot {
+      width: min(calc(100% - 80px), 1160px);
+      margin-inline: auto;
+    }
+    #top {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas: "hero hero" "how how" "booking booking" "location app" "jobs jobs";
+      gap: 36px 24px;
+      padding-block: 28px 40px;
+    }
+    #top .wrap { width: 100%; }
+    #top .hero { grid-area: hero; padding: 0; }
+    .hero .photoLead { min-height: 300px; padding: 36px; }
+    .hero .homeBenefits { margin-block: 16px 28px; }
+    .hero .heroCards, #how .steps {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .hero .heroCards .bookingWorkCard { aspect-ratio: 1.6; padding: 18px; }
+    .hero .heroText .regBox {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 0 32px;
+      align-items: center;
+      text-align: left;
+      margin-top: 16px;
+      padding: 20px 28px;
+    }
+    .hero .regBox label { text-align: left; white-space: normal; margin: 0; }
+    .hero .regBox .registrationEntry { grid-area: 1 / 2 / 3 / 3; width: 100%; }
+    .hero .regBox .trackingPrompt { text-align: left; margin: 6px 0 0; }
+    #how { grid-area: how; padding: 0; border: 0; }
+    #how .sectionHead { max-width: none; text-align: left; }
+    #how .step { padding: 18px; }
+    #top .final { grid-area: booking; padding: 24px 0; border-block: 1px solid var(--line); }
+    .final .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+    .final h2 { margin: 0; text-align: left; font-size: clamp(34px, 3.3vw, 46px); }
+    .final .wrap .regBox { width: 100%; margin: 0 !important; }
+    #location { grid-area: location; padding: 0; border: 0; }
+    #location .wrap, #location .location { height: 100%; }
+    #location .location { padding: 20px; }
+    #location .photoLocation { min-height: 230px; }
+    #top .appInstallPromo {
+      grid-area: app;
+      display: grid;
+      align-items: center;
+      padding: 28px;
+      border-radius: 15px;
+    }
+    .appInstallPromo .wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 40%;
+      gap: 12px 20px;
+      text-align: left;
+      align-items: end;
+    }
+    .appInstallPromo h2 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.1; }
+    .appInstallPromo p { align-self: start; margin: 0; line-height: 1.55; }
+    .appInstallPromo a { grid-area: 1 / 2 / 3 / 3; align-self: center; text-align: center; }
+    .appInstallPromo img { width: 100%; }
+    #mechanicRecruitment { grid-area: jobs; padding: 0; background: none; border: 0; box-shadow: none; }
+    .recruitment .recruitmentLink {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      width: 100%;
+      padding: 18px 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    .recruitmentLink strong { font-size: 20px; }
+    .recruitmentLink span { margin: 0; }
+  }
 </style>
 </head>
 <body>
