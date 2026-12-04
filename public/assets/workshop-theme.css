@@ -526,26 +526,3 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
   0%, 100% { box-shadow: 0 0 0 0 #ef334080, 0 0 5px #ef334044; }
   50% { box-shadow: 0 0 0 3px #ef334066, 0 0 14px #ef3340bb; }
 }
-
-/* Booking details and time-sensitive recommendations */
-.shell .later-step > .vehicle-summary {
-  background: linear-gradient(135deg, #202328, #151619);
-  border: 1px solid #44484e;
-  border-radius: 12px;
-  box-shadow: none;
-  clip-path: none;
-  margin-bottom: 24px;
-}
-.shell .vehicle-summary .found { color: #78dfa5; }
-.shell .vehicle-summary .vehicle-summary-description,
-.shell .vehicle-summary .vehicle-summary-meta b { color: #f5f5f5; }
-.shell .vehicle-summary .vehicle-summary-meta span { color: #bec2c9; }
-.shell .step .recommend-box {
-  background: linear-gradient(135deg, #271a1e, #17171a 75%);
-  border: 1px solid #843744;
-  border-radius: 12px;
-}
-.shell .step .recommend-box strong { color: #fff; }
-.shell .step .recommend-box p { color: #d4d5d9; }
-.shell .step .recommend-box button { background: #bb1831; color: #fff; }
-.shell .step .recommend-box button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
