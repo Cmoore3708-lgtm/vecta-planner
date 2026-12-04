@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const html=fs.readFileSync('website/booking/index.html','utf8');
 function setup(vehicle,engine_size=''){
  const c={state:{form:{engine_size,engine_size_manual:''}},haynesState:{status:'matched',vehicle}};vm.createContext(c);
- vm.runInContext(html.slice(html.indexOf('function engineCc('),html.indexOf('function serviceGuidePrices('))+html.slice(html.indexOf('function engineSizeFromLookup('),html.indexOf('function startBookingTransfer(')),c);return c;
+ vm.runInContext(html.slice(html.indexOf('function engineCc('),html.indexOf('function serviceGuidePrices('))+html.slice(html.indexOf('function engineSizeFromLookup('),html.indexOf('async function lookup(reg)')),c);return c;
 }
 test('G4WPC D350 gets its 3.0L size from the returned engine code',()=>{
  const c=setup({registration:'G4WPC',variant:'D350 2024 - ...',engineCode:'3.0 TD6 MHEV'});assert.equal(c.serviceEngineSize(),3000);assert.equal(c.engineLabel(c.serviceEngineSize()),'3,000cc (3.0L)');

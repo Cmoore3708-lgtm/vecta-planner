@@ -52,11 +52,12 @@ for (const path of ['public/booking.html','website/booking/index.html']) {
 for(const path of ['public/booking.html','website/booking/index.html']){
  test(path+': later steps use Haynes identification and retain NEVOS choice',()=>{
   const html=fs.readFileSync(path,'utf8');
-  const context=vm.createContext({state:{step:2,lookup:'success',form:{}},haynesState:{status:'matched',vehicle:{}},nevosHtml:()=>'<nevos>'});
-  vm.runInContext(html.slice(html.indexOf('function vehicleSummaryHtml(){'),html.indexOf('function ',html.indexOf('function vehicleSummaryHtml(){')+10)),context);
-  assert.equal(context.vehicleSummaryHtml(),'<nevos>');
-  context.state.step=3;assert.equal(context.vehicleSummaryHtml(),'');
-  context.haynesState.status='confirmed';assert.equal(context.vehicleSummaryHtml(),'');
+  const photo='<div class="haynes-vehicle">Matched car</div>';
+  const context=vm.createContext({state:{step:2,lookup:'success',form:{}},haynesHtml:()=>photo});
+  vm.runInContext(html.slice(html.indexOf('function bookingVehicleHtml(){'),html.indexOf('function monthKey(')),context);
+  assert.equal(context.bookingVehicleHtml(),photo);
+  context.state.step=3;assert.equal(context.bookingVehicleHtml(),photo);
+  assert.ok(html.includes("${state.step===2?nevosHtml():''}${stepHtml()}"));
  });
 }
 

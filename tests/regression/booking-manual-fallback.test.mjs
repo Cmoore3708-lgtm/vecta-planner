@@ -16,5 +16,5 @@ test('manual vehicle entry is available before lookup completes',()=>{
  assert.ok(booking.includes("state.step===1&&state.form.registration.toUpperCase()"));
 });
 test('offline Nissan retains NEVOS question',()=>{
- assert.ok(booking.includes("if(state.lookup!=='success')return state.step===2?nevosHtml():''"));
+ assert.ok(booking.includes("${state.step===2?nevosHtml():''}${stepHtml()}"));
 });
