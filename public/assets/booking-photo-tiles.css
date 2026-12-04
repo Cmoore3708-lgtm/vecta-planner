@@ -1,7 +1,7 @@
-[data-home-type="Service"], .work-type-option[data-type="Service"] { --tile-photo: url("booking-service.webp"); }
-[data-home-type="MOT"], .work-type-option[data-type="MOT"] { --tile-photo: url("booking-mot.webp"); }
-[data-home-type="Tyres"], .work-type-option[data-type="Tyres"] { --tile-photo: url("booking-tyres.webp"); }
-[data-home-type="Other"], .work-type-option[data-type="Other"] { --tile-photo: url("booking-other.webp"); }
+[data-home-type="Service"], .work-type-option[data-type="Service"] { --tile-photo: url("/assets/booking-service.webp"); }
+[data-home-type="MOT"], .work-type-option[data-type="MOT"] { --tile-photo: url("/assets/booking-mot.webp"); }
+[data-home-type="Tyres"], .work-type-option[data-type="Tyres"] { --tile-photo: url("/assets/booking-tyres.webp"); }
+[data-home-type="Other"], .work-type-option[data-type="Other"] { --tile-photo: url("/assets/booking-other.webp"); }
 
 .heroCards .card.bookingWorkCard,
 .work-type-options button.work-type-option {
@@ -40,4 +40,19 @@
   white-space: nowrap;
   font-size: min(var(--caption-size), 6.8cqi);
   margin-inline: 0;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .work-type-options button.work-type-option {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border-width: 2px;
+    transform: none;
+    transition: none;
+  }
+  .work-type-options button.work-type-option.on,
+  .work-type-options button.work-type-option.on::after {
+    animation: none;
+  }
 }
