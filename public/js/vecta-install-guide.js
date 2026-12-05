@@ -62,7 +62,8 @@ const offer=document.querySelector('.installGuideLink');
 if(offer){
  const portal=new URL('/app/home',location.href);
  portal.hash=location.hash;
- const homepageSignup=new URLSearchParams(location.search).get('register')==='1' && !location.hash;
+ const params=new URLSearchParams(location.search);
+ const homepageSignup=params.get('register')==='1' && !location.hash;
  if(homepageSignup)portal.searchParams.set('register','1');
  const setup=new URL(portal);
  setup.searchParams.set('setup','1');
@@ -76,20 +77,23 @@ if(offer){
   if(entry)entry.before(row);
 
   const seen='vecta.portal.install-guide.seen.v1';
-  const explicit=new URLSearchParams(location.search).get('setup')==='1';
+  const explicit=params.get('setup')==='1';
+  const browserChosen=params.get('browser')==='1';
   let firstVisit=false;
   try{
    firstVisit=!localStorage.getItem(seen) && localStorage.getItem('vecta.portal.install-guide.hidden.v1')!=='yes';
   }catch{}
-  if(!vectaAppInstalled() && (explicit || firstVisit)){
+  if(!vectaAppInstalled() && (explicit || (firstVisit && !browserChosen))){
    const guide=document.createElement('main');
    guide.className='vectaGuidePage';
    guide.id='receiptInstallGuide';
    renderVectaInstallGuide(guide);
    const back=document.createElement('a');
    back.className='guidePortalButton';
-   back.href=homepageSignup?'/':explicit?portal.href:location.href;
-   back.textContent=homepageSignup?'Back to the Vecta homepage':'View your booking portal';
+   const browserPortal=new URL(portal);
+   browserPortal.searchParams.set('browser','1');
+   back.href=homepageSignup?'/':browserPortal.href;
+   back.textContent=homepageSignup?'Back to the Vecta homepage':'Continue in browser (no app needed)';
    if(homepageSignup){
     const register=document.createElement('a');
     register.className='guidePortalButton';

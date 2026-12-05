@@ -197,7 +197,7 @@ test('receipt shows the booking reward before the install link and handles outst
  assert.match(c.bookingBonusContent(590),/£5.90/);
  assert.match(html,/receiptBonus=bookingBonusContent\(d.bonus_pence\?\?submittedBonus\)/);
  assert.match(html,/Booking reference:[^\n]*receiptLoyaltyHtml\(d,receiptBonus,!!garageBookingBridge\)/);
- assert.match(html,/How to install the VECTA app/);
+ assert.match(html,/Install the app \(optional\)/);
  assert.match(html,/showReceiptCalendarPrompt\(d.date\|\|f.appointment_date\)/);
 });
 
