@@ -141,9 +141,10 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£415.99');
  assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.80/);
- assert.doesNotMatch(c.bookingBonusContent(),/Based on|after payment|remain estimates/);
+ assert.doesNotMatch(c.bookingBonusContent(),/Based on|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
  assert.match(card.querySelector('.bonusInstall').textContent,/Install the VECTA app to earn 5% back/);
+ assert.equal(card.querySelector('.bonusDestination').textContent,'Added to your balance after payment');
  const guide=card.querySelector('.bonusInstructions a');
  assert.match(guide.textContent,/How to install the VECTA app/);
  assert.equal(guide.getAttribute('href'),'/app/home?setup=1&register=1');
@@ -160,7 +161,7 @@ test('incomplete prices show an estimate, never a guaranteed full bonus or a zer
  assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.25/);
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
- assert.match(c.bookingBonusContent(),/Towards your next booking/);
+ assert.match(c.bookingBonusContent(),/Added to your balance after payment/);
  assert.equal(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusAmount').textContent,'Awaiting price');
  assert.doesNotMatch(c.bookingBonusContent(),/£0/);
 });
@@ -210,5 +211,6 @@ test('the live install guide is also offered before pricing without nesting a li
  const c=browser({job_types:['Other']});
  assert.ok(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusInstructions a'));
  assert.match(c.vectaBookingBonusContent(350,{inPortal:true}),/Click here to see your bonus/);
+ assert.match(c.vectaBookingBonusContent(350,{inPortal:true}),/Towards your next booking/);
  assert.equal(parseHTML(c.vectaBookingBonusContent(350,{inPortal:true})).document.querySelector('a'),null);
 });

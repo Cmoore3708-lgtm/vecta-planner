@@ -575,9 +575,15 @@ function bind(){document.querySelectorAll('[data-nevos-service],[data-work-optio
  if(remove)f.work_required=lines.filter(value=>value.trim()!==line).join('\n');
  else if(!lines.some(value=>value.trim()===line))f.work_required=current+(current&&!current.endsWith('\n')?'\n':'')+line;
  if(!remove&&!f.job_types.includes('Other'))f.job_types=[...f.job_types,'Other'];
+ const workOptionTop=el.hasAttribute('data-work-option')?el.getBoundingClientRect().top:null;
  const openTyreSize=el.hasAttribute('data-open-tyre-size');
  if(openTyreSize&&!f.job_types.includes('Tyres'))f.job_types=[...f.job_types,'Tyres'];
- render();
+ render({preserveServicePosition:workOptionTop!==null,backgroundPriceUpdate:workOptionTop!==null});
+ if(workOptionTop!==null){
+  const selected=[...document.querySelectorAll('[data-work-option]')].find(button=>button.dataset.workOption===line);
+  const after=selected?.getBoundingClientRect().top;
+  if(Number.isFinite(after)&&Math.abs(after-workOptionTop)>.5)window.scrollBy({top:after-workOptionTop,behavior:'instant'});
+ }
  if(openTyreSize){
   const width=document.querySelector('[data-tyre-part="width"]');
   width?.focus({preventScroll:true});
