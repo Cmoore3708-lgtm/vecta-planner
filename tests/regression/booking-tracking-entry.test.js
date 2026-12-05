@@ -8,10 +8,21 @@ function controller(request){const context={window:{},fetch:request,AbortControl
 const response=(registration='H16CKK',stage='underway',status=200)=>({ok:status===200,status,json:async()=>({registration,stage})});
 test('confirmation HERE opens its signed booking receipt and never accepts an external destination',()=>{
  const html=fs.readFileSync('website/booking/index.html','utf8');
- const context={state:{form:{registration:'H16 CKK'}},encodeURIComponent};
+ const context={state:{form:{registration:'H16 CKK'}},encodeURIComponent,esc:value=>value,window:{vectaAppInstalled:()=>false}};
  vm.runInNewContext(html.slice(html.indexOf('function bookingTrackingHref('),html.indexOf('function bookingReceiptActionsHtml(')),context);
  const path='/track#request.payload.'+'a'.repeat(43);assert.equal(context.bookingTrackingHref({tracking_url:path}),path);
  for(const tracking_url of [undefined,'https://evil.example/','/track#bad','javascript:alert(1)'])assert.equal(context.bookingTrackingHref({tracking_url}),'/track?reg=H16CKK');
+ const d={tracking_url:path};
+ const {document}=parseHTML('<body><main>'+context.receiptPortalAction(d,false)+context.receiptLoyaltyHtml(d,'',false)+'</main></body>');
+ const [browser,install]=document.querySelectorAll('a');
+ assert.equal(browser.getAttribute('href'),'/app/home?browser=1'+path.slice(6));
+ assert.equal(browser.textContent,'View my booking in browser');
+ assert.match(document.getElementById(browser.getAttribute('aria-describedby')).textContent,/No app needed/);
+ assert.equal(install.getAttribute('href'),'/app/home?setup=1'+path.slice(6));
+ assert.equal(install.textContent,'Install the app (optional)');
+ assert.match(context.receiptPortalAction(d,true),/href="\/app\/home#request\..*Return to Customer Portal/);
+ assert.doesNotMatch(context.receiptLoyaltyHtml(d,'',true),/Install the app/);
+ assert.match(context.receiptPortalAction({},false),/href="\/track\?reg=H16CKK"/);
 });
 test('only a successful exact same-day tracking result offers the link; errors never block booking',async()=>{
  for(const [r,expected] of [[response(),'booked'],[response('OTHER'),'unavailable'],[response('H16CKK','scheduled'),'unavailable'],[response('H16CKK','',404),'absent'],[response('H16CKK','',503),'unavailable']]){

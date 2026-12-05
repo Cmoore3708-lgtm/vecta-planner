@@ -141,19 +141,26 @@ test('new booking email opens before acceptance and still opens after confirmati
   const request={id:'42345678-1234-4234-8234-123456789012',registration:job.registration,email:job.customer_email,preferred_date_1:job.booking_date,status:'awaiting_review',created_at:job.created_at};
   let sent;await emailNewBookingPortal(request,requestTrackingPath(request,now),{send:async(...args)=>{sent=args;}});
   assert.deepEqual(sent[0].to,['driver@example.com']);
-  const {document:receipt}=parseHTML(sent[4].html);const setup=new URL(receipt.querySelector('a').href);const token=setup.hash.slice(1);assert.equal(setup.pathname,'/app/booking');assert.equal(setup.searchParams.get('setup'),'1');assert.ok(sent[1].includes(setup.href));
   const {document}=parseHTML(sent[4].html);
+  const [primary,optional]=document.querySelectorAll('a');
+  const browser=new URL(primary.href),setup=new URL(optional.href),token=browser.hash.slice(1);
+  assert.equal(primary.textContent,'View my booking in browser');
+  assert.equal(optional.textContent,'Install the app (optional)');
+  assert.equal(browser.pathname,'/app/home');assert.equal(browser.search,'?browser=1');
+  assert.equal(setup.pathname,'/app/home');assert.equal(setup.search,'?setup=1');
+  assert.equal(setup.hash,browser.hash);
+  assert.ok(sent[1].indexOf(browser.href)>=0&&sent[1].indexOf(browser.href)<sent[1].indexOf(setup.href));
   assert.ok(document.querySelector('img[src="cid:booking-logo"]'));
   assert.equal(document.querySelectorAll('li').length,0);
   for(const body of [document.body.textContent,sent[1]]){
-   assert.match(body,/Your loyalty bonus/);assert.match(body,/earn 5% back/);assert.doesNotMatch(body,/Keep this link private|£0.00/);
+   assert.match(body,/Your loyalty bonus/);assert.match(body,/earn 5% back/);assert.match(body,/No app needed/);assert.match(body,/Added to your balance after payment/);assert.doesNotMatch(body,/Keep this link private|£0.00|Towards your next booking/);
   }
   assert.ok(document.querySelector('img[src="cid:booking-bonus-phone"]'));
   assert.ok(sent[4].attachments.find(a=>a.content_id==='booking-bonus-phone')?.content);
   let priced;
   await emailNewBookingPortal({...request,approximate_cost:195},requestTrackingPath(request,now),{send:async(...args)=>{priced=args;}});
   for(const body of [priced[4].html,priced[1]]){assert.match(body,/Estimated loyalty bonus/);assert.match(body,/£9\.75/);}
-  assert.equal(document.querySelectorAll('a').length,1);
+  assert.equal(document.querySelectorAll('a').length,2);
   assert.doesNotMatch(sent[1],/Home Screen/);
   assert.equal((await portalAccess(database([],[request]),token,now)).request.id,request.id);
   request.job_id=job.id;const saved={...job,status:'provisional'};

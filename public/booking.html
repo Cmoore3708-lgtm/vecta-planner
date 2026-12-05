@@ -123,7 +123,9 @@
 #receiptCalendarPrompt a,#receiptCalendarPrompt button{display:block;box-sizing:border-box;width:100%;margin-top:10px;padding:12px;border-radius:9px;text-align:center;font:700 16px Arial;text-decoration:none;color:white}
 #receiptCalendarPrompt a{background:#bd1427}
 #receiptCalendarPrompt button{background:#252528;border:1px solid #666;cursor:pointer}
-.receipt-install a.customer-app-offer-button{margin-top:14px}
+.success .receipt-actions .receipt-browser-link{background:#b9182a;border-color:#b9182a;color:#fff}
+.receipt-browser-help{margin:10px 0 0}
+.receipt-app-link{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-underline-offset:3px}
 </style><link rel="stylesheet" href="/js/vecta-booking-bonus.css"><script src="/js/vecta-booking-bonus.js"></script><link rel="stylesheet" href="/assets/booking-photo-tiles.css">
 <link rel="stylesheet" href="/assets/workshop-theme.css" media="screen">
 </head><body><div class="shell"><div class="bookingHeader"><img src="assets/vecta-header.png" alt="VECTA Vehicle Servicing and repairs"><div class="bookingHeaderTagline">For all employees of <strong>NMUK</strong></div></div><div class="card" id="app"></div></div><script src="/js/vecta-tyre-booking.js?v=20261123-all-season"></script><script src="/js/vecta-tyre-positions.js?v=20261202-real-wheel-shapes"></script><script src="/js/vecta-tyre-photo.js"></script><script src="/js/vecta-install-guide.js"></script><script src="/js/vecta-booking-transfer.js"></script><script src="/js/vecta-haynes-booking.js"></script><script src="/js/vecta-garage-booking.js"></script><script src="/js/vecta-booking-tracking.js"></script><script src="/js/vecta-guide-prices.js"></script><script src="/js/vecta-service-pricing.js?v=gsf-1"></script><script src="/js/vecta-vehicle-image.js"></script><script src="/js/vecta-booking-updates.js?v=20261028-stock-limit"></script><script>
@@ -899,14 +901,15 @@ function bookingCalendarContent(date,requestId){
 function bookingTrackingHref(data){return /^\/track#request\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(data.tracking_url||'')?data.tracking_url:'/track?reg='+encodeURIComponent(state.form.registration.replace(/[^A-Za-z0-9]/g,''));}
 function receiptPortalAction(data,embedded){
  const tracking=bookingTrackingHref(data);
- const href=tracking.replace('/track#','/app/home#');
- return `<div class="receipt-actions"><a href="${esc(href)}" target="_top">${embedded?'Return to Customer Portal':'View my booking'}</a></div>`;
+ const href=tracking.replace('/track#',embedded?'/app/home#':'/app/home?browser=1#');
+ if(embedded)return `<div class="receipt-actions"><a href="${esc(href)}" target="_top">Return to Customer Portal</a></div>`;
+ return `<div class="receipt-actions"><a class="receipt-browser-link" href="${esc(href)}" target="_top" aria-describedby="receipt-browser-help">View my booking in browser</a></div><p class="receipt-browser-help" id="receipt-browser-help">No app needed. Use this link to manage your booking and see workshop updates.</p>`;
 }
 function receiptLoyaltyHtml(data,bonusHtml,embedded){
  const tracking=bookingTrackingHref(data);
- const guide=tracking.startsWith('/track#')?'/app/booking?setup=1'+tracking.slice(6):'/app/home?setup=1';
+ const guide=tracking.startsWith('/track#')?'/app/home?setup=1'+tracking.slice(6):'/app/home?setup=1';
  const offer=!embedded && window.vectaAppInstalled && !window.vectaAppInstalled();
- return `<section class="receipt-install" aria-label="Your loyalty bonus"><div class="booking-bonus">${bonusHtml}</div>${offer?`<a class="customer-app-offer-button" href="${esc(guide)}" target="_top">How to install the VECTA app</a>`:''}</section>`;
+ return `<section class="receipt-install" aria-label="Your loyalty bonus"><div class="booking-bonus">${bonusHtml}</div>${offer?`<a class="receipt-app-link" href="${esc(guide)}" target="_top">Install the app (optional)</a>`:''}</section>`;
 }
 function showReceiptCalendarPrompt(date){
  const link=app.querySelector('.receipt-calendar');
