@@ -10,7 +10,7 @@ function setup({existing=false,priceValid=true,cloudResult=true,account='Staff',
  const draft={id:'completed-entry',status,registration:'TEST1',customer_account:account,nmuk_vehicle_type:account==='NMUK'?'Internal':'',work_required:'Replace battery',amount_quoted:60,booking_date:new Date().toISOString().slice(0,10),created_at:new Date().toISOString(),customer_note:''};
  const app={jobs:existing?[{...draft,status:'booked',archived:false}]:[],invoices:[],serviceRecords:[],customers:[],vehicles:[]};
  const calls={saved:[],invoices:[],closed:0,rendered:0,compacted:0,gaps:0};
- const context={app,window:{VectaPlannerRules:globalThis.VectaPlannerRules},document:{getElementById:()=>null},localStorage:{setItem(){}},console,alert(){},confirm:()=>true,
+ const context={paperworkAllowsStatus:async()=>true,app,window:{VectaPlannerRules:globalThis.VectaPlannerRules},document:{getElementById:()=>null},localStorage:{setItem(){}},console,alert(){},confirm:()=>true,
  gatherJob:()=>({...draft}),privatePricingItemsFromNote:()=>[],vectaConfirmDuplicateBooking:async()=>true,newBookingPartsStatusForTypes:()=> 'Not required',partsStatusNote:note=>note,
  isUuid:()=>true,isWebsiteBookingJob:()=>false,isUnresolvedWebsiteService:()=>false,validatePrivatePricingForFinalStatus:()=>priceValid,
  vectaRecordWorkCompleted:j=>{j.customer_note+='[[VECTA_WORK_COMPLETED:'+j.completed_at+']]'},vectaAlignActualCompletion(){},prepareLinkedCustomerVehicleLocal:()=>null,
