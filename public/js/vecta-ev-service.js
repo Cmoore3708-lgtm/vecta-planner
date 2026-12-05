@@ -159,7 +159,7 @@ function paperworkFilled(sheet) {
   return sheet.dataset.sheetType!=='service' || !!stamp?.classList.contains('selected');
 }
 
-async function paperworkAllowsStatus(job, status, previous) {
+async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle}) {
   const finished = ['work_complete','completed','ready_to_invoice'];
   if (!finished.includes(status) || previous===status || previous==='completed') return true;
   if (!currentJobMileageRequired(job) && !isSixMonthSafetyCheck(job) && !jobTypeValues(job).some(type=>/^(?:ev servicing|electric vehicle servicing)$/i.test(type))) return true;

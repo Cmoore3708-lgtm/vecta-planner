@@ -15810,6 +15810,7 @@ function normaliseCurrentJobMileage(value){var raw=String(value===null||value===
 function confirmedJobMileage(job){var match=String(job&&job.customer_note||'').match(/\[\[VECTA_CURRENT_MILEAGE:(\d+)\]\]/);return match?normaliseCurrentJobMileage(match[1]):''}
 function currentJobMileageUnknown(job){return /\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/.test(String(job&&job.customer_note||''))}
 function noteWithCurrentJobMileage(note,value,unknown){var clean=String(note||'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE:[^\]]*\]\]/g,'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/g,'').trim(),mileage=normaliseCurrentJobMileage(value);return clean+(mileage?'\n[[VECTA_CURRENT_MILEAGE:'+mileage+']]':unknown?'\n[[VECTA_CURRENT_MILEAGE_UNKNOWN]]':'')}
+function paperworkAllowsStatus(job,status,previous){return checkBookedPaperwork(job,status,previous,{currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle})}
 function currentJobMileageRequired(job){
   if(job&&(job.no_vehicle||job.card_type==='mini_task'))return false;
   return jobTypeValues(job).some(function(type){

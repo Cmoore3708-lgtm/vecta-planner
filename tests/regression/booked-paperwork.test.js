@@ -9,6 +9,7 @@ test('an interim sheet has required operations, no health report and needs its o
  let record;
  const ctx={document,alert(){},currentJobMileageRequired:()=>true,paperworkKindForJob:()=>'service',paperworkTitle:()=>'Service Sheet',fetchLatestServiceRecordRemote:async()=>record,serviceRecordJobId:r=>r.job_id};
  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+ ctx.paperworkAllowsStatus=(job,status,previous)=>ctx.checkBookedPaperwork(job,status,previous,ctx);
  const sheet=document.querySelector('.servicePrint'),job={id:'current',registration:'TEST'};
  ctx.prepareBookedPaperwork(sheet,job);
  assert.equal(sheet.querySelector('.ssHealth,.ssMeasureGrid'),null);
