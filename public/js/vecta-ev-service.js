@@ -79,6 +79,7 @@ function mountServiceSheetSelector(controls,sheet,job){
     // A disconnected sheet also cancels any in-flight Haynes rendering.
     const next=sheet.cloneNode(true);sheet.replaceWith(next);sheet=next;
     switchServiceSheet(sheet,job,select.value);
+    prepareBookedPaperwork(sheet,job);
     sheet.querySelectorAll('[data-optional-tool]').forEach(node=>node.remove());
     updateServiceHealthScore();watchServiceSheetDraft();persistServiceSheetDraft();
     if(window.initHaynesServiceSheet)window.initHaynesServiceSheet(sheet,activeServiceRegistration,activeServiceKind);
@@ -109,3 +110,71 @@ function switchServiceSheet(sheet,job,choice){
   if(title)for(const node of title.childNodes)if(node.nodeType===3&&node.textContent.trim())node.textContent=' Oil & Fluids';
 }
 
+
+function prepareBookedPaperwork(sheet, job) {
+  if (!sheet || sheet.dataset.sheetType !== 'service') return;
+  const interim = sheet.classList.contains('interimServicePrint');
+  if (interim) {
+    for (const section of sheet.querySelectorAll('.ssInterimNotCompleted,.ssMeasureGrid,.ssGuide')) section.remove();
+    sheet.querySelector('.ssHealth')?.closest('.ssSection')?.remove();
+  }
+  const operations = sheet.querySelector('.ssOps');
+  if (!operations) return;
+  const rows = Array.from(operations.querySelectorAll('tr'));
+  const heading = rows.shift();
+  if (heading && !heading.querySelector('.ssHaynesRequiredHead')) {
+    heading.children[1]?.insertAdjacentHTML('beforebegin','<th class="ssHaynesRequiredHead">Required</th>');
+  }
+  for (const row of rows) {
+    const label = row.children[0].textContent.trim();
+    const optional = /^(fuel filter|spark plugs)$/i.test(label);
+    const due = !optional || (new RegExp('(?:replace|renew|fit)\\s+(?:the\\s+)?'+label,'i')).test(job?.work_required || '');
+    row.dataset.bookedRequired = String(due);
+    if (!row.querySelector('.ssHaynesRequired')) {
+      row.children[1]?.insertAdjacentHTML('beforebegin','<td class="ssHaynesRequired"><span class="ssCheck ssHaynesRequiredCheck" role="checkbox"></span></td>');
+    }
+    const tick = row.querySelector('.ssHaynesRequiredCheck');
+    if (!tick) continue;
+    tick.classList.toggle('selected',due);
+    tick.setAttribute('aria-checked',String(due));
+    tick.parentElement.dataset.required = String(due);
+  }
+}
+
+function paperworkFilled(sheet) {
+  if (!sheet) return false;
+  const checks = [...sheet.querySelectorAll('.ssRagDot[data-group]')];
+  const answered = new Set(checks.filter(dot=>dot.classList.contains('selected')).map(dot=>dot.dataset.group));
+  const rows = [...sheet.querySelectorAll('.ssOps tr')].filter(row=>row.dataset.bookedRequired==='true'||row.querySelector('[data-required="true"]'));
+  if (!rows.length && !checks.length) return false;
+  if (sheet.dataset.sheetType !== 'service') {
+    const inspection = [...sheet.querySelectorAll('.ssInspectionFluids .ssTickBox,.ssRoadChecks .ssTickBox')];
+    if (!inspection.length || inspection.some(tick=>!tick.classList.contains('selected'))) return false;
+  }
+  if (rows.some(row=>!row.querySelector('.ssDone .selected'))) return false;
+  if (checks.some(dot=>dot.dataset.group!=='tsp' && !answered.has(dot.dataset.group))) return false;
+  const diagnostic = sheet.querySelector('.ssDiagnostic button');
+  if (diagnostic && diagnostic.getAttribute('aria-checked')!=='true') return false;
+  const stamp = sheet.querySelector('.ssRoadChecks div .ssTickBox');
+  return sheet.dataset.sheetType!=='service' || !!stamp?.classList.contains('selected');
+}
+
+async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle}) {
+  const finished = ['work_complete','completed','ready_to_invoice'];
+  if (!finished.includes(status) || previous===status || previous==='completed') return true;
+  if (!currentJobMileageRequired(job) && !isSixMonthSafetyCheck(job) && !jobTypeValues(job).some(type=>/^(?:ev servicing|electric vehicle servicing)$/i.test(type))) return true;
+  const kind = paperworkKindForJob(job);
+  let record;
+  try {
+    record = await fetchLatestServiceRecordRemote(job.registration,kind,job.id);
+  } catch {
+    alert('Reconnect to verify the mechanic’s saved paperwork.');
+    return false;
+  }
+  const wrap = document.createElement('div');
+  wrap.innerHTML = record?.html || '';
+  const sheet = wrap.querySelector('.servicePrint');
+  if (record && job.id && serviceRecordJobId(record)===String(job.id) && sheet?.dataset.mechanicSigned==='true' && paperworkFilled(sheet)) return true;
+  alert('The mechanic must finish and save the '+paperworkTitle(kind)+' for this job before marking it complete.');
+  return false;
+}
