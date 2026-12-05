@@ -20,3 +20,21 @@ test('an interim sheet has required operations, no health report and needs its o
  record.html=sheet.outerHTML;assert.equal(await ctx.paperworkAllowsStatus(job,'completed','booked'),true);
  record.job_id='earlier';assert.equal(await ctx.paperworkAllowsStatus(job,'completed','booked'),false);
 });
+
+
+test('a safety sheet needs each inspection and condition before it is complete',()=>{
+ const {document}=parseHTML('<div class="servicePrint" data-sheet-type="safety"><div class="ssInspectionFluids"><span class="ssTickBox"></span></div><span class="ssRagDot selected" data-group="brakes"></span><span class="ssRagDot" data-group="tyres"></span></div>');
+ const ctx={};vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+ const sheet=document.querySelector('.servicePrint');
+ assert.equal(ctx.paperworkFilled(sheet),false);
+ sheet.querySelector('.ssTickBox').classList.add('selected');
+ assert.equal(ctx.paperworkFilled(sheet),false);
+ sheet.querySelector('[data-group="tyres"]').classList.add('selected');
+ assert.equal(ctx.paperworkFilled(sheet),true);
+});
+
+test('invoicing checks the linked job before allocating an invoice or updating job status',()=>{
+ const html=fs.readFileSync('index.html','utf8');
+ const save=html.slice(html.indexOf('async function saveInvoiceBase'),html.indexOf('async function saveInvoice(id)'));
+ assert.match(save,/if\(linkedJob&&!await paperworkAllowsStatus[\s\S]*?return false;[\s\S]*?await vectaSaveInvoiceRowConfirmed/);
+});
