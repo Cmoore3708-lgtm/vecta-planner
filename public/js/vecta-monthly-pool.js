@@ -68,7 +68,7 @@
   if(!root.document)return;
   var doc=root.document,reportMonth=londonDay().slice(0,7),reportFilter='all',reportOpen=false;
   function records(){return typeof root.__vectaFleetState==='function'?root.__vectaFleetState().completions||[]:root.fleetCompletions||[]}
-  function jobs(){return (root.app&&root.app.jobs||[]).filter(function(j){return typeof root.vectaJobIsDeletedForLists!=='function'||!root.vectaJobIsDeletedForLists(j)}).concat(manualJobs(records()))}
+  function jobs(){var app=typeof root.__vectaFleetState==='function'?root.__vectaFleetState().app:null;return ((app||root.app||{}).jobs||[]).filter(function(j){return typeof root.vectaJobIsDeletedForLists!=='function'||!root.vectaJobIsDeletedForLists(j)}).concat(manualJobs(records()))}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function plate(reg){return reg.slice(0,4)+' '+reg.slice(4)}
   function display(date){return date?date.slice(8,10)+'/'+date.slice(5,7)+'/'+date.slice(0,4):'—'}
@@ -107,7 +107,24 @@
     refresh(false);setTimeout(function(){if(modal.contains(panel)&&modal.classList.contains('open'))refresh(true)},250);
   };
   api.collect=function(job){var checkbox=doc.getElementById('monthlyPoolIncluded');return checkbox?prepare(job,checkbox.checked,jobs()):job};
-  api.validate=function(job){var error=completionError(job,jobs());if(error){root.alert(error);return false}return true};
+  function needsWash(job,history){
+    if(job.no_vehicle||job.card_type==='mini_task')return false;
+    var labels=[job.job_type,job.service_choice,job.service_type,job.work_required].concat(job.job_types||[]).join('\n').split(/\r?\n|\|\||,|\s*\+\s*|\s+(?:and|&)\s+(?=MOT\b|(?:full|major) service\b)/i);
+    if(labels.some(function(label){return /^(?:(?:carry out (?:a )?)?(?:full|major) service|mini valet|wash\s*(?:&|and)\s*ho+ver)$/i.test(label.trim())}))return true;
+    var price=Number(job.amount_quoted);
+    if(Number.isFinite(price)&&price>=350)return true;
+    if(!member(job.registration))return false;
+    var monthly=status(job.registration,londonDay(),history,job.id);
+    return monthly.state==='due'||(!!meta(job)&&monthly.state==='booked');
+  }
+  api.validate=function(job){
+    var history=jobs(),error=completionError(job,history);
+    if(error){root.alert(error);return false}
+    if(root.VECTA_MECHANIC_DEPLOYMENT!==true||job.status!=='work_complete')return true;
+    var previous=history.find(function(row){return String(row.id)===String(job.id)});
+    if((previous&&complete(previous))||!needsWash(job,history))return true;
+    return root.confirm('Wash & hoover reminder'+(job.registration?' · '+job.registration:'')+'\n\nHas the vehicle been washed and hoovered?\n\nOK marks the job complete. Cancel keeps it open.');
+  };
   function reportRows(){
     var parts=reportMonth.split('-'),end=plusDays(reportMonth+'-01',new Date(Date.UTC(Number(parts[0]),Number(parts[1]),0)).getUTCDate()-1),today=londonDay(),reference=reportMonth===today.slice(0,7)?today:end;
     return registrations.map(function(reg){return {reg:reg,state:status(reg,reference,jobs())}});

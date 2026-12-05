@@ -27,3 +27,22 @@ test('manual checklist rejects future dates, wrong month, duplicate and backdate
 test('checklist checkbox saves and removes a fleet completion, leaving jobs and prices alone',async()=>{
  const {window,document}=parseHTML('<html><body><main></main></body></html>');let completions=[],writes=0,syncs=0;const original=[{id:'paid',registration:'OTHER',amount_quoted:120}];window.app={jobs:original};window.__vectaFleetState=next=>{if(next)completions=next.completions;return {completions}};window.fleetWriteLocal=(key,value)=>{assert.equal(key,'vecta:fleet:completions:v1');writes++;return true};window.persistFleetCloudSnapshot=async()=>{syncs++;return true};window.alert=m=>assert.fail(m);const c=vm.createContext({window,document,Date,Intl});vm.runInContext(source,c);document.querySelector('main').innerHTML=window.VectaMonthlyPool.reportHtml();let box=document.querySelector('[data-monthly-pool-complete="NK71DHV"]');box.checked=true;box.dispatchEvent(new window.Event('change',{bubbles:true}));await new Promise(r=>setImmediate(r));assert.equal(completions.length,1);assert.equal(writes,1);assert.equal(syncs,1);assert.equal(window.app.jobs,original);assert.equal(original[0].amount_quoted,120);box=document.querySelector('[data-monthly-pool-complete="NK71DHV"]');assert.equal(box.hasAttribute('checked'),true);box.checked=false;box.dispatchEvent(new window.Event('change',{bubbles:true}));await new Promise(r=>setImmediate(r));assert.equal(completions.length,0);assert.equal(syncs,2);assert.equal(document.querySelectorAll('.monthlyPoolColumn').length,3);assert.equal(document.querySelectorAll('[data-monthly-pool-book]').length,0);
 });
+
+test('mechanic completion asks once for a full service, due pool clean or £350 job and honours Cancel',()=>{
+ const {window,document}=parseHTML('<html></html>'),messages=[],history=[],completions=[];
+ window.__vectaFleetState=()=>({app:{jobs:history},completions});
+ window.VECTA_MECHANIC_DEPLOYMENT=true;
+ let answer=false;
+ window.confirm=text=>{messages.push(text);return answer;};
+ vm.runInNewContext(source,{window,document,Date,Intl});
+ const api=window.VectaMonthlyPool;
+ const job={id:'visit',registration:'TEST',job_type:'General',status:'work_complete'};
+ for(const extra of [{amount_quoted:'350.00'},{job_types:['MOT','Full Service']},{job_type:'Full Service & MOT'},{work_required:'Full Service\n\nService guide price'},{registration:'NK71 DHV'},{job_type:'Wash & hover'}]){
+   const before=messages.length;assert.equal(api.validate({...job,...extra}),false);assert.equal(messages.length,before+1);assert.doesNotMatch(messages.at(-1),/£|350/);
+ }
+ answer=true;assert.equal(api.validate({...job,amount_quoted:351}),true);
+ const before=messages.length;
+ completions.push({id:'clean',source:'monthly-pool:manual',registration:'NK71 DHV',completedDate:api.londonDay()});
+ for(const extra of [{registration:'NK71 DHV'},{amount_quoted:349.99},{work_required:'Check when full service is due'},{status:'booked',amount_quoted:400},{no_vehicle:true,amount_quoted:400}])assert.equal(api.validate({...job,...extra}),true);
+ window.VECTA_MECHANIC_DEPLOYMENT=false;assert.equal(api.validate({...job,amount_quoted:400}),true);assert.equal(messages.length,before);
+});
