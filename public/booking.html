@@ -403,35 +403,42 @@ const servicePricing=typeof VectaServicePricing==='undefined'?{update(){},reset(
  servicePriceState=value;
  if(!sameStatus||value.status==='matched')refreshServicePrices();
 }});
+function updatePriceNode(current, next) {
+ if(current.isEqualNode(next))return;
+ if(current.nodeType!==next.nodeType||current.nodeName!==next.nodeName){current.replaceWith(next.cloneNode(true));return;}
+ if(current.nodeType===3){current.data=next.data;return;}
+ for(const attr of Array.from(current.attributes))if(!next.hasAttribute(attr.name))current.removeAttribute(attr.name);
+ for(const attr of next.attributes)if(current.getAttribute(attr.name)!==attr.value)current.setAttribute(attr.name,attr.value);
+ const incoming=Array.from(next.childNodes);
+ incoming.forEach((node,index)=>{const existing=current.childNodes[index];if(existing)updatePriceNode(existing,node);else current.append(node.cloneNode(true));});
+ while(current.childNodes.length>incoming.length)current.lastChild.remove();
+}
+function updatePriceContent(element,html){
+ const next=element.cloneNode(false);next.innerHTML=html;updatePriceNode(element,next);
+}
 function refreshServicePrices(){
  if(state.step<2||bookingSubmitting||state.mileage_dialog_open||!state.form.job_types.includes('Service'))return;
- // Patch pricing in place so a background response cannot move focus or rebuild the booking form.
  const picker=document.querySelector('.service-picker');
  if(picker){
-  const template=document.createElement('template');
-  template.innerHTML=serviceOptionsHtml();
+  const template=document.createElement('template');template.innerHTML=serviceOptionsHtml();
   const next=template.content;
   for(const card of picker.querySelectorAll('[data-service-choice]')){
-   const selector='[data-service-choice="'+card.dataset.serviceChoice+'"] .service-compact-price';
-   const price=next.querySelector(selector);
+   const price=next.querySelector('[data-service-choice="'+card.dataset.serviceChoice+'"] .service-compact-price');
    const current=card.querySelector('.service-compact-price');
-   if(price&&current&&current.innerHTML!==price.innerHTML)current.replaceChildren(...price.childNodes);
+   if(current&&price)updatePriceNode(current,price);
   }
-  const notice=picker.querySelector('.service-live-price-status'),updated=next.querySelector('.service-live-price-status');
-  if(notice&&!updated)notice.remove();
-  if(updated){if(notice)notice.replaceWith(updated);else picker.querySelector('.service-options')?.after(updated);}
-  const extra=picker.querySelector('.service-extra-strip'),offer=next.querySelector('.service-extra-strip');
-  if(extra&&offer){
-   const title=extra.querySelector('.service-extra-title');title.innerHTML=offer.querySelector('.service-extra-title').innerHTML;
-   extra.querySelector('.service-extra-price')?.remove();
-   const note=offer.querySelector('.service-extra-price');if(note)extra.append(note);
+  for(const selector of ['.service-live-price-status','.service-extra-title','.service-extra-price']){
+   const current=picker.querySelector(selector),updated=next.querySelector(selector);
+   if(current&&updated)updatePriceNode(current,updated);
+   else if(current)current.remove();
+   else if(updated&&selector==='.service-live-price-status')picker.querySelector('.service-options')?.after(updated.cloneNode(true));
+   else if(updated)picker.querySelector('.service-extra-strip')?.append(updated.cloneNode(true));
   }
  }
  const review=document.querySelector('.review-price'),summary=document.querySelector('.guide-price-wrap');
- if(review)review.innerHTML=pricingHtml()+serviceExtraReviewHtml();
- else if(summary)summary.outerHTML=pricingHtml();
+ if(review)updatePriceContent(review,pricingHtml()+serviceExtraReviewHtml());
+ else if(summary){const next=document.createElement('template');next.innerHTML=pricingHtml();updatePriceNode(summary,next.content.firstElementChild);}
  refreshBookingTotal();
- if(state.step===5)renderActions();
 }
 function liveServiceQuote(choice){return servicePricing.currentQuote(choice);}
 function serviceGuideFallback(){return ['unavailable','disabled'].includes(servicePriceState.status)&&(typeof guidePricesLoading==='undefined'||!guidePricesLoading);}
@@ -439,9 +446,9 @@ function majorServiceFuelFilterNote(choice){if(choice!=='Major Service')return '
 function servicePriceLabel(choice,band){const q=liveServiceQuote(choice);if(q&&q.request.service===choice)return '£'+(serviceEstimatePence(q.totalPence)/100).toLocaleString('en-GB',{maximumFractionDigits:2});if(['loading','guide_pending'].includes(servicePriceState.status))return 'Retrieving live prices…';if(serviceGuideFallback())return serviceChoicePrice(choice,band)||'Price on request';return 'Click here to see your price';}
 function refreshBookingTotal(){
  const total=document.querySelector('[data-booking-total]');
- if(total)total.innerHTML=bookingTotalContent();
+ if(total)updatePriceContent(total,bookingTotalContent());
  const bonus=document.querySelector('[data-booking-bonus]');
- if(bonus)bonus.innerHTML=bookingBonusContent();
+ if(bonus)updatePriceContent(bonus,bookingBonusContent());
  window.VectaGarageBooking?.updateTotal?.({...bookingTotal(),registration:state.form.registration});
 }
 function pricingHtml(){let f=state.form,band=serviceGuidePrices(serviceEngineSize()),choice=f.service_choice==='Oil & Filter Change'?'Interim Service':f.service_choice||'Service',q=liveServiceQuote(),isGuide=q?.guidePrice||(serviceExtraSelection()==='replace'&&serviceExtraOffer()?.guidePrice);

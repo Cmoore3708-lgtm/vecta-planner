@@ -12,7 +12,7 @@ function browser(form={}) {
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
   serviceVehicleHtml:()=>'',esc:s=>s});
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
- for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
+ for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),c);
  }
