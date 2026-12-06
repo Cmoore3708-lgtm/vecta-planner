@@ -47,6 +47,20 @@ test('customer email has date, safe arrival instructions and a browser-first pri
  const escaped=bookingReminderContent({...base,customer_name:'<script>unsafe</script>'});assert.doesNotMatch(escaped.html,/<script>/);
  const nmuk=reminderContent({...base,customer_name:'NMUK'});assert.equal(nmuk.subject,'AB12 CDE Service tomorrow');assert.doesNotMatch(nmuk.text+' '+nmuk.html,/portal|track#|service book|locking wheel/i);
 });
+test('reminder prioritises an agreed drop-off, never exposes an internal planner slot',t=>{
+ setup(t);
+ for(const mode of ['fixed','next']){
+  const job={...base,drop_time:'14:00:00',customer_note:'[[VECTA_BOOKING_TIME:'+mode+']]'};
+  const {text,html}=bookingReminderContent(job);
+  for(const body of [text,html]){
+   assert.match(body,/If you agreed a drop-off time with us, please arrive at that time\./);
+   assert.match(body,/Otherwise, drop off before you start your day\./);
+   assert.doesNotMatch(body,/14:00|VECTA_BOOKING_TIME/);
+  }
+  assert.doesNotMatch(reminderContent(job).text,/If you agreed a drop-off time/);
+ }
+});
+
 test('noon customer reminder accepts Staff only and excludes Rams and unclassified bookings',async t=>{
  const s=setup(t);
  s.jobs=[{...base},{...base,id:'22222222-2222-4222-8222-222222222222',customer_name:'Rams'},{...base,id:'33333333-3333-4333-8333-333333333333',customer_account:undefined,customer_name:'Staff',job_type:'MOT'},{...base,id:'44444444-4444-4444-8444-444444444444',status:'provisional'}];
