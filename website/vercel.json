@@ -122,6 +122,11 @@
   ],
   "redirects": [
     {
+      "source": "/find-us",
+      "destination": "/directions",
+      "permanent": true
+    },
+    {
       "source": "/app",
       "destination": "/app/home",
       "permanent": false
