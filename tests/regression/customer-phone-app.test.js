@@ -13,11 +13,13 @@ const job={id:'12345678-1234-4234-8234-123456789012',registration:'AB12 CDE',cus
 function environment(patch={}){const values={VERCEL_ENV:'production',VERCEL_PROJECT_NAME:'vecta-planner',VERCEL_PROJECT_PRODUCTION_URL:'vecta-planner.vercel.app',VITE_SUPABASE_URL:'https://database.example',SUPABASE_SERVICE_ROLE_KEY:'test-key',...patch};const old={};for(const key in values){old[key]=process.env[key];process.env[key]=values[key];}return()=>{for(const key in values)if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];};}
 function subscription(){const ecdh=createECDH('prime256v1');return {endpoint:'https://web.push.apple.com/test',keys:{p256dh:ecdh.generateKeys().toString('base64url'),auth:randomBytes(16).toString('base64url')}};}
 function database(){
- const state={job:{...job},rows:[],events:[],writes:[]};
+ const state={job:{...job},rows:[],events:[],writes:[],jobMemory:null,invoices:[]};
  const db=async(path,options={})=>{
   const [table,query]=path.split('?'),params=new URLSearchParams(query),body=options.body?JSON.parse(options.body):null;
   if(table==='jobs')return state.job?[state.job]:[];
   if(table==='website_booking_requests')return [];
+  if(table==='workshop_settings'){assert.equal(params.get('id'),'eq.jobcustomer:'+job.id);return state.jobMemory?[{value:state.jobMemory}]:[];}
+  if(table==='invoices'){assert.equal(params.get('job_id'),'eq.'+job.id);return state.invoices;}
   if(table==='customer_portal_events')return state.events.filter(event=>BigInt(event.seq)>BigInt((params.get('seq')||'gt.0').slice(3))).sort((a,b)=>Number(b.seq)-Number(a.seq)).slice(0,1);
   assert.equal(table,'customer_app_subscriptions');
   const matches=row=>['id','token_hash','lease_id','next_check_at'].every(key=>!params.has(key)||params.get(key).startsWith('lte.')||String(row[key])===params.get(key).slice(3));
@@ -52,6 +54,47 @@ test('messages and collection send once; start-work is silent; failures retain u
   await runCustomerAppAlerts(db,{now,send});assert.equal(sent.length,1);
   state.job.status='completed';await runCustomerAppAlerts(db,{now,send});assert.equal(sent.length,2);assert.match(sent[1].body,/ready to collect/);
   await runCustomerAppAlerts(db,{now,send});assert.equal(sent.length,2);
+ }finally{restore();}
+});
+test('Staff paperwork is silent and only a valid invoice or explicit billing makes collection ready',async()=>{
+ const restore=environment();try{
+  const {db,state}=database(),stamp=Date.parse(job.booking_date+'T12:00:00Z'),sent=[];
+  state.jobMemory={customer_account:'Staff'};state.job.customer_account='NMUK';
+  const token=issueProgressToken(job,progressSecret(),stamp),send=async(_,payload)=>sent.push(payload.body);
+  await customerAppAction(db,{action:'app-push-subscribe',token,subscription:subscription()},{now:stamp});
+  for(const status of ['work_complete','ready_to_invoice','completed','invoice_created']){
+   state.job.status=status;await runCustomerAppAlerts(db,{now:stamp,send});
+  }
+  const invoice={job_id:job.id,registration:job.registration,status:'due'};
+  state.invoices=[{...invoice,status:'draft'},{...invoice,registration:'ZZ99 XYZ'},{...invoice,fleet_customer:'NMUK'}];
+  await runCustomerAppAlerts(db,{now:stamp,send});assert.deepEqual(sent,[]);
+  state.invoices.push(invoice);await runCustomerAppAlerts(db,{now:stamp,send});
+  state.job.visit_billing='paid';await runCustomerAppAlerts(db,{now:stamp,send});
+  assert.deepEqual(sent,['Your car is ready to collect. Open Vecta for the latest details.']);
+ }finally{restore();}
+});
+test('no ready alert for an already collected job, including one missed by the poller',async()=>{
+ const restore=environment();try{
+  const {db,state}=database(),token=issueProgressToken(job,progressSecret(),now),sent=[];
+  await customerAppAction(db,{action:'app-push-subscribe',token,subscription:subscription()},{now});
+  Object.assign(state.job,{source:'Staff',status:'completed',visit_billing:'paid',visit_presence:'collected',visit_presence_date:job.booking_date});
+  await runCustomerAppAlerts(db,{now,send:async(_,payload)=>sent.push(payload)});
+  assert.equal(state.rows[0].was_ready,false);
+  assert.deepEqual(sent,[]);
+ }finally{restore();}
+});
+test('approval and collection at the same time deliver both accurate messages',async()=>{
+ const restore=environment();try{
+  const {db,state}=database(),token=issueProgressToken(job,progressSecret(),now),sent=[];
+  await customerAppAction(db,{action:'app-push-subscribe',token,subscription:subscription()},{now});
+  Object.assign(state.job,{source:'website booking',status:'completed'});
+  const send=async(_,payload)=>sent.push(payload);
+  await runCustomerAppAlerts(db,{now,send});assert.deepEqual(sent,[]);
+  state.job.visit_billing='due';state.events=[{seq:7,kind:'approval_request'}];
+  for(let i=0;i<3;i++)await runCustomerAppAlerts(db,{now,send});
+  assert.equal(sent.length,2);
+  assert.match(sent[0].body,/approval/);assert.equal(sent[0].messageSeq,'7');
+  assert.match(sent[1].body,/ready to collect/);assert.equal(sent[1].messageSeq,undefined);
  }finally{restore();}
 });
 test('changed customer, deleted/cancelled/expired booking and gone push service retire alerts',async()=>{
