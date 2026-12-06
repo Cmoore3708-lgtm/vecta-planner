@@ -10,9 +10,10 @@ import {confirmationContent} from '../../lib/portal-email.js';
 import {customerApproval} from '../../lib/progress-approvals.js';
 const migration=readFileSync('supabase/migrations/20261110053559_customer_portal.sql','utf8');
 const dateAuditFix=readFileSync('supabase/migrations/20261110133720_portal_null_booking_date.sql','utf8');
+const fixedAppointmentCutoff=readFileSync('supabase/migrations/20261206215500_portal_fixed_appointment_cutoff.sql','utf8');
 const id='11111111-1111-4111-8111-111111111111',rid='22222222-2222-4222-8222-222222222222',event='33333333-3333-4333-8333-333333333333';
 const job={id,booking_date:'2026-11-12',drop_time:'08:00',registration:'TEST001',customer_email:'driver@example.invalid',status:'booked',work_required:'MOT'};
-async function database(){
+async function database({upgrade=true}={}){
  const db=new PGlite();
  await db.exec(`create role anon;create role authenticated;create role service_role;
  create table jobs(id uuid primary key,booking_date date,drop_time time,card_type text,status text,archived boolean default false,registration text,customer_email text,customer_note text,work_required text,created_at timestamptz default now(),updated_at timestamptz default now());
@@ -24,6 +25,7 @@ async function database(){
  create view workshop_message_history as select ''::text id,''::text job_id,''::text body,''::text status,''::text kind,''::text recipient,now() occurred_at where false;`);
  await db.exec(migration);
  await db.exec(dateAuditFix);
+ if(upgrade)await db.exec(fixedAppointmentCutoff);
  await db.query("insert into jobs(id,booking_date,drop_time,status,registration,customer_email,work_required) values($1,current_date+3,'08:00','booked','TEST001','driver@example.invalid','MOT')",[id]);
  await db.query("insert into website_booking_requests(id,job_id,registration,email,status,confirmed_date,confirmed_time,work_required) values($1,$2,'TEST001','driver@example.invalid','booked',current_date+3,'08:00','MOT')",[rid,id]);
  return db;
@@ -110,6 +112,70 @@ test('24-hour cutoff uses London daylight saving and exact appointment time; sce
  assert.equal(bookingRules(context,Date.parse('2026-07-15T09:00:00Z')).images_allowed,true);
  assert.equal(bookingRules(context,Date.parse('2026-07-16T09:00:00Z')).images_allowed,false);
 });
+
+test('a fixed appointment move uses the new cutoff in both directions; flexible and unlinked requests keep their time',()=>{
+ const request={id:rid,registration:job.registration,email:job.customer_email,status:'booked',confirmed_date:job.booking_date,confirmed_time:'11:00:00'};
+ const now=Date.parse('2026-11-11T11:00:01Z');
+ const fixed=(drop_time)=>({job:{...job,drop_time,customer_note:'[[VECTA_BOOKING_TIME:fixed]]'},request});
+ assert.equal(bookingRules(fixed('14:00:00'),now).can_cancel,true);
+ assert.equal(bookingRules(fixed('09:00:00'),now-2000).can_cancel,false);
+ assert.equal(bookingRules(fixed('14:00:00'),Date.parse('2026-11-11T14:00:00Z')).can_cancel,true);
+ assert.equal(bookingRules(fixed('14:00:00'),Date.parse('2026-11-11T14:00:00.001Z')).can_cancel,false);
+ assert.equal(bookingRules({job:{...job,drop_time:'14:00:00',customer_note:'[[VECTA_BOOKING_TIME:next]]'},request},now).can_cancel,false);
+ assert.equal(bookingRules({job:{...fixed('14:00:00').job,status:'provisional'},request},now).can_cancel,false);
+ assert.equal(bookingRules({request},now).booking_time,'11:00');
+ assert.equal(bookingRules(fixed(null),now).booking_time,'11:00');
+});
+
+test('the original website link shows the moved fixed appointment without changing its binding',async()=>{
+ const oldUrl=process.env.SUPABASE_URL,oldKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const oldVite=process.env.VITE_SUPABASE_URL,oldVercel=process.env.VERCEL_ENV;
+ delete process.env.VITE_SUPABASE_URL;
+ delete process.env.VERCEL_ENV;
+ process.env.SUPABASE_URL='https://synthetic.invalid';
+ process.env.SUPABASE_SERVICE_ROLE_KEY='synthetic-customer-portal-test';
+ try{
+  const requested={id:rid,job_id:id,status:'booked',registration:job.registration,email:job.customer_email,confirmed_date:job.booking_date,confirmed_time:'08:00'};
+  const token=requestTrackingPath(requested,Date.parse('2026-11-10T08:00:00Z')).split('#')[1];
+  const moved={...job,booking_date:'2026-11-13',drop_time:'14:00:00',customer_note:'[[VECTA_BOOKING_TIME:fixed]]'};
+  const db=async path=>path.startsWith('jobs?')?[moved]:path.startsWith('website_booking_requests?')?[requested]:[];
+  const now=Date.parse('2026-11-12T11:00:00Z');
+  const context=await portalAccess(db,token,now),{booking}=await portalSnapshot(db,context,{now});
+  assert.equal(booking.booking_date,'2026-11-13');
+  assert.equal(booking.cancellation_deadline,'2026-11-12T14:00:00.000Z');
+  assert.equal(booking.can_cancel,true);
+ }finally{
+  for(const [key,old]of Object.entries({SUPABASE_URL:oldUrl,SUPABASE_SERVICE_ROLE_KEY:oldKey,VITE_SUPABASE_URL:oldVite,VERCEL_ENV:oldVercel})){
+   if(old===undefined)delete process.env[key];else process.env[key]=old;
+  }
+ }
+});
+
+test('existing PostgreSQL cancellation rule is upgraded without changing flexible booking or event safeguards',async(t)=>{
+ const db=await database({upgrade:false});try{
+  const plus=24*3600000,now=Date.now();
+  const parts=stamp=>[new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',dateStyle:'short'}).format(stamp),new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',timeStyle:'short',hourCycle:'h23'}).format(stamp)];
+  const [earlierDate,earlier]=parts(now+plus-120000),[laterDate,later]=parts(now+plus+120000);
+  if(earlierDate!==laterDate){t.skip('Clock is within two minutes of London midnight');return;}
+  const edit=async (appointment,requested,fixed)=>{
+   await db.query('update jobs set booking_date=$1,drop_time=$2,customer_note=$3 where id=$4',[laterDate,appointment,fixed?'[[VECTA_BOOKING_TIME:fixed]]':'[[VECTA_BOOKING_TIME:next]]',id]);
+   await db.query('update website_booking_requests set confirmed_date=$1,confirmed_time=$2 where id=$3',[laterDate,requested,rid]);
+  };
+  await edit(later,earlier,true);
+  assert.equal((await write(db,'cancelled','Plans changed')).code,409,'the old rule closed cancellation too early');
+  await db.exec(fixedAppointmentCutoff);
+  await edit(later,earlier,false);
+  assert.equal((await write(db,'cancelled','Plans changed')).code,409,'internal planner moves do not change the booked time');
+  await edit(earlier,later,true);
+  assert.equal((await write(db,'cancelled','Plans changed')).code,409,'moving an appointment earlier closes cancellation earlier');
+  await edit(later,earlier,true);
+  assert.equal((await write(db,'cancelled','Plans changed')).code,200);
+  assert.equal((await db.query('select status,archived from jobs')).rows[0].status,'cancelled');
+  assert.equal((await db.query('select status from website_booking_requests')).rows[0].status,'cancelled');
+  assert.equal((await write(db,'cancelled','Plans changed')).replayed,true);
+ }finally{await db.close();}
+});
+
 test('confirmation is HTML with a browser-first button, optional inline image and an accessible text alternative',()=>{
  const content=confirmationContent({...job,vehicle:'Nissan Qashqai',amount_quoted:45,vat_mode:'no_vat'},'https://www.vectamotors.co.uk/track#private','base64image');
  assert.match(content.html,/>View my booking in browser<\/a>/);assert.match(content.html,/personalised customer portal/);assert.match(content.html,/cid:booking-vehicle/);assert.equal(content.attachments[0].content_id,'booking-vehicle');assert.match(content.text,/24 hours/);assert.match(content.text,/45.00 \(no VAT\)/);
