@@ -8,7 +8,7 @@ const job={id:'11111111-1111-4111-8111-111111111111',registration:'TEST001',vehi
 const link='https://www.vectamotors.co.uk/track#test';
 test('confirmation keeps the private setup link below the arrival details',()=>{
  const {html,text}=confirmationContent(job,link),{document}=parseHTML(html);
- const guide=document.querySelectorAll('a[href*="/app/booking?setup=1"]');
+ const guide=document.querySelectorAll('a[href*="/app/home?setup=1"]');
  assert.equal(guide.length,1);assert.equal(new URL(guide[0].href).hash,'#test');assert.ok(text.includes(guide[0].href));
  assert.equal(document.querySelectorAll('img[src*="/app-install/"]').length,0);
  assert.ok(html.indexOf('data-confirmation-field="parking"')<html.indexOf(guide[0].href));
@@ -23,7 +23,8 @@ test('confirmation uses the approved white header and edits both email alternati
  }
  assert.equal(document.querySelector('img').parentElement.getAttribute('bgcolor'),'#ffffff');
  assert.deepEqual(Buffer.from(content.attachments.find(a=>a.content_id==='booking-logo').content,'base64'),readFileSync('public/assets/vecta-reminder-logo-white.png'));
- assert.equal(document.querySelector('[data-confirmation-field="portal_button"]').getAttribute('href'),link);
+ const button=new URL(document.querySelector('[data-confirmation-field="portal_button"]').href);
+ assert.equal(button.pathname,'/app/home');assert.equal(button.search,'?browser=1');assert.equal(button.hash,new URL(link).hash);
  assert.match(document.querySelector('[data-confirmation-field="directions_link"]').getAttribute('href'),/waypoints=54\.9111134/);
  assert.match(content.html,/cid:booking-vehicle/);
  assert.doesNotMatch(content.html,/contenteditable|role="textbox"/);

@@ -33,17 +33,17 @@ test('all non-NMUK confirmed customer types qualify, but inactive or invalid rec
  for(const customer_account of ['Staff','Contractor','WPC','',undefined])assert.equal(customerEligible({...job,customer_account},base.booking_date),true);
  for(const change of [...['provisional','quote','completed','ready_to_invoice','work_complete','invoiced','cancelled','canceled','deleted',''].map(status=>({status})),{archived:true},{completed_at:'2026-12-10'},{no_vehicle:true},{deleted:true},{customer_note:'[[VECTA_SOFT_DELETE:x]]'},{card_type:'multi_day'},{job_type:'Vehicle Tax'},{recipient:''},{recipient:'one@example.invalid;two@example.invalid'},{booking_date:'2026-12-16'}])assert.equal(customerEligible({...job,...change},base.booking_date),false,JSON.stringify(change));
 });
-test('customer email has date, safe arrival instructions and a private HERE button; NMUK has none of the portal extras',t=>{
+test('customer email has date, safe arrival instructions and a browser-first private button; NMUK has none of the portal extras',t=>{
  setup(t);const content=bookingReminderContent({...base,recipient:base.customer_email});
  for(const phrase of ['15 December 2026','park outside the workshop','designated customer parking spaces','Key Drop letterbox','at reception','Keep an eye on your personalised customer portal'])assert.ok(content.text.includes(phrase));
- const {document}=parseHTML(content.html),link=document.querySelector('a[href*="/track"]');assert.equal(link.textContent,'View my booking');
- const guide=document.querySelector('a[href*="/app/booking?setup=1"]');assert.equal(new URL(guide.href).hash,new URL(link.href).hash);assert.ok(content.text.includes(guide.href));assert.equal(document.querySelectorAll('a[href*="/app/booking?setup=1"]').length,1);assert.doesNotMatch(content.html,/notification-example/);
+ const {document}=parseHTML(content.html),link=document.querySelector('a[href*="/app/home?browser=1"]');assert.equal(link.textContent,'View my booking in browser');
+ const guide=document.querySelector('a[href*="/app/home?setup=1"]');assert.equal(new URL(guide.href).hash,new URL(link.href).hash);assert.equal(guide.textContent,'Install the app (optional)');assert.ok(content.text.includes(guide.href));assert.ok(content.text.includes(link.href));assert.match(content.text,/No app needed/);assert.equal(document.querySelectorAll('a[href*="/app/home?setup=1"]').length,1);assert.doesNotMatch(content.html,/notification-example/);
  const logo=document.querySelector('img');assert.equal(logo.getAttribute('src'),'cid:reminder-logo');
  assert.equal(logo.getAttribute('alt'),'VECTA — Vehicle Servicing and repairs');
  assert.equal(content.attachments.length,1);assert.equal(content.attachments[0].content_id,'reminder-logo');
  assert.deepEqual(Buffer.from(content.attachments[0].content,'base64'),readFileSync('public/assets/vecta-reminder-logo-white.png'));
  const claim=verifyProgressToken(new URL(link.href).hash.slice(1),progressSecret());assert.equal(claimMatchesJob(claim,base),true);
- const fallback=bookingReminderContent({...base,recipient:'other@example.invalid'});assert.doesNotMatch(fallback.text,/track#/);
+ const fallback=bookingReminderContent({...base,recipient:'other@example.invalid'});assert.doesNotMatch(fallback.text,/track#|\?browser=1#|\?setup=1#/);assert.match(fallback.text,/View my booking in browser:\nhttps:\/\/www\.vectamotors\.co\.uk\/track\n/);
  const escaped=bookingReminderContent({...base,customer_name:'<script>unsafe</script>'});assert.doesNotMatch(escaped.html,/<script>/);
  const nmuk=reminderContent({...base,customer_name:'NMUK'});assert.equal(nmuk.subject,'AB12 CDE Service tomorrow');assert.doesNotMatch(nmuk.text+' '+nmuk.html,/portal|track#|service book|locking wheel/i);
 });
