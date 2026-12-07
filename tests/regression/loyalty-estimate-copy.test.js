@@ -31,3 +31,9 @@ test('public homepage puts the browser portal ahead of optional installation',()
  assert.match(anchors[1].textContent,/optional/);
  assert.match(readFileSync('public/js/vecta-install-guide.js','utf8'),/Add to Home Screen\. If you see Open as Web App/);
 });
+test('homepage drop-off card uses the approved short wording and heading',()=>{
+ const {document}=parseHTML(readFileSync('website/index.html','utf8'));
+ const step=document.querySelectorAll('#how .step')[1];
+ assert.equal(step.querySelector('h3').textContent,'Leave your car');
+ assert.equal(step.querySelector('p').textContent,'Drop your car off before you start your shift');
+});
