@@ -155,3 +155,12 @@ test('interim replacement uses the signed interim price and adds the requested p
   }
  }
 });
+
+test('new checkout adds £10 labour once, after the parts tier, and keeps the £5 MOT discount',async()=>{
+ const q=await offers();
+ const booked=version=>bookingServicePrice({...body(q),service_estimate_version:version,customer_preferences:{parts:'mid_range'}},['Full Service','MOT'],secret);
+ const tiered=Math.ceil(q.totalPence*115/50000)*5;
+ assert.equal(booked(2).approximateCost,tiered+60+60);
+ assert.equal(booked(3).approximateCost,tiered+10+60+70);
+ assert.ok(booked(3).snapshot.includes('£'+(tiered+10).toFixed(2)+' estimated including VAT.'));
+});

@@ -222,6 +222,7 @@ function jobPartRowHtml(p,uid){
   editor={node,job,api,panel,status:panel.querySelector('p'),retry:panel.querySelector('[data-service]'),apply:panel.querySelector('[data-apply]'),busy:false};
   panel.hidden=!input();editor.retry.onclick=serviceLookup;if(renderAdvisor())status('Saved service price and parts are shown below.');
   const active=editor;
+  installRetailLabour(active);
   let lastPlate=registration();
   node.addEventListener('input',()=>{
    if(editor!==active||!node.isConnected)return;
@@ -235,6 +236,26 @@ function jobPartRowHtml(p,uid){
   });
   el('privatePricingRows')?.addEventListener('input',()=>renderAdvisor());
   el('job_vat_mode')?.addEventListener('change',()=>renderAdvisor());
+ }
+ function installRetailLabour(active){
+  const add=el('addPrivatePriceItem'),account=el('job_customer_account'),vat=el('job_vat_mode');
+  if(!add||!account||!vat||!active.api.isRetailAccount||root.VECTA_MECHANIC_DEPLOYMENT||el('privatePricingRows')?.dataset.websiteBooking==='true')return;
+  const tool=document.createElement('div'),hours=document.createElement('input'),button=document.createElement('button');
+  hours.type='number';hours.min='0.25';hours.max='100';hours.step='0.25';hours.placeholder='Billable hours';hours.setAttribute('aria-label','Billable labour hours');
+  button.type='button';button.className='btn';button.textContent='Add labour at £60/hr inc VAT';
+  tool.append(hours,button);add.after(tool);
+  const sync=()=>{tool.hidden=!active.api.isRetailAccount(account.value)||vat.value==='no_vat';};
+  account.addEventListener('change',sync);account.addEventListener('input',sync);vat.addEventListener('change',sync);sync();
+  button.onclick=()=>{
+   sync();if(tool.hidden)return;
+   const quantity=Number(hours.value);
+   if(!quantity||!hours.reportValidity()){hours.focus();return;}
+   const rows=el('privatePricingRows'),wrap=document.createElement('div');
+   const rates=root.VectaRetailRates;
+   const price=rates.amount(Math.round(quantity*rates.labourGrossPence),vat.value);
+   wrap.innerHTML=active.api.privatePricingRowHtml({description:'Labour · '+quantity+' '+(quantity===1?'hour':'hours'),price},rows.children.length);
+   rows.appendChild(wrap.firstElementChild);active.api.bindPrivatePricing();active.api.syncPrivatePricingTotal(true);hours.value='';
+  };
  }
  function selected(name,added){
   if(!editor)return;

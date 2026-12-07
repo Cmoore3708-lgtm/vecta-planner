@@ -287,7 +287,7 @@ test('actual website shows a matched service price and submits its signed snapsh
     return {ok:true,json:async()=>({})};
   };
   vm.createContext(root);
-  for(const file of ['vecta-booking-tracking.js','vecta-tyre-booking.js','vecta-haynes-booking.js','vecta-vehicle-image.js','vecta-service-pricing.js'])vm.runInContext(readFileSync(new URL('../../public/js/'+file,import.meta.url),'utf8'),root);
+  for(const file of ['vecta-retail-rates.js','vecta-booking-tracking.js','vecta-tyre-booking.js','vecta-haynes-booking.js','vecta-vehicle-image.js','vecta-service-pricing.js'])vm.runInContext(readFileSync(new URL('../../public/js/'+file,import.meta.url),'utf8'),root);
   const create=root.VectaServicePricing.createController;root.VectaServicePricing.createController=options=>create({...options,wait:async()=>{}});
   for(const script of document.querySelectorAll('script:not([src])'))if(script.textContent.trim())vm.runInContext(script.textContent,root);
   vm.runInContext("state.step=2;state.form.registration='NU67VSE';state.form.vehicle='Nissan Pulsar';state.form.job_types=['Service'];state.form.service_choice='Full Service';state.form.mileage='50000';state.form.parts_range='Mid Range';state.form.engine_size_manual='1600';render();",root);
@@ -297,11 +297,11 @@ test('actual website shows a matched service price and submits its signed snapsh
   await flush();await flush();
   assert.equal(document.querySelector('.service-option.selected'),selectedCard);
   assert.equal(document.querySelector('[data-field="work_required"]'),bookingField);
-  assert.equal(vm.runInContext('estimateCost()',root),145.32);
-  assert.match(document.querySelector('.service-option.selected').textContent,/Estimate including VAT£145.32/);
+  assert.equal(vm.runInContext('estimateCost()',root),155.32);
+  assert.match(document.querySelector('.service-option.selected').textContent,/Estimate including VAT£155.32/);
   assert.equal(document.querySelector('.guide-price-card'),null);
   assert.equal(document.querySelector('.parts-choice [checked]').value,'budget');
-  for(const [tier,pence] of [['oem',19000],['budget',14532],['mid_range',17000]]){
+  for(const [tier,pence] of [['oem',20000],['budget',15532],['mid_range',18000]]){
     document.querySelector('[name="parts_preference"][value="'+tier+'"]').onchange();
     assert.equal(Math.round(vm.runInContext('estimateCost()',root)*100),pence);
     assert.match(document.querySelector('.service-option.selected').textContent,new RegExp('£'+(pence/100)));
@@ -309,26 +309,26 @@ test('actual website shows a matched service price and submits its signed snapsh
   vm.runInContext("state.step=5;state.form.serious_repair_choice='book_later';state.form.customer_name='Test';state.form.phone='Test';state.form.email='test@example.test';state.form.work_required='Full Service';render()",root);
   assert.match(document.querySelector('.review-price .guide-price-card').textContent,/ESTIMATE INCLUDING VAT/);
   await document.querySelector('#send').onclick();assert.ok(writes[0].service_price_token);
-  assert.equal(writes[0].approximate_cost,170);assert.equal(writes[0].service_estimate_version,2);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
+  assert.equal(writes[0].approximate_cost,180);assert.equal(writes[0].service_estimate_version,3);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
   assert.ok(document.querySelector('.success'));
 });
 test('failed live lookup restores the existing engine-band guide prices without creating signed quotes',()=>{
  const html=readFileSync(new URL('../../website/booking/index.html',import.meta.url),'utf8');
- const context={state:{form:{service_choice:'Full Service'}},servicePriceState:{status:'unavailable'},liveServiceQuote:()=>null};vm.createContext(context);
+ const context={state:{form:{service_choice:'Full Service'}},servicePriceState:{status:'unavailable'},liveServiceQuote:()=>null};vm.createContext(context);vm.runInContext(readFileSync('public/js/vecta-retail-rates.js','utf8'),context);
  for(const name of ['serviceEstimatePence','guideServicePence','serviceChoicePrice','serviceGuideFallback','servicePriceLabel']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),context);
  }
  const band={oil:85,full:155,major:210};
- for(const [service,price] of [['Oil & Filter Change','£85'],['Full Service','£155'],['Major Service','£210']])assert.equal(context.servicePriceLabel(service,band),price);
- for(const [tier,expected] of [['mid_range','£180'],['oem','£205']]){
+ for(const [service,price] of [['Oil & Filter Change','£95'],['Full Service','£165'],['Major Service','£210']])assert.equal(context.servicePriceLabel(service,band),price);
+ for(const [tier,expected] of [['mid_range','£190'],['oem','£215']]){
   context.state.form.parts_preference=tier;
   assert.equal(context.servicePriceLabel('Full Service',band),expected);
-  assert.equal(context.serviceEstimatePence(10000),tier==='oem'?13000:11500);
+  assert.equal(context.serviceEstimatePence(10000),tier==='oem'?14000:12500);
  }
  context.state.form.parts_preference='budget';
  assert.equal(context.serviceGuideFallback(),true);
- context.servicePriceState.status='disabled';assert.equal(context.servicePriceLabel('Full Service',band),'£155');
+ context.servicePriceState.status='disabled';assert.equal(context.servicePriceLabel('Full Service',band),'£165');
  context.servicePriceState.status='loading';assert.equal(context.servicePriceLabel('Full Service',band),'Retrieving live prices…');
  assert.match(html,/serviceGuideFallback\(\)&&band&&!band.individual\?'Estimate including VAT'/);
  assert.equal(context.liveServiceQuote(),null);

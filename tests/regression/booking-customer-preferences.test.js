@@ -126,5 +126,15 @@ test('database persists preferences through atomic provisional creation, photos,
   assert.equal(booking.estimate,'£60.00 including VAT');
   assert.equal(booking.interim_service_price,'To be confirmed');
   assert.equal(booking.partial_estimate,true);
+  const retailMigration=readdirSync('supabase/migrations').find(name=>name.endsWith('_retail_mot_package_vat.sql'));
+  await db.exec(read('supabase/migrations/'+retailMigration));
+  const retail={...request,id:'33333333-3333-4333-8333-333333333333',job_types:['MOT'],work_required:'New MOT booking',approximate_cost:75,customer_preferences:{...preferences,mot_package_pence:7500}};
+  await db.query('select * from public.insert_website_booking_with_photos($1::jsonb,$2::jsonb)',[JSON.stringify(retail),JSON.stringify(['fixture-photo'])]);
+  const [newJob]=(await db.query("select * from public.jobs where work_required='New MOT booking'")).rows;
+  assert.equal(newJob.vat_mode,'inc_vat');assert.equal(Number(newJob.amount_quoted),75);
+  assert.equal((await db.query("select vat_mode from public.jobs where work_required='Legacy'")).rows[0].vat_mode,'no_vat');
+  const guide={...pending,approximate_cost:210,work_required:'Interim Service and MOT\n\nBooking guide total: £210.00 including VAT.',customer_preferences:{...preferences,mot_package_pence:7000}};
+  assert.equal((await portalSnapshot(async()=>[],{request:guide,job})).booking.interim_service_price,'£140.00 including VAT');
+
  }finally{await db.close();}
 });
