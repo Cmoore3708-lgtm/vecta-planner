@@ -193,7 +193,12 @@
  }
  // No names, email addresses, telephone numbers or session tokens in iframe URLs.
  // Only the selected same-origin booking frame can receive the verified prefill.
- window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin)return;
+  if(event.source===bookingFrame.contentWindow&&event.data?.type==='vecta-loyalty-updated'){
+   void refreshLoyalty().catch(()=>{});return;
+  }
+  if(event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
   const selected=requestedCredit,request_id=event.data.request_id;requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';
   message('Booking request received. We’ll email you when the workshop confirms.');
   void (async()=>{
@@ -237,9 +242,6 @@
   const field=$('bookingCreditAmount');field.max=(loyalty.available_pence/100).toFixed(2);
   if(document.activeElement!==field)field.value=requestedCredit?(requestedCredit/100).toFixed(2):'';
  }
- window.addEventListener('message',event=>{
-  if(event.origin===location.origin&&event.source===bookingFrame.contentWindow&&event.data?.type==='vecta-loyalty-updated')void refreshLoyalty().catch(()=>{});
- });
  function renderLoyalty(){
   if(!garage)return;
   const booking=currentTab==='book'&&prefill;
