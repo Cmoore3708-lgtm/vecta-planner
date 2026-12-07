@@ -6,7 +6,7 @@ import {parseHTML} from 'linkedom';
 const html=fs.readFileSync('website/booking/index.html','utf8');
 function setup(step,form={}){
  const {document}=parseHTML('<div id="actions"></div>');
- const c={document,state:{step,lookup:'idle',form:{parts_preference:'mid_range',registration:'AB12CDE',vehicle:'Test car',job_types:[],service_choice:'',mileage:'',tyre_size:'',tyre_choice:'',tyre_positions:[],work_required:'',mot_advisories:[],customer_name:'',email:'',phone:'',...form}},haynesState:{status:'idle'},tyreGuideState:{status:'unavailable'},VectaWorkPhotos:{isBusy:()=>false},selectedTyreGuide:()=>null,tyreCategoryOptions:()=>[],esc:String,render(){},submit(){}};
+ const c={document,state:{step,lookup:'idle',form:{parts_preference:'mid_range',registration:'AB12CDE',vehicle:'Test car',job_types:[],service_choice:'',mileage:'',tyre_size:'',tyre_choice:'',tyre_positions:[],work_required:'',mot_advisories:[],customer_name:'',email:'',phone:'',...form}},haynesState:{status:'idle'},todayTracking:{current:()=>({status:'idle'})},tyreGuideState:{status:'unavailable'},VectaWorkPhotos:{isBusy:()=>false},selectedTyreGuide:()=>null,tyreCategoryOptions:()=>[],esc:String,render(){},submit(){}};
  vm.createContext(c);
  for(const name of ['isNevosEligibleVehicle','workDescriptionRequired','hasBookingMotAdvisories','valid','bookingMissingRequirements','renderActions']){
   const start=html.indexOf('function '+name+'(');vm.runInContext(html.slice(start,html.indexOf('\nfunction ',start+1)),c);
@@ -61,4 +61,12 @@ test('contact guidance updates with each field, and uploading photos cannot sile
 test('empty vehicle and work steps identify the missing selection',()=>{
  const c=setup(1,{registration:'',vehicle:''});assert.match(c.refresh(),/registration/);assert.match(c.refresh(),/make and model/);
  const work=setup(2);assert.match(work.refresh(),/Select the work/);
+});
+
+test('an identified vehicle cannot start new work while its same-day check is loading',()=>{
+ const c=setup(1);
+ c.todayTracking.current=()=>({status:'loading'});c.renderActions();
+ assert.ok(c.document.querySelector('#next').hasAttribute('disabled'));
+ c.todayTracking.current=()=>({status:'booked'});c.renderActions();
+ assert.equal(c.document.querySelector('#next').textContent,'Book different work');
 });
