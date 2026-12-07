@@ -256,3 +256,18 @@ function jobPartRowHtml(p,uid){
  }
  root.VectaJobPricing={addDesktopTyreTab,install,selected,removeTyres,renderAdvisor,partDisplayName:jobPartDisplayName,partRowHtml:jobPartRowHtml};
 })(window);
+
+window.applyPoolMotPresetPrice = function applyPoolMotPresetPrice(){
+  var account=document.getElementById('job_customer_account'),type=document.getElementById('job_nmuk_vehicle_type');
+  var pool=account&&type&&account.value.toUpperCase()==='NMUK'&&type.value.toUpperCase()==='POOL';
+  document.querySelectorAll('#privatePricingRows [data-mot-preset]').forEach(function(row){
+    var amount=row.querySelector('.privatePriceAmount');
+    if(pool&&Number(amount.value)===65){
+      row.dataset.poolMotPrice=amount.value;
+      amount.value='0';
+    }else if(!pool&&row.dataset.poolMotPrice!==undefined){
+      if(amount.value==='0')amount.value=row.dataset.poolMotPrice;
+      delete row.dataset.poolMotPrice;
+    }
+  });
+};
