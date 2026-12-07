@@ -140,23 +140,11 @@
     },
     {
       "source": "/privacy",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.vectamotors.co.uk"
-        }
-      ],
-      "destination": "https://vecta-website-4mhfbwna9-vectaplanner.vercel.app/privacy"
+      "destination": "/vecta-site-privacy.html"
     },
     {
       "source": "/terms",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.vectamotors.co.uk"
-        }
-      ],
-      "destination": "https://vecta-website-4mhfbwna9-vectaplanner.vercel.app/terms"
+      "destination": "/vecta-site-terms.html"
     },
     {
       "source": "/booking",
