@@ -289,7 +289,7 @@ test('registration lookup is limited to today, normalises plates and exposes onl
     assert.deepEqual(Object.keys(data).sort(),['customer_instructions','image_colour','image_url','images_allowed','job_description','registration','stage','title','vehicle','workshop_photos']);assert.equal(data.registration,'CM14KEL');assert.equal(data.stage,'underway');assert.equal(data.image_colour,'GREEN');assert.equal(data.vehicle,'Nissan Qashqai');assert.equal(data.job_description,'Full service');
     assert.doesNotMatch(JSON.stringify(data),/PRIVATE|invoice|driver@example|customer_note|customer_name|customer_email|312/);
     assert.equal(requests[0].searchParams.get('booking_date'),'eq.2026-11-03');assert.equal(requests[0].searchParams.get('registration'),'ilike.C*M*1*4*K*E*L');
-    assert.equal(requests.length,3);assert.equal(requests[1].searchParams.get('id'),'in.(vehicle_artwork:CM14KEL,vehicle_colour:CM14KEL,vehicle_identity:CM14KEL,progress_scenes_v1:CM14KEL)');
+    assert.equal(requests.length,4);assert.equal(requests[1].searchParams.get('select'),'id,account:value->>customer_account');assert.equal(requests[2].searchParams.get('id'),'in.(vehicle_artwork:CM14KEL,vehicle_colour:CM14KEL,vehicle_identity:CM14KEL,progress_scenes_v1:CM14KEL)');
     for(const patch of [{booking_date:'2026-11-04'},{booking_date:'2026-11-02'},{registration:'CM14 KELL'},{status:'quote'},{status:'cancelled'},{customer_note:'[[VECTA_SOFT_DELETE:abc]]'},{card_type:'mini_task'}]){rows=[{...job,...patch}];await assert.rejects(registrationStatus('CM14KEL',now),/No booking/);}
     rows=[{...job,status:'completed'},{...job,status:'booked'}];assert.equal((await registrationStatus('CM14KEL',now)).stage,'waiting');
     rows=[{...job,status:'completed'}];assert.equal((await registrationStatus('CM14KEL',now)).stage,'ready');
@@ -440,5 +440,49 @@ test('customer instructions appear on registration, private and receipt progress
    assert.doesNotMatch(JSON.stringify(result),/customer_note|VECTA_WEB_DETAILS|driver@example/);
   }
   request.job_id=saved.id;const result=await customerStatus(receiptToken,now);assert.equal(result.customer_instructions.length,2);assert.equal(result.job_description,'Description edited by mechanic');
+ }finally{global.fetch=original;restore();}
+});
+
+test('public collection waits for Staff paperwork and uses only non-financial visit state',async()=>{
+ const restore=environment(),original=global.fetch;
+ const today=job.booking_date,other='22345678-1234-4234-8234-123456789012';
+ let rows=[],accounts=[],readAccounts=true,accountQueries=[];
+ global.fetch=async (url,opts={})=>{
+  const u=new URL(url);
+  assert.ok(!opts.method||opts.method==='GET');
+  assert.doesNotMatch(u.pathname,/invoices/);
+  if(u.pathname.endsWith('/jobs')){
+   const fields=u.searchParams.get('select').split(',');
+   return Response.json(rows.map(j=>Object.fromEntries(fields.map(k=>[k,j[k]]))));
+  }
+  if(u.searchParams.get('select')==='id,account:value->>customer_account'){
+   accountQueries.push(u.searchParams.get('id'));
+   if(!readAccounts)return Response.json({}, {status:503});
+   return Response.json(accounts);
+  }
+  return Response.json([]);
+ };
+ const lookup=async(stage,title)=>{
+  const data=await registrationStatus(job.registration,now);
+  assert.equal(data.stage,stage);
+  assert.match(data.title,title);
+  assert.doesNotMatch(JSON.stringify(data),/invoice|payment|driver@example|customer_account|Staff|\bNMUK\b|Private notes/i);
+  if(stage==='checking')assert.match(data.description,/preparing your final paperwork.*wait for confirmation/);
+  return data;
+ };
+ try{
+  rows=[{...job,status:'ready_to_invoice'}];await lookup('checking',/work finished/i);assert.equal(accountQueries.length,0);
+  rows=[{...job,status:'completed',source:'website booking'}];await lookup('checking',/work finished/i);
+  rows=[{...job,status:'completed',source:'manual'}];accounts=[{id:'jobcustomer:'+id,account:'Staff'}];await lookup('checking',/work finished/i);
+  assert.equal(accountQueries.at(-1),'in.(jobcustomer:'+id+')');
+  accounts=[{id:'jobcustomer:'+id,account:'NMUK'}];await lookup('ready',/ready for collection/i);
+  readAccounts=false;await lookup('checking',/work finished/i);readAccounts=true;
+  for(const visit_billing of ['due','paid']){
+   const n=accountQueries.length;rows=[{...job,status:'completed',visit_billing}];
+   await lookup('ready',/ready for collection/i);assert.equal(accountQueries.length,n);
+  }
+  rows=[{...job,status:'completed',visit_billing:'due',visit_presence:'collected',visit_presence_date:today}];
+  await lookup('ready',/^Vehicle collected$/);
+  rows.push({...job,id:other,status:'in_progress',visit_billing:'due'});await lookup('underway',/in the workshop/i);
  }finally{global.fetch=original;restore();}
 });
