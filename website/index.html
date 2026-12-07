@@ -87,6 +87,7 @@
 <style>
   .homeBenefits { display:flex; flex-wrap:wrap; gap:6px 24px; margin:18px 0 0; padding:0; list-style:none; text-align:left; }
   .homeBenefits .tick { align-items:baseline; gap:8px; font-size:15px; font-weight:650; }
+  @media (min-width:601px) { .homeBenefits #adminHeroSubtitle { flex-basis:100%; } }
   @media (max-width:600px) { .homeBenefits { flex-direction:column; } }
   .hero .heroCards .card.bookingWorkCard {
     background-image:linear-gradient(0deg,#060507 0%,rgba(0,0,0,.72) 18%,transparent 65%),linear-gradient(120deg,rgba(220,28,46,.27),transparent 35%,transparent 70%,rgba(206,20,41,.27)),var(--tile-photo);
@@ -182,11 +183,12 @@
 </header>
 <main id="top">
   <div class="hero"><div class="wrap">
-    <div class="heroText"><div class="photoLead"><img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK"><div class="eyebrow">ON-SITE AT NMUK</div><h1 id="adminHeroTitle">We fix your car while you’re at work.</h1><p class="heroLead" id="adminHeroSubtitle">Trusted with the NMUK fleet for over 30 years.</p></div>
+    <div class="heroText"><div class="photoLead"><img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK"><div class="eyebrow">ON-SITE AT NMUK</div><h1 id="adminHeroTitle">We fix your car while you’re at work.</h1></div>
       <ul class="homeBenefits" aria-label="Workshop benefits">
         <li class="tick">All makes and models</li>
         <li class="tick">No taking time off work</li>
         <li class="tick">Convenient on-site workshop</li>
+        <li class="tick" id="adminHeroSubtitle">We’ve been trusted with the NMUK fleet for over 30 years.</li>
       </ul>
       <div class="cards heroCards">
         <h2 class="heroCardsHeading">Select what you need us to do</h2>
@@ -291,7 +293,8 @@
       }
     };
     applyOverride('adminHeroTitle', content.heroTitle, 'Finally, the garage service you’ve been waiting for');
-    applyOverride('adminHeroSubtitle', content.heroSubtitle, 'We fix your car while you’re at work');
+    if (normalize(content.heroSubtitle || '') !== normalize('Trusted with the NMUK fleet for over 30 years.'))
+      applyOverride('adminHeroSubtitle', content.heroSubtitle, 'We fix your car while you’re at work');
   }catch(e){ console.warn('VECTA content settings unavailable; using built-in content.'); }
 })();
 </script></body></html>
