@@ -455,7 +455,7 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
 }
 .hero .photoLead .heroPhoto { object-position: 50% 45%; }
 .photoLead::after, .photoLocation::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.photoLead::after { background: linear-gradient(0deg,#08090bf0 0%,#10101596 55%,transparent 100%); }
+.photoLead::after { background: linear-gradient(90deg, #08090be6, #08090bcc 37%, #08090b26 65%, transparent); }
 .photoLocation::after { background: linear-gradient(0deg,#0b0c0ef5,#0b0c0e77 45%,transparent 85%); }
 .hero .heroText {max-width:none}
 .photoLead,.photoAccess,.photoBooking,.photoLocation{position:relative;overflow:hidden;isolation:isolate;border:1px solid #55383e;border-radius:14px;text-align:left;color:#fff}
@@ -549,3 +549,26 @@ body {background-color:#090a0c;background-image:radial-gradient(ellipse at 90% 0
 .shell .step .recommend-box p { color: #d4d5d9; }
 .shell .step .recommend-box button { background: #bb1831; color: #fff; }
 .shell .step .recommend-box button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+@media (max-width: 720px) {
+  .hero .photoLead {
+    min-height: 0;
+    padding: 0 16px 16px;
+    background: #101114;
+  }
+
+  .hero .photoLead::before,
+  .hero .photoLead::after {
+    content: none;
+  }
+
+  .hero .photoLead .heroPhoto {
+    position: static;
+    z-index: auto;
+    width: calc(100% + 32px);
+    max-width: none;
+    height: auto;
+    aspect-ratio: auto;
+    margin: 0 -16px 14px;
+  }
+}
