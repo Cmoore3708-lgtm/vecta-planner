@@ -37,7 +37,7 @@ test('changing registration clears vehicle-specific MOT details even when the ne
   const source=fs.readFileSync(path,'utf8'),plate1='QA00AAA',plate2='QA00BBB';
   let secondWorks=false;
   const context={state:{step:1,lookup:'idle',form:{registration:plate1,job_types:['Other'],work_required:'Check noise'}},
-   AbortSignal,document:{getElementById:()=>null},todayTracking:{reset(){},check(){}},
+   AbortSignal,document:{getElementById:()=>null},todayTracking:{reset(){},check(){},canAdvance:()=>true},
    haynesLookup:{reset(){},prefetch(){},lookup(){}},VectaBookingTransfer:{show(){},close(){}},
    VectaVehicleImage:{resolveColour:(_reg,colour)=>colour},render(){},refreshHaynes(){},clearTimeout(){},setTimeout(){},
    fetch:async url=>url.endsWith(plate1)?{ok:true,json:async()=>({make:'Test A',vehicle:'Test A Model A',latestMileage:12345,latestMotDate:'2026-11-01',motExpiryDate:'2026-12-12',advisories:['First car advisory']})}:

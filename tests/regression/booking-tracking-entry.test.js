@@ -40,7 +40,7 @@ test('repeated checks share the saved result and reset clears it',async()=>{
 test('today booking panel is a safe registration-specific link beneath the vehicle details',()=>{
  const html=fs.readFileSync('website/booking/index.html','utf8');const {document}=parseHTML('<div id="todayTracking"></div>');
  const context={document,state:{form:{registration:'H16 CKK'}},todayTracking:{current:()=>({registration:'H16CKK',status:'booked'})},encodeURIComponent};
- vm.runInNewContext(html.slice(html.indexOf('function updateTodayTracking(){'),html.indexOf('const haynesLookup=')),context);context.updateTodayTracking();const link=document.querySelector('a');assert.equal(link.getAttribute('href'),'/track?reg=H16CKK');assert.equal(link.textContent,'We see your car is with us today.Click here to track its progress');assert.equal(document.getElementById('todayTracking').hidden,false);
+ vm.runInNewContext(html.slice(html.indexOf('function updateTodayTracking(){'),html.indexOf('const haynesLookup=')),context);context.updateTodayTracking();const link=document.querySelector('a');assert.equal(link.getAttribute('href'),'/track?reg=H16CKK');assert.equal(link.textContent,'Your car is booked in today.Click here to track its progress');assert.equal(document.getElementById('todayTracking').hidden,false);
  context.state.form.registration='AB12CDE';context.updateTodayTracking();assert.equal(document.querySelector('a'),null);assert.equal(document.getElementById('todayTracking').hidden,true);
  assert.match(html,/state.step===1&&valid\(\)&&todayTracking.canAdvance\(\)/);
  assert.match(html,/View my booking/);assert.match(html,/receiptPortalAction\(d,!!garageBookingBridge\)/);
