@@ -90,11 +90,11 @@ test('the same booking bonus carries from a website request to a job and moves t
 });
 
 test('loyalty offer is visible without signing in and sign-out removes the private bonus',async()=>{
- const boot=(signedIn=false)=>{
+ const boot=(signedIn=false, pending_bookings=[])=>{
   const {document,window:dom}=parseHTML(fs.readFileSync('public/app/home.html','utf8')),requests=[],$=id=>document.getElementById(id);
   let focused=false;
   $('modal').close=()=>{};$('signin').scrollIntoView=()=>{};$('email').focus=()=>{focused=true;};
-  const context={document,window:{addEventListener(){}},navigator:{onLine:true,userAgent:'test',platform:'test'},matchMedia:()=>({matches:false}),localStorage:{getItem:()=>signedIn?'session':null,removeItem(){}},requestAnimationFrame:fn=>fn(),AbortSignal,setTimeout,clearTimeout,URL,URLSearchParams,fetch:async(url,options)=>{const {action}=JSON.parse(options.body);requests.push(action);return {ok:true,json:async()=>action==='garage-status'?{email:'owner@example.com',vehicles:[],suggestions:[],profile:{name:'Alex'}}:action==='garage-rewards'?{active:true,starts_on:'2026-11-01',earned_bonus_pence:1250,paid_spend_pence:25000,payments:[],terms:'5%'}:{ok:true}};}};
+  const context={document,window:{addEventListener(){}},navigator:{onLine:true,userAgent:'test',platform:'test'},matchMedia:()=>({matches:false}),localStorage:{getItem:()=>signedIn?'session':null,removeItem(){}},requestAnimationFrame:fn=>fn(),AbortSignal,setTimeout,clearTimeout,URL,URLSearchParams,fetch:async(url,options)=>{const {action}=JSON.parse(options.body);requests.push(action);return {ok:true,json:async()=>action==='garage-status'?{email:'owner@example.com',vehicles:[],suggestions:[],profile:{name:'Alex'}}:action==='garage-rewards'?{active:true,starts_on:'2026-11-01',earned_bonus_pence:1250,paid_spend_pence:25000,payments:[],terms:'5%',pending_bookings}:{ok:true}};}};
   vm.runInNewContext(fs.readFileSync('public/app/garage.js','utf8'),context);
   return {$,document,dom,requests,focused:()=>focused};
  };
@@ -110,12 +110,17 @@ test('loyalty offer is visible without signing in and sign-out removes the priva
  assert.equal(customer.$('loyaltyAmount').textContent,'£12.50');
  customer.$('viewLoyalty').onclick({currentTarget:customer.$('viewLoyalty')});await flush();
  assert.equal(customer.$('view-rewards').hidden,false);
- assert.equal(customer.$('loyaltyBox').hidden,true);assert.equal(customer.$('viewLoyalty').hidden,true);
+ assert.equal(customer.$('loyaltyBox').hidden,false);assert.equal(customer.$('viewLoyalty').hidden,true);
  customer.$('signout').onclick({currentTarget:customer.$('signout')});await flush();
  assert.equal(customer.$('loyaltyBox').closest('[hidden]'),null);
  assert.equal(customer.$('loyaltyAmount').textContent,'5%');
  assert.equal(customer.$('accountFooter').hidden,true);
  assert.doesNotMatch(customer.document.body.textContent,/£12\.50/);
+ const pending=boot(true,[{bonus_pence:800},{bonus_pence:250}]);await flush();
+ assert.equal(pending.$('loyaltyLabel').textContent,'Pending invoice payment');
+ assert.equal(pending.$('loyaltyAmount').textContent,'£10.50');
+ assert.equal(pending.$('loyaltyBox').closest('.portalSticky'),pending.document.querySelector('main').firstElementChild);
+ assert.equal(pending.$('view-current').hidden,false);
 });
 
 
