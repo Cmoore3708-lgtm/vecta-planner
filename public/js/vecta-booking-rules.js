@@ -107,6 +107,11 @@
     return mechanic?mechanicWorkLines(result.join('\n')):result.join('\n');
   }
 
+  function jobDescriptionSection(j,mechanicWork,website,dashboardTitleEditorHtml,jobPartsRangeWorkHtml,esc){
+    var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork);
+    return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide"><textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+' required>'+esc(compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||''))))+'</textarea></div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
+  }
+
   function bookingCustomerNotes(work){
     // The booking app appends its supplier snapshot after the customer's work.
     // Older job cards cached the same snapshot with every newline flattened.
@@ -174,6 +179,7 @@ function mechanicWorkLines(text){
   }
 
   root.VectaBookingRules=Object.freeze({
+    jobDescriptionSection:jobDescriptionSection,
     serviceCardDescription:serviceCardDescription,
     mechanicWorkLines:mechanicWorkLines,
     mechanicServiceSummary:mechanicServiceSummary,

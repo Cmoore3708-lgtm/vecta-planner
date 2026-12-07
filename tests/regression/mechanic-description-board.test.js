@@ -87,12 +87,11 @@ test('a saved conditional spark-plug choice appears in the read-only description
  assert.equal(job.work_required,work);
 });
 test('Main and mechanics render selected extras in the job description textarea',()=>{
- const section=main.split('\n').find(line=>line.startsWith("'<section class=\"jobFormSection jobWorkSection\">")).slice(0,-1);
+ const section=main.split('\n').find(line=>line.startsWith("window.VectaBookingRules.jobDescriptionSection(")).slice(0,-1);
  for(const isMechanic of [true,false]){
   const {c}=setup(isMechanic);c.isWebsiteBookingJob=()=>true;
   c.j={job_type:'Full Service',work_required:websiteServiceNotes};c.jobPartsRangeWorkHtml=()=>'';
   c.mechanicWork=isMechanic?c.mechanicWorkView(c.j):null;
-  c.compactServiceWork=c.window.VectaBookingRules.serviceCardDescription(c.j.work_required,c.j.job_type,isMechanic);
   const {document}=parseHTML(vm.runInContext(section,c));
   const value=document.querySelector('#job_work_required').value;
   assert.equal(document.querySelector('#job_work_required').hasAttribute('readonly'),isMechanic);
