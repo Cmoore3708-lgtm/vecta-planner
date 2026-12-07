@@ -92,6 +92,7 @@ test('Main and mechanics render selected extras in the job description textarea'
   const {c}=setup(isMechanic);c.isWebsiteBookingJob=()=>true;
   c.j={job_type:'Full Service',work_required:websiteServiceNotes};c.jobPartsRangeWorkHtml=()=>'';
   c.mechanicWork=isMechanic?c.mechanicWorkView(c.j):null;
+  c.compactServiceWork=c.window.VectaBookingRules.serviceCardDescription(c.j.work_required,c.j.job_type,isMechanic);
   const {document}=parseHTML(vm.runInContext(section,c));
   const value=document.querySelector('#job_work_required').value;
   assert.equal(document.querySelector('#job_work_required').hasAttribute('readonly'),isMechanic);
@@ -100,7 +101,7 @@ test('Main and mechanics render selected extras in the job description textarea'
   assert.doesNotMatch(value,/Optional service item/);
   assert.equal(document.querySelector('.mechanicJobDescription'),null);
   if(isMechanic)assert.doesNotMatch(value,/£|confirm the price/i);
-  else assert.match(value,/Booking guide total: £185\.00/);
+  else assert.doesNotMatch(value,/Booking guide total:|Guide price based on engine size/);
  }
 });
 test('website repairs keep customer instructions, tyre positions and advisories visible without fitted prices',()=>{

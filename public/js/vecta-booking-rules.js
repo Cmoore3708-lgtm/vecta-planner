@@ -79,6 +79,7 @@
           hasService=true;continue;
         }
         if(/^(?:NEVOS vehicle: NO|Current mileage unknown\.)$/i.test(line)||/^Booking guide total: £[\d,.]+ (?:estimated )?including VAT\.$/i.test(line))continue;
+        if(/^Booking guide total: £/i.test(block)&&line==='Guide price based on engine size.')continue;
         if(quote){
           if(!hasService){result.push(service);hasService=true}
           if(/^(?:Service (?:guide price|price agreed): £|Guide price — includes estimated parts costs\.|Quote: .* · Policy: |Oil specification: GSF vehicle-applied oil recommendation\.?$)/i.test(line))continue;
