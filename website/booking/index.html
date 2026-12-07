@@ -482,10 +482,20 @@ function bindAdvisoryChoices(){document.querySelectorAll('[data-advisory-choice]
 function updateLookupPanel(){let panel=document.getElementById('lookupPanel');if(panel){panel.innerHTML=lookupHtml();bindAdvisoryChoices()}}
 let haynesState={status:'idle',vehicle:null};
 const todayTracking=VectaBookingTracking.createController({getRegistration:()=>state.form.registration,onChange:()=>{
- if(state.step!==1)return;
+ if(state.step!==1||openTodayBooking())return;
  if(state.lookup==='success'&&todayTracking.canAdvance()){state.step=2;render();return;}
  refreshHaynes();
 }});
+function openTodayBooking(){
+ const current=todayTracking.current();
+ // A verified booking already in progress should win over a new vehicle lookup.
+ // The signed-in portal’s deliberate New Booking iframe keeps its choice of actions.
+ if(state.step!==1||window!==window.top||bookingParams.get('app')==='1'||current.status!=='booked'||
+    !state.trackOnSubmit||current.registration!==state.trackOnSubmit||
+    current.registration!==state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,''))return false;
+ if(!state.todayRedirecting){state.todayRedirecting=true;window.location.replace('/track?reg='+encodeURIComponent(current.registration));}
+ return true;
+}
 function updateTodayTracking(){const slot=document.getElementById('todayTracking');if(!slot)return;const current=todayTracking.current();slot.replaceChildren();slot.hidden=!['booked','loading'].includes(current.status)||current.registration!==state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');if(slot.hidden)return;if(current.status==='loading'){slot.textContent='Checking today’s bookings…';return;}const link=document.createElement('a');link.className='today-tracking-link';link.href='/track?reg='+encodeURIComponent(current.registration);const title=document.createElement('strong');title.textContent='Your car is booked in today.';const text=document.createElement('span');text.textContent='Click here to track its progress';link.append(title,text);slot.append(link);}
 
 const haynesLookup=VectaHaynesBooking.createController({getRegistration:()=>state.form.registration,getMake:()=>state.form.vehicle_make,getModel:()=>state.form.vehicle_model||'',onChange:value=>{haynesState=value;state.form.haynes_identity=null;if(value.vehicle?.colour&&(!state.form.vehicle_colour||value.vehicle.manual))state.form.vehicle_colour=VectaVehicleImage.resolveColour(state.form.registration,value.vehicle.colour);refreshHaynes()}});
@@ -526,7 +536,7 @@ function bindHaynes(){mountRegistrationLogo();watchServiceCarImages();VectaVehic
 let activeRegistrationLookup=null;
 function scheduleLookup(){
  const f=state.form,reg=f.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');
- activeRegistrationLookup=null;state.lookup='idle';state.lookupMessage='';
+ activeRegistrationLookup=null;state.lookup='idle';state.lookupMessage='';state.trackOnSubmit='';
  Object.assign(f,{vehicle:'',vehicle_make:'',vehicle_model:'',vehicle_colour:'',fuel_type:'',fuel_registration:'',
   engine_size:'',engine_size_manual:'',last_mot_mileage:'',last_mot_date:'',mot_due:'',mot_advisories:[],
   inspect_mot_advisories:'',advisory_tyre_choice:''});
@@ -542,8 +552,8 @@ async function lookup(reg){
 }
 async function lookupRegistration(request){
   const reg=request.reg;
-  const current=()=>activeRegistrationLookup===request&&state.step===1&&state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'')===reg;
-  void todayTracking.check(reg);state.lookup='loading';VectaBookingTransfer.show();
+  const current=()=>!state.todayRedirecting&&activeRegistrationLookup===request&&state.step===1&&state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'')===reg;
+  void todayTracking.check(reg);if(openTodayBooking())return;state.lookup='loading';VectaBookingTransfer.show();
   const deadline=Date.now()+30000;
   try{
     let data;
@@ -1030,9 +1040,9 @@ function bindV137(){document.querySelectorAll('[data-retry-availability]').forEa
  state.mileage_dialog_open=true;
 }render()});document.querySelectorAll('[data-mot-date]').forEach(x=>x.onclick=()=>{let s=state.form.available_slots[Number(x.dataset.motDate)];if(!s)return;state.form.appointment_date=s.date;state.form.appointment_time=s.time;state.form.technician=s.technician;render()});document.querySelectorAll('[data-mot-month]').forEach(x=>x.onclick=()=>{if(x.disabled)return;state.mot_calendar_month=x.dataset.motMonth;render()});document.querySelectorAll('[data-change-mot-date]').forEach(x=>x.onclick=()=>{state.form.appointment_date='';state.form.appointment_time='';state.form.technician='';render()});}
 
-function submitRegistration(){clearTimeout(state.timer);const reg=state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg.length>=5){state.lookup='loading';haynesLookup.prefetch(reg);lookup(reg)}}
+function submitRegistration(){clearTimeout(state.timer);const reg=state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg.length>=5){state.trackOnSubmit=reg;state.lookup='loading';haynesLookup.prefetch(reg);lookup(reg)}}
 document.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('[data-field="registration"]')){event.preventDefault();submitRegistration()}});
-function initialiseBooking(){if(suppliedReg)state.form.registration=suppliedReg;render();if(directBooking)lookup(suppliedReg)}
+function initialiseBooking(){if(suppliedReg)state.form.registration=suppliedReg;render();if(directBooking){state.trackOnSubmit=suppliedReg;lookup(suppliedReg)}}
 initialiseBooking();
 const garageBookingBridge=window.VectaGarageBooking?.connect({getForm:()=>state.form,render,applyNevos:applyNevosChoice});
 (async function loadOptionalCopy(){try{const r=await fetch('https://jywufozycuwuoshlulwl.supabase.co/functions/v1/website-content-public',{cache:'no-store',signal:AbortSignal.timeout(2500)});if(r.ok){const d=await r.json();window.__VECTA_ADMIN_COPY__=d.content?.booking||{};applyAdminCopy()}}catch{}})();
