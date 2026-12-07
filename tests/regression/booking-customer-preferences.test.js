@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
+import {portalSnapshot} from '../../lib/customer-portal.js';
 import {PGlite} from '@electric-sql/pglite';
 import '../../public/js/vecta-booking-rules.js';
 const rules=globalThis.VectaBookingRules,read=file=>readFileSync(file,'utf8');
@@ -115,5 +116,15 @@ test('database persists preferences through atomic provisional creation, photos,
   jobs=(await db.query('select * from public.jobs order by work_required')).rows;assert.equal(jobs.length,2);assert.equal(rules.customerPreferences(jobs[0]).parts,'budget');
   await db.exec("insert into public.website_booking_requests(id,job_types,preferred_date_1,work_required) values(gen_random_uuid(),'[\"MOT\"]','2050-01-06','Legacy')");
   const old=(await db.query("select * from public.jobs where work_required='Legacy'")).rows[0];assert.equal(rules.customerPreferences(old),null);
+  const pending={...request,id:'22222222-2222-4222-8222-222222222222',job_types:['Interim Service','MOT'],work_required:'Interim Service and MOT\n\nService price to be confirmed.',approximate_cost:60};
+  await db.query('select * from public.insert_website_booking_with_photos($1::jsonb,$2::jsonb)',[JSON.stringify(pending),JSON.stringify(['fixture-photo'])]);
+  const [saved]=(await db.query('select * from public.website_booking_requests where id=$1',[pending.id])).rows;
+  const [job]=(await db.query('select *,booking_date::text booking_date from public.jobs where id=$1',[saved.job_id])).rows;
+  assert.equal(job.status,'provisional');assert.equal(Number(job.amount_quoted),60);
+  assert.match(job.work_required,/Service price to be confirmed/);
+  const {booking}=await portalSnapshot(async()=>[],{request:saved,job});
+  assert.equal(booking.estimate,'£60.00 including VAT');
+  assert.equal(booking.interim_service_price,'To be confirmed');
+  assert.equal(booking.partial_estimate,true);
  }finally{await db.close();}
 });

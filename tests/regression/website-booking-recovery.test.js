@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {portalSnapshot} from '../../lib/customer-portal.js';
 import handler from '../../api/website-booking.js';
 import {verifyProgressToken,requestProgressSecret,requestProgressJob,claimMatchesJob} from '../../lib/job-progress.js';
 
@@ -180,4 +181,48 @@ for(const service of ['EV Servicing','Service'])for(const mot of [[],['MOT']])te
  assert.deepEqual(db.rows.get(id).job_types,['EV Servicing',...mot]);assert.equal(db.rows.get(id).work_required,'EV Servicing');
  assert.equal(db.rows.get(id).preferred_date_1,body.appointment_date);
  const retry=await db.submit(body);assert.equal(retry.code,200);assert.equal(retry.data.request_id,first.data.request_id);assert.equal(db.rows.size,1);assert.equal(db.notifications,1);
+}));
+
+test('a pending combined booking keeps the same known total through save, the portal and retries',async()=>{
+ for(const mini_valet of [false,true])await withDatabase(async({submit,rows})=>{
+  const body={...payload,request_id:id,job_types:['Interim Service','MOT'],service_choice:'Interim Service',approximate_cost:60,service_price_pending:true,mini_valet};
+  const expected=mini_valet?90:60;
+  await submit(body);
+  const row=rows.get(id);
+  assert.equal(row.approximate_cost,expected);
+  assert.match(row.work_required,/Service price to be confirmed/);
+  assert.doesNotMatch(row.work_required,/Booking guide total/);
+  async function assertPortal(){
+   const {booking}=await portalSnapshot(async()=>[],{request:row});
+   assert.equal(booking.estimate,'£'+expected+'.00 including VAT');
+   assert.equal(booking.interim_service_price,'To be confirmed');
+   assert.equal(booking.partial_estimate,true);
+   assert.equal(booking.bonus_pence,expected*5);
+  }
+  await assertPortal();
+  assert.equal((await submit(body)).code,200);
+  const olderClient={...body,approximate_cost:65};delete olderClient.service_price_pending;
+  assert.equal((await submit(olderClient)).code,200);
+  // A reservation already made by the old calculator remains unchanged on retry.
+  row.approximate_cost=expected+5;
+  row.work_required=payload.work_required+(mini_valet?'\n\nMini Valet':'')+'\n\nBooking guide total: £'+row.approximate_cost.toFixed(2)+' including VAT.\nGuide price based on engine size.';
+  await assertPortal();
+  assert.equal((await submit(body)).code,200);
+  assert.equal((await submit(olderClient)).code,200);
+  assert.equal(row.approximate_cost,expected+5);
+  assert.equal((await submit({...body,work_required:'Different work'})).code,409);
+  assert.equal((await submit({...body,service_price_pending:false,approximate_cost:190})).code,409);
+  assert.equal(rows.size,1);
+ });
+});
+
+test('a genuine £130 service guide plus £60 MOT remains a priced £190 estimate',async()=>withDatabase(async({submit,rows})=>{
+ const body={...payload,request_id:id,job_types:['Interim Service','MOT'],service_choice:'Interim Service',approximate_cost:190};
+ assert.equal((await submit(body)).code,201);
+ const row=rows.get(id);
+ assert.match(row.work_required,/Booking guide total: £190.00/);
+ const {booking}=await portalSnapshot(async()=>[],{request:row});
+ assert.equal(booking.estimate,'£190.00 including VAT');
+ assert.equal(booking.interim_service_price,'£130.00 including VAT');
+ assert.equal(booking.partial_estimate,false);
 }));

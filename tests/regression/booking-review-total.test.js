@@ -12,7 +12,7 @@ function browser(form={}) {
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
   serviceVehicleHtml:()=>'',esc:s=>s});
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
- for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
+ for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),c);
  }
@@ -112,6 +112,21 @@ test('review preserves combined MOT discount, service extras, tyre quantity and 
  c.serviceExtraAddedPence=()=>3500;
  c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£415.99');
+});
+
+test('review and the MOT suggestion keep the £60 offer even before the service is priced',()=>{
+ const c=browser({job_types:['Service','MOT'],service_choice:'Interim Service'});
+ c.serviceGuidePrices=()=>({individual:true});
+ assert.equal(c.estimateCost(),60);
+ assert.equal(amount(c),'£60');
+ assert.match(c.bookingTotalContent(),/Service price to be confirmed/);
+ c.state.form.mini_valet=true;
+ assert.equal(amount(c),'£90');
+ c.daysTo=()=>10;c.prettyDate=()=> '20 December';c.isMotBooking=()=>false;
+ c.state.form.job_types=['Service'];
+ assert.match(c.recommendationsHtml(),/Add MOT · £60/);
+ c.state.form.job_types=['Brakes'];
+ assert.match(c.recommendationsHtml(),/Add MOT · £65/);
 });
 
 test('Full Service never adds a paid valet and MOT-only includes its selected valet',()=>{

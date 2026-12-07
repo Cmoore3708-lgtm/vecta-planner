@@ -3,7 +3,7 @@ import {bookingAnalyticsReceipt} from '../lib/website-analytics-receipt.js';
 import {waitUntil} from '@vercel/functions';
 import {managerAuthorised} from './message-centre.js';
 import {bookingPhotos,readBookingPhotos} from './_booking-photos.js';
-import {bookingTypes} from '../lib/booking-input.js';
+import {bookingTypes,hasCombinedServiceMot} from '../lib/booking-input.js';
 import {sendBookingBadges} from './_push.js';
 import {databaseEnvironment} from './_database-environment.js';
 import {bookingServicePrice} from '../lib/booking-service-price.js';
@@ -15,6 +15,8 @@ import {emailNewBookingPortal} from '../lib/portal-entry.js';
 import {requestProgressJob,requestTrackingPath} from '../lib/job-progress.js';
 import '../public/js/vecta-booking-rules.js';
 
+const pendingServiceLine='\n\nService price to be confirmed.';
+const guideTotalLine=amount=>'\n\nBooking guide total: £'+amount.toFixed(2)+' including VAT.\nGuide price based on engine size.';
 const miniValetLine='\n\nMini valet · £30 including VAT: snow-foam pressure wash, hoover inside, Dashboard & Media screens cleaned.';
 function cfg(){return databaseEnvironment({requireService:true})}
 function reg(v){return String(v||'').toUpperCase().replace(/\s+/g,' ').trim()}
@@ -83,7 +85,12 @@ export default async function handler(req,res){
    request.gsf_parts=bookingServiceParts(quote,costs||[]);
   }
   if(tyreParts.length)request.gsf_parts=[...(request.gsf_parts||[]),...tyreParts];
-  // The website supplies the base estimate. Apply the fixed valet price after verifying any service quote.
+  // A £60 or £65 unsigned combined subtotal is just the MOT on older clients.
+  // Do not label a known component as an engine-size estimate for the service.
+  const pendingService=!servicePrice&&hasCombinedServiceMot(types)&&
+   (b.service_price_pending===true||request.approximate_cost===60||request.approximate_cost===65);
+  if(pendingService&&!(request.approximate_cost>65))request.approximate_cost=60;
+  // Apply the fixed valet price after verifying the service quote or known subtotal.
   const baseEstimate=request.approximate_cost;
   if(b.mini_valet===true){
    // Keep the paid extra in the receipt and distinguish this from an MOT-only job.
@@ -91,9 +98,12 @@ export default async function handler(req,res){
    request.approximate_cost=(Math.round((baseEstimate||0)*100)+3000)/100;
    request.work_required+=miniValetLine;
   }
+  const pendingBaseWork=request.work_required;
+  const extraSnapshot=serviceExtraSnapshot(extra,null);
   if(!servicePrice){
-   if(types.some(type=>/Service|Oil & Filter/i.test(type))&&baseEstimate>0)request.work_required+='\n\nBooking guide total: £'+request.approximate_cost.toFixed(2)+' including VAT.\nGuide price based on engine size.';
-   request.work_required+=serviceExtraSnapshot(extra,null);
+   if(pendingService)request.work_required+=pendingServiceLine;
+   else if(types.some(type=>/Service|Oil & Filter/i.test(type))&&baseEstimate>0)request.work_required+=guideTotalLine(request.approximate_cost);
+   request.work_required+=extraSnapshot;
   }
   const previousFormatWork=request.work_required;
   request.work_required=globalThis.VectaBookingRules.bookingWorkDescription(previousFormatWork);
@@ -114,6 +124,24 @@ export default async function handler(req,res){
      legacyDescriptions.push(customerWork+previousFormatWork.slice(customerWork.length).replace(miniValetLine,olderValetLine));
     }
     if(legacyDescriptions.includes(existing.work_required))request.work_required=existing.work_required;
+   }
+   if(existing&&pendingService&&baseEstimate===60){
+    // Recover a reservation created by the previous calculator. Only the exact
+    // generated old note and its paired amount may differ; compare all other fields as before.
+    for(const legacyBase of [60,65]){
+     const legacyAmount=legacyBase+(b.mini_valet===true?30:0);
+     if(Number(existing.approximate_cost)!==legacyAmount)continue;
+     const raw=pendingBaseWork+guideTotalLine(legacyAmount)+extraSnapshot;
+     const legacyWork=[raw,globalThis.VectaBookingRules.bookingWorkDescription(raw)];
+     if(b.mini_valet===true){
+      const prefix=b.work_required.trim();
+      legacyWork.push(prefix+raw.slice(prefix.length).replace(miniValetLine,miniValetLine.replace('Dashboard & Media','dash &')));
+     }
+     if(legacyWork.includes(existing.work_required)){
+      request.work_required=existing.work_required;
+      request.approximate_cost=legacyAmount;
+     }
+    }
    }
    // Earlier bookings recorded the valet in work_required only. The work and price still have to match.
    const comparison=b.mini_valet===true&&Array.isArray(existing?.job_types)&&!existing.job_types.includes('Mini valet')
