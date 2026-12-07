@@ -19,7 +19,7 @@
    applied=true;render();root.removeEventListener('message',receive);
   };
   root.addEventListener('message',receive);root.parent.postMessage({type:'vecta-booking-ready'},root.location.origin);
-  return {confirmed(){root.parent.postMessage({type:'vecta-booking-confirmed'},root.location.origin);}};
+  return {confirmed(requestId){root.parent.postMessage({type:'vecta-booking-confirmed',request_id:requestId},root.location.origin);}};
  }
  root.VectaGarageBooking={connect,rememberNevos(registration,answer){
   if(root.parent!==root&&new URLSearchParams(root.location.search).get('app')==='1'&&['yes','no'].includes(answer))root.parent.postMessage({type:'vecta-nevos-choice',registration,nevos_vehicle:answer},root.location.origin);

@@ -6,8 +6,77 @@
   if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
   return JSON.stringify(value);
  }
+ const loyaltyLabel='Vecta loyalty bonus';
+ const loyaltyMoney=pence=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(pence/100);
+ async function loyaltyStatus(jobId,pence){
+  if(!root.location?.origin||!jobId)return {eligible:false};
+  const response=await root.fetch('/api/job-progress',{method:'POST',credentials:'same-origin',cache:'no-store',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'loyalty-workshop',job_id:jobId,pence}),
+   signal:AbortSignal.timeout(5000)});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'The loyalty balance could not be checked.');
+  return data;
+ }
+ function loyaltyDiscount(lines,max){
+  const gross=lines.reduce((total,line)=>{
+   if(!/^-?[0-9]{1,8}(\.[0-9]{1,8})?$/.test(String(line.amount)))return total;
+   const amount=Number(line.amount),description=String(line.description||'');
+   if(amount<0?description.trim().toLowerCase()===loyaltyLabel.toLowerCase():
+       (!['inc_vat','ex_vat'].includes(line.vat_mode)||!description||/\b(M\.?O\.?T|test fee|disbursement|discount|loyalty|credit)\b/i.test(description)))return total;
+   return total+amount*(line.vat_mode==='ex_vat'?1.2:1);
+  },0);
+  return Math.max(0,Math.min(max,Math.floor(gross*100+1e-7)-1));
+ }
+ function loyaltyInvoice(invoice,status){
+  if(!status?.eligible||!status.held_pence)return invoice;
+  if(invoice.lines?.some(l=>String(l.description||'').trim().toLowerCase()===loyaltyLabel.toLowerCase()))throw Error('Remove the manually entered loyalty line. Workshop Pro adds the verified discount once.');
+  const actual=loyaltyDiscount(invoice.lines,Math.min(status.held_pence,status.usable_pence));
+  if(!actual)return invoice;
+  const gross=actual/100,sub=gross/1.2;
+  return {...invoice,lines:[...invoice.lines,{type:'Work',description:loyaltyLabel,amount:-gross,vat_mode:'inc_vat'}],
+    subtotal:Number(invoice.subtotal)-sub,vat:Number(invoice.vat)-(gross-sub),total:Number(invoice.total)-gross};
+ }
+ function openLoyaltyPanel(){
+  const doc=root.document,modal=doc?.getElementById('invoiceModal');
+  if(!modal||!root.MutationObserver)return;
+  let seen;
+  new root.MutationObserver(()=>{
+   const summary=modal.querySelector('#invoiceSummary');
+   const identity=modal.querySelector('.invoiceDetails[data-invoice-job-id]');
+   const jobId=identity?.dataset.invoiceJobId;
+   if(!summary||!jobId||summary===seen)return;
+   seen=summary;
+   let status;
+   const add=async()=>{
+    try{status=await loyaltyStatus(jobId);}catch{return;}
+    if(!status?.eligible||!summary.isConnected)return;
+    const panel=doc.createElement('div');panel.className='noPrintControl';panel.style.cssText='margin:12px 0;padding:12px;border:1px solid #777;border-radius:8px';
+    panel.innerHTML='<b>Vecta loyalty bonus</b><p data-loyalty-balance></p><label>Amount to use (£) <input type="number" min="0" step="0.01" inputmode="decimal"></label> <button type="button" class="btn">Apply</button><p role="status"></p>';
+    summary.before(panel);
+    const input=panel.querySelector('input'),button=panel.querySelector('button'),message=panel.querySelector('[role=status]');
+    const display=()=>{
+     panel.querySelector('[data-loyalty-balance]').textContent=loyaltyMoney(status.remaining_pence)+' available'+(status.held_pence?' · '+loyaltyMoney(status.held_pence)+' reserved for this job':'')+'. The eligible discount is added to the final invoice when saved.';
+     input.max=(status.usable_pence/100).toFixed(2); input.value=(status.held_pence/100).toFixed(2);
+    };
+    display();
+    button.onclick=async()=>{
+     if(!input.checkValidity())return input.reportValidity();
+     if(!root.confirm('Apply '+loyaltyMoney(Math.round(Number(input.value)*100))+' in loyalty credit to this customer’s booking?'))return;
+     button.disabled=true;
+     try{status=await loyaltyStatus(jobId,Math.round(Number(input.value)*100));display();message.textContent='Saved. Check the final invoice total before taking payment.';}catch(error){message.textContent=error.message;}
+     finally{button.disabled=false;}
+    };
+   };
+   void add();
+  }).observe(modal,{childList:true,subtree:true});
+ }
  async function create(client,invoice,prefix,{timeoutMs=12000}={}){
   if(!client||!invoice?.id)throw Error('Keep the invoice open until its cloud save is confirmed.');
+  // If preflight is unavailable ordinary invoices may proceed; the database
+  // guard independently refuses any save that omits a held discount.
+  let status;
+  if(invoice.job_id&&root.location?.origin)try{status=await loyaltyStatus(invoice.job_id);}catch{}
+  invoice=loyaltyInvoice(invoice,status);
   const payload={};for(const key of fields)if(invoice[key]!==undefined)payload[key]=invoice[key];
   payload.job_id=String(payload.job_id||'').trim()||null;
   // Staff invoices do not carry fleet jobs. Never send NULL to the NOT NULL JSONB column.
@@ -87,4 +156,5 @@
   finally{clearTimeout(timer);controller.abort();}
  }
  root.VectaInvoiceSave={create,payment,edit};
+ if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);

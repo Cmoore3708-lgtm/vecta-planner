@@ -217,9 +217,46 @@
   showNextNotice();
   if(cancelled){$('identity').hidden=false;$('registration').textContent=b.registration;$('vehicle').textContent=b.vehicle;$('bookingDate').textContent='Booking date: '+date(b.booking_date);$('statusTitle').textContent='Your booking is cancelled';$('statusDescription').textContent='Your reason and cancellation are saved in your conversation.';$('error').hidden=true;$('steps').hidden=true;$('progressScene').hidden=true;$('sceneCaption').hidden=true;}
  }
+ let bonusPanel,bonusLoading=false,bonusLoaded=false,bonusCachedAt=0;
+ async function showSpendBonus(){
+  if(cancelled){if(bonusPanel)bonusPanel.hidden=true;return;}
+  if(bonusLoading||(bonusLoaded&&Date.now()-bonusCachedAt<60000))return;
+  bonusLoading=true;
+  try{
+   const data=await api('portal-loyalty');
+   bonusLoaded=true;bonusCachedAt=Date.now();
+   if(!data.eligible||cancelled){if(bonusPanel)bonusPanel.hidden=true;return;}
+   if(!bonusPanel){
+    bonusPanel=node('section');bonusPanel.className='card';bonusPanel.id='spendLoyalty';
+    bonusPanel.innerHTML='<h2>Use your loyalty bonus</h2><p data-credit></p><form><label>Bonus to use (£) <input type="number" min="0" step="0.01" inputmode="decimal" required></label><button type="submit">Apply bonus</button> <button type="button" data-remove class="portalQuiet">Remove bonus</button></form><p role="status"></p>';
+    $('customerPortal').before(bonusPanel);
+   }
+   bonusPanel.hidden=false;
+   const status=bonusPanel.querySelector('[role=status]'),input=bonusPanel.querySelector('input'),apply=bonusPanel.querySelector('[type=submit]'),remove=bonusPanel.querySelector('[data-remove]');
+   const money=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100);
+   const display=(r,force=false)=>{
+    bonusPanel.querySelector('[data-credit]').textContent=money(r.remaining_pence)+' available. '+(r.held_pence?money(r.held_pence)+' reserved for this booking. ':'')+'Your final discount is shown on the invoice.';
+    input.max=(r.usable_pence/100).toFixed(2);
+    if(force||document.activeElement!==input)input.value=r.held_pence?(r.held_pence/100).toFixed(2):'';
+    remove.hidden=!r.held_pence;apply.disabled=!r.usable_pence;input.disabled=!r.usable_pence;
+   };
+   const save=async pence=>{
+    apply.disabled=remove.disabled=true;status.textContent='Saving…';
+    try{
+     const r=await api('portal-loyalty',{pence});display(r,true);
+     status.textContent=pence?'Bonus reserved for this booking.':'Bonus returned to your available balance.';
+     if(window.parent!==window)window.parent.postMessage({type:'vecta-loyalty-updated'},location.origin);
+    }catch(e){status.textContent=e.message;apply.disabled=false;}
+    finally{remove.disabled=false;}
+   };
+   bonusPanel.querySelector('form').onsubmit=e=>{e.preventDefault();if(input.value!=='')void save(Math.round(Number(input.value)*100));};
+   remove.onclick=()=>save(0);display(data);
+  }catch{/* An unavailable rewards endpoint must not break booking messages. */}
+  finally{bonusLoading=false;}
+ }
  async function refresh(){
   clearTimeout(timer);if(busy||document.hidden)return;busy=true;
-  try{render(await api('portal-status'));$('portalError').textContent='';form.querySelector('button[type="submit"]').disabled=false;}
+  try{render(await api('portal-status'));if(typeof window.VectaPortalSignIn?.session==='function')void showSpendBonus();$('portalError').textContent='';form.querySelector('button[type="submit"]').disabled=false;}
   catch(e){if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-unavailable',{detail:{status:e.status}}));$('portalError').textContent=e.message+' Your last displayed conversation may be out of date.';form.querySelector('button[type="submit"]').disabled=true;}
   finally{busy=false;timer=setTimeout(refresh,15000);}
  }

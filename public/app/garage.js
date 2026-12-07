@@ -5,7 +5,7 @@
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const phoneAlertSettings=ios?'On iPhone, open Settings → Notifications → VECTA and turn on Allow Notifications.':/android/i.test(navigator.userAgent)?'On Android, open Settings → Notifications → App notifications → VECTA and turn on notifications. If VECTA is missing, allow notifications for Chrome, then open your portal in Chrome and tap the icon beside the web address → Permissions → Notifications → Allow.':'';
  let automaticBooking='';
- let session='',garage=null,loyalty=null,challenge='',installPrompt=null,worker=null,currentTab='current',prefill=null,bookingTotal=null,historyOffset=null,historyVehicle=null,modalVersion=0,selectedCar=0;
+ let session='',garage=null,loyalty=null,challenge='',installPrompt=null,worker=null,currentTab='current',prefill=null,bookingTotal=null,requestedCredit=0,historyOffset=null,historyVehicle=null,modalVersion=0,selectedCar=0;
  try{session=localStorage.getItem(key)||'';}catch{}
  function enableAccountTabs(enabled){
   document.querySelectorAll('[data-tab]').forEach(button=>{button.disabled=!enabled&&button.dataset.tab!=='current';});
@@ -40,7 +40,7 @@
   const data=await response.json().catch(()=>({}));if(expectedSession&&session!==expectedSession)throw Error('Your sign-in changed. Please reopen your portal.');if(!response.ok){if(response.status===401&&action!=='garage-verify'){session='';try{localStorage.removeItem(key);}catch{}showSignedOut();}throw Object.assign(Error(data.error||'We couldn’t load this. Please try again.'),{status:response.status});}return data;
  }
  async function run(button,fn,{modal=false}={}){if(button?.disabled)return;if(button)button.disabled=true;message('',modal);try{await fn();}catch(error){message(error.name==='TimeoutError'?'This is taking longer than expected. Please try again.':error.message,modal);}finally{if(button)button.disabled=false;}}
- function showSignedOut(){ automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;loyalty=null;prefill=null;bookingTotal=null;bookingLayout(false);$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='5%';$('loyaltyLabel').textContent='Back on paid invoices';$('viewLoyalty').textContent='Sign in';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
+ function showSignedOut(){ automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;loyalty=null;prefill=null;bookingTotal=null;requestedCredit=0;bookingLayout(false);$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='5%';$('loyaltyLabel').textContent='Back on paid invoices';$('viewLoyalty').textContent='Sign in';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
  const date=value=>value&&/^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):'Add date';
  function plate(reg){return '<span class="plate">'+esc(reg)+'</span>';}
  function carArt(vehicle){const studio=window.VectaVehicleImage?.studioPhotoFor?.(vehicle.registration);if(studio)return '<div class="carArt"><img src="'+studio+'" alt="Green Nissan Qashqai" loading="lazy"></div>';const url=vehicle.image_url;return '<div class="carArt"><img src="'+esc(url||'/app/car-placeholder.svg')+'" alt="'+esc(url?vehicle.vehicle_data?.vehicle||'Your vehicle':'Vehicle illustration')+'"'+(url?' data-vehicle-image data-vehicle-crop="tight" data-vehicle-logo="separate" data-registration="'+esc(vehicle.registration)+'" data-colour="'+esc(vehicle.colour||vehicle.vehicle_data?.colour||'')+'"':'')+' loading="lazy">'+(!url?'<small>Illustration</small>':'')+'</div>';}
@@ -178,7 +178,7 @@
  function savePdf(data,inModal=true){const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=data.filename;a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);message('Your PDF is ready. Check your phone’s downloads or share menu.',inModal);}
  async function startBooking(id){const v=garage.vehicles.find(v=>v.id===id);if(!v)return;
   if(prefill&&!confirm('Start a new booking for this car? Any unfinished booking in this page will be discarded.'))return;
-  const data=await api('garage-booking-prefill',{vehicle_id:id});prefill=data;bookingTotal=null;$('modal').close();await tab('book');$('bookingCars').hidden=true;$('bookingHost').hidden=false;$('bookingChange').hidden=false;$('bookingSelected').innerHTML=plate(v.registration)+' '+esc(v.nickname||v.vehicle_data?.vehicle||'Your car');$('bookingIntro').textContent='Choose your work and date. We’ve filled in your details.';
+  const data=await api('garage-booking-prefill',{vehicle_id:id});prefill=data;bookingTotal=null;requestedCredit=0;$('modal').close();await tab('book');$('bookingCars').hidden=true;$('bookingHost').hidden=false;$('bookingChange').hidden=false;$('bookingSelected').innerHTML=plate(v.registration)+' '+esc(v.nickname||v.vehicle_data?.vehicle||'Your car');$('bookingIntro').textContent='Choose your work and date. We’ve filled in your details.';
   const url='/booking?app=1&reg='+encodeURIComponent(v.registration);$('bookingFallback').href=url;$('bookingFrame').src=url;
  }
  async function rememberNevos(data){
@@ -193,10 +193,25 @@
  }
  // No names, email addresses, telephone numbers or session tokens in iframe URLs.
  // Only the selected same-origin booking frame can receive the verified prefill.
- window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){message('Booking request received. We’ll email you when the workshop confirms.');refresh().catch(()=>{});}});
- $('bookingChange').onclick=()=>{if(!confirm('Change car? This will discard the unfinished booking in this page.'))return;prefill=null;bookingTotal=null;renderLoyalty();$('bookingFrame').removeAttribute('src');$('bookingCars').hidden=false;$('bookingHost').hidden=true;$('bookingChange').hidden=true;$('bookingIntro').textContent='Choose your car. We’ll fill in your saved details.';};
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin)return;
+  if(event.source===bookingFrame.contentWindow&&event.data?.type==='vecta-loyalty-updated'){
+   void refreshLoyalty().catch(()=>{});return;
+  }
+  if(event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
+  const selected=requestedCredit,request_id=event.data.request_id;requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';
+  message('Booking request received. We’ll email you when the workshop confirms.');
+  void (async()=>{
+   if(selected&&request_id){
+    try{const r=await api('garage-loyalty-receipt',{request_id,pence:selected});message(money(r.held_pence)+' reserved for this booking.');}
+    catch(error){message('Booking saved. Open it to apply the bonus: '+error.message);}
+   }
+   await refresh();
+  })().catch(()=>{});
+ }});
+ $('bookingChange').onclick=()=>{if(!confirm('Change car? This will discard the unfinished booking in this page.'))return;prefill=null;bookingTotal=null;requestedCredit=0;renderLoyalty();$('bookingFrame').removeAttribute('src');$('bookingCars').hidden=false;$('bookingHost').hidden=true;$('bookingChange').hidden=true;$('bookingIntro').textContent='Choose your car. We’ll fill in your saved details.';};
  const money=pence=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(pence/100);
- function loyaltyNote(data){return data.active?'5% of your paid invoices since '+date(data.starts_on)+'. Bonus redemption is not enabled yet.':data.starts_on?'Earning starts '+date(data.starts_on)+'.':'Earning starts when the app launches. Previous spending is not included.';}
+ function loyaltyNote(data){if(data.redemption_enabled)return money(data.reserved_pence)+' reserved · '+money(data.spent_pence)+' used';return data.active?'5% of your paid invoices since '+date(data.starts_on)+'. Bonus redemption is not enabled yet.':data.starts_on?'Earning starts '+date(data.starts_on)+'.':'Earning starts when the app launches. Previous spending is not included.';}
  // The form owns scrolling while booking. Keep its viewport stable and leave
  // native dialogs inside that viewport, including when the phone keyboard opens.
  function bookingViewport(){
@@ -212,11 +227,31 @@
  }
  window.visualViewport?.addEventListener('resize',bookingViewport);
  window.visualViewport?.addEventListener('scroll',bookingViewport);
+ function renderBookingCredit(active){
+  if(!$('bookingHost'))return;
+  let panel=$('bookingCredit');
+  if(!active||!loyalty?.redemption_enabled||!loyalty.available_pence){if(panel)panel.hidden=true;return;}
+  if(!panel){
+   panel=document.createElement('label');panel.className='small';panel.id='bookingCredit';
+   panel.style.cssText='display:flex;flex:none;gap:8px;align-items:center;margin:0 0 8px';
+   panel.innerHTML='<span>Use bonus (£)</span><input id="bookingCreditAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional" style="width:110px;max-width:50%;padding:6px">';
+   $('bookingFrame').before(panel);
+   $('bookingCreditAmount').oninput=e=>{const value=Math.round(Number(e.target.value)*100);requestedCredit=value>0&&value<=loyalty.available_pence?value:0;};
+  }
+  panel.hidden=false;
+  const field=$('bookingCreditAmount');field.max=(loyalty.available_pence/100).toFixed(2);
+  if(document.activeElement!==field)field.value=requestedCredit?(requestedCredit/100).toFixed(2):'';
+ }
  function renderLoyalty(){
   if(!garage)return;
   const booking=currentTab==='book'&&prefill;
-  bookingLayout(booking);
+  bookingLayout(booking);renderBookingCredit(booking);
   $('viewLoyalty').textContent='Details';
+  if(loyalty?.redemption_enabled){
+   $('loyaltyAmount').textContent=money(loyalty.available_pence);
+   $('loyaltyLabel').textContent='Available to spend';
+   return;
+  }
   const pending=loyalty?.pending_bookings||[];
   if(pending.length){
    $('loyaltyAmount').textContent=money(pending.reduce((total,b)=>total+b.bonus_pence,0));
@@ -233,8 +268,8 @@
   const data=await refreshLoyalty();
   const pending=data.pending_bookings||[];
   const pendingCards=pending.map(b=>'<section class="rewardHero"><span class="loyaltyRate">BOOKING BONUS</span><div class="rewardScore">'+esc(money(b.bonus_pence))+'</div><p>Available when your invoice is paid.</p><small>'+esc(b.registration)+' · '+esc(date(b.date))+'</small></section>').join('');
-  const earned='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.earned_bonus_pence))+'</div><p>Total loyalty bonus earned</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section>';
-  $('rewardsContent').innerHTML=pendingCards+(pending.length&&!data.earned_bonus_pence?'':earned)+'<section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
+  const earned='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.redemption_enabled?data.available_pence:data.earned_bonus_pence))+'</div><p>'+(data.redemption_enabled?'Available to spend':'Total loyalty bonus earned')+'</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section>';
+  $('rewardsContent').innerHTML=pendingCards+(pending.length&&!data.earned_bonus_pence&&!data.redemption_enabled?'':earned)+'<section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
  }
 
  const rewardsLanding=new URLSearchParams(window.location?.search).get('tab')==='rewards';
