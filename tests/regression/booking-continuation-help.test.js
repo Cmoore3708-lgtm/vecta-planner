@@ -8,7 +8,7 @@ function setup(step,form={}){
  const {document}=parseHTML('<div id="actions"></div>');
  const c={document,state:{step,lookup:'idle',form:{parts_preference:'mid_range',registration:'AB12CDE',vehicle:'Test car',job_types:[],service_choice:'',mileage:'',tyre_size:'',tyre_choice:'',tyre_positions:[],work_required:'',mot_advisories:[],customer_name:'',email:'',phone:'',...form}},haynesState:{status:'idle'},tyreGuideState:{status:'unavailable'},VectaWorkPhotos:{isBusy:()=>false},selectedTyreGuide:()=>null,tyreCategoryOptions:()=>[],esc:String,render(){},submit(){}};
  vm.createContext(c);
- for(const name of ['isNevosEligibleVehicle','workDescriptionRequired','valid','bookingMissingRequirements','renderActions']){
+ for(const name of ['isNevosEligibleVehicle','workDescriptionRequired','hasBookingMotAdvisories','valid','bookingMissingRequirements','renderActions']){
   const start=html.indexOf('function '+name+'(');vm.runInContext(html.slice(start,html.indexOf('\nfunction ',start+1)),c);
  }
  c.refresh=()=>{c.renderActions();assert.equal(document.querySelector('#next')?.hasAttribute('disabled')??!document.querySelector('#next'),!Boolean(c.valid()));return document.querySelector('#bookingNextHelp').textContent;};
@@ -40,7 +40,7 @@ test('unavailable tyre brand explains a stock mismatch but TBC without supplier 
  c.state.form.tyre_brand='Brand to be confirmed';assert.equal(c.refresh(),'');
 });
 test('date and advisory requirements disappear as each is completed',()=>{
- const c=setup(3,{mot_advisories:['Tyre worn'],available_slots:[{date:'2026-11-20'}]});
+ const c=setup(3,{mot_advisories:['Tyre worn'],available_slots:[{date:'2026-11-20'}]});c.state.lookup='success';
  assert.match(c.refresh(),/MOT advisories/);assert.match(c.refresh(),/appointment date/);
  Object.assign(c.state.form,{appointment_date:'2026-11-20',appointment_time:'09:00',technician:'Alfie'});
  assert.match(c.refresh(),/MOT advisories/);assert.doesNotMatch(c.refresh(),/appointment date/);
