@@ -14,7 +14,7 @@ function setup(fetch){
   estimateHours:()=>3,isMotBooking:()=>c.state.form.job_types.includes('MOT'),esc:String,prettyDate:String};
  vm.createContext(c);
  const start=html.indexOf('async function requestAvailability('),end=html.indexOf('\nfunction bindV137(',start);
- vm.runInContext(html.slice(start,end)+'\n'+['monthKey','calendarMonthLabel','shiftMonth','motCalendarHtml','bindV137','valid','bookingMissingRequirements'].map(fn).join('\n'),c);
+ vm.runInContext(html.slice(start,end)+'\n'+['monthKey','calendarMonthLabel','shiftMonth','motCalendarHtml','bindV137','hasBookingMotAdvisories','valid','bookingMissingRequirements'].map(fn).join('\n'),c);
  c.render=()=>{document.body.innerHTML=c.state.availability_loading?'<p>Loading dates</p>':c.motCalendarHtml();c.bindV137();};
  return c;
 }
