@@ -217,7 +217,7 @@ function mechanicWorkLines(text){
     customerInstructionsHtml:customerInstructionsHtml,
     validCustomerPreferences:validCustomerPreferences,
     customerPreferences:customerPreferences,
-    bookingPreferences:bookingPreferences,
+    bookingPreferences:bookingPreferences,motInvoiceLabels:function(job,labels){return bookingPreferences(job)?.mot_package_pence?labels.map(label=>/^MOT$/i.test(label)?'MOT booking & handling':label):labels},
     customerPreferenceLines:customerPreferenceLines,
     customerPreferencesNote:customerPreferencesNote,
     bookingCustomerNotes:bookingCustomerNotes,

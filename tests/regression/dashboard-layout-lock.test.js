@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {captureBoth,checkLayout} from '../../scripts/dashboard-layout-lock.mjs';
 const html=fs.readFileSync('index.html','utf8');
-const readAsset=url=>fs.readFileSync(path.join('public',url),'utf8');
+const readAsset=url=>fs.readFileSync(path.join('public',url.split('?')[0]),'utf8');
 test('approved Main and mechanics desktop/phone dashboard layout matches the locked baseline',()=>{assert.equal(checkLayout(captureBoth()),true);});
 test('accidental mobile card markup and desktop customer removal both fail the layout lock',()=>{
  for(const [before,after] of [['class="mobileJob jobTypeCoded','class="mobileJob accidentalRedesign jobTypeCoded'],['class="plannerJobCustomer"','class="removedCustomer"']])assert.throws(()=>checkLayout(captureBoth({html:html.replace(before,after)})),/DASHBOARD LAYOUT LOCK/);

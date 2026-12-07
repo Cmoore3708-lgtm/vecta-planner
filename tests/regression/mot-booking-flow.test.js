@@ -73,6 +73,7 @@ test('booking uses valid official DVSA then DVLA dates, never calculated first-M
   const source=fs.readFileSync(path,'utf8');
   const form={job_types:['Service'],mot_due:''};
   const c=vm.createContext({state:{form},Date:FixtureDate,prettyDate:String});
+  vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),c);
   const api=['officialBookingMotDate','daysTo','bookingMotPence','recommendationsHtml','isMotBooking','tyreMoney'];
   vm.runInContext(api.map(name=>fn(source,name)).join('\n'),c);
   for(const [data,expected] of [
@@ -88,7 +89,7 @@ test('booking uses valid official DVSA then DVLA dates, never calculated first-M
    const recommendation=c.recommendationsHtml();
    if(expected>='2026-12-07'){
     assert.ok(recommendation.includes('Your MOT is due on '+expected));
-    assert.match(recommendation,/Add MOT · £60/);
+    assert.match(recommendation,/Add MOT · £70/);
    }else assert.doesNotMatch(recommendation,/Your MOT is due on/);
   }
  }

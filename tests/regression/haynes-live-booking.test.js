@@ -12,7 +12,7 @@ for(const path of ['public/booking.html','website/booking/index.html'])test(`${p
   const data=String(url).includes('/api/haynes-vehicle')?{status:'MATCHED',vehicle:{registration:'NU67VSE',make:'NISSAN',model:'Qashqai',variant:'1.6 DiG-T 190',engineCode:'MR16DDT',vehicle:'NISSAN Qashqai 1.6 DiG-T 190',typeId:'t_1'}}:String(url).includes('/api/vehicle-lookup')?{vehicle:'NISSAN QASHQAI',make:'NISSAN',advisories:['Tyre worn'],engineCapacity:1618}:String(url).includes('/api/website-booking')?{ok:true,request_id:'receipt',confirmed:false}:{};
   return {ok:true,status:200,json:async()=>data};
  };
- vm.createContext(root);vm.runInContext(fs.readFileSync('public/js/vecta-booking-tracking.js','utf8'),root);if(html.includes('/js/vecta-booking-transfer.js'))vm.runInContext(fs.readFileSync('website/js/vecta-booking-transfer.js','utf8'),root);vm.runInContext(fs.readFileSync('public/js/vecta-tyre-booking.js','utf8'),root);vm.runInContext(client,root);vm.runInContext(fs.readFileSync('public/js/vecta-vehicle-image.js','utf8'),root);
+ vm.createContext(root);vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),root);root.VectaRetailRates=root.window.VectaRetailRates;vm.runInContext(fs.readFileSync('public/js/vecta-booking-tracking.js','utf8'),root);if(html.includes('/js/vecta-booking-transfer.js'))vm.runInContext(fs.readFileSync('website/js/vecta-booking-transfer.js','utf8'),root);vm.runInContext(fs.readFileSync('public/js/vecta-tyre-booking.js','utf8'),root);vm.runInContext(client,root);vm.runInContext(fs.readFileSync('public/js/vecta-vehicle-image.js','utf8'),root);
  for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1])vm.runInContext(m[1],root);
  await new Promise(r=>setImmediate(r));await vm.runInContext("state.form.registration='NU67VSE';lookup('NU67VSE')",root);await new Promise(r=>setImmediate(r));
  assert.equal(vm.runInContext('serviceEngineSize()',root),1600);
@@ -20,7 +20,7 @@ for(const path of ['public/booking.html','website/booking/index.html'])test(`${p
  assert.equal(document.querySelector('[data-haynes-confirm]'),null);
  for(const answer of ['yes','no']){vm.runInContext("state.form.nevos_vehicle='';render()",root);assert.ok(document.querySelector('.nevos-question'));document.querySelector('[data-nevos-choice="'+answer+'"]').onclick();assert.equal(document.querySelector('.nevos-question'),null);assert.equal(vm.runInContext('state.form.nevos_vehicle',root),answer);}
  vm.runInContext("state.form.job_types=['Service'];state.form.service_choice='Full Service';state.form.parts_range='Mid Range';state.form.parts_preference='oem';state.form.serious_repair_choice='book_later';state.form.inspect_mot_advisories='yes'",root);
- assert.equal(vm.runInContext('estimateCost()',root),205);
+ assert.equal(vm.runInContext('estimateCost()',root),215);
  for(let step=1;step<=5;step++){
   vm.runInContext(`state.step=${step};render()`,root);
   assert.equal(document.querySelectorAll('[data-haynes-slot]').length,1);
@@ -77,7 +77,7 @@ for(const path of ['public/booking.html','website/booking/index.html'])test(`${p
  const html=fs.readFileSync(path,'utf8'),{document}=parseHTML(html);let copyRequested=false;
  const root={document,URL,URLSearchParams,location:{search:''},AbortController,AbortSignal,console,setTimeout,clearTimeout,alert(){},crypto:{randomUUID:()=> '12345678-1234-4123-8123-123456789abc'}};root.window=root;
  root.fetch=async url=>{if(String(url).includes('website-content-public')){copyRequested=true;assert.ok(document.querySelector('[data-field="registration"]'),'form must render before optional copy request');return new Promise(()=>{});}return {ok:true,status:200,json:async()=>({})};};
- vm.createContext(root);vm.runInContext(fs.readFileSync('public/js/vecta-booking-tracking.js','utf8'),root);vm.runInContext(fs.readFileSync('public/js/vecta-tyre-booking.js','utf8'),root);vm.runInContext(client,root);vm.runInContext(fs.readFileSync('public/js/vecta-vehicle-image.js','utf8'),root);for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1])vm.runInContext(m[1],root);
+ vm.createContext(root);vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),root);root.VectaRetailRates=root.window.VectaRetailRates;vm.runInContext(fs.readFileSync('public/js/vecta-booking-tracking.js','utf8'),root);vm.runInContext(fs.readFileSync('public/js/vecta-tyre-booking.js','utf8'),root);vm.runInContext(client,root);vm.runInContext(fs.readFileSync('public/js/vecta-vehicle-image.js','utf8'),root);for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1])vm.runInContext(m[1],root);
  assert.equal(copyRequested,true);assert.equal(document.querySelector('#next'),null);
  vm.runInContext("window.__VECTA_ADMIN_COPY__={bookingServiceIntro:'Choose for {vehicle}.',bookingConfirmedTitle:'Booking confirmed',bookingConfirmedMessage:'Already accepted',bookingRequestReceivedTitle:'Booking request received',bookingRequestReceivedMessage:'Your appointment is not yet confirmed'};state.form.vehicle='Test car';state.form.registration='';state.step=1",root);assert.equal(vm.runInContext('valid()',root),false);assert.equal(vm.runInContext("adminCopy('bookingServiceIntro')",root),'Choose for Test car.');
  assert.match(html,/<h1>Booking request received<\/h1>/);assert.doesNotMatch(html,/showReceiptInstallGuide\(\)/);

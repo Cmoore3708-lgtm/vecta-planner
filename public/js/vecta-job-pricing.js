@@ -239,12 +239,13 @@ function jobPartRowHtml(p,uid){
  }
  function installRetailLabour(active){
   const add=el('addPrivatePriceItem'),account=el('job_customer_account'),vat=el('job_vat_mode');
-  if(!add||!account||!vat||!active.api.isRetailAccount||root.VECTA_MECHANIC_DEPLOYMENT||el('privatePricingRows')?.dataset.websiteBooking==='true')return;
+  const isRetail=account=>/^Staff$/i.test(account)||active.api.fleetIsContractorIncome?.(account);
+  if(!add||!account||!vat||root.VECTA_MECHANIC_DEPLOYMENT||el('privatePricingRows')?.dataset.websiteBooking==='true')return;
   const tool=document.createElement('div'),hours=document.createElement('input'),button=document.createElement('button');
   hours.type='number';hours.min='0.25';hours.max='100';hours.step='0.25';hours.placeholder='Billable hours';hours.setAttribute('aria-label','Billable labour hours');
   button.type='button';button.className='btn';button.textContent='Add labour at £60/hr inc VAT';
   tool.append(hours,button);add.after(tool);
-  const sync=()=>{tool.hidden=!active.api.isRetailAccount(account.value)||vat.value==='no_vat';};
+  const sync=()=>{tool.hidden=!isRetail(account.value)||vat.value==='no_vat';};
   account.addEventListener('change',sync);account.addEventListener('input',sync);vat.addEventListener('change',sync);sync();
   button.onclick=()=>{
    sync();if(tool.hidden)return;
