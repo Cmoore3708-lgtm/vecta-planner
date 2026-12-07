@@ -53,6 +53,65 @@
     return kept.join('\n\n');
   }
 
+  // Only shorten text produced by a known service template or booking quote.
+  function serviceCardDescription(raw,types,mechanic){
+    var labels=String(types||'').split(/\s*(?:\|\||,)\s*/);
+    var service=labels.find(function(label){return /^(?:Interim Service|Full Service|Oil & Filter Change)$/i.test(label)});
+    if(!service)return null;
+    service=/^Full/i.test(service)?'Full Service':'Interim Service';
+    var work=String(raw||''),fullPreset='Full Service - annual comprehensive service including Engine oil, oil filter, cabin filter. Full health check and detailed report. Service book stamped';
+    var interimPreset='Interim Service - engine oil & filter change with basic fluid checks / top-ups. Recommended every 6 months or 6,000 miles.';
+    var blocks=bookingWorkDescription(work).split(/\r?\n[ \t]*\r?\n/);
+    var hasQuote=blocks.some(function(block){return /^Service (?:guide price|price agreed): £/i.test(block)});
+    if(!hasQuote&&!work.split(/\r?\n/).some(function(line){return line===fullPreset||line===interimPreset})&&!blocks.some(function(block){return /^Booking guide total: £/i.test(block)}))return null;
+    var result=[],hasService=false;
+    for(var block of blocks){
+      var quote=/^Service (?:guide price|price agreed): £/i.test(block);
+      for(var line of block.split(/\r?\n/)){
+        if(!line.trim())continue;
+        if(line===fullPreset||line===interimPreset){
+          result.push(...(line===fullPreset?['Full Service','Oil Filter','Air Filter','Cabin Filter']:['Interim Service','Oil Filter']));
+          hasService=true;continue;
+        }
+        if(line.split(/,\s*/).every(function(type){return /^(?:Full Service|Interim Service|Oil & Filter Change|MOT)$/i.test(type)})&&/service|filter/i.test(line)){
+          result.push(service);
+          if(/\bMOT\b/i.test(line)&&!work.includes('MOT + Service offer:'))result.push('MOT');
+          hasService=true;continue;
+        }
+        if(/^(?:NEVOS vehicle: NO|Current mileage unknown\.)$/i.test(line)||/^Booking guide total: £[\d,.]+ (?:estimated )?including VAT\.$/i.test(line))continue;
+        if(/^Booking guide total: £/i.test(block)&&line==='Guide price based on engine size.')continue;
+        if(quote){
+          if(!hasService){result.push(service);hasService=true}
+          if(/^(?:Service (?:guide price|price agreed): £|Guide price — includes estimated parts costs\.|Quote: .* · Policy: |Oil specification: GSF vehicle-applied oil recommendation\.?$)/i.test(line))continue;
+          var oil=line.match(/^(.*?)\s*\[[^\]]+\] · Required ([\d.]+)L(?:; charged [\d.]+L)?$/i);
+          if(oil){
+            var grade=oil[1].match(/\b\d{1,2}W\s*[-–]?\s*\d{2}\b/i);
+            result.push(grade?grade[0].replace(/W\s*[-–]?\s*/i,'W-'):oil[1],'Required '+oil[2]+'L');continue;
+          }
+          var part=line.match(/^(.*?)\s*\[[^\]]+\]\s*×\s*([\d.]+)$/);
+          if(part){
+            var filter=part[1].match(/\b(?:Oil|Air|Cabin|Pollen|Fuel) Filter\b.*/i);
+            result.push((filter?filter[0]:part[1])+(Number(part[2])===1?'':' × '+part[2]));continue;
+          }
+        }
+        if(mechanic&&/^MOT \+ Service offer: £5 discount\./i.test(line)){result.push(line.includes('Car clean included.')?'MOT · Car clean included.':'MOT');continue}
+        result.push(line);
+      }
+    }
+    if(!hasService)result.unshift(service);
+    if(!hasQuote&&blocks.some(function(block){return /^Booking guide total: £/i.test(block)})){
+      var standard=service==='Full Service'?['Oil Filter','Air Filter','Cabin Filter']:['Oil Filter'];
+      var missing=standard.filter(function(filter){return !result.some(function(line){return line.toLowerCase().startsWith(filter.toLowerCase())})});
+      result.splice(result.indexOf(service)+1,0,...missing);
+    }
+    return mechanic?mechanicWorkLines(result.join('\n')):result.join('\n');
+  }
+
+  function jobDescriptionSection(j,mechanicWork,website,dashboardTitleEditorHtml,jobPartsRangeWorkHtml,esc){
+    var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork);
+    return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide"><textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+' required>'+esc(compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||''))))+'</textarea></div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
+  }
+
   function bookingCustomerNotes(work){
     // The booking app appends its supplier snapshot after the customer's work.
     // Older job cards cached the same snapshot with every newline flattened.
@@ -120,6 +179,8 @@ function mechanicWorkLines(text){
   }
 
   root.VectaBookingRules=Object.freeze({
+    jobDescriptionSection:jobDescriptionSection,
+    serviceCardDescription:serviceCardDescription,
     mechanicWorkLines:mechanicWorkLines,
     mechanicServiceSummary:mechanicServiceSummary,
     customerPartsLabel:customerPartsLabel,

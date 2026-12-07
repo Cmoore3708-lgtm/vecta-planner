@@ -15616,7 +15616,7 @@ inp('Registration','registration',j.registration,'text','plateField')+'<label cl
 '<div id="dvsaLookupStatus" class="dvsaLookupStatus"></div>'+jobVehicleDuePanelHtml(j.registration)+
 '<input type="hidden" id="job_mot_due" value="'+esc(j.mot_due||'')+'"><input type="hidden" id="job_mot_status" value="'+esc(j.mot_status||'')+'"><input type="hidden" id="job_mot_advisories" value="'+esc(JSON.stringify(dvsaAdvisoryArray(j.mot_advisories)))+'"><input type="hidden" id="job_make" value="'+esc(j.make||'')+'"><input type="hidden" id="job_model" value="'+esc(j.model||'')+'"><input type="hidden" id="job_fuel_type" value="'+esc(j.fuel_type||'')+'"><input type="hidden" id="job_colour" value="'+esc(j.colour||'')+'"><input type="hidden" id="job_engine_size" value="'+esc(j.engine_size||'')+'"><input type="hidden" id="job_dvsa_last_checked" value="'+esc(j.dvsa_last_checked||'')+'"><input type="hidden" id="job_dvsa_mot_tests" value="'+esc(JSON.stringify(Array.isArray(j.dvsa_mot_tests)?j.dvsa_mot_tests:[]))+'"></div></section>'+
 '<div class="jobVehicleHistory"><section class="jobFormSection jobMotAdvisories" aria-label="Previous MOT advisories" hidden><h3>Previous MOT advisories</h3><div data-mot-history-body aria-live="polite"></div></section>'+previousVehicleWorkPanelHtml(j.registration,id)+'</div>'+
-'<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide"><textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+' required>'+esc(mechanicWork?mechanicWork.editor:(isWebsiteBookingJob(j)?window.VectaBookingRules.bookingWorkDescription(j.work_required||''):(j.work_required||'')))+'</textarea></div></div>'+(mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>'+
+window.VectaBookingRules.jobDescriptionSection(j,mechanicWork,isWebsiteBookingJob(j),dashboardTitleEditorHtml,jobPartsRangeWorkHtml,esc)+
 
 '<section class="jobFormSection jobInternalNotesSection"><div class="jobFormSectionHead"><h3><label for="job_internal_workshop_notes">Workshop notes</label></h3><span class="internalNotesLabel" id="job_internal_notes_hint">Not seen by customer</span></div><div class="jobSectionGrid"><textarea id="job_internal_workshop_notes" rows="2" aria-describedby="job_internal_notes_hint" placeholder="Notes for the workshop team">'+esc(internalWorkshopNotes(j))+'</textarea></div></section>'+
 
@@ -15702,6 +15702,8 @@ function jobTemplateWorkBlock(name){
   var text=String(templateDataForType(name).work_required||'').trim();
   if(!text)return '';
   var normalise=function(value){return String(value||'').toLowerCase().replace(/\s+/g,' ').trim()};
+  var compact=globalThis.window?.VectaBookingRules?.serviceCardDescription(text,name,false);
+  if(compact!=null)return compact;
   return (servicePricingType([name])&&normalise(text).indexOf(normalise(name))!==0?name+'\n':'')+text;
 }
 function removeJobTemplateWork(current,name,remainingTypes){
@@ -15858,6 +15860,8 @@ function gatherJob(id){
     var el=document.getElementById('job_'+k);if(!el)return;
     if(k==='work_required'&&globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true){
       /* The office owns customer-visible wording, including on Complete. */
+      return;
+    }else if(k==='work_required'&&savedJob&&el.value===el.defaultValue&&globalThis.window?.VectaBookingRules?.serviceCardDescription(savedJob.work_required,savedJob.job_type,false)===el.value){
       return;
     }else j[k]=k==='registration'?storedRegistrationValue(el.value):el.value;
   });var internalNotes=document.getElementById('job_internal_workshop_notes');if(internalNotes){

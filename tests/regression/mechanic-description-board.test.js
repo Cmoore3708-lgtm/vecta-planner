@@ -87,7 +87,7 @@ test('a saved conditional spark-plug choice appears in the read-only description
  assert.equal(job.work_required,work);
 });
 test('Main and mechanics render selected extras in the job description textarea',()=>{
- const section=main.split('\n').find(line=>line.startsWith("'<section class=\"jobFormSection jobWorkSection\">")).slice(0,-1);
+ const section=main.split('\n').find(line=>line.startsWith("window.VectaBookingRules.jobDescriptionSection(")).slice(0,-1);
  for(const isMechanic of [true,false]){
   const {c}=setup(isMechanic);c.isWebsiteBookingJob=()=>true;
   c.j={job_type:'Full Service',work_required:websiteServiceNotes};c.jobPartsRangeWorkHtml=()=>'';
@@ -100,7 +100,7 @@ test('Main and mechanics render selected extras in the job description textarea'
   assert.doesNotMatch(value,/Optional service item/);
   assert.equal(document.querySelector('.mechanicJobDescription'),null);
   if(isMechanic)assert.doesNotMatch(value,/£|confirm the price/i);
-  else assert.match(value,/Booking guide total: £185\.00/);
+  else assert.doesNotMatch(value,/Booking guide total:|Guide price based on engine size/);
  }
 });
 test('website repairs keep customer instructions, tyre positions and advisories visible without fitted prices',()=>{
