@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
-test('My Garage switches between booking bonus and earned balance, rejects unrelated frames and resets changed cars',async()=>{
+test('My Garage keeps the account bonus above the booking frame without replacing it with an estimate',async()=>{
  const {document,window:dom}=parseHTML(fs.readFileSync('public/app/home.html','utf8')),$=id=>document.getElementById(id),listeners={};
  const vehicle={id:'test-car',registration:'AB12CDE',vehicle_data:{vehicle:'Test car'}},origin='https://www.vectamotors.co.uk';
  $('modal').close=()=>{};$('bookingFrame').contentWindow={postMessage(){}};
@@ -19,16 +19,17 @@ test('My Garage switches between booking bonus and earned balance, rejects unrel
  const send=(data,extra={})=>listeners.message({origin,source:$('bookingFrame').contentWindow,data:{type:'vecta-booking-total',registration:vehicle.registration,pence:16000,pending:false,...data},...extra});
  assert.equal($('loyaltyAmount').textContent,'£12.50');
  await click('[data-tab="book"]');
- assert.equal(document.body.classList.contains('bookingActive'),true);assert.equal($('loyaltyBox').hidden,true);
+ assert.equal(document.body.classList.contains('bookingActive'),true);assert.equal($('loyaltyBox').hidden,false);
  assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),'844px');
  viewport.height=460;viewport.offsetTop=24;viewportListeners.resize();assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),'460px');assert.equal(document.body.style.getPropertyValue('--booking-viewport-top'),'24px');
  send({});send({pence:6500,pending:true});
- assert.equal($('loyaltyBox').hidden,true,'the booking frame owns the estimate card');
- await click('[data-tab="garage"]');assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyBox').hidden,false);assert.equal(scrolls.at(-1).top,0);assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),undefined);assert.equal($('loyaltyAmount').textContent,'£12.50');assert.equal($('loyaltyLabel').textContent,'bonus earned');
- await click('[data-tab="book"]');assert.equal($('loyaltyBox').hidden,true);
- send({type:'vecta-booking-confirmed'});await flush();assert.equal($('loyaltyBox').hidden,true);
+ assert.equal($('loyaltyBox').hidden,false);
+ assert.equal($('loyaltyAmount').textContent,'£12.50','a new estimate must not replace the verified account amount');
+ await click('[data-tab="garage"]');assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyBox').hidden,false);assert.equal(scrolls.at(-1).top,0);assert.equal(document.body.style.getPropertyValue('--booking-viewport-height'),undefined);assert.equal($('loyaltyAmount').textContent,'£12.50');assert.equal($('loyaltyLabel').textContent,'Bonus earned');
+ await click('[data-tab="book"]');assert.equal($('loyaltyBox').hidden,false);
+ send({type:'vecta-booking-confirmed'});await flush();assert.equal($('loyaltyBox').hidden,false);
  $('bookingChange').onclick();assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyAmount').textContent,'£12.50');
- await click('[data-book="test-car"]');assert.equal($('loyaltyBox').hidden,true);
+ await click('[data-book="test-car"]');assert.equal($('loyaltyBox').hidden,false);
  $('signout').onclick({currentTarget:$('signout')});await flush();
  assert.equal(document.body.classList.contains('bookingActive'),false);assert.equal($('loyaltyTitle').textContent,'Your loyalty bonus');assert.equal($('loyaltyAmount').textContent,'5%');
  assert.doesNotMatch(document.body.textContent,/£12.50|£3.25/);
