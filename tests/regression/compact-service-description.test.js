@@ -16,3 +16,8 @@ test('full service lists quoted filters and preserves customer work and real oil
   assert.equal(format(work,'Full Service',false),'Investigate a knock on turns\nFull Service\nOil specification: VW 507 00\n5W-30\nRequired 5L\nOil Filter - Insert Filter\nCabin Filter\nAir Filter\nCheck fuel filter history before ordering');
   assert.equal(format('Investigate a knock','Full Service',false),null);
 });
+
+test('an engine-size estimate lists the booked full-service filters without inventing a grade or fill',()=>{
+  const work='Full Service\n\nBooking guide total: £180.00 including VAT.\nGuide price based on engine size.';
+  assert.equal(format(work,'Full Service',false),'Full Service\nOil Filter\nAir Filter\nCabin Filter');
+});

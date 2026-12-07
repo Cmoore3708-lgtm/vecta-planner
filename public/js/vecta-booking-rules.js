@@ -99,6 +99,11 @@
       }
     }
     if(!hasService)result.unshift(service);
+    if(!hasQuote&&blocks.some(function(block){return /^Booking guide total: £/i.test(block)})){
+      var standard=service==='Full Service'?['Oil Filter','Air Filter','Cabin Filter']:['Oil Filter'];
+      var missing=standard.filter(function(filter){return !result.some(function(line){return line.toLowerCase().startsWith(filter.toLowerCase())})});
+      result.splice(result.indexOf(service)+1,0,...missing);
+    }
     return mechanic?mechanicWorkLines(result.join('\n')):result.join('\n');
   }
 
