@@ -15121,22 +15121,8 @@ function privatePricingSectionHtml(j){
   return '<section class="jobFormSection privatePricingSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">£</span><div><h3>Invoice description &amp; pricing</h3><p>'+(website?'Website bookings use a short summary. Add or edit invoice lines here.':'Each job description line copies here. You can edit invoice wording and prices separately.')+'</p></div><span class="privatePricingLock">PRIVATE</span></div>'+servicePricingAdvisorHtml(j)+'<div class="privatePricingRows" id="privatePricingRows"'+(website?' data-website-booking="true"':'')+'>'+rows.map(privatePricingRowHtml).join('')+'</div><div class="privatePricingActions"><button type="button" class="btn" id="addPrivatePriceItem">+ Add invoice line</button><div class="privatePricingTotal"><span>Total</span><strong id="privatePricingTotal">£'+legacy.toFixed(2)+'</strong></div></div><input type="hidden" id="job_amount_quoted" value="'+(j&&j.amount_quoted!=null?esc(j.amount_quoted):(presetItems.length?legacy.toFixed(2):''))+'"></section>'
 }
 function gatherPrivatePricingItems(){return Array.from(document.querySelectorAll('#privatePricingRows .privatePricingRow')).map(function(row){var d=row.querySelector('.privatePriceDescription'),a=row.querySelector('.privatePriceAmount');var item={description:String(d&&d.value||'').trim(),price:Number(a&&a.value||0)};if(row.dataset.repairQuote){try{item.repair_quote=JSON.parse(row.dataset.repairQuote)}catch(e){}}if(row.dataset.workDescription!==undefined)item.work_description=row.dataset.workDescription;return item}).filter(function(x){return x.description||x.price!==0})}
-function applyPoolMotPresetPrice(){
-  var account=document.getElementById('job_customer_account'),type=document.getElementById('job_nmuk_vehicle_type');
-  var pool=account&&type&&account.value.toUpperCase()==='NMUK'&&type.value.toUpperCase()==='POOL';
-  document.querySelectorAll('#privatePricingRows [data-mot-preset]').forEach(function(row){
-    var amount=row.querySelector('.privatePriceAmount');
-    if(pool&&Number(amount.value)===65){
-      row.dataset.poolMotPrice=amount.value;
-      amount.value='0';
-    }else if(!pool&&row.dataset.poolMotPrice!==undefined){
-      if(amount.value==='0')amount.value=row.dataset.poolMotPrice;
-      delete row.dataset.poolMotPrice;
-    }
-  });
-}
 function syncPrivatePricingTotal(force){
-  applyPoolMotPresetPrice();
+  window.applyPoolMotPresetPrice();
   var items=gatherPrivatePricingItems(),total=items.reduce(function(n,x){return n+(Number(x.price)||0)},0),hidden=document.getElementById('job_amount_quoted'),label=document.getElementById('privatePricingTotal'),hasPricedItem=Array.from(document.querySelectorAll('#privatePricingRows .privatePriceAmount')).some(function(el){return String(el.value||'').trim()!==''});
   if(hidden&&(force||hasPricedItem))hidden.value=(Math.round(total*100)/100).toFixed(2);var display=hidden&&hidden.value!==''?Number(hidden.value||0):total;if(label)label.textContent='£'+display.toFixed(2);return items
 }
