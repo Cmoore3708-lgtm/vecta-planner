@@ -16,7 +16,7 @@ test('every local script loaded by the production shell exists', () => {
     .filter(source => source.startsWith('/'));
   assert.ok(sources.length >= 7, 'expected the seven production rule modules');
   for (const source of sources) {
-    const publicPath = `public/${source.replace(/^\//, '')}`;
+    const publicPath = `public/${source.split(/[?#]/,1)[0].replace(/^\//, '')}`;
     assert.ok(exists(publicPath), `${source} must resolve from public/`);
   }
 });
