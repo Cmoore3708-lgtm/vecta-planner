@@ -7,6 +7,6 @@ function vectaBookingBonusContent(bonusPence, {inPortal = false} = {}) {
   <strong class="bonusAmount${hasEstimate ? '' : ' bonusPending'}">${amount}</strong>
   <p class="bonusDestination">${inPortal ? 'Towards your next booking' : 'Added to your balance after payment'}</p></div>
   <img class="bonusPhoneImage" src="/assets/bonus-app-phone-black.webp" alt="VECTA app on a phone">
-  <p class="bonusInstall">Install the <strong>VECTA</strong> app to earn <strong>5% back.</strong></p>
+  <p class="bonusInstall">Earn <strong>5% back</strong> on eligible paid work. No app needed.</p>
   ${inPortal ? '<p class="bonusLinkText">Click here to see your bonus</p>' : '<p class="bonusInstructions"><a href="/app/home?setup=1&amp;register=1" target="_blank" rel="noopener">How to install the VECTA app (opens in a new tab)</a></p>'}`;
 }

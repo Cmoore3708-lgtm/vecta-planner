@@ -159,7 +159,7 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£21.80/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
- assert.match(card.querySelector('.bonusInstall').textContent,/Install the VECTA app to earn 5% back/);
+ assert.match(card.querySelector('.bonusInstall').textContent,/Earn 5% back on eligible paid work. No app needed/);
  assert.equal(card.querySelector('.bonusDestination').textContent,'Added to your balance after payment');
  const guide=card.querySelector('.bonusInstructions a');
  assert.match(guide.textContent,/How to install the VECTA app/);
