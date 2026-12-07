@@ -15770,12 +15770,9 @@ function applyTemplate(name){
           hasSame=!!(blockKey&&currentKey.indexOf(blockKey)>-1);
       if(blockKey&&!hasSame)work.value=current.replace(/\s+$/,'')+(current.trim()?'\n':'')+block;
     }
-    /* Kept only as a hint for legacy code; it no longer gives permission to overwrite. */
     work.dataset.autoTemplateText=newAuto;
   }
   syncPresetPricingToPrivateBreakdown(before,after);
-  /* If a service type is added to an existing job, immediately apply the
-     engine-size service price instead of leaving the old job price in place. */
   if(!exists&&servicePricingType([name])){
     var engine=document.getElementById('job_engine_size'),quote=servicePricingQuote(engine&&engine.value,after);
     if(quote&&quote.price!=null){
