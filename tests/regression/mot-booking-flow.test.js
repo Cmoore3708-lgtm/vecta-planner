@@ -46,7 +46,7 @@ test('changing registration clears vehicle-specific MOT details even when the ne
   };
   const read=name=>{const a=source.search(new RegExp('(?:async )?function '+name+'\\('));const end=source.slice(a+1).search(/\n(?:async )?function /);return source.slice(a,a+1+end);};
   vm.createContext(context);
-  vm.runInContext('let activeRegistrationLookup=null;\n'+['scheduleLookup','lookup','lookupRegistration','engineSizeFromLookup','hasBookingMotAdvisories','valid','bookingMissingRequirements'].map(read).join('\n'),context);
+  vm.runInContext('let activeRegistrationLookup=null;\n'+['scheduleLookup','lookup','lookupRegistration','officialBookingMotDate','engineSizeFromLookup','hasBookingMotAdvisories','valid','bookingMissingRequirements'].map(read).join('\n'),context);
   await context.lookup(plate1);assert.equal(context.state.step,2);assert.equal(context.hasBookingMotAdvisories(),true);
   const f=context.state.form;assert.equal(f.mot_due,'2026-12-12');assert.equal(f.last_mot_mileage,'12345');
   f.inspect_mot_advisories='yes';f.advisory_tyre_choice='workshop';
@@ -63,5 +63,33 @@ test('changing registration clears vehicle-specific MOT details even when the ne
   secondWorks=true;context.state.step=1;await context.lookup(plate2);
   assert.equal(f.mot_due,'2027-09-01');assert.equal(f.mot_advisories[0],'Second car advisory');
   context.state.step=3;assert.equal(context.hasBookingMotAdvisories(),true);assert.equal(context.valid(),false);
+ }
+});
+
+test('booking uses valid official DVSA then DVLA dates, never calculated first-MOT dates',()=>{
+ const now=new Date(2026,11,7,12);
+ class FixtureDate extends Date{constructor(...args){super(...(args.length?args:[+now]))}}
+ for(const path of ['website/booking/index.html','public/booking.html']){
+  const source=fs.readFileSync(path,'utf8');
+  const form={job_types:['Service'],mot_due:''};
+  const c=vm.createContext({state:{form},Date:FixtureDate,prettyDate:String});
+  const api=['officialBookingMotDate','daysTo','bookingMotPence','recommendationsHtml','isMotBooking','tyreMoney'];
+  vm.runInContext(api.map(name=>fn(source,name)).join('\n'),c);
+  for(const [data,expected] of [
+   [{dvlaMotExpiryDate:'2026-12-13'},'2026-12-13'],
+   [{motExpiryDate:'2026-12-12',dvlaMotExpiryDate:'2026-12-13'},'2026-12-12'],
+   [{motExpiryDate:'2026-11-31',dvlaMotExpiryDate:'2026-12-13'},'2026-12-13'],
+   [{motExpiryDate:'TBC',dvlaMotExpiryDate:'2026-02-29',firstUsedDate:'2023-12-14'},''],
+   [{firstUsedDate:'2023-12-14',mot_due:'2026-12-13'},''],
+   [{motExpiryDate:'2026-12-06',dvlaMotExpiryDate:'2026-12-13'},'2026-12-06'],
+  ]){
+   form.mot_due=c.officialBookingMotDate(data);
+   assert.equal(form.mot_due,expected);
+   const recommendation=c.recommendationsHtml();
+   if(expected>='2026-12-07'){
+    assert.ok(recommendation.includes('Your MOT is due on '+expected));
+    assert.match(recommendation,/Add MOT · £60/);
+   }else assert.doesNotMatch(recommendation,/Your MOT is due on/);
+  }
  }
 });
