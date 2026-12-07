@@ -93,8 +93,14 @@ test('Main and mechanics render selected extras in the job description textarea'
   c.j={job_type:'Full Service',work_required:websiteServiceNotes};c.jobPartsRangeWorkHtml=()=>'';
   c.mechanicWork=isMechanic?c.mechanicWorkView(c.j):null;
   const {document}=parseHTML(vm.runInContext(section,c));
-  const value=document.querySelector('#job_work_required').value;
-  assert.equal(document.querySelector('#job_work_required').hasAttribute('readonly'),isMechanic);
+  const input=document.querySelector('#job_work_required'),summary=document.querySelector('[data-service-description-summary]');
+  const value=(isMechanic?input:summary).value;
+  assert.equal(input.hasAttribute('readonly'),isMechanic);
+  if(!isMechanic){
+    assert.ok(summary.hasAttribute('readonly'));
+    assert.equal(input.value.replaceAll('&amp;', '&'),websiteServiceNotes);
+    assert.equal(input.closest('details').hasAttribute('open'),false);
+  }else assert.equal(summary,null);
   if(isMechanic)assert.match(document.querySelector('.jobWorkSection').textContent,/Read only.*Workshop notes/s);
   assert.match(value,/^Mini Valet$/m);assert.match(value,/^Spark plugs: Yes please, change them\.$/m);
   assert.doesNotMatch(value,/Optional service item/);

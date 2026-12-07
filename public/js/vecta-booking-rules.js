@@ -109,7 +109,36 @@
 
   function jobDescriptionSection(j,mechanicWork,website,dashboardTitleEditorHtml,jobPartsRangeWorkHtml,esc){
     var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork);
-    return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide"><textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+' required>'+esc(compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||''))))+'</textarea></div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
+    var compactOwner=!mechanicWork&&compactServiceWork!==null;
+    var ordinaryWork=compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||'')));
+    var editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+(compactOwner?' data-full-service-editor':'')+' required>'+esc(compactOwner?j.work_required:ordinaryWork)+'</textarea>';
+    if(compactOwner)editor='<textarea data-service-description-summary aria-label="Service summary" rows="6" readonly>'+esc(compactServiceWork)+'</textarea><details data-full-service-description><summary>Edit full description</summary>'+editor+'</details>';
+    return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide">'+editor+'</div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
+  }
+
+  function refreshServiceDescriptionSummary(editor,types){
+    var summary=editor?.closest?.('.field')?.querySelector('[data-service-description-summary]');
+    if(summary)summary.value=serviceCardDescription(editor.value,types,false)??editor.value;
+  }
+
+  // Keep the visual summary in step with manual and preset edits. It has no
+  // save ID, so only the full description enters pricing and the job save.
+  var editorDocument=root.document;
+  if(editorDocument?.addEventListener){
+    editorDocument.addEventListener('input',function(event){
+      if(event.target?.hasAttribute?.('data-full-service-editor'))refreshServiceDescriptionSummary(event.target,editorDocument.getElementById('job_job_type')?.value);
+    });
+    editorDocument.addEventListener('vecta-service-type',function(event){
+      var field=editorDocument.getElementById('job_work_required');
+      if(field?.hasAttribute('data-full-service-editor'))queueMicrotask(function(){refreshServiceDescriptionSummary(field,event.target.value)});
+    },true);
+    editorDocument.addEventListener('click',function(event){
+      // If the editor was collapsed after clearing it, reveal the field before
+      // the existing validation asks the office to fill it in.
+      if(!event.target?.closest?.('#saveJob,#saveJobMobile,#createQuote,#convertQuote,#markReady,#markComplete,#markCompleteEmail'))return;
+      var field=editorDocument.getElementById('job_work_required');
+      if(field?.hasAttribute('data-full-service-editor')&&!field.value.trim())field.closest('details').open=true;
+    },true);
   }
 
   function bookingCustomerNotes(work){
@@ -180,6 +209,7 @@ function mechanicWorkLines(text){
 
   root.VectaBookingRules=Object.freeze({
     jobDescriptionSection:jobDescriptionSection,
+    refreshServiceDescriptionSummary:refreshServiceDescriptionSummary,
     serviceCardDescription:serviceCardDescription,
     mechanicWorkLines:mechanicWorkLines,
     mechanicServiceSummary:mechanicServiceSummary,

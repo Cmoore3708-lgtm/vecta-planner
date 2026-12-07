@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../public/js/vecta-booking-rules.js';
+import {parseHTML} from 'linkedom';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const gather=source.slice(source.indexOf('function gatherJob(id){'),source.indexOf('\nvar VECTA_DELETED_JOB_IDS_KEY'));
+const escape=text=>String(text??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const {serviceCardDescription:format}=globalThis.VectaBookingRules;
 const offer='MOT + Service offer: £5 discount.';
 const quote='Service price agreed: £130.00 including VAT.\nQuote: sample · Policy: sample\nOil specification: GSF vehicle-applied oil recommendation\nComma SYNER-Z 5W-30 - 5L [SYZ5L] · Required 5L; charged 5L\nDriveTec Oil Filter - Insert Filter [L11.0221] × 1';
@@ -20,4 +26,44 @@ test('full service lists quoted filters and preserves customer work and real oil
 test('an engine-size estimate lists the booked full-service filters without inventing a grade or fill',()=>{
   const work='Full Service\n\nBooking guide total: £180.00 including VAT.\nGuide price based on engine size.';
   assert.equal(format(work,'Full Service',false),'Full Service\nOil Filter\nAir Filter\nCabin Filter');
+});
+
+test('editing compact service cards saves the entire quote and edited instructions for linked and standalone jobs',()=>{
+  for(const [type,linked] of [['Full Service',false],['Interim Service',true]]){
+    const raw='Check cold start\n'+type+'\n\n'+quote;
+    const saved={id:'example-'+type,work_required:raw,job_type:type,customer_account:'Staff',amount_quoted:130,customer_note:'Unchanged '+(linked?' || Website request ID: fake-request':'')};
+    const setup=(record,mechanic=false)=>{
+      const scope={window:{VectaBookingRules:globalThis.VectaBookingRules,VECTA_MECHANIC_DEPLOYMENT:mechanic},app:{jobs:[record],websiteRequests:linked?[{id:'fake-request',work_required:'Do not recover the quote from here'}]:[]}};
+      const html=globalThis.VectaBookingRules.jobDescriptionSection(record,mechanic?{editor:'read only'}:null,linked,()=>'',()=>'',escape);
+      const {document}=parseHTML(html);
+      const input=document.getElementById('job_work_required');
+      Object.defineProperty(input,'defaultValue',{value:input.value});
+      const ctx=vm.createContext({...scope,document,syncPrivatePricingTotal:()=>[],gatherJobPartsEditor:()=>[],
+        noteWithPrivatePricing:x=>x,noteWithJobParts:x=>x,dvsaAdvisoryArray:x=>x||[],fleetNormaliseCustomer:x=>x,fleetIsContractorIncome:()=>false,
+        jobTypeStorageValue:x=>x,jobTypeValues:x=>[x.job_type],hasMotJobType:()=>false,setMotTimeOnNote:x=>x,
+        carryOverMeta:()=>null,isUnallocatedJob:()=>false,isVehicleTaxJob:()=>false,normalisePartsStatus:()=>'',calculatedPartsStatus:()=>''});
+      vm.runInContext(gather,ctx);
+      return {document,input,save:()=>ctx.gatherJob(record.id)};
+    };
+    const work=setup(saved),summary=work.document.querySelector('[data-service-description-summary]');
+    assert.ok(summary.hasAttribute('readonly'));
+    assert.doesNotMatch(summary.value,/SYZ5L|£130|Quote: sample|L11.0221/);
+    assert.equal(work.input.closest('details').hasAttribute('open'),false);
+    summary.value='Only a summary';
+    assert.equal(work.save().work_required,raw);
+    work.input.value=work.input.value.replace('Check cold start','Check for a rattle at cold start')+'\nCall before ordering extras';
+    globalThis.VectaBookingRules.refreshServiceDescriptionSummary(work.input,type);
+    assert.match(summary.value,/Check for a rattle at cold start|Call before ordering extras/);
+    const persisted=JSON.parse(JSON.stringify(work.save()));
+    assert.equal(persisted.work_required,raw.replace('Check cold start','Check for a rattle at cold start')+'\nCall before ordering extras');
+    assert.equal(persisted.amount_quoted,130);
+    const reopened=setup(persisted);
+    assert.equal(reopened.input.value,persisted.work_required);
+    assert.equal(reopened.save().work_required,persisted.work_required);
+    assert.doesNotMatch(reopened.document.querySelector('[data-service-description-summary]').value,/SYZ5L|£130|L11.0221/);
+    const mechanic=setup(persisted,true);
+    assert.equal(mechanic.document.querySelector('[data-full-service-editor], details'),null);
+    assert.doesNotMatch(mechanic.document.toString(),/SYZ5L|£130|L11.0221/);
+    assert.equal(mechanic.save().work_required,persisted.work_required);
+  }
 });
