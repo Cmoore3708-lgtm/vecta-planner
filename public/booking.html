@@ -450,7 +450,11 @@ function refreshBookingTotal(){
  if(total)updatePriceContent(total,bookingTotalContent());
  const bonus=document.querySelector('[data-booking-bonus]');
  if(bonus)updatePriceContent(bonus,bookingBonusContent());
- window.VectaGarageBooking?.updateTotal?.({...bookingTotal(),registration:state.form.registration});
+ const totalForCredit=bookingTotal();
+ const hasMot=state.form.job_types.includes('MOT');
+ const motForCredit=hasMot?(typeof bookingMotPence==='function'?bookingMotPence():null):0;
+ window.VectaGarageBooking?.updateTotal?.({...totalForCredit,registration:state.form.registration,
+  eligible_pence:motForCredit===null?null:Math.max(0,totalForCredit.pence-motForCredit)});
 }
 function pricingHtml(){let f=state.form,band=serviceGuidePrices(serviceEngineSize()),choice=f.service_choice==='Oil & Filter Change'?'Interim Service':f.service_choice||'Service',q=liveServiceQuote(),isGuide=q?.guidePrice||(serviceExtraSelection()==='replace'&&serviceExtraOffer()?.guidePrice);
  const reviewDescription=state.step===5&&choice!=='EV Servicing'?'Engine oil, oil filter, all the fluids checked and topped up. Full inspection and safety report. Service book stamped.':'';

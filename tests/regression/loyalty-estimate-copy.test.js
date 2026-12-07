@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseHTML} from 'linkedom';
+import {estimatedBookingBonus} from '../../lib/customer-portal.js';
+
+const quote=(pence,types=['Full Service'],extras={})=>({request:{approximate_cost:pence/100,job_types:types,work_required:'Service price agreed: £200 including VAT.',...extras}});
+test('bonus estimate uses verified credit against the amount expected to be paid',()=>{
+ assert.deepEqual(estimatedBookingBonus(quote(20000),{heldPence:1500}),{bonus_pence:925,basis:'after_credit',credit_pence:1500});
+ assert.equal(estimatedBookingBonus(quote(20000),{heldPence:1500,usablePence:500}).bonus_pence,975);
+ assert.equal(estimatedBookingBonus(quote(20000)).bonus_pence,1000);
+ assert.deepEqual(estimatedBookingBonus(quote(20000),{invoice:{total:185}}),{bonus_pence:925,basis:'invoice',credit_pence:0});
+ const revised={...quote(20000),job:{amount_quoted:240,vat_mode:'inc_vat',status:'booked',job_type:'Full Service'}};
+ assert.equal(estimatedBookingBonus(revised,{heldPence:1500}).bonus_pence,1125);
+});
+test('a bonus estimate never deducts MOT fees or assumes a pending price',()=>{
+ assert.deepEqual(estimatedBookingBonus(quote(7500,['MOT'],{customer_preferences:{mot_package_pence:7500}}),{heldPence:1500}),{bonus_pence:375,basis:'before_credit',credit_pence:0});
+ assert.equal(estimatedBookingBonus(quote(20000,['Full Service','MOT'],{customer_preferences:{mot_package_pence:7000}}),{heldPence:15000}).credit_pence,12999);
+ assert.equal(estimatedBookingBonus(quote(20000,['Full Service','MOT']),{heldPence:1500}).basis,'before_credit');
+ assert.equal(estimatedBookingBonus(quote(15000,['Other']),{heldPence:1500}).basis,'before_credit');
+});
+test('public homepage puts the browser portal ahead of optional installation',()=>{
+ const {document}=parseHTML(readFileSync('website/index.html','utf8'));
+ const promo=document.querySelector('.appInstallPromo');
+ assert.equal(promo.querySelector('h2').textContent,'Manage your booking online');
+ const anchors=[...promo.querySelectorAll('a')];
+ assert.equal(anchors[0].textContent,'Open customer portal');
+ const url=new URL(anchors[0].getAttribute('href'),'https://www.vectamotors.co.uk');
+ assert.equal(url.searchParams.get('browser'),'1');
+ assert.equal(url.searchParams.has('setup'),false);
+ assert.match(anchors[1].textContent,/optional/);
+ assert.match(readFileSync('public/js/vecta-install-guide.js','utf8'),/Add to Home Screen\. If you see Open as Web App/);
+});

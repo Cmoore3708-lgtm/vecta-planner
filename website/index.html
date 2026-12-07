@@ -72,6 +72,9 @@
     .recruitment{padding:0 0 38px}.recruitmentLink{display:block;width:fit-content;max-width:100%;margin:0 auto;padding:18px 24px;border:2px solid var(--selection-green,#35d58a);border-radius:15px;background:var(--charcoal);color:var(--white);text-align:center;box-shadow:0 0 12px rgba(53,213,138,.15);transition:background .2s,box-shadow .2s}.recruitmentLink strong{display:block;font-size:clamp(20px,3vw,26px);line-height:1.3;font-weight:900}.recruitmentLink span{display:block;margin-top:8px;color:var(--red);font-size:16px;line-height:1.5;font-weight:750;text-decoration:underline;text-underline-offset:4px}.recruitmentLink:hover{background:#152019;box-shadow:0 0 20px rgba(53,213,138,.3)}.recruitmentLink:focus-visible{outline:3px solid var(--white);outline-offset:5px}
     .appInstallPromo{padding:24px 0;text-align:center}
     .appInstallPromo a{display:flex;flex-direction:column;align-items:center;gap:8px;width:fit-content;max-width:100%;margin:auto;color:var(--white);text-decoration:none}
+    .appInstallActions{display:grid;gap:10px;justify-items:center;margin:14px 0 0}
+    .appInstallPromo .appPortalLink{display:inline-flex;padding:10px 16px;border-radius:8px;background:#bd1830;color:#fff;font-weight:700;text-align:center}
+    .appInstallPromo .appOptionalLink{display:inline-flex;color:var(--muted);text-decoration:underline}
     .appInstallPromo img{display:block;width:clamp(155px,42vw,245px);flex:none;height:auto;mix-blend-mode:screen}
     .appInstallPromo h2{margin:0;font-size:clamp(24px,4vw,36px)}
     @media(max-width:550px){.appInstallPromo img{width:min(55vw,220px)}}
@@ -153,7 +156,8 @@
     }
     .appInstallPromo h2 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.1; }
     .appInstallPromo p { align-self: start; margin: 0; line-height: 1.55; }
-    .appInstallPromo a { grid-area: 1 / 2 / 3 / 3; align-self: center; text-align: center; }
+    .appInstallPromo .appPromoImage { grid-area: 1 / 2 / 4 / 3; align-self: center; }
+    .appInstallActions { justify-items: start; }
     .appInstallPromo img { width: 100%; }
     #mechanicRecruitment { grid-area: jobs; padding: 0; background: none; border: 0; box-shadow: none; }
     .recruitment .recruitmentLink {
@@ -217,12 +221,13 @@
     <a class="recruitmentLink" href="mailto:Chris@VectaMotors.co.uk?subject=Mechanic%20application&amp;body=Tell%20us%20all%20about%20yourself%2C%20your%20experience%20and%20why%20you%20would%20be%20a%20good%20fit%20for%20our%20team%3A%0D%0A%0D%0A"><strong>We are looking for a new mechanic.</strong> <span>Click here to apply.</span></a>
   </div></div>
   <section class="appInstallPromo" aria-labelledby="vecta-app-title"><div class="wrap">
-    <h2 id="vecta-app-title">Download our app to manage your booking</h2>
-    <p>Install VECTA for phone alerts about your booking. You can view your paperwork and earn 5% back on eligible paid work with or without the app.</p>
-    <a href="/app/home?setup=1&amp;register=1">
-      <img src="/assets/bonus-app-phone-black.webp" width="480" height="532" loading="lazy" alt="">
-      <span>View app installation instructions</span>
-    </a>
+    <h2 id="vecta-app-title">Manage your booking online</h2>
+    <p>See workshop updates, view your paperwork and earn 5% back on eligible paid work. No app needed. Install VECTA only if you’d like phone alerts.</p>
+    <div class="appInstallActions">
+      <a class="appPortalLink" href="/app/home?browser=1&amp;account=1">Open customer portal</a>
+      <a class="appOptionalLink" href="/app/home?setup=1&amp;register=1">App installation instructions (optional)</a>
+    </div>
+    <img class="appPromoImage" src="/assets/bonus-app-phone-black.webp" width="480" height="532" loading="lazy" alt="">
   </div></section>
 </main>
 <footer class="footer"><div class="wrap foot"><div class="brand">VECTA<small>© 2026 Vecta Motors</small></div><div class="footnav"><a class="trackingRegLink" href="/track">Track your car</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/directions">Find Us</a></div></div></footer>

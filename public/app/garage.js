@@ -198,7 +198,7 @@
   if(event.source===bookingFrame.contentWindow&&event.data?.type==='vecta-loyalty-updated'){
    void refreshLoyalty().catch(()=>{});return;
   }
-  if(event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
+  if(event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending,eligible:Number.isSafeInteger(data.eligible_pence)&&data.eligible_pence>=0&&data.eligible_pence<=data.pence?data.eligible_pence:null};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
   const selected=requestedCredit,request_id=event.data.request_id;requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';
   message('Booking request received. We’ll email you when the workshop confirms.');
   void (async()=>{
@@ -227,20 +227,32 @@
  }
  window.visualViewport?.addEventListener('resize',bookingViewport);
  window.visualViewport?.addEventListener('scroll',bookingViewport);
+ function paintCheckoutCredit(){
+  const label=$('bookingCreditEstimate');
+  if(!label)return;
+  label.textContent='';
+  if(!requestedCredit)return;
+  if(!bookingTotal||bookingTotal.pending||bookingTotal.eligible===null){
+   label.textContent='Your bonus estimate will update when the price is known.';return;
+  }
+  const proposed=Math.min(requestedCredit,Math.max(0,bookingTotal.eligible-1));
+  if(!proposed){label.textContent='This work is not eligible for a loyalty discount.';return;}
+  label.textContent='Estimated '+money(Math.round((bookingTotal.pence-proposed)*5/100))+' back if '+money(proposed)+' credit is applied.';
+ }
  function renderBookingCredit(active){
   if(!$('bookingHost'))return;
   let panel=$('bookingCredit');
   if(!active||!loyalty?.redemption_enabled||!loyalty.available_pence){if(panel)panel.hidden=true;return;}
   if(!panel){
    panel=document.createElement('label');panel.className='small';panel.id='bookingCredit';
-   panel.style.cssText='display:flex;flex:none;gap:8px;align-items:center;margin:0 0 8px';
-   panel.innerHTML='<span>Use bonus (£)</span><input id="bookingCreditAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional" style="width:110px;max-width:50%;padding:6px">';
+   panel.style.cssText='display:flex;flex:none;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:0 0 8px';
+   panel.innerHTML='<span>Use bonus (£)</span><input id="bookingCreditAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional" style="width:110px;max-width:50%;padding:6px"><span id="bookingCreditEstimate" role="status" style="flex-basis:100%"></span>';
    $('bookingFrame').before(panel);
-   $('bookingCreditAmount').oninput=e=>{const value=Math.round(Number(e.target.value)*100);requestedCredit=value>0&&value<=loyalty.available_pence?value:0;};
+   $('bookingCreditAmount').oninput=e=>{const value=Math.round(Number(e.target.value)*100);requestedCredit=value>0&&value<=loyalty.available_pence?value:0;paintCheckoutCredit();};
   }
   panel.hidden=false;
   const field=$('bookingCreditAmount');field.max=(loyalty.available_pence/100).toFixed(2);
-  if(document.activeElement!==field)field.value=requestedCredit?(requestedCredit/100).toFixed(2):'';
+  if(document.activeElement!==field)field.value=requestedCredit?(requestedCredit/100).toFixed(2):'';paintCheckoutCredit();
  }
  function renderLoyalty(){
   if(!garage)return;
@@ -267,7 +279,7 @@
  async function rewards(){
   const data=await refreshLoyalty();
   const pending=data.pending_bookings||[];
-  const pendingCards=pending.map(b=>'<section class="rewardHero"><span class="loyaltyRate">BOOKING BONUS</span><div class="rewardScore">'+esc(money(b.bonus_pence))+'</div><p>Available when your invoice is paid.</p><small>'+esc(b.registration)+' · '+esc(date(b.date))+'</small></section>').join('');
+  const pendingCards=pending.map(b=>'<section class="rewardHero"><span class="loyaltyRate">BOOKING BONUS</span><div class="rewardScore">'+esc(money(b.bonus_pence))+'</div><p>'+(b.basis==='after_credit'?'If '+esc(money(b.credit_pence))+' credit is applied. ':b.basis==='before_credit'?'Before any credit is used. ':'')+'Available when your invoice is paid.</p><small>'+esc(b.registration)+' · '+esc(date(b.date))+'</small></section>').join('');
   const earned='<section class="rewardHero"><span class="loyaltyRate">5% BACK</span><div class="rewardScore">'+esc(money(data.redemption_enabled?data.available_pence:data.earned_bonus_pence))+'</div><p>'+(data.redemption_enabled?'Available to spend':'Total loyalty bonus earned')+'</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section>';
   $('rewardsContent').innerHTML=pendingCards+(pending.length&&!data.earned_bonus_pence&&!data.redemption_enabled?'':earned)+'<section class="panel"><h2>How your bonus adds up</h2><p>£100 paid earns £5. £200 paid earns £10.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
  }
