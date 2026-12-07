@@ -568,7 +568,7 @@ async function lookupRegistration(request){
     state.form.vehicle_colour=VectaVehicleImage.resolveColour(reg,d.primaryColour||d.colour||'');
     state.form.last_mot_mileage=d.latestMileage?String(d.latestMileage):'';
     state.form.last_mot_date=d.latestMotDate||d.latestMOTDate||d.lastMotDate||d.lastMOTDate||((Array.isArray(d.motTests)&&d.motTests.length)?(d.motTests[0].completedDate||d.motTests[0].testDate||d.motTests[0].date||''):'');
-    state.form.mot_due=d.motExpiryDate||'';
+    state.form.mot_due=officialBookingMotDate(d);
     state.form.engine_size=engineSizeFromLookup(d)||'';
     state.form.engine_size_manual='';
     state.form.mot_advisories=Array.isArray(d.advisories)?d.advisories:[];
@@ -585,6 +585,14 @@ async function lookupRegistration(request){
     VectaBookingTransfer.close();
     state.lookup='error';state.lookupMessage='Our vehicle lookup is offline. Please enter your registration and your car’s make and model below to continue.';refreshHaynes();
   }
+}
+function officialBookingMotDate(data){
+ // Match My Garage's official-date precedence, not its calculated reminders.
+ return [data.motExpiryDate,data.dvlaMotExpiryDate].find(value=>{
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const date=new Date(value+'T12:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+ })||'';
 }
 function bind(){document.querySelectorAll('[data-nevos-service],[data-work-option]').forEach(el=>el.onclick=()=>{
  const f=state.form,line=el.dataset.workOption||el.dataset.nevosService,current=String(f.work_required||'');
