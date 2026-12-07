@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const dependencies=['jobTypeValues','jobPartsRangeDisplay','gatherJobPartsEditor','gatherPrivatePricingItems','jobPartsEditorHtml','bindJobPartsEditor','privatePricingRowHtml','bindPrivatePricing','syncPrivatePricingTotal','applyTemplate'];
+const dependencies=['jobTypeValues','jobPartsRangeDisplay','gatherJobPartsEditor','gatherPrivatePricingItems','jobPartsEditorHtml','bindJobPartsEditor','privatePricingRowHtml','bindPrivatePricing','syncPrivatePricingTotal','applyTemplate','fleetIsContractorIncome'];
 export function verifyJobPricingBridge(source){
  const call=source.match(/window\.VectaJobPricing\.install\(j,\{[^}]+\},!id\)/)?.[0];
  assert.ok(call,'Job pricing must receive helpers from the private job-editor scope.');

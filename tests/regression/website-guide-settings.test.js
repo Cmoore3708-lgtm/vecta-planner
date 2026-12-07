@@ -81,6 +81,7 @@ test('preview storage stays isolated and separate website previews never read pr
 test('customer guide prices use saved table while live price labels still use the live quote',async()=>{
  const context={AbortSignal,fetch:async()=>{const rows=prices.defaults();rows[1].full=199;return new Response(JSON.stringify({prices:rows}));}};
  vm.createContext(context);vm.runInContext(shared,context);
+ vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),context);
  await context.VectaGuidePrices.load();
  context.state={form:{engine_size_manual:''}};context.engineCc=Number;
  for(const name of ['serviceEstimatePence','guideServicePence','serviceGuidePrices','servicePriceLabel']){
@@ -88,7 +89,7 @@ test('customer guide prices use saved table while live price labels still use th
  }
  assert.equal(context.serviceGuidePrices(1500).full,199);
  context.liveServiceQuote=()=>({request:{service:'Full Service'},totalPence:25000});
- assert.equal(context.servicePriceLabel('Full Service',context.serviceGuidePrices(1500)),'£250');
+ assert.equal(context.servicePriceLabel('Full Service',context.serviceGuidePrices(1500)),'£260');
 });
 test('settings editor saves edits, preserves failed edits, and reloads persisted prices',async()=>{
  const {document}=parseHTML(fs.readFileSync('public/website-settings.html','utf8'));

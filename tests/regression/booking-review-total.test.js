@@ -11,6 +11,7 @@ function browser(form={}) {
   liveServiceQuote:()=>null,serviceExtraAddedPence:()=>0,selectedTyreGuide:()=>null,savedTyreGuide:()=>null,
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
   serviceVehicleHtml:()=>'',esc:s=>s});
+ vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),c);c.VectaRetailRates=c.window.VectaRetailRates;
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
  for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
@@ -38,11 +39,11 @@ test('replacement price is included once and shown at the bottom of the service 
   assert.equal(extra.className,'review-service-extra');
   assert.match(extra.textContent,new RegExp(label));
   assert.equal(extra.querySelector('.review-service-extra-included').textContent,'Included');
-  assert.match(extra.textContent,/£110 of your £330 estimated service total, including fitting and VAT/);
+  assert.match(extra.textContent,/£110 of your £340 estimated service total, including fitting and VAT/);
   assert.doesNotMatch(extra.textContent,/Extra £/);
-  assert.equal(service.querySelector('.guide-price-card strong').textContent,'£330');
-  assert.equal(amount(c),'£330');
-  assert.equal(c.estimateCost(),330);
+  assert.equal(service.querySelector('.guide-price-card strong').textContent,'£340');
+  assert.equal(amount(c),'£340');
+  assert.equal(c.estimateCost(),340);
   assert.equal(document.querySelectorAll('.review-service-extra').length,1);
  }
 });
@@ -51,33 +52,33 @@ test('check-first and unavailable extras are never described as already included
  const c=serviceReview({service_extra_choice:'check'});
  assert.doesNotMatch(c.serviceExtraReviewHtml(),/Included|of your/);
  assert.match(c.serviceExtraReviewHtml(),/check manufacturer’s guidance/);
- assert.equal(amount(c),'£220');
+ assert.equal(amount(c),'£230');
  c.state.form.service_extra_choice='replace';
  c.liveServiceQuote=()=>({totalPence:22000});
  assert.doesNotMatch(c.serviceExtraReviewHtml(),/Included|of your/);
  assert.match(c.serviceExtraReviewHtml(),/confirm the price before fitting/);
- assert.equal(amount(c),'£220');
+ assert.equal(amount(c),'£230');
  c.liveServiceQuote=()=>null;
  assert.doesNotMatch(c.serviceExtraReviewHtml(),/Included|of your/);
  c.state.form.service_extra_choice='none';
  assert.equal(c.serviceExtraReviewHtml(),'');
 });
 
-test('review combines £130 service and £30 valet without double-charging the submitted base estimate',()=>{
+test('review combines £140 service and £30 valet without double-charging the submitted base estimate',()=>{
  const c=browser({mini_valet:true});
- assert.equal(amount(c),'£160');
- assert.equal(c.estimateCost(),130,'API adds the valet once to this base estimate');
+ assert.equal(amount(c),'£170');
+ assert.equal(c.estimateCost(),140,'API adds the valet once to this base estimate');
  assert.match(c.bookingTotalContent(),/Booking total/);
  assert.match(c.bookingTotalContent(),/Including VAT/);
- c.state.form.mini_valet=false;assert.equal(amount(c),'£130');
+ c.state.form.mini_valet=false;assert.equal(amount(c),'£140');
 });
 
 test('renaming Oil & Filter Change to Interim Service never selects the Major guide price',()=>{
  const c=browser({mini_valet:true});
  const {document}=parseHTML(c.pricingHtml());
  assert.match(document.querySelector('small').textContent,/INTERIM SERVICE/);
- assert.equal(document.querySelector('strong').textContent,'£130');
- assert.equal(amount(c),'£160');
+ assert.equal(document.querySelector('strong').textContent,'£140');
+ assert.equal(amount(c),'£170');
  assert.doesNotMatch(c.pricingHtml(),/£220/);
 });
 
@@ -88,7 +89,7 @@ test('a newly returned tyre price refreshes the review total without reopening t
  assert.match(c.document.body.innerHTML||c.document.toString(),/Total so far/);
  c.selectedTyreGuide=()=>({totalPence:16000});
  c.refreshBookingTotal();
- assert.equal(c.document.querySelector('.booking-total-amount').textContent,'£290');
+ assert.equal(c.document.querySelector('.booking-total-amount').textContent,'£300');
  assert.match(html,/refreshTyrePanel\(\);refreshBookingTotal\(\);renderActions\(\)/);
 });
 
@@ -99,11 +100,11 @@ test('valet checkbox immediately updates the visible total on adding and removin
  for(const el of document.querySelectorAll('*'))el.focus=()=>{};
  c.bindMiniValetReview();
  const check=document.querySelector('[data-mini-valet]');
- assert.equal(document.querySelector('.booking-total-amount').textContent,'£130');
+ assert.equal(document.querySelector('.booking-total-amount').textContent,'£140');
  check.checked=true;check.onchange();
- assert.equal(document.querySelector('.booking-total-amount').textContent,'£160');
+ assert.equal(document.querySelector('.booking-total-amount').textContent,'£170');
  check.checked=false;check.onchange();
- assert.equal(document.querySelector('.booking-total-amount').textContent,'£130');
+ assert.equal(document.querySelector('.booking-total-amount').textContent,'£140');
 });
 
 test('review preserves combined MOT discount, service extras, tyre quantity and penny precision',()=>{
@@ -111,27 +112,27 @@ test('review preserves combined MOT discount, service extras, tyre quantity and 
  c.liveServiceQuote=()=>({totalPence:13099});
  c.serviceExtraAddedPence=()=>3500;
  c.selectedTyreGuide=()=>({totalPence:16000});
- assert.equal(amount(c),'£415.99');
+ assert.equal(amount(c),'£435.99');
 });
 
-test('review and the MOT suggestion keep the £60 offer even before the service is priced',()=>{
+test('review and the MOT suggestion keep the £70 offer even before the service is priced',()=>{
  const c=browser({job_types:['Service','MOT'],service_choice:'Interim Service'});
  c.serviceGuidePrices=()=>({individual:true});
- assert.equal(c.estimateCost(),60);
- assert.equal(amount(c),'£60');
+ assert.equal(c.estimateCost(),70);
+ assert.equal(amount(c),'£70');
  assert.match(c.bookingTotalContent(),/Service price to be confirmed/);
  c.state.form.mini_valet=true;
- assert.equal(amount(c),'£90');
+ assert.equal(amount(c),'£100');
  c.daysTo=()=>10;c.prettyDate=()=> '20 December';c.isMotBooking=()=>false;
  c.state.form.job_types=['Service'];
- assert.match(c.recommendationsHtml(),/Add MOT · £60/);
+ assert.match(c.recommendationsHtml(),/Add MOT · £70/);
  c.state.form.job_types=['Brakes'];
- assert.match(c.recommendationsHtml(),/Add MOT · £65/);
+ assert.match(c.recommendationsHtml(),/Add MOT · £75/);
 });
 
 test('Full Service never adds a paid valet and MOT-only includes its selected valet',()=>{
- assert.equal(amount(browser({service_choice:'Full Service',mini_valet:true})),'£180');
- assert.equal(amount(browser({job_types:['MOT'],mini_valet:true})),'£95');
+ assert.equal(amount(browser({service_choice:'Full Service',mini_valet:true})),'£190');
+ assert.equal(amount(browser({job_types:['MOT'],mini_valet:true})),'£105');
 });
 
 test('unknown repairs, missing service prices and unknown tyres cannot look like a complete or free booking',()=>{
@@ -154,8 +155,8 @@ test('both booking entry points contain the same accessible total after the vale
 test('booking bonus uses the entire inclusive total with discounts and rounds once to pennies',()=>{
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
- assert.equal(amount(c),'£415.99');
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.80/);
+ assert.equal(amount(c),'£435.99');
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£21.80/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
  assert.match(card.querySelector('.bonusInstall').textContent,/Install the VECTA app to earn 5% back/);
@@ -166,14 +167,14 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.equal(guide.getAttribute('target'),'_blank');
  assert.equal(guide.getAttribute('rel'),'noopener');
  c.state.form.mini_valet=false;
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£19.30/);
- assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.25/);
- assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£8.00/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.30/);
+ assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.75/);
+ assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£8.50/);
 });
 
 test('incomplete prices show an estimate, never a guaranteed full bonus or a zero reward',()=>{
  const c=browser({job_types:['MOT','Tyres'],tyre_size_unknown:true});
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.25/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.75/);
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
  assert.match(c.bookingBonusContent(),/Added to your balance after payment/);
@@ -187,11 +188,11 @@ test('price updates refresh the visible bonus and publish the same overall total
  c.window={VectaGarageBooking:{updateTotal:total=>sent.push(total)}};
  c.document=parseHTML('<div data-booking-total></div><section data-booking-bonus></section>').document;
  c.refreshBookingTotal();
- assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£8.00/);
- assert.equal(sent.at(-1).pence,16000);
+ assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£8.50/);
+ assert.equal(sent.at(-1).pence,17000);
  c.state.form.mini_valet=false;c.refreshBookingTotal();
- assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£6.50/);
- assert.equal(sent.at(-1).pence,13000);
+ assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£7.00/);
+ assert.equal(sent.at(-1).pence,14000);
  assert.equal(sent.at(-1).registration,'AB12CDE');
 });
 
@@ -204,7 +205,7 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
   assert.doesNotMatch(c.bookingBonusContent(),/£[0-9]/);
  }
  c.liveServiceQuote=()=>({totalPence:17200});
- assert.equal(amount(c),'£262');
+ assert.equal(amount(c),'£282');
 });
 
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
