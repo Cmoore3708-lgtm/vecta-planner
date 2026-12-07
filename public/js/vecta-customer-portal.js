@@ -198,8 +198,8 @@
   $('portalParts').textContent=data.preferences?'Your parts preference: '+({budget:'Budget',mid_range:'Mid range',oem:'OEM'}[data.preferences.parts]):'No parts preference recorded.';
   $('portalAmend').hidden=!b.can_amend;$('portalPreferences').hidden=!b.can_amend;$('portalAddWork').hidden=!b.can_amend;$('portalCancel').hidden=!b.can_cancel;$('portalMessage').hidden=!b.can_message;
   $('portalDeadline').textContent=b.cancelled?'Your cancellation is recorded below.':b.can_cancel?'Cancel online until '+date(b.cancellation_deadline)+'.':!b.can_amend?'For booking changes, please contact the workshop.':'Online cancellation has closed. Please call us if you need to cancel.';
-  const bonus=$('portalBonusCard');
-  if(bonus && typeof vectaBookingBonusContent==='function')bonus.innerHTML=vectaBookingBonusContent(b.bonus_pence, {inPortal:true});
+  if(lastBonusGross!==b.bonus_pence){lastBonusGross=b.bonus_pence;verifiedBonus=null;bonusLoaded=false;}
+  paintBonus();
   const estimate=$('portalBookingEstimate');
   if(estimate){estimate.hidden=!b.estimate;estimate.textContent=(b.partial_estimate?'Estimate so far · ':'Overall price estimate · ')+(b.estimate||'');}
   const service=$('interimServicePrice');
@@ -217,14 +217,20 @@
   showNextNotice();
   if(cancelled){$('identity').hidden=false;$('registration').textContent=b.registration;$('vehicle').textContent=b.vehicle;$('bookingDate').textContent='Booking date: '+date(b.booking_date);$('statusTitle').textContent='Your booking is cancelled';$('statusDescription').textContent='Your reason and cancellation are saved in your conversation.';$('error').hidden=true;$('steps').hidden=true;$('progressScene').hidden=true;$('sceneCaption').hidden=true;}
  }
- let bonusPanel,bonusLoading=false,bonusLoaded=false,bonusCachedAt=0;
+ let bonusPanel,bonusLoading=false,bonusLoaded=false,bonusCachedAt=0,lastBonusGross,verifiedBonus=null;
+ function paintBonus(){
+  const card=$('portalBonusCard');
+  if(!card||typeof vectaBookingBonusContent!=='function')return;
+  const value=verifiedBonus?verifiedBonus.bonus_pence:current?.booking?.bonus_pence;
+  card.innerHTML=vectaBookingBonusContent(value,{inPortal:true,basis:verifiedBonus?.basis,creditPence:verifiedBonus?.credit_pence});
+ }
  async function showSpendBonus(){
   if(cancelled){if(bonusPanel)bonusPanel.hidden=true;return;}
   if(bonusLoading||(bonusLoaded&&Date.now()-bonusCachedAt<60000))return;
   bonusLoading=true;
   try{
    const data=await api('portal-loyalty');
-   bonusLoaded=true;bonusCachedAt=Date.now();
+   bonusLoaded=true;bonusCachedAt=Date.now();verifiedBonus=data.estimate||null;paintBonus();
    if(!data.eligible||cancelled){if(bonusPanel)bonusPanel.hidden=true;return;}
    if(!bonusPanel){
     bonusPanel=node('section');bonusPanel.className='card';bonusPanel.id='spendLoyalty';
@@ -243,7 +249,7 @@
    const save=async pence=>{
     apply.disabled=remove.disabled=true;status.textContent='Saving…';
     try{
-     const r=await api('portal-loyalty',{pence});display(r,true);
+     const r=await api('portal-loyalty',{pence});verifiedBonus=r.estimate||null;paintBonus();display(r,true);
      status.textContent=pence?'Bonus reserved for this booking.':'Bonus returned to your available balance.';
      if(window.parent!==window)window.parent.postMessage({type:'vecta-loyalty-updated'},location.origin);
     }catch(e){status.textContent=e.message;apply.disabled=false;}

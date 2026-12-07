@@ -117,10 +117,12 @@ test('homepage omits the portal panel and email-link dialog',()=>{
   assert.ok(document.querySelector('#footerRegistration'));
   assert.ok(document.querySelector('.appInstallPromo a'));
 });
-test('all homepage tracking links go directly to the tracking page, separate from the booking forms',()=>{
+test('the homepage registration forms have no separate tracking action to click first',()=>{
  const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));
  const links=[...document.querySelectorAll('a.trackingRegLink')];
- assert.equal(links.length,3);
+ assert.equal(links.length,1);
+ assert.equal(document.querySelectorAll('.bookingRegForm .trackingPrompt a').length,0);
+ assert.deepEqual([...document.querySelectorAll('.bookingRegForm .trackingPrompt span')].map(x=>x.textContent),Array(2).fill('Enter your registration number to track its progress.'));
  for(const link of links)assert.equal(link.getAttribute('href'),'/track');
  assert.equal(document.querySelectorAll('form.bookingRegForm').length,2);
 });

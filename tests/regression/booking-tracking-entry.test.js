@@ -40,11 +40,26 @@ test('repeated checks share the saved result and reset clears it',async()=>{
 test('today booking panel is a safe registration-specific link beneath the vehicle details',()=>{
  const html=fs.readFileSync('website/booking/index.html','utf8');const {document}=parseHTML('<div id="todayTracking"></div>');
  const context={document,state:{form:{registration:'H16 CKK'}},todayTracking:{current:()=>({registration:'H16CKK',status:'booked'})},encodeURIComponent};
- vm.runInNewContext(html.slice(html.indexOf('function updateTodayTracking(){'),html.indexOf('const haynesLookup=')),context);context.updateTodayTracking();const link=document.querySelector('a');assert.equal(link.getAttribute('href'),'/track?reg=H16CKK');assert.equal(link.textContent,'We see your car is with us today.Click here to track its progress');assert.equal(document.getElementById('todayTracking').hidden,false);
+ vm.runInNewContext(html.slice(html.indexOf('function updateTodayTracking(){'),html.indexOf('const haynesLookup=')),context);context.updateTodayTracking();const link=document.querySelector('a');assert.equal(link.getAttribute('href'),'/track?reg=H16CKK');assert.equal(link.textContent,'Your car is booked in today.Click here to track its progress');assert.equal(document.getElementById('todayTracking').hidden,false);
  context.state.form.registration='AB12CDE';context.updateTodayTracking();assert.equal(document.querySelector('a'),null);assert.equal(document.getElementById('todayTracking').hidden,true);
  assert.match(html,/state.step===1&&valid\(\)&&todayTracking.canAdvance\(\)/);
  assert.match(html,/View my booking/);assert.match(html,/receiptPortalAction\(d,!!garageBookingBridge\)/);
  const index=fs.readFileSync('index.html','utf8');const email=index.slice(index.indexOf('async function openWebsiteBookingConfirmationEmail('),index.indexOf('async function openWebsiteBookingConfirmationEmail(')+2500);assert.doesNotMatch(email,/You can track the progress|revisiting VectaMotors/);assert.match(email,/VectaPortalWorkshop.confirmation/);
+});
+test('an exact submitted same-day registration opens public tracking directly once',()=>{
+ const html=fs.readFileSync('website/booking/index.html','utf8');
+ const urls=[],window={location:{replace:url=>urls.push(url)}};window.top=window;
+ const state={step:1,trackOnSubmit:'H16CKK',form:{registration:'H16 CKK'}};
+ let status='loading';
+ const context={window,state,encodeURIComponent,bookingParams:new URLSearchParams(''),todayTracking:{current:()=>({registration:'H16CKK',status})}};
+ vm.runInNewContext(html.slice(html.indexOf('function openTodayBooking(){'),html.indexOf('function updateTodayTracking(){')),context);
+ assert.equal(context.openTodayBooking(),false);status='booked';
+ assert.equal(context.openTodayBooking(),true);assert.equal(context.openTodayBooking(),true);
+ assert.deepEqual(urls,['/track?reg=H16CKK']);
+ state.todayRedirecting=false;state.trackOnSubmit='AB12CDE';assert.equal(context.openTodayBooking(),false);
+ state.trackOnSubmit='H16CKK';context.bookingParams=new URLSearchParams('app=1');
+ assert.equal(context.openTodayBooking(),false,'the deliberately open portal New Booking iframe retains its choice');
+ assert.equal(urls.length,1);
 });
 test('tracking links prefill and look up the registration without needing a second entry',async()=>{
  const {document}=parseHTML(fs.readFileSync('public/track.html','utf8'));document.hidden=false;let payload;

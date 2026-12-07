@@ -53,7 +53,7 @@ function renderVectaInstallGuide(container){
  };
  function update(){
   const android=selector.value==='android';
-  container.querySelector('[data-install-steps]').textContent=android?'Tap the three dots in the bottom-right corner of this page. Choose Install app or Add to Home screen, then confirm. If your menu is at the top, tap the three dots there.':'In Safari, tap the three dots at the bottom of this page, then Share. If you see the Share button already, tap it directly. Choose Add to Home Screen, then Add.';
+  container.querySelector('[data-install-steps]').textContent=android?'Tap the three dots in the bottom-right corner of this page. Choose Install app or Add to Home screen, then confirm. If your menu is at the top, tap the three dots there.':'In Safari, tap the three dots at the bottom of this page, then Share. If you see the Share button already, tap it directly. Choose Add to Home Screen. If you see Open as Web App, make sure it’s turned on, then tap Add.';
   menu.src='/app/'+selector.value+'-install-menu.webp';
  }
  selector.value=phone;selector.onchange=update;update();

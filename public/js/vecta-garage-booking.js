@@ -24,6 +24,6 @@
  root.VectaGarageBooking={connect,rememberNevos(registration,answer){
   if(root.parent!==root&&new URLSearchParams(root.location.search).get('app')==='1'&&['yes','no'].includes(answer))root.parent.postMessage({type:'vecta-nevos-choice',registration,nevos_vehicle:answer},root.location.origin);
  },updateTotal(total){
-  if(root.parent!==root&&new URLSearchParams(root.location.search).get('app')==='1')root.parent.postMessage({type:'vecta-booking-total',registration:total.registration,pence:total.pence,pending:total.pending.length>0},root.location.origin);
+  if(root.parent!==root&&new URLSearchParams(root.location.search).get('app')==='1')root.parent.postMessage({type:'vecta-booking-total',registration:total.registration,pence:total.pence,pending:total.pending.length>0,...(Number.isSafeInteger(total.eligible_pence)?{eligible_pence:total.eligible_pence}:{})},root.location.origin);
  }};
 })(window);
