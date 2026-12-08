@@ -321,46 +321,75 @@ function prepareBookedPaperwork(sheet, job) {
   }
 }
 
-function paperworkFilled(sheet) {
-  if (!sheet) return false;
+function paperworkMissingCheck(sheet) {
+  if (!sheet) return 'required checks';
   const checks = [...sheet.querySelectorAll('.ssRagDot[data-group]')];
   const answered = new Set(checks.filter(dot=>dot.classList.contains('selected')).map(dot=>dot.dataset.group));
   const rows = [...sheet.querySelectorAll('.ssOps tr')].filter(row=>row.dataset.bookedRequired==='true'||row.querySelector('[data-required="true"]'));
-  if (!rows.length && !checks.length) return false;
+  if (!rows.length && !checks.length) return 'required checks';
   if (sheet.dataset.sheetType !== 'service') {
     const inspection = [...sheet.querySelectorAll('.ssInspectionFluids .ssTickBox,.ssRoadChecks .ssTickBox')];
-    if (!inspection.length || inspection.some(tick=>!tick.classList.contains('selected'))) return false;
+    if (!inspection.length || inspection.some(tick=>!tick.classList.contains('selected'))) return 'inspection checks';
   }
-  if (rows.some(row=>!row.querySelector('.ssDone .selected'))) return false;
-  if (checks.some(dot=>dot.dataset.group!=='tsp' && !answered.has(dot.dataset.group))) return false;
+  const unchecked = rows.find(row=>!row.querySelector('.ssDone .selected'));
+  if (unchecked) return '“'+unchecked.querySelector('td')?.textContent.trim()+'” in the Completed column';
+  if (checks.some(dot=>dot.dataset.group!=='tsp' && !answered.has(dot.dataset.group))) return 'vehicle condition checks';
   const diagnostic = sheet.querySelector('.ssDiagnostic button');
-  if (diagnostic && diagnostic.getAttribute('aria-checked')!=='true') return false;
+  if (diagnostic && diagnostic.getAttribute('aria-checked')!=='true') return 'diagnostic scan check';
   const stamp = sheet.querySelector('.ssRoadChecks div .ssTickBox');
-  return sheet.dataset.sheetType!=='service' || !!stamp?.classList.contains('selected');
+  if (sheet.dataset.sheetType==='service'&&!stamp?.classList.contains('selected')) return 'service book stamp check';
+  return '';
+}
+function paperworkFilled(sheet) {return !paperworkMissingCheck(sheet);}
+
+function paperworkCompletionNotice(message) {
+  if (globalThis.window?.VECTA_MECHANIC_DEPLOYMENT!==true) {
+    if(message)alert(message);
+    return;
+  }
+  const modal=document.getElementById('jobModal'),foot=modal?.querySelector('.modalFoot');
+  if(!foot)return;
+  let notice=modal.querySelector('[data-paperwork-completion-notice]');
+  if(!message){notice?.remove();return;}
+  if(!notice){
+    notice=document.createElement('div');
+    notice.dataset.paperworkCompletionNotice='';
+    notice.className='card';
+    notice.setAttribute('role','status');
+    notice.style.cssText='margin:6px 12px;padding:8px 12px;border-color:#b87526;color:#683a0c;background:#fff8eb;flex:none';
+    foot.before(notice);
+  }
+  notice.textContent=message;
 }
 
-async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle}) {
+async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage}) {
   const finished = ['work_complete','completed','ready_to_invoice'];
   if (!finished.includes(status) || previous===status || previous==='completed') return true;
   if (!currentJobMileageRequired(job) && !isSixMonthSafetyCheck(job) && !jobTypeValues(job).some(type=>/^(?:ev servicing|electric vehicle servicing)$/i.test(type))) return true;
+  paperworkCompletionNotice('');
   const kind = paperworkKindForJob(job);
+  const mechanic=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true;
+  const title=paperworkTitle(kind);
   let record;
   try {
     record = await fetchLatestServiceRecordRemote(job.registration,kind,job.id);
   } catch {
-    alert('Reconnect to verify the mechanic’s saved paperwork.');
+    paperworkCompletionNotice('Reconnect to verify the saved paperwork.');
     return false;
   }
   const wrap = document.createElement('div');
   wrap.innerHTML = record?.html || '';
   const sheet = wrap.querySelector('.servicePrint');
-  if (record && job.id && serviceRecordJobId(record)===String(job.id) && sheet?.dataset.mechanicSigned==='true' && paperworkFilled(sheet)) {
+  const matching=record&&job.id&&serviceRecordJobId(record)===String(job.id)&&sheet;
+  const missing=matching?paperworkMissingCheck(sheet):'';
+  if (matching && sheet.dataset.mechanicSigned==='true' && !missing) {
     if(kind==='service'&&!normaliseCurrentJobMileage(sheet.querySelector('.ssMileageEntry')?.textContent)){
-      alert('Enter the current mileage on the service sheet and save it before marking this job complete.');
+      paperworkCompletionNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
       return false;
     }
     return true;
   }
-  alert('The mechanic must finish and save the '+paperworkTitle(kind)+' for this job before marking it complete.');
+  paperworkCompletionNotice(mechanic?(missing?'On the '+title+', complete '+missing+', then save.':'Open the '+title+' and save the completed checks first.'):
+   'The mechanic must finish and save the '+title+' for this job before marking it complete.');
   return false;
 }

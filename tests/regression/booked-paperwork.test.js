@@ -37,8 +37,50 @@ test('a safety sheet needs each inspection and condition before it is complete',
  assert.equal(ctx.paperworkFilled(sheet),true);
 });
 
-test('invoicing checks the linked job before allocating an invoice or updating job status',()=>{
+test('owner invoicing does not require mechanic sign-off or change an unfinished job before the invoice is confirmed',async()=>{
  const html=fs.readFileSync('index.html','utf8');
  const save=html.slice(html.indexOf('async function saveInvoiceBase'),html.indexOf('async function saveInvoice(id)'));
- assert.match(save,/if\(linkedJob&&!await paperworkAllowsStatus[\s\S]*?return false;[\s\S]*?await vectaSaveInvoiceRowConfirmed/);
+ const job={id:'service-job',status:'in_progress',archived:false},invoice={id:'invoice',job_id:job.id};
+ let writes=0,checks=0,reject=true;
+ const ctx={window:{},document:{getElementById:()=>null},app:{invoices:[],jobs:[job],settings:{}},
+  gatherInvoice:()=>invoice,savedInvoiceForJobId:()=>null,nextInvoiceSequence:()=>1,
+  paperworkAllowsStatus:async()=>{checks++;return false;},
+  vectaSaveInvoiceRowConfirmed:async()=>{writes++;assert.equal(job.status,'in_progress');assert.equal(job.archived,false);if(reject)throw Error('offline');},
+  syncFleetMaintenanceFromJob(){},saveLocal(){},upsertRemote:async()=>true,vectaWriteTerminalJobState:async()=>true,
+  persistInvoicePaymentMethod:async()=>true,persistMainSettings:async()=>true,closeModals(){},invoiceReturnAfterSave(){},
+  alert(){},console:{error(){}},remoteClient:false,
+ };
+ vm.runInNewContext(save,ctx);
+ ctx.window.VECTA_MECHANIC_DEPLOYMENT=true;
+ assert.equal(await ctx.saveInvoiceBase(invoice.id),false);assert.equal(writes,0);
+ ctx.window.VECTA_MECHANIC_DEPLOYMENT=false;
+ assert.equal(await ctx.saveInvoiceBase(invoice.id),false);assert.equal(job.archived,false);assert.equal(ctx.app.invoices.length,0);
+ reject=false;
+ assert.equal(await ctx.saveInvoiceBase(invoice.id),true);assert.equal(writes,2);
+ assert.equal(checks,0);assert.equal(ctx.app.invoices.length,1);
+ assert.equal(job.invoice_id,invoice.id);assert.equal(job.status,'completed');
+ assert.equal(job.mechanicSigned,undefined);
+});
+test('owner billing staging is separate from actual completion and the mechanic cannot use it',()=>{
+ const html=fs.readFileSync('index.html','utf8');
+ assert.match(html,/status.value='ready_to_invoice';var savedOk=await saveJob\(j.id,null,\{billingOnly:true\}\)/);
+ assert.match(html,/if\(!\(saveOptions.billingOnly&&j.status==='ready_to_invoice'&&!window.VECTA_MECHANIC_DEPLOYMENT\)&&\['completed','work_complete','ready_to_invoice'\].includes\(j.status\)&&!await paperworkAllowsStatus/);
+});
+test('the mechanic sees the actual missing check by the controls, not a modal alert',async()=>{
+ const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');
+ window.VECTA_MECHANIC_DEPLOYMENT=true;
+ const saved='<div class="servicePrint" data-sheet-type="service"><table class="ssOps"><tr data-booked-required="true"><td>Engine oil and filter change</td><td class="ssDone"></td></tr></table><div class="ssRoadChecks"><div><span class="ssTickBox selected"></span></div></div></div>';
+ const ctx={document,window,alert(){assert.fail('no blocking alert for a mechanic');},currentJobMileageRequired:()=>true,paperworkKindForJob:()=>'service',paperworkTitle:()=>'Service Sheet',fetchLatestServiceRecordRemote:async()=>({job_id:'job',html:saved}),serviceRecordJobId:r=>r.job_id};
+ vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+ assert.equal(await ctx.checkBookedPaperwork({id:'job',registration:'TEST'},'work_complete','in_progress',ctx),false);
+ const notice=document.querySelector('[data-paperwork-completion-notice]');
+ assert.equal(notice.getAttribute('role'),'status');
+ assert.match(notice.textContent,/Engine oil and filter change.*Completed column/);
+ const completed=saved.replace('class="servicePrint"','class="servicePrint" data-mechanic-signed="true"')
+  .replace('<td class="ssDone"></td>','<td class="ssDone"><span class="selected"></span></td>')
+  .replace('</table>','</table><span class="ssMileageEntry">73,963</span>');
+ const deps={...ctx,fetchLatestServiceRecordRemote:async()=>({job_id:'job',html:completed}),
+  normaliseCurrentJobMileage:value=>String(value).replaceAll(',','')};
+ assert.equal(await ctx.checkBookedPaperwork({id:'job',registration:'TEST'},'work_complete','in_progress',deps),true);
+ assert.equal(document.querySelector('[data-paperwork-completion-notice]'),null);
 });
