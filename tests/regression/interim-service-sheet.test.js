@@ -44,6 +44,7 @@ test('restored saved or unfinished Interim keeps the original fluid completion c
  const live=start(fixture());
  const originalBrake=completed(live.sheet,'Brake');
  live.prepareBookedPaperwork(live.sheet,job);
+ assert.deepEqual([...live.sheet.querySelectorAll('.ssHaynesRequiredCheck.selected')].map(tick=>tick.closest('tr').firstElementChild.textContent),['Engine oil and filter change']);
  assert.equal(completed(live.sheet,'Brake'),originalBrake);
  assert.deepEqual(labels(live.sheet),['Oil Specification','Quantity']);
  assert.equal(live.sheet.querySelectorAll('.ssHaynesTopUp,.ssWashHove').length,0,'duplicate checks do not participate in All Green');
