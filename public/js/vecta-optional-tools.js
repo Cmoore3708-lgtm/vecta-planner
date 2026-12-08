@@ -56,19 +56,21 @@
  root.VectaJobRecovery={restore:restoreJob};
  root.mountJobEngineOil=function(modal,controls,job){
   if(!job?.id)return;
-  const type=modal.querySelector('#job_job_type'),card=modal.querySelector('.jobModalCard')||modal;
+  const type=modal.querySelector('#job_job_type'),mileage=modal.querySelector('#job_current_mileage'),card=modal.querySelector('.jobModalCard')||modal;
   let loading=false;
   async function activate(){
    const selected=type?.value||job.job_type;
-   if(loading||!root.isRoadGoingServiceJob?.({...job,job_types:null,job_type:selected,work_required:type?'':job.work_required}))return;
+   const fuel=modal.querySelector('#job_fuel_type')?.value||job.fuel_type||'';
+   const combustion=/\bpetrol\b/i.test(fuel)!==/\bdiesel\b/i.test(fuel);
+   if(loading||!combustion&&!root.isRoadGoingServiceJob?.({...job,job_types:null,job_type:selected,work_required:type?'':job.work_required}))return;
    loading=true;
    try{
     await load('service');
     if(controls.isConnected)root.mountJobEngineOil(modal,controls,job);
-    card.removeEventListener('click',activate);type?.removeEventListener('change',activate);type?.removeEventListener('vecta-service-type',activate);
+    card.removeEventListener('click',activate);type?.removeEventListener('change',activate);type?.removeEventListener('vecta-service-type',activate);mileage?.removeEventListener('input',activate);
    }catch{loading=false;if(controls.isConnected)notice(controls,'Oil specification needs checking.',activate,'oil');}
   }
-  card.addEventListener('click',activate);type?.addEventListener('change',activate);type?.addEventListener('vecta-service-type',activate);activate();
+  card.addEventListener('click',activate);type?.addEventListener('change',activate);type?.addEventListener('vecta-service-type',activate);mileage?.addEventListener('input',activate);activate();
  };
  root.initHaynesServiceSheet=initService;
  root.printJobWithOil=async function(sheet,job,print){

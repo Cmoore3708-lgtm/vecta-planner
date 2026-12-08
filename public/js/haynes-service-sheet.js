@@ -42,6 +42,123 @@ function serviceReply(jobId,query){
 }
 const serviceQuery=(registration,current,period='',system='',guided=true,choices=[])=>new URLSearchParams({haynes:'service',reg:registration,mileage:String(current),period:guided?'':period,system:guided?'':system,scheduleMode:'choose',menuFlow:guided?'guided':'',menuChoices:JSON.stringify(choices)});
 
+// Separate, versioned rules keep this job card optional and leave the print shell untouched.
+let renewalRules;
+function getRenewalRules(){
+ if(root.VectaHaynesRenewalRules)return Promise.resolve(root.VectaHaynesRenewalRules);
+ return renewalRules||=(import('/js/vecta-haynes-renewals.js').catch(error=>{renewalRules=null;throw error;}));
+}
+const renewalNumber=value=>{
+ const text=String(value||'').trim().replace(/[,\s]/g,'');const n=Number(text);
+ return /^\d+$/.test(text)&&Number.isSafeInteger(n)&&n>0&&n<=2000000?n:0;
+};
+const fuelRenewal=value=>{
+ const fuel=String(value||'').toLowerCase(),diesel=/\bdiesel\b/.test(fuel),petrol=/\bpetrol\b/.test(fuel);
+ return diesel!==petrol?(diesel?'fuel-filter':'spark-plugs'):'';
+};
+const renewalMiles=value=>Number(value).toLocaleString('en-GB')+' miles';
+function renewalText(answer){
+ if(!answer)return 'Not confirmed by Haynes';
+ const threshold=answer.status==='unknown'&&answer.intervalMileage?' · Every '+renewalMiles(answer.intervalMileage):answer.dueMileage?' · Scheduled at '+renewalMiles(answer.dueMileage):'';
+ const age=answer.dueMonths?' / '+answer.dueMonths+' months':'';
+ if(answer.status==='yes')return 'Yes, by schedule'+threshold+age+' · Check service history';
+ if(answer.status==='no')return 'No, by mileage'+threshold+age;
+ return answer.historyNeeded?'Check replacement history'+threshold+age:threshold?'Check schedule'+threshold+age:'Not confirmed by Haynes';
+}
+let newestRenewal;
+function mountJobRenewals(modal,controls,job){
+ const section=document.createElement('section');section.className='jobHaynesRenewals';
+ const title=document.createElement('strong'),result=document.createElement('div'),selectBox=document.createElement('div');
+ result.setAttribute('role','status');result.setAttribute('aria-live','polite');section.append(title,result,selectBox);controls.appendChild(section);
+ const field=id=>modal.querySelector('#job_'+id),input=field('current_mileage');
+ let run=0,timer,lastKey='',choices=[],system='',period='',guided=true;
+ function snapshot(){
+  const registration=String(field('registration')?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const fuel=field('fuel_type')?.value||job.fuel_type||'',kind=fuelRenewal(fuel);
+  return {registration,kind,current:renewalNumber(input?.value??root.confirmedJobMileage?.(job)),visible:!field('no_vehicle')?.checked&&!!kind};
+ }
+ function choice(label,values,onChange){
+  const wrapper=document.createElement('label'),select=document.createElement('select');
+  select.setAttribute('aria-label',label);wrapper.append(document.createTextNode(label+' '),select);
+  const blank=document.createElement('option');blank.textContent='Choose…';blank.value='';select.appendChild(blank);
+  for(const item of values){const option=document.createElement('option');option.value=item.id;option.textContent=item.label;select.appendChild(option);}
+  select.onchange=()=>{if(select.value)onChange(select.value);};selectBox.replaceChildren(wrapper);
+ }
+ async function lookup(current,registration,kind,retry=false){
+  const here=++run;const active=()=>section.isConnected&&here===run;
+  selectBox.replaceChildren();result.textContent='Checking the Haynes schedule…';
+  try{
+   const q=serviceQuery(registration,current,period,system,guided,choices);
+   if(retry)q.set('retry','1');
+   const reply=await serviceReply(job.id,q);
+   if(!active())return;
+   const data=reply.result;
+   if(reply.status!=='MATCHED'||data?.vehicle?.registration!==registration||data.mileage!==current)throw Error(reply.status);
+   if(data.kind==='menu_choice'){
+    const repeated=choices.some(x=>x.menu===data.menu.id);
+    choices=choices.slice(0,data.resetFrom);
+    const normal=data.menu.options.filter(o=>/^Normal conditions(?:\s*\(United Kingdom\))?$/i.test(o.label.trim()));
+    const next=option=>{choices.push({menu:data.menu.id,option});system='';period='';void lookup(current,registration,kind);};
+    if(normal.length===1&&!repeated){next(normal[0].id);return;}
+    result.textContent='Choose the correct Haynes option to check due mileage.';
+    choice(data.menu.label,data.menu.options,next);return;
+   }
+   // A named/ambiguous schedule needs a choice. Do not substitute a nearby
+   // interval or another model to manufacture a yes/no.
+   if(data.kind==='schedule_choices'&&data.schedules?.length){
+    result.textContent='Choose the vehicle’s maintenance schedule.';
+    choice('Haynes maintenance schedule',data.schedules,selected=>{guided=false;system=selected;period='';void lookup(current,registration,kind);});return;
+   }
+   if(data.kind==='period_choices'&&data.menuFlow!=='guided'&&data.periods?.length){
+    result.textContent='Choose the service interval for the recorded mileage.';
+    choice('Haynes service interval',data.periods,selected=>{guided=false;system=data.system;period=selected;void lookup(current,registration,kind);});return;
+   }
+   if(data.kind==='manual_step'||data.kind==='period_choices'||!data.period){
+    result.textContent='Check the correct Haynes schedule on the service sheet.';
+    return;
+   }
+   newestRenewal={jobId:String(job.id),registration,mileage:current,data,choices:[...choices],guided,system:data.system||system,period:data.period||period};
+   const rules=await getRenewalRules();if(!active())return;
+   const answer=rules.renewalDecision(data,kind,current);
+   const belt=rules.renewalDecision(data,'timing-belt',current);
+   const next=document.createElement('small');next.textContent='Timing belt renewal: '+renewalText(belt);
+   result.replaceChildren(document.createTextNode(renewalText(answer)),next);
+  }catch{
+   if(!active())return;
+   result.textContent='Could not verify the Haynes schedule.';
+   const button=document.createElement('button');button.type='button';button.textContent='Retry';button.onclick=()=>{choices=[];system='';period='';guided=true;void lookup(current,registration,kind,true);};selectBox.replaceChildren(button);
+  }
+ }
+ function refresh(){
+  if(!section.isConnected)return;
+  const {registration,kind,current,visible}=snapshot();
+  const key=visible?registration+'|'+kind+'|'+current:'';
+  section.hidden=!visible;
+  if(lastKey===key)return;lastKey=key;run++;choices=[];system='';period='';guided=true;
+  selectBox.replaceChildren();result.replaceChildren();
+  if(!visible)return;
+  title.textContent=kind==='fuel-filter'?'Diesel fuel filter due?':'Spark plugs due?';
+  if(!current){result.textContent='Enter the current mileage to check.';return;}
+  if(!/^[A-Z0-9]{2,8}$/.test(registration)){result.textContent='Enter the registration to check.';return;}
+  void lookup(current,registration,kind);
+ }
+ function edited(){run++;lastKey='';result.textContent='';selectBox.replaceChildren();clearTimeout(timer);timer=setTimeout(refresh,700);}
+ for(const id of ['registration','current_mileage','fuel_type']){
+  field(id)?.addEventListener('input',edited);
+  field(id)?.addEventListener('change',()=>{clearTimeout(timer);refresh();});
+ }
+ const fuelInput=field('fuel_type');
+ if(fuelInput&&root.MutationObserver){
+  const observer=new root.MutationObserver(()=>{if(!section.isConnected){observer.disconnect();return;}refresh();});
+  observer.observe(fuelInput,{attributes:true,attributeFilter:['value']});
+ }
+ field('no_vehicle')?.addEventListener('change',refresh);
+ field('job_type')?.addEventListener('change',refresh);
+ field('job_type')?.addEventListener('vecta-service-type',refresh);
+ (modal.querySelector('.jobModalCard')||modal).addEventListener('click',event=>{if(event.target.closest?.('[data-template]'))refresh();});
+ Promise.resolve().then(refresh);
+}
+
 // Share only in-flight reads. A later visit must see a newly selected oil row.
 const oilRequests=new Map();
 function jobOilReply(query){
@@ -123,6 +240,7 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
  const icon=engineOilIcon();
  out.className='jobEngineOilDetails';box.appendChild(icon);
  box.className='jobEngineOil';label.textContent='Engine oil';box.append(label,out);controls.appendChild(box);
+ mountJobRenewals(modal,controls,job);
  let last='',timer;
  const field=id=>modal.querySelector('#job_'+id);
  function refresh(){
@@ -315,6 +433,30 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
  const jobId=sheet.getAttribute('data-job-id');
+ let beltSection=sheet.querySelector('.ssTimingRenewal'),beltRun=0;
+ if(electric)beltSection?.remove();
+ else if(jobId&&!beltSection){
+  const footer=sheet.querySelector('.ssFooter');
+  if(footer){beltSection=document.createElement('p');beltSection.className='ssTimingRenewal';beltSection.setAttribute('role','status');footer.before(beltSection);}
+ }
+ const setBeltTiming=(data,current)=>{
+  if(!beltSection?.isConnected||electric)return;
+  const run=++beltRun;
+  beltSection.dataset.mileage=String(current||'');delete beltSection.dataset.evidence;
+  const set=value=>{const label=document.createElement('strong');label.textContent='Timing belt renewal: ';beltSection.replaceChildren(label,document.createTextNode(value));};
+  set(current?'Not confirmed by Haynes':'Enter current mileage to check');
+  if(!data)return;
+  getRenewalRules().then(rules=>{
+   if(run!==beltRun||!sheet.isConnected||mileage(sheet)!==current)return;
+   const answer=rules.renewalDecision(data,'timing-belt',current);
+   if(answer?.dueMileage||answer?.intervalMileage)beltSection.dataset.evidence='true';
+   set(renewalText(answer));
+  }).catch(()=>{});
+ };
+ if(!beltSection?.textContent||beltSection.dataset.mileage!==String(mileage(sheet))){
+  const prior=newestRenewal,current=mileage(sheet);
+  setBeltTiming(prior?.jobId===String(jobId)&&prior.registration===registration&&prior.mileage===current?prior.data:null,current);
+ }
  const jobOil=!!jobId&&!electric;
  if(jobOil){
   let oilBox=sheet.querySelector('.ssJobOilLookup');
@@ -436,6 +578,12 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  }
  let guidedFlow=true,menuChoices=[];try{menuChoices=JSON.parse(panel.getAttribute('data-haynes-menu-choices')||'[]');}catch{}
  let sequence=0,timer,period='',system=panel.getAttribute('data-haynes-system')||'';
+ const cardSchedule=newestRenewal;
+ if(!archived&&!menuChoices.length&&cardSchedule?.jobId===String(jobId)&&cardSchedule.registration===registration&&cardSchedule.mileage===mileage(sheet)){
+  menuChoices=cardSchedule.choices;guidedFlow=cardSchedule.guided;
+  if(!guidedFlow){system=cardSchedule.system;period=cardSchedule.period;}
+ }
+
  const status=panel.querySelector('.ssHaynesStatus'),body=panel.querySelector('.ssHaynesData');
  const fillOil=(oil,chosen)=>{
   panel.querySelector('.ssOilChoice')?.remove();
@@ -490,6 +638,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  async function load(retry=false){
   if(!sheet.isConnected)return;
   const run=++sequence,current=mileage(sheet);sheet.querySelector('.ssHaynesRecommendations')?.remove();clearAuto();clearRequired();body.innerHTML='';panel.removeAttribute('data-confirmed');panel.setAttribute('data-mileage',String(current));
+  setBeltTiming(null,current);
   if(!current){status.textContent='Enter the current mileage to download service requirements.';return;}
   status.textContent='Loading service requirements…';
   try{
@@ -525,6 +674,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
     if(data.menuFlow==='guided'){body.querySelector('[data-period]').closest('label').hidden=true;const reset=document.createElement('button');reset.type='button';reset.className='ssHaynesRefresh';reset.textContent='Change Haynes choices';reset.onclick=()=>{menuChoices=[];period='';system='';panel.removeAttribute('data-haynes-menu-choices');load();};body.prepend(reset);}else{bindSchedule();body.querySelector('[data-period]').onchange=e=>{period=e.target.value;load();};}return;
    }
    if(!period&&data.menuFlow!=='guided'){const intervals=data.periods.slice().sort((a,b)=>Number(a.label.split(' ')[0].replace(/,/g,''))-Number(b.label.split(' ')[0].replace(/,/g,''))),selected=intervals.find(p=>Number(p.label.split(' ')[0].replace(/,/g,''))>=current);if(selected&&selected.id!==data.period){period=selected.id;return load();}}
+   setBeltTiming(data,current);
    showVehicle(data.vehicle);showRequired(data.parts);panel.setAttribute('data-required-parts',JSON.stringify(data.parts));period=data.period;panel.setAttribute('data-fetched-at',data.fetchedAt);
    status.textContent='HaynesPro · '+data.conditions+' · Current mileage: '+current.toLocaleString('en-GB')+' miles'+(data.ageMonths!==null?' · '+data.ageMonths+' months since registration':' · Age unavailable');
    body.innerHTML=(data.schedules?.length>1?scheduleControl(system):'')+'<label class="ssHaynesSelect">Service interval <select data-period aria-label="Haynes service interval">'+data.periods.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===period?' selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label><div class="ssHaynesColumns"><div><b>Scheduled parts / filters</b><p class="ssHaynesParts">'+data.parts.map(esc).join(' · ')+'</p></div><div><b>Additional work — check replacement history</b><ul>'+data.additional.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul></div></div>';
@@ -533,7 +683,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    if(!jobOil)fillOil(data.oil);
   }catch(e){if(run!==sequence||!sheet.isConnected)return;status.textContent=({WORKER_UPDATE_REQUIRED:'Update the Workshop PC Haynes worker to download service requirements.',LOGIN_REQUIRED:'Sign in to HaynesPro again using the Workshop PC worker login.',VERIFICATION_REQUIRED:'Complete HaynesPro verification in the Workshop PC worker browser.',SCHEDULE_REQUIRED:'No supported UK service schedule was found. Check this vehicle directly in HaynesPro.',AMBIGUOUS:'HaynesPro found more than one vehicle variant. Check the correct variant in HaynesPro.',OFFLINE:'The Workshop PC Haynes worker is offline. Start it and retry.',NOT_CONFIGURED:'The HaynesPro service relay is not configured for this site.',BUSY:'HaynesPro is busy. Wait for the current lookup and retry.',DAILY_LIMIT:'The daily HaynesPro service lookup limit has been reached.',PENDING:'The HaynesPro service lookup timed out. Check the PC worker and retry.'}[e.message]||'HaynesPro service requirements unavailable. Check the PC worker and retry.');body.innerHTML='<button type="button" class="ssHaynesRefresh">Retry Haynes</button>';body.querySelector('button').onclick=()=>load(true);}
  }
- const field=sheet.querySelector('.ssMileageEntry');if(field&&config?.haynesServiceTest)field.addEventListener('input',()=>{sequence++;sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
+ const field=sheet.querySelector('.ssMileageEntry');if(field&&config?.haynesServiceTest)field.addEventListener('input',()=>{sequence++;setBeltTiming(null,mileage(sheet));sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
  if(!config?.haynesServiceTest){
   if(!archived)status.textContent='HaynesPro schedule unavailable. Reopen the sheet when connected.';
   return;
