@@ -388,6 +388,10 @@
 .servicePrint.ssFullLayout .ssHealth :is(.ssHealthHead,.ssScore,.ssScoreNote){grid-column:1;background:transparent!important;color:#252025!important;padding:2px!important}
 .servicePrint.ssFullLayout .ssHealthHead{grid-row:1}
 .servicePrint.ssFullLayout .ssScore{grid-row:2;font-size:23px!important}
+/* Keep the card neutral; only the calculated percentage takes the guide colour. */
+.servicePrint.ssFullLayout .ssHealth.scorePass .ssScore{color:#24774e!important}
+.servicePrint.ssFullLayout .ssHealth.scoreAdvisory .ssScore{color:#805717!important}
+.servicePrint.ssFullLayout .ssHealth.scoreFail .ssScore{color:#ad3041!important}
 .servicePrint.ssFullLayout .ssScoreNote{grid-row:3}
 .servicePrint.ssFullLayout .ssHealthBand{grid-row:1/4;grid-template-columns:auto 1fr;font-size:9px}
 .servicePrint.ssFullLayout .ssHealthBand>span:last-child{grid-column:2}

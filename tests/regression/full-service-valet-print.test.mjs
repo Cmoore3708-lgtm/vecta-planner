@@ -24,9 +24,10 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
  const dateInput=Function('esc',source.slice(source.indexOf('function serviceSheetDate(value)'),source.indexOf('function serviceSheetDueData('))+source.slice(source.indexOf('function serviceSheetDateInput('),source.indexOf('function serviceSheetSummaryHtml('))+'return serviceSheetDateInput;')(String);
  const due=()=>'<div class="ssDueSummary">'+[['MOT due','2027-06-02','mot'],['Tax due','2027-06-01','tax'],['Next service due','2027-11-24','service']].map(([label,date,field])=>'<div><b>'+label+'</b>'+dateInput(date,label,field)+'</div>').join('')+'</div>';
  const sheet=render(row,false,false,'service',String,()=>Array.from({length:4},(_,i)=>'Advisory '+(i+1)+' — tyre tread or brake component to monitor; check at the next inspection.'),()=>'Service Sheet',due,value=>value,()=>123456,titles);
+ const scoreSource=source.slice(source.indexOf('function updateServiceHealthScore(){'),source.indexOf('function selectServiceRag('));
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
- <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/vecta-haynes-renewals.js','utf8').replace('export function','function')}window.VectaHaynesRenewalRules={renewalDecision};</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
+ <div id="printSheet" class="printSheet">${sheet}</div><script>${scoreSource}</script><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/vecta-haynes-renewals.js','utf8').replace('export function','function')}window.VectaHaynesRenewalRules={renewalDecision};</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
  const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+dir,pathToFileURL(page).href],{stdio:'ignore'});
  let socket;
  try{
@@ -99,6 +100,23 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     sizeServicePaper();
     const valet=box('.ssWashHove .ssTickBox'),yes=box('.ssFullRoadAnswer .ssTickBox'),no=box('.ssFullRoadAnswer:nth-child(2) .ssTickBox'),paper=box('#printSheet');
     const finalBoxes=[...q('.ssRoad').querySelectorAll('.ssTickBox')].map(el=>el.getBoundingClientRect());
+    const score=q('.ssScore'),health=q('.ssHealth'),dots=[...sheet.querySelectorAll('.ssRagDot')];
+    const selected=dots.filter(dot=>dot.classList.contains('selected'));
+    const groupList=[...new Set(dots.map(dot=>dot.dataset.group))];
+    const colours=[[0,0,'—%','rgb(37, 32, 37)'],[1,0,'100%','rgb(36, 119, 78)'],
+     [9,1,'90%','rgb(36, 119, 78)'],[8,1,'89%','rgb(128, 87, 23)'],
+     [3,2,'60%','rgb(128, 87, 23)'],[10,7,'59%','rgb(173, 48, 65)'],[0,1,'0%','rgb(173, 48, 65)']];
+    const scoreColours=colours.every(([green,red,value,colour])=>{
+     dots.forEach(dot=>dot.classList.remove('selected'));
+     groupList.slice(0,green+red).forEach((group,i)=>dots.find(dot=>dot.dataset.group===group
+      &&dot.dataset.score===(i<green?'100':'0')).classList.add('selected'));
+     updateServiceHealthScore();
+     return score.textContent===value&&getComputedStyle(score).color===colour
+      &&getComputedStyle(q('.ssHealthHead')).color==='rgb(37, 32, 37)'
+      &&getComputedStyle(health).backgroundColor==='rgb(222, 222, 222)';
+    });
+    dots.forEach(dot=>dot.classList.remove('selected'));
+    selected.forEach(dot=>dot.classList.add('selected'));updateServiceHealthScore();
     const finalChecks=q('.ssRoad').previousElementSibling.textContent.trim()==='Final checks'&&finalBoxes.length===5&&finalBoxes.every(r=>Math.abs(r.width-yes.width)<.1&&Math.abs(r.height-yes.width)<.1);
     const spacedGroups=[...sheet.querySelectorAll('td:has(>.ssRagDot)')].every(cell=>{
      const [g,a,r]=[...cell.children].map(dot=>dot.getBoundingClientRect());
@@ -145,9 +163,9 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
      &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
      &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
      &&box('.ssOps').left<box('.ssHealthChecks').left;
-    return {finalChecks,spacedGroups,design,largerLowerLogo,logoGeometry:[logo.width/header.width,(logo.top-header.top)/header.height,header.bottom-logo.bottom,box(".ssPlate").left-logo.right],singleServiceLabel,loweredWatermarks,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    return {scoreColours,finalChecks,spacedGroups,design,largerLowerLogo,logoGeometry:[logo.width/header.width,(logo.top-header.top)/header.height,header.bottom-logo.bottom,box(".ssPlate").left-logo.right],singleServiceLabel,loweredWatermarks,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
    })()`);
-   assert.ok(g.finalChecks&&g.spacedGroups&&g.design&&g.loweredWatermarks&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.scoreColours&&g.finalChecks&&g.spacedGroups&&g.design&&g.loweredWatermarks&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
