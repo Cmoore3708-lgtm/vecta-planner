@@ -18,7 +18,7 @@ for(const path of ['public/booking.html','website/booking/index.html'])test(path
  const before=selectors.map(selector=>document.querySelector(selector));
  ctx.refreshServicePrices();await Promise.resolve();price='£185';ctx.refreshServicePrices();ctx.refreshServicePrices();
  assert.deepEqual(selectors.map(selector=>document.querySelector(selector)),before);
- assert.equal(document.querySelector('.booking-total-amount').textContent,'£265');
- assert.equal(document.querySelector('[data-booking-bonus] strong').textContent,'£13.25');
+ assert.equal(document.querySelector('.booking-total-amount').textContent,'£259');
+ assert.equal(document.querySelector('[data-booking-bonus] strong').textContent,'£12.95');
  assert.equal(document.querySelector('.service-compact-price').textContent,'£185');
 });

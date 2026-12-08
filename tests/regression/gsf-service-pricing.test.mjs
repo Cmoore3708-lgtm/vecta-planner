@@ -309,7 +309,7 @@ test('actual website shows a matched service price and submits its signed snapsh
   vm.runInContext("state.step=5;state.form.serious_repair_choice='book_later';state.form.customer_name='Test';state.form.phone='Test';state.form.email='test@example.test';state.form.work_required='Full Service';render()",root);
   assert.match(document.querySelector('.review-price .guide-price-card').textContent,/ESTIMATE INCLUDING VAT/);
   await document.querySelector('#send').onclick();assert.ok(writes[0].service_price_token);
-  assert.equal(writes[0].approximate_cost,180);assert.equal(writes[0].service_estimate_version,3);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
+  assert.equal(writes[0].approximate_cost,180);assert.equal(writes[0].service_estimate_version,4);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
   assert.ok(document.querySelector('.success'));
 });
 test('failed live lookup restores the existing engine-band guide prices without creating signed quotes',()=>{

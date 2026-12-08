@@ -45,7 +45,7 @@ test('the retired booking email endpoint cannot claim or send queued emails',asy
 test('opening a website request carries its retail price, VAT and reserved slot without saving',async()=>{
  const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
  const source=html.slice(html.indexOf('var websiteRequestCreateBusy='),html.indexOf('function openWebsiteRequestJobCard('));
- for(const [amount,types,want,vat,motPackage] of [[180,['Full Service'],180,'inc_vat'],[65,['MOT'],65,'no_vat'],[75,['MOT'],75,'inc_vat',7500],[220,['Full Service','MOT'],220,'inc_vat'],[null,['Full Service'],null,'inc_vat'],[-10,['Full Service'],null,'inc_vat']]){
+ for(const [amount,types,want,vat,motPackage] of [[180,['Full Service'],180,'inc_vat'],[65,['MOT'],65,'no_vat'],[75,['MOT'],75,'inc_vat',7500],[69,['MOT'],69,'inc_vat',6900],[220,['Full Service','MOT'],220,'inc_vat'],[null,['Full Service'],null,'inc_vat'],[-10,['Full Service'],null,'inc_vat']]){
   let opened;const request={id:'request',approximate_cost:amount,job_types:types,customer_preferences:motPackage?{mot_package_pence:motPackage}:undefined,confirmed_date:'2026-11-12',confirmed_time:'10:00',reserved_hours:1.5};
   const context={app:{jobs:[],websiteRequests:[request]},remoteClient:null,uid:()=> 'draft',normReg:String,normaliseJobTypeKey:v=>v.toLowerCase(),isRetiredMajorService:()=>false,jobTypeStorageValue:v=>v.join('||'),websiteRequestNote:()=>'',applyWebsiteDefaultService:()=>{},openWebsiteRequestJobCard:(r,j)=>{opened=j},vectaJobIsDeletedForLists:()=>false};
   vm.createContext(context);vm.runInContext(source,context);await context.createJobFromWebsiteRequest('request');

@@ -89,7 +89,7 @@ test('booking uses valid official DVSA then DVLA dates, never calculated first-M
    const recommendation=c.recommendationsHtml();
    if(expected>='2026-12-07'){
     assert.ok(recommendation.includes('Your MOT is due on '+expected));
-    assert.match(recommendation,/Add MOT · £70/);
+    assert.match(recommendation,/Add MOT · £64/);
    }else assert.doesNotMatch(recommendation,/Your MOT is due on/);
   }
  }
