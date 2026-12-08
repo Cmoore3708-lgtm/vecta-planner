@@ -239,7 +239,7 @@ test('viscosity alone and missing oil both leave a visible check on the sheet',a
  for(const oil of [[],[{specification:'SAE 5W-30',capacity:'4 L'}]]){
   const {window,sheet}=setup(async()=>({status:'MATCHED',result:{...data,oil}}));
   await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
-  assert.match(sheet.querySelector('.ssEngineOilSummary').textContent,/Oil specification needs checking/);
+  assert.match(sheet.querySelector('.ssEngineOilSummary').textContent,oil.length?/Oil approval or quality standard not confirmed/:/Oil specification needs checking/);
  }
 });
 
@@ -317,7 +317,7 @@ test('GSF fallback is labelled and uses the exact refill on the job card, servic
  const job={id:'gsf-oil-example',registration:vehicle.registration,job_type:'Full Service'};
  const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><div class="controls"></div>';document.body.appendChild(modal);
  const controls=modal.querySelector('.controls');window.mountJobEngineOil(modal,controls,job);await settle();
- assert.match(controls.textContent,/5W-30.*4\.25 L.*Oil specification needs checking.*GSF/);
+ assert.match(controls.textContent,/5W-30.*4\.25 L.*Oil approval or quality standard not confirmed.*GSF/);
  sheet.dataset.jobId=job.id;sheet.querySelector('.ssMileageEntry').textContent='';
  await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
  const summary=sheet.querySelector('.ssEngineOilSummary');

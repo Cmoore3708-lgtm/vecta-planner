@@ -4,15 +4,20 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const mileage=sheet=>{const value=String(sheet.querySelector('.ssMileageEntry')?.textContent||'').replace(/[\s,]/g,'');return /^\d+$/.test(value)&&Number(value)>0&&Number(value)<=2000000?Number(value):0;};
 const compactCapacity=value=>{const text=String(value||''),match=text.match(/including filter\s+(\d+(?:[.,]\d+)?)\s*\(l\)/i);return match?match[1]+' L (inc. filter)':text;};
 const oilWarning='Oil specification needs checking';
-function oilSummary(specification,capacity){
+function oilCheckMessage(specification,capacity){
  const spec=String(specification||'').trim();
  const viscosity=/\b(?:SAE\s*)?\d{1,2}W\s*[-–/]?\s*\d{2}\b/ig;
  const grade=(spec.match(viscosity)||[]).join(' / ');
  const quality=spec.replace(viscosity,'').replace(/^[\s·,;:/-]+|[\s·,;:/-]+$/g,'').trim();
  // Only treat identifiable lubricant standards as a quality specification.
  const approved=/\b(?:ACEA|API|ILSAC|JASO|dexos|VW|VAG|BMW|Longlife|MB|Mercedes|PSA|Stellantis|Ford|WSS|Renault|RN\s?\d|Fiat|FCA|Chrysler|Volvo|VCC|Porsche|JLR|STJLR|OV\d|GM[- ])\s*[-: ]*[^·]*\d|\b(?:API\s+[SC][A-Z]|ILSAC\s+GF|ACEA\s+[A-F]\d|dexos\s*D)/i.test(quality);
- // Keep each grade together with the supplier wording that follows it.
- return [spec,compactCapacity(capacity),!grade||!approved?oilWarning:!capacity?'Refill quantity needs checking':''].filter(Boolean).join(' · ');
+ if(!spec)return oilWarning;
+ if(!grade)return 'Oil viscosity grade missing';
+ if(!approved)return 'Oil approval or quality standard not confirmed';
+ return capacity?'':'Refill quantity needs checking';
+}
+function oilSummary(specification,capacity){
+ return [specification,compactCapacity(capacity),oilCheckMessage(specification,capacity)].filter(Boolean).join(' · ');
 }
 const serviceRequests=new Map();
 function serviceReply(jobId,query){
@@ -511,7 +516,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   summary.hidden=electric;
   const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
   const source=specification&&spec?.dataset.jobOil===specification?(spec.dataset.jobOilSource==='GSF'?' · GSF':' · HaynesPro'):specification&&spec?.getAttribute('data-haynes-auto')===specification?' · HaynesPro':'';
-  const warning=oilSummary(specification,capacity).includes(oilWarning)?oilWarning:'';
+  const warning=oilCheckMessage(specification,capacity);
   summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>'+(full?'Oil type':'Grade / specification')+' <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
  };
  updateSummary();
@@ -742,8 +747,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   const match=filterNames[label?.textContent.trim().toLowerCase()];requiredRows.push({cell,match,label:label.textContent});
  }}
  const renderRequired=(entry,required)=>{const {cell,label}=entry;const row=cell.parentElement,booked=row.dataset.bookedRequired;
-  const full=sheet.classList.contains('ssFullLayout'),routine=full&&row.hasAttribute('data-full-routine-check');
+  const full=sheet.classList.contains('ssFullLayout'),routine=(full&&row.hasAttribute('data-full-routine-check'))||row.hasAttribute('data-interim-routine-check');
   if(full)required=!routine&&(row.dataset.fullRequiredBaseline==='true'||required);
+  else if(routine)required=false;
   else if(booked!==undefined)required=booked==='true'||required;
   let tick=cell.querySelector('.ssHaynesRequiredCheck');if(!routine&&tick?.dataset.manual==='true')return;if(!tick){tick=document.createElement('span');tick.className='ssCheck ssHaynesRequiredCheck';tick.setAttribute('role','checkbox');tick.tabIndex=0;cell.replaceChildren(tick);tick.setAttribute('onclick',"this.dataset.manual='true';this.classList.toggle('selected');this.setAttribute('aria-checked',String(this.classList.contains('selected')));this.parentNode.dataset.required=String(this.classList.contains('selected'))");tick.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tick.click();}};}if(routine){delete tick.dataset.manual;tick.removeAttribute('onclick');tick.onkeydown=null;tick.setAttribute('tabindex','-1');tick.setAttribute('aria-disabled','true');}
   else tick.removeAttribute('aria-disabled');

@@ -294,7 +294,9 @@ function prepareBookedPaperwork(sheet, job) {
     }
     const tick = row.querySelector('.ssHaynesRequiredCheck');
     if (!tick) continue;
-    const visual=full?fullRequiredAppearance(label,job?.work_required):{checked:due,routine:false};
+    const interimCheck=interim&&standard&&!/^(?:engine )?oil (?:and|&) filter change$/i.test(label);
+    row.toggleAttribute('data-interim-routine-check',interimCheck);
+    const visual=full?fullRequiredAppearance(label,job?.work_required):{checked:due&&!interimCheck,routine:interimCheck};
     if(full){
       row.dataset.fullRequiredBaseline=String(visual.checked);
       row.toggleAttribute('data-full-routine-check',visual.routine);
