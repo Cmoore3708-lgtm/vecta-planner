@@ -124,6 +124,7 @@ function mountJobRenewals(modal,controls,job){
  async function lookup(current,registration,kind,retry=false){
   const here=++run;const active=()=>section.isConnected&&here===run;
   jobRenewalPrint.delete(renewalKey(job.id,registration,current));
+  recommendationSchedule=null;recommendations?.setSchedule(null);
   selectBox.replaceChildren();beltText.textContent='';renewalRows(result,kind,{},'Checking Haynes…');
   try{
    const q=serviceQuery(registration,current,period,system,guided,choices);
@@ -173,7 +174,7 @@ function mountJobRenewals(modal,controls,job){
   const {registration,kind,current,visible}=snapshot();
   const key=visible?registration+'|'+kind+'|'+current:'';
   section.hidden=!visible;
-  if(lastKey===key)return;lastKey=key;run++;choices=[];system='';period='';guided=true;
+  if(lastKey===key){recommendations?.render();return;}lastKey=key;run++;choices=[];system='';period='';guided=true;
   recommendationSchedule=null;recommendations?.setSchedule(null);void recommendations?.refresh();
   selectBox.replaceChildren();result.replaceChildren();beltText.textContent='';
   if(!visible)return;

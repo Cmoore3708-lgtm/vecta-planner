@@ -142,7 +142,13 @@ export function mountRecommendedWork(host,{job,read,decide,onItems}){
   if(!valid(f)){identity='';saved=null;editor.replaceChildren();editorKey='';return;}
   const next=key(f);
   if(!force&&identity===next&&saved){render();return;}
-  if(identity!==next){saved=null;schedule=null;editor.replaceChildren();editorKey='';list.replaceChildren();}
+  if(identity!==next){
+   saved=null;
+   // The exact-mileage Haynes request may finish before this optional
+   // panel loads or before its private history request starts.
+   if(schedule?.vehicle?.registration!==f.registration||schedule?.mileage!==f.current)schedule=null;
+   editor.replaceChildren();editorKey='';list.replaceChildren();
+  }
   identity=next;const run=++generation;
   notice.textContent='Checking recommendations…';
   try{

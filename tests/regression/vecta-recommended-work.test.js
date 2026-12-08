@@ -82,3 +82,18 @@ test('manager can stage only a private quote and mechanic can explicitly complet
  assert.match(host.textContent,/Completed/);
  assert.equal(calls.filter(c=>c.body?.action==='complete').length,1);
 });
+
+test('a verified Haynes result received before the private history request still shows on initial load',async t=>{
+ const {document}=parseHTML('<html><body><div id="panel"></div></body></html>');
+ const host=document.querySelector('#panel');
+ const f={registration:job.registration,fuel:'Diesel',jobType:'Full Service',current:mileage,visible:true};
+ t.mock.method(globalThis,'fetch',async()=>Response.json({status:'OK',role:'manager',version:0,items:[],history:{}}));
+ const panel=mountRecommendedWork(host,{job,read:()=>f,decide:renewalDecision});
+ panel.setSchedule(data);
+ await new Promise(r=>setTimeout(r,10));
+ assert.match(host.textContent,/Brake fluidCheck history/);
+ assert.match(host.textContent,/Diesel fuel filterCheck history/);
+ f.current+=1;
+ panel.setSchedule(data);
+ assert.doesNotMatch(host.textContent,/Diesel fuel filterCheck history/);
+});
