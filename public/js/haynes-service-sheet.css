@@ -688,3 +688,28 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  .servicePrint.ssInterimLayout .ssInterimOilEdit{display:none!important}
  #printSheet>.servicePrint.ssInterimLayout .ssOps th,#printSheet>.servicePrint.ssInterimLayout .ssOps td{font-size:11px!important}
 }
+
+/* Interim: give the sections more breathing room without growing the date strip. */
+#printSheet>.servicePrint.ssInterimLayout .ssDueSummary{
+ grid-template-columns:max-content max-content max-content 1fr!important;
+ column-gap:16px;padding:2px 5px;
+}
+#printSheet>.servicePrint.ssInterimLayout .ssDueSummary>div{gap:5px}
+#printSheet>.servicePrint.ssInterimLayout .ssDueSummary b{white-space:nowrap}
+#printSheet>.servicePrint.ssInterimLayout .ssDueSummary .ssDueDateDisplay{
+ width:11ch!important;height:14px;line-height:1.2!important
+}
+#printSheet>.servicePrint.ssInterimLayout>.ssSection,
+#printSheet>.servicePrint.ssInterimLayout>.ssTopGrid,
+#printSheet>.servicePrint.ssInterimLayout>.ssLower,
+#printSheet>.servicePrint.ssInterimLayout>.ssBottom,
+#printSheet>.servicePrint.ssInterimLayout>.ssTimingRenewal,
+#printSheet>.servicePrint.ssInterimLayout>.ssFooter{margin-top:10px!important}
+@media print{
+ #printSheet>.servicePrint.ssInterimLayout>.ssSection,
+ #printSheet>.servicePrint.ssInterimLayout>.ssTopGrid,
+ #printSheet>.servicePrint.ssInterimLayout>.ssLower,
+ #printSheet>.servicePrint.ssInterimLayout>.ssBottom,
+ #printSheet>.servicePrint.ssInterimLayout>.ssTimingRenewal,
+ #printSheet>.servicePrint.ssInterimLayout>.ssFooter{margin-top:4pt!important}
+}

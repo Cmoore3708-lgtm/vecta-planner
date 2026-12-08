@@ -20,7 +20,9 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
  assert.ok(start>0&&end>start);
  const render=Function('j','inspection','interimService','kind','esc','dvsaAdvisoryArray','paperworkTitle','serviceSheetSummaryHtml','emailLinkHtml','confirmedJobMileage','serviceSectionTitle',source.slice(start,end)+'return html;');
  const row={registration:'WW77 WWW',vehicle:'BMW 120d 2.0 M Sport Automatic Diesel Hatchback',id:'example-interim',job_type:'MOT || Oil & Filter Change',technician:'Test Technician',dvsa_mot_tests:[{completedDate:'2026-06-08'}],customer_name:'Sample customer with a longer name',customer_phone:'07700 900123',customer_email:'longer.name@example.invalid',booking_date:'2026-12-08',technician_notes:'Example of a longer note. Tech found the vehicle needed checks before return. Customer advised. Larger writing space should stay visible and printable.'};
- const sheet=render(row,false,true,'service',String,()=>[],()=>'Service Sheet',()=>'<div class="ssDueSummary"><div><b>MOT due</b><span>02/06/2027</span></div><div><b>Tax due</b><span>DD/MM/YYYY</span></div><div><b>Next service due</b><span>24/11/2027</span></div></div>',value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
+ const dates=Function('serviceSheetDueData','esc','serviceSheetDate',source.slice(source.indexOf('function serviceSheetDateInput('),source.indexOf('function isRoadGoingServiceJob('))+'return serviceSheetSummaryHtml;')(
+  ()=>({motDue:'2027-06-02',taxDue:'',nextServiceDue:'2027-11-24'}),String,iso=>iso.split('-').reverse().join('/'));
+ const sheet=render(row,false,true,'service',String,()=>[],()=>'Service Sheet',dates,value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
  <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
@@ -69,14 +71,20 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
    sizeServicePaper();
    return !sheet.querySelector('.ssWashHove')&&sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline').length===2&&sheet.querySelectorAll('.ssOps tr').length===6;
   })()`),true);
-  for(const [width,media] of [[1366,'screen'],[820,'screen'],[375,'screen'],[390,'screen'],[430,'screen'],[794,'print']]){
+  for(const [width,media] of [[1366,'screen'],[820,'screen'],[320,'screen'],[375,'screen'],[390,'screen'],[430,'screen'],[794,'print']]){
    await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});
    await command('Emulation.setEmulatedMedia',{media});
    const g=await js(`(()=>{
     const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect(),sheet=q('.servicePrint');
     sizeServicePaper();
     const header=box('.ssHeader'),art=box('.ssHaynesVehicle img'),plate=box('.ssPlate'),badge=box('.ssManufacturerLogo'),info=box('.ssInfo'),paper=box('#printSheet'),due=box('.ssDueSummary'),pre=box('.ssPre');
+    const dateLabels=[...sheet.querySelectorAll('.ssDueSummary b')].map(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;});
+    const dateFields=[...sheet.querySelectorAll('.ssDueDateDisplay')].map(el=>el.getBoundingClientRect());
+    const calcZoom=paper.width/paper.offsetWidth;
     return {
+      datesFit:dateLabels.length===3&&dateLabels.every(n=>n===1)&&dateFields.every(r=>r.left>=due.left&&r.right<=due.right&&r.width>0),
+      gaps:[box('.ssLower').top-box('.ssTopGrid').bottom,box('.ssBottom').top-box('.ssLower').bottom],
+      sheetScale:calcZoom,
       arrangement:badge.bottom<=plate.top+3&&Math.abs((badge.left+badge.right)-(plate.left+plate.right))<8&&plate.right<=art.left+2,
       headerDetails:info.top>=header.bottom-2&&due.top>=info.bottom-2&&pre.top>=due.bottom-2,
       opsFont:parseFloat(getComputedStyle(q('.ssOps td')).fontSize),notesHeight:box('.ssNotesArea').height,
@@ -85,7 +93,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2
     };
    })()`);
-   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits&&g.datesFit&&g.gaps.every(gap=>gap>=4*g.sheetScale),JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
