@@ -63,7 +63,9 @@ body.bookingActive{position:fixed;inset:var(--booking-viewport-top,0px) 0 auto;h
 @media(max-width:380px){.loyaltyBox{gap:6px;padding-left:8px}.loyaltyLink{padding:0 4px}}
 
 /* One persistent header outside the sign-in and booking-detail views. */
-#portalHero{margin:12px 0 18px;padding:clamp(88px,15vw,156px) 16px 15px;background:#0c0d10 url('/assets/service-studio-bay.webp') center 50% /cover;color:#fff}
+#portalHero{margin:12px 0 18px;padding:clamp(88px,15vw,156px) 16px 15px;background:#0c0d10 url('/assets/service-studio.webp') center 43% /cover;color:#fff}
+/* Swap out the sample car only once the verified customer's model is ready. */
+#portalHero:has(#portalHeroArt img[data-vehicle-ready="1"]){background-image:url('/assets/service-studio-bay.webp');background-position:center 50%}
 #portalHero #portalHeroArt{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
 #portalHero #portalHeroArt img{position:absolute;inset:5% 6% auto auto;width:88%;height:95%;object-fit:contain;object-position:center;opacity:0}
 #portalHero #portalHeroArt img[data-vehicle-ready="1"]{opacity:1}
