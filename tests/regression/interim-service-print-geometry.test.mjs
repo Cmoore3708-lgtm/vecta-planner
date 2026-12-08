@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>p&&existsSync(p));
-test('Interim paperwork has bigger details, car and lower areas on screen and stays on one A4 page',{skip:!chrome,timeout:30000},async()=>{
+test('Interim paperwork shares the Full Service header and stays on one A4 page',{skip:!chrome,timeout:30000},async()=>{
  const dir=mkdtempSync(join(tmpdir(),'vecta-interim-print-'));
  const source=readFileSync('index.html','utf8');
  const head=source.split('</head>')[0];
@@ -19,8 +19,8 @@ test('Interim paperwork has bigger details, car and lower areas on screen and st
  const end=source.indexOf("  document.getElementById('printSheet').innerHTML=html;await openServicePreview(j)",start);
  assert.ok(start>0&&end>start);
  const render=Function('j','inspection','interimService','kind','esc','dvsaAdvisoryArray','paperworkTitle','serviceSheetSummaryHtml','emailLinkHtml','confirmedJobMileage','serviceSectionTitle',source.slice(start,end)+'return html;');
- const row={registration:'WW77 WWW',vehicle:'BMW 120d 2.0 M Sport Automatic Diesel Hatchback',id:'example-interim',job_type:'MOT || Oil & Filter Change',customer_name:'Sample customer with a longer name',customer_phone:'07700 900123',customer_email:'longer.name@example.invalid',booking_date:'2026-12-08',technician_notes:'Example of a longer note. Tech found the vehicle needed checks before return. Customer advised. Larger writing space should stay visible and printable.'};
- const sheet=render(row,false,true,'service',String,()=>Array.from({length:6},(_,i)=>'Advisory '+(i+1)+' — tyre tread or brake component to monitor; check at the next inspection.'),()=>'Service Sheet',()=>'<div class="ssDueSummary"><div><b>MOT due</b><span>02/06/2027</span></div><div><b>Tax due</b><span>DD/MM/YYYY</span></div><div><b>Next service due</b><span>24/11/2027</span></div></div>',value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
+ const row={registration:'WW77 WWW',vehicle:'BMW 120d 2.0 M Sport Automatic Diesel Hatchback',id:'example-interim',job_type:'MOT || Oil & Filter Change',technician:'Test Technician',dvsa_mot_tests:[{completedDate:'2026-06-08'}],customer_name:'Sample customer with a longer name',customer_phone:'07700 900123',customer_email:'longer.name@example.invalid',booking_date:'2026-12-08',technician_notes:'Example of a longer note. Tech found the vehicle needed checks before return. Customer advised. Larger writing space should stay visible and printable.'};
+ const sheet=render(row,false,true,'service',String,()=>[],()=>'Service Sheet',()=>'<div class="ssDueSummary"><div><b>MOT due</b><span>02/06/2027</span></div><div><b>Tax due</b><span>DD/MM/YYYY</span></div><div><b>Next service due</b><span>24/11/2027</span></div></div>',value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
  <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
@@ -47,6 +47,17 @@ test('Interim paperwork has bigger details, car and lower areas on screen and st
    window.app={jobs:[${JSON.stringify(row)}]};
    window.fetch=async url=>({json:async()=>String(url).includes('supabase-config')?{haynesServiceTest:true}:{status:'MATCHED',result:{registration:'WW77 WWW',selected:0,oil:[{specification:'5W-30 BMW Longlife-04',capacity:'5.2 L'}]}}});
    await initHaynesServiceSheet(sheet,'WW77 WWW','service');
+   const summary=sheet.querySelector('.ssEngineOilSummary'),edit=summary.querySelector('button'),fluids=sheet.querySelector('.ssFluidsHorizontal'),mot=sheet.querySelector('.ssMotTable');
+   for(let i=0;i<60&&!summary.textContent.includes('BMW Longlife-04');i++)await new Promise(resolve=>setTimeout(resolve,15));
+   if(!summary.textContent.includes('5.2 L')||getComputedStyle(fluids).display!=='none'||!edit)throw Error('oil: '+summary.textContent+' / '+getComputedStyle(fluids).display);
+   edit.click();if(getComputedStyle(fluids).display==='none'||edit.getAttribute('aria-expanded')!=='true')throw Error('oil editor did not open');
+   edit.click();
+   const first=mot.querySelector('td');
+   if(!mot.classList.contains('ssNoAdvisories')||!getComputedStyle(first,'::before').content.includes('No previous MOT advisories'))throw Error('MOT: '+mot.className+' / '+getComputedStyle(first,'::before').content);
+   first.textContent='Example real advisory';first.dispatchEvent(new Event('input',{bubbles:true}));
+   if(mot.classList.contains('ssNoAdvisories'))throw Error('placeholder remained with a real advisory');
+   for(let i=1;i<mot.rows.length;i++)mot.rows[i].cells[0].textContent='Advisory '+i+' — tyre tread or brake component to monitor; check at the next inspection.';
+   if(sheet.querySelector('.ssDocumentTitle').textContent!=='Interim service sheet'||sheet.querySelector('.ssTechnicianValue')?.textContent!=='Test Technician'||Array.from(sheet.querySelectorAll('.ssPreHead')).some(el=>el.textContent==='Work Required'))throw Error('Header: '+sheet.querySelector('.ssDocumentTitle').textContent+' / '+sheet.querySelector('.ssTechnicianValue')?.textContent);
    const logo=sheet.querySelector('.ssWebsiteLogo');
    logo.src=${JSON.stringify(pathToFileURL(join(process.cwd(),'public/assets/vecta-service-logo.webp')).href)};
    const badge=document.createElement('img');badge.className='ssManufacturerLogo';badge.alt='BMW';
@@ -64,19 +75,21 @@ test('Interim paperwork has bigger details, car and lower areas on screen and st
    const g=await js(`(()=>{
     const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect(),sheet=q('.servicePrint');
     sizeServicePaper();
-    const header=box('.ssHeader'),title=box('.ssDocumentTitle'),art=box('.ssHaynesVehicle img'),plate=box('.ssPlate'),badge=box('.ssManufacturerLogo'),vehicle=box('.ssHaynesHeaderInfo'), customer=box('.ssInfo'),paper=box('#printSheet');
-    const notes=box('.ssNotesArea'),advs=box('.ssMotTable');
-    const enlarged=[q('.ssHaynesHeaderInfo'),q('.ssInfo .ssInfoRow')].every(el=>parseFloat(getComputedStyle(el).fontSize)>=13);
-    sheet.classList.remove('ssInterimLayout');
-    const oldArt=box('.ssHaynesVehicle img'),oldNotes=box('.ssNotesArea'),oldAdvs=box('.ssMotTable');
-    sheet.classList.add('ssInterimLayout');
-    return {enlarged,newNotes:notes.height,oldNotes:oldNotes.height,newAdvs:advs.height,oldAdvs:oldAdvs.height,art:art.width,plate:plate.right,logo:badge.right,noOverlap:plate.right<=art.left+1&&badge.right<=art.left+1&&vehicle.right<=art.left+1,artBigger:art.width>=oldArt.width*1.1&&art.height>=oldArt.height*1.1,notesBigger:notes.height>oldNotes.height+15*paper.width/794,advsBigger:advs.height>oldAdvs.height+1, titleBelow:title.top>=header.bottom-1,customerBelow:customer.top>=title.bottom, fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    const header=box('.ssHeader'),art=box('.ssHaynesVehicle img'),plate=box('.ssPlate'),badge=box('.ssManufacturerLogo'),info=box('.ssInfo'),paper=box('#printSheet'),due=box('.ssDueSummary'),pre=box('.ssPre');
+    return {
+      arrangement:badge.bottom<=plate.top+3&&Math.abs((badge.left+badge.right)-(plate.left+plate.right))<8&&plate.right<=art.left+2,
+      headerDetails:info.top>=header.bottom-2&&due.top>=info.bottom-2&&pre.top>=due.bottom-2,
+      opsFont:parseFloat(getComputedStyle(q('.ssOps td')).fontSize),notesHeight:box('.ssNotesArea').height,
+      titleVisible:getComputedStyle(q('.ssDocumentTitle')).display!=='none',
+      oilHidden:getComputedStyle(q('.ssFluidsHorizontal')).display==='none',
+      fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2
+    };
    })()`);
-   assert.ok(g.enlarged&&g.noOverlap&&g.artBigger&&g.notesBigger&&g.advsBigger&&g.titleBelow&&g.customerBelow&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits,JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
-  assert.equal(output.length,1,'six MOT advisories and long sample notes still fit a single sheet');
+  assert.equal(output.length,1,'MOT advisories and long sample notes still fit a single sheet');
   assert.ok(Math.abs(output[0].getWidth()-595)<2&&Math.abs(output[0].getHeight()-842)<2);
   assert.equal(await js(`(()=>{
    document.querySelector('.servicePrint').insertAdjacentHTML('beforeend','<section class="ssSection ssHaynesRecommendations"><div class="ssTitle">Manufacturer recommendations</div><ul><li>Sample item for a separate check</li></ul></section>');
