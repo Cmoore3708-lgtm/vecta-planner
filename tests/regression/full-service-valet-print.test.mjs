@@ -111,6 +111,14 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const tyre=box('.ssTyreMeasure'),brakes=box('.ssHaynesLowerGrid>.ssRightStack'),position=box('.ssTyreMeasure tr>th:first-child'),last=box('.ssTyreMeasure tr:nth-child(2)>td:last-child');
     const rag=[...q('.ssTyreMeasure .ssCondition').children].map(dot=>dot.getBoundingClientRect());
     const compact=tyre.width<paper.width*.5&&position.width<tyre.width*.4&&brakes.left>=tyre.right&&brakes.top<=tyre.top&&rag.every(dot=>dot.left>=last.left-1&&dot.right<=last.right+1);
+    const loweredWatermarks=[q('.ssTyreMeasure'),...sheet.querySelectorAll('.ssRightStack table')].every(table=>{
+     const style=getComputedStyle(table),height=table.getBoundingClientRect().height;
+     const size=parseFloat(style.backgroundSize.split(',')[1].trim().split(' ')[1])/100;
+     const position=parseFloat(style.backgroundPositionY.split(',')[1])/100;
+     const imageTop=height*(1-size)*position;
+     return style.backgroundImage.includes(table.matches('.ssTyreMeasure')?'tyre.webp':'brake.webp')
+      && imageTop>=table.rows[0].getBoundingClientRect().height && imageTop+height*size<=height;
+    });
     const datesAligned=Math.abs(box('.ssDueSummary').left-box('.ssDueSummary>div:first-child').left)<=2&&box('.ssDueSummary>div:last-child').right<box('.ssDueSummary').right-20;
     const bands=[...sheet.querySelectorAll('.ssHealthBand')].map(el=>el.getBoundingClientRect());
     const scoreRows=bands.every((rect,i)=>!i||(rect.top>=bands[i-1].bottom-1&&Math.abs(rect.left-bands[0].left)<1));
@@ -127,14 +135,19 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     entry.textContent='';
     const mileageVisible=matchMedia('print').matches||getComputedStyle(entry,'::before').content.includes('Enter mileage')&&getComputedStyle(entry).borderTopStyle==='solid';
     entry.textContent=stored;
-    const work=[...sheet.querySelectorAll('.ssPreHead')].find(el=>el.textContent==='Work Required').nextElementSibling.textContent;
-    const design=mileageVisible&&work==='Full Service'&&headings&&fluidLayout&&filter&&scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
+    const work=[...sheet.querySelectorAll('.ssPreHead')].find(el=>el.textContent==='Work Required').nextElementSibling;
+    const header=box('.ssHeader'),logo=box('.ssWebsiteLogo');
+    const largerLowerLogo=logo.width>header.width*(matchMedia("print").matches?.28:.30)&&logo.top>header.top+header.height*.22
+     &&logo.bottom<=header.bottom-2&&logo.right<box('.ssPlate').left;
+    const singleServiceLabel=getComputedStyle(q('.ssDocumentTitle')).display==='none'
+     &&work.textContent==='Full Service'&&parseFloat(getComputedStyle(work).fontSize)>=18;
+    const design=mileageVisible&&singleServiceLabel&&largerLowerLogo&&headings&&fluidLayout&&filter&&scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
      &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
      &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
-     &&box('.ssDocumentTitle').bottom<=box('.ssInfo').top&&box('.ssOps').left<box('.ssHealthChecks').left;
-    return {finalChecks,spacedGroups,design,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+     &&box('.ssOps').left<box('.ssHealthChecks').left;
+    return {finalChecks,spacedGroups,design,largerLowerLogo,logoGeometry:[logo.width/header.width,(logo.top-header.top)/header.height,header.bottom-logo.bottom,box(".ssPlate").left-logo.right],singleServiceLabel,loweredWatermarks,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
    })()`);
-   assert.ok(g.finalChecks&&g.spacedGroups&&g.design&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.finalChecks&&g.spacedGroups&&g.design&&g.loweredWatermarks&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
@@ -159,10 +172,14 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
   assert.ok(await js("document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height>0"),'Haynes recommendations remain available to the mechanic');
   assert.ok(await js(`(async()=>{
    const saved=document.querySelector('.servicePrint'),loaded=saved.cloneNode(true);
+   delete loaded.dataset.newMeasurements;
+   loaded.querySelector('.ssDocumentTitle').textContent='Full Service';
+   loaded.querySelector('.ssFullWorkRequired').textContent='Full Service and inspect rear brakes';
    const old=loaded.querySelector('.ssTreadDepth');old.textContent='4.8';old.setAttribute('contenteditable','true');
    const spare=loaded.querySelector('.ssTyreMeasure tr:last-child .ssPressure');spare.textContent='';
    saved.replaceWith(loaded);
    await initHaynesServiceSheet(loaded,'WW77 WWW','service');
+   if(getComputedStyle(loaded.querySelector('.ssDocumentTitle')).display!=='none'||loaded.querySelector('.ssFullWorkRequired').textContent!=='Full Service and inspect rear brakes')return false;
    if(loaded.querySelectorAll('.ssPowerSteeringFluid').length!==1||!loaded.querySelector('.ssPowerSteeringFluid .selected'))return false;
    const mot=loaded.querySelector('.ssMotTable'),cells=[...mot.querySelectorAll('td:first-child')];
    if(mot.classList.contains('ssNoAdvisories'))return false;

@@ -405,8 +405,6 @@ root.openServiceResetProcedure=async function(){
  }finally{delete box.dataset.loading;}
 };
 function upgradeFullServiceFields(sheet,job){
- const title=sheet.querySelector('.ssDocumentTitle');
- if(title)title.textContent='Full Service';
  const preGrid=sheet.querySelector('.ssPre');
  if(preGrid&&!Array.from(preGrid.querySelectorAll('.ssPreHead')).some(el=>el.textContent.trim()==='Work Required')){
   const cell=document.createElement('div');
@@ -415,6 +413,7 @@ function upgradeFullServiceFields(sheet,job){
  }
  const workHeading=Array.from(preGrid?.querySelectorAll('.ssPreHead')||[]).find(el=>el.textContent.trim()==='Work Required');
  const work=workHeading?.nextElementSibling;
+ work?.classList.add('ssFullWorkRequired');
  if(work&&(sheet.dataset.newMeasurements==='true'||!work.textContent.trim()||work.textContent.trim()===job?.work_required?.trim()))work.textContent='Full Service';
  const mileageField=sheet.querySelector('.ssMileageEntry');
  if(mileageField)mileageField.setAttribute('inputmode','numeric');
