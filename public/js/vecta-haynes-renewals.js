@@ -5,10 +5,16 @@ const subjects = {
   'timing-belt': '(?:engine )?(?:(?:(?:camshaft )?timing|camshaft(?: drive)?|cam)[ -]belt|camshaft toothed[ -]belt|toothed[ -]belt\\s*\\(camshaft\\))(?:\\s+and\\s+(?:(?:the|its|belt)\\s+)*(?:tensioners?|idlers?|rollers?)(?:\\s+rollers?)?)?',
   'fuel-filter': '(?:(?:diesel )?fuel filters?|diesel filters?)',
   'spark-plugs': 'spark[ -]plugs?',
-  'brake-fluid': 'brake[ -]fluid'
+  'brake-fluid': 'brake[ -]fluid',
+  'cabin-filter': '(?:cabin|pollen|dust and pollen)(?: air)? filter',
+  'air-filter': '(?:engine )?air filter(?: element)?',
+  'coolant': '(?:engine )?coolant',
+  'auxiliary-belt': '(?:auxiliary|ancillary|accessory)(?: drive)? belt'
 };
 const number = '(\\d{1,3}(?:[, ]\\d{3})+|\\d+)';
 const ageUnits = '(months?|years?|yrs?)';
+const spelledAge = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const numericAge = value => value.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=\s+(?:months?|years?|yrs?)\b)/gi, word => spelledAge[word.toLowerCase()]);
 const namedPlans = new Set(['schedule_choices', 'period_choices', 'menu_choice', 'manual_step', 'lubricants', 'indicator-reset']);
 const tidy = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 const whole = value => Number(value.replace(/[, ]/g, ''));
@@ -24,7 +30,7 @@ function explicitRule(suffix) {
     '^(every|each|first at|initially at|at|after)\\s*'+number+'\\s*(miles?|mi\\.?|kilomet(?:re|er)s?|km)' +
     '(?:\\s*(/|or|and|,|\\()\\s*(?:(?:every|at|after)\\s+)?'+number+'\\s*'+ageUnits+'\\)?)?' +
     '(?:\\s*[;,]?\\s*(?:whichever (?:occurs|comes) first))?$', 'i');
-  const m = suffix.replace(/^[\s:–—,-]+|[\s.;]+$/g, '').match(pattern);
+  const m = numericAge(suffix).replace(/^[\s:–—,-]+|[\s.;]+$/g, '').match(pattern);
   if (!m) return null;
   const distance = miles(whole(m[2]),m[3]);
   if (!Number.isFinite(distance) || distance < 1 || distance > 2000000) return null;
@@ -36,7 +42,7 @@ function explicitRule(suffix) {
 // A brake-fluid replacement rule can be on age alone. In particular, a
 // first change followed by a different repeat interval is not one cadence.
 function brakeAgeRule(suffix) {
-  const tail=suffix.trim().replace(/^[\s:–—,-]+|[\s.;]+$/g,'').replace(/^\((.*)\)$/,'$1').trim();
+  const tail=numericAge(suffix).trim().replace(/^[\s:–—,-]+|[\s.;]+$/g,'').replace(/^\((.*)\)$/,'$1').trim();
   const match=tail.match(new RegExp('^(every|each|first (?:at|after)|initially (?:at|after)|at|after)\\s*'+number+'\\s*'+ageUnits+
     '(?:\\s*(?:[,;]\\s*)?(?:and\\s+)?then\\s+(?:every|each)\\s*'+number+'\\s*'+ageUnits+')?$', 'i'));
   if(!match)return null;
@@ -60,9 +66,9 @@ export function renewalDecision(data,kind,mileage) {
     const prefix=evidence.match(starts);
     if(!prefix)continue;
     const tail=evidence.slice(prefix[0].length);
-    const rule=explicitRule(tail)||(kind==='brake-fluid'?brakeAgeRule(tail):null);
+    const rule=explicitRule(tail)||(['brake-fluid','coolant','cabin-filter','air-filter','auxiliary-belt'].includes(kind)?brakeAgeRule(tail):null);
     if(rule)rules.push({...rule,evidence});
-    else if(tail && /\d|if\b|unless\b|whichever\b|severe\b|except\b/i.test(tail))ambiguousRule=true;
+    else if(tail && /\d|if\b|unless\b|whichever\b|severe\b|except\b/i.test(numericAge(tail)))ambiguousRule=true;
   }
   if (!rules.length) return unknown('Haynes did not give a verified renewal mileage.');
   const first=rules[0];
@@ -81,7 +87,7 @@ export function renewalDecision(data,kind,mileage) {
     return result;
   }
   const firstMileage=mileageFloor(distance);
-  const result={status:'unknown',dueMileage:firstMileage,evidence,dueMonths,...(recurs?{intervalMileage:firstMileage}:{})};
+  const result={status:'unknown',dueMileage:firstMileage,evidence,dueMonths,...(recurs?{intervalMileage:firstMileage}:{}),...(both?{both:true}:{})};
   const knownAge=Number.isSafeInteger(data?.ageMonths)&&data.ageMonths>=0&&data.ageMonths<=1200;
   const ageReached=dueMonths!==null&&knownAge&&data.ageMonths>=dueMonths;
   const ageAtLimit=ageReached&&data.ageMonths===dueMonths;

@@ -5,10 +5,12 @@ import haynesService from '../lib/haynes-service-proxy.js';
 import haynesVehicle from '../lib/haynes-proxy.js';
 import haynesImage from '../lib/haynes-image.js';
 import vehicleArtwork from '../lib/vehicle-artwork.js';
+import workshopRecommendations from '../lib/workshop-recommendations.js';
 import { databaseEnvironment } from './_database-environment.js';
 import {bookingTypes} from '../lib/booking-input.js';
 function cfg(){return databaseEnvironment({requireService:true})}
 export default async function handler(req,res){
+ if(req.query?.workshopRecommendations==='1')return workshopRecommendations(req,res);
  if(req.query?.vehicleArtwork==='1')return vehicleArtwork(req,res);
  if(req.query?.tyrePhoto==='1')return tyrePhotoReader(req,res);
  if(req.query?.tyres==='1')return tyreGuide(req,res);

@@ -133,6 +133,20 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
   assert.equal(output.length,1,'four MOT advisories and long sample notes still fit a single sheet');
   assert.ok(Math.abs(output[0].getWidth()-595)<2&&Math.abs(output[0].getHeight()-842)<2);
+  const paperRenderer=readFileSync('public/js/vecta-recommended-work-paperwork.js','utf8').replace('export function','function');
+  assert.equal(await js(`(()=>{
+   ${paperRenderer}
+   const sheet=document.querySelector('.servicePrint');
+   const block=renderRecommendedWorkOnSheet(sheet,{items:[
+    {key:'brake-fluid',label:'Brake fluid',state:'approved',reason:'Haynes: every 24 months.'},
+    {key:'fuel-filter',label:'Diesel fuel filter',state:'deferred',reason:'Discuss at the next service.'}
+   ]});
+   return !!block&&block.textContent.includes('Work to carry out')&&block.textContent.includes('Advisories');
+  })()`),true);
+  const withWork=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
+  assert.equal((await PDFDocument.load(Buffer.from(withWork.data,'base64'))).getPageCount(),1,'approved work and an advisory stay on one A4');
+  await js("document.querySelector('.ssRecommendedWork').remove()");
+
   assert.equal(await js("document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height"),0,'reference material stays outside the one-page print');
   await command('Emulation.setEmulatedMedia',{media:'screen'});
   assert.ok(await js("document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height>0"),'Haynes recommendations remain available to the mechanic');
