@@ -27,7 +27,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
  const scoreSource=source.slice(source.indexOf('function updateServiceHealthScore(){'),source.indexOf('function selectServiceRag('));
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
- <div id="printSheet" class="printSheet">${sheet}</div><script>${scoreSource}</script><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/vecta-haynes-renewals.js','utf8').replace('export function','function')}window.VectaHaynesRenewalRules={renewalDecision};</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
+ <div id="printSheet" class="printSheet">${sheet}</div><script>${scoreSource}</script><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/vecta-haynes-renewals.js','utf8').replace('export function','function')}window.VectaHaynesRenewalRules={renewalDecision};</script><script>${readFileSync('public/js/vecta-job-mot-advisories.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
  const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+dir,pathToFileURL(page).href],{stdio:'ignore'});
  let socket;
  try{
@@ -203,7 +203,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    if(mot.classList.contains('ssNoAdvisories'))return false;
    for(const cell of cells)cell.textContent='';
    cells[0].dispatchEvent(new Event('input',{bubbles:true}));
-   if(!getComputedStyle(cells[0],'::before').content.includes('No previous MOT advisories'))return false;
+   if(!getComputedStyle(cells[0],'::before').content.includes('Previous MOT advisories not confirmed'))return false;
    cells[1].textContent='Tyre worn';cells[1].dispatchEvent(new Event('input',{bubbles:true}));
    if(mot.classList.contains('ssNoAdvisories'))return false;
    const pressure=loaded.querySelector('.ssPressure'),plus=pressure.querySelector('[data-step="1"]');
