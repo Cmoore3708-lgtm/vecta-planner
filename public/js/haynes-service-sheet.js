@@ -429,6 +429,10 @@ function upgradeFullServiceFields(sheet,job){
  const ops=sheet.querySelector('.ssOps');
  if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
 
+ const fluids=sheet.querySelector('.ssFluidsHorizontal');
+ if(fluids&&!fluids.querySelector('.ssPowerSteeringFluid')){
+  fluids.insertAdjacentHTML('beforeend','<div class="ssFluidInline ssPowerSteeringFluid"><b>Power steering</b><div class="ssHaynesFluidChecks"><label>Topped up <button type="button" class="ssTickBox ssHaynesTopUp" role="checkbox" aria-label="Power steering topped up" aria-checked="false" onclick="toggleServiceCheck(this)"></button></label></div></div>');
+ }
  const technician=sheet.querySelector('.ssTechnicianValue');
  if(technician&&!technician.textContent.trim())technician.textContent=job?.technician||'';
  const brake=Array.from(sheet.querySelectorAll('.ssFluidInline')).find(cell=>cell.querySelector('b')?.textContent.trim()==='Brake Fluid');
