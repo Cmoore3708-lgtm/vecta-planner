@@ -640,6 +640,15 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 .jobRecommendedWork .recommendationActions{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .jobRecommendedWork select,.jobRecommendedWork input{max-width:100%;box-sizing:border-box}
 .jobRecommendedWork button{font:inherit}
+/* In the phone header, display:contents makes each panel a grid item.
+   Span the full header rather than using one narrow identity/mileage track. */
+.jobCardHeaderControls>.jobHaynesRenewals,.jobCardHeaderControls>.jobRecommendedWork{
+ box-sizing:border-box;grid-column:1/-1;flex:1 1 15rem;align-self:stretch;max-width:100%;min-width:0;overflow-wrap:anywhere
+}
+.jobHaynesRenewals button,.jobRecommendedWork button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.jobCardHeaderControls>.jobHaynesRenewals [role=status]>div{
+ grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)
+}
 .servicePrint .ssRecommendedWork{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));column-gap:8px;margin:2px 0;padding:3px 5px;border:1px solid #aaa;break-inside:avoid}
 .servicePrint .ssRecommendedWorkHeading{margin:0;font-size:10px;font-weight:800}
 .servicePrint .ssRecommendedWorkList{margin:0;padding-left:12px}
