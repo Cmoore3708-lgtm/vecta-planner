@@ -118,3 +118,15 @@ test('manual approval is manager-only; defer and approval are not completion his
  assert.equal((await f.post('complete',4,{mileage:'80000'})).code,400);
  assert.equal((await f.post('complete',4,{mileage:80000})).code,200);
 });
+
+test('a schedule recommendation can be deferred before it is confirmed, without recording a replacement',async()=>{
+ const f=fixture();
+ assert.equal((await f.post('defer',0)).code,400);
+ const reply=await f.post('defer',0,{reason:'Haynes: every 24 months. Last change not confirmed.'});
+ assert.equal(reply.code,200);
+ assert.equal(reply.value.items[0].state,'deferred');
+ assert.deepEqual(reply.value.history,{});
+ const confirmed=await f.post('check',1,{reason:'Checked against customer service history'});
+ assert.equal(confirmed.value.items[0].state,'checked');
+ assert.equal(confirmed.value.items[0].approvalId,reply.value.items[0].approvalId);
+});

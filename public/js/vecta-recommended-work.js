@@ -114,9 +114,12 @@ export function mountRecommendedWork(host,{job,read,decide,onItems}){
    const controls=make('div');controls.className='recommendationActions';row.append(controls);
    if(item.state==='suggested'){
     controls.append(button('Confirm needs doing',()=>write(item,'check',item.reason)),button('Defer',()=>write(item,'defer',item.reason)));
-   }else if(item.state==='checked'&&manager&&!bundledRecommendation(f.job,item.key)){
-    if(!contracted(f.job))controls.append(button('Draft quote',()=>draft(item)));
-    controls.append(button('Record approval already given',()=>recordApproval(item)),button('Defer',()=>write(item,'defer')));
+   }else if(item.state==='checked'&&!bundledRecommendation(f.job,item.key)){
+    if(manager&&!contracted(f.job))controls.append(button('Draft quote',()=>draft(item)));
+    if(manager)controls.append(button('Record approval already given',()=>recordApproval(item)));
+    controls.append(button('Defer',()=>write(item,'defer')));
+   }else if(item.state==='deferred'&&!bundledRecommendation(f.job,item.key)){
+    controls.append(button('Confirm needs doing',()=>write(item,'check',item.reason)));
    }else if(item.state==='draft'&&manager)controls.append(button('Open quote draft',()=>openEditor(item)));
    else if(item.state==='approved')controls.append(button('Mark completed',()=>markComplete(item)));
    list.appendChild(row);
