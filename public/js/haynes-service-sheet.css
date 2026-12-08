@@ -472,6 +472,11 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{grid-template-columns:25% 14% 22% 21% 18%!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
  #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal .ssFluidInline{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:start!important;min-width:0;border:0!important;padding:3pt 2pt!important;gap:2pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssField{border:0!important;white-space:normal!important;text-align:left!important}
+ #printSheet>.servicePrint.ssFullLayout .ssOilReference .ssField{
+  font:bold 12pt/1.1 Arial,Helvetica,sans-serif!important;
+  max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;
+ }
+
  #printSheet>.servicePrint.ssFullLayout .ssFluidInline>b{font:bold 7pt/1.2 Arial!important}
  #printSheet>.servicePrint.ssFullLayout .ssWaterContent{white-space:nowrap}
  #printSheet>.servicePrint.ssFullLayout .ssWaterContent input{font:inherit!important;width:3ch}
@@ -560,6 +565,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 }
 @media print{
  #printSheet>.servicePrint.ssFullLayout{padding:0 3pt 0!important;border-top-width:2pt}
+ #printSheet>.servicePrint.ssFullLayout .ssFooter{margin-top:2pt!important;padding-block:2pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssHeader{height:88pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssDocumentTitle{top:53pt;left:3pt}
  #printSheet>.servicePrint.ssFullLayout .ssHeader .ssHaynesVehicle img{height:84pt!important}

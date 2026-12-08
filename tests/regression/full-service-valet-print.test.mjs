@@ -114,7 +114,9 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
      &&q('.ssMotTable').previousElementSibling.innerText.trim()==='Previous MOT advisories';
     const fluids=[...sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')];
     const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
-    const fluidLayout=oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const oilValues=sheet.querySelectorAll('.ssOilReference .ssField');
+    const readableOil=oilValues.length===2&&[...oilValues].every(el=>parseFloat(getComputedStyle(el).fontSize)>=16&&Number(getComputedStyle(el).fontWeight)>=700);
+    const fluidLayout=readableOil&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
     const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
     const entry=q('.ssMileageEntry'),stored=entry.textContent;
     entry.textContent='';
