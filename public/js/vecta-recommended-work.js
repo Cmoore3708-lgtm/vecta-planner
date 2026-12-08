@@ -24,7 +24,8 @@ function nextDate(last,months){
 function evidenceSummary(answer,last,mileage,now){
  if(!answer?.evidence||!(answer.dueMileage||answer.intervalMileage||answer.dueMonths))return null;
  const interval=answer.intervalMileage,months=answer.intervalMonths||((interval&&answer.dueMonths)||0);
- const terms=[interval?'every '+miles(interval):answer.dueMileage?'at '+miles(answer.dueMileage):'',months?'every '+months+' months':answer.dueMonths?'at '+answer.dueMonths+' months':''].filter(Boolean).join(answer.both?' and ':' or ');
+ const ageTerms=months&&answer.firstDueMonths&&answer.firstDueMonths!==months?'first at '+answer.firstDueMonths+' months, then every '+months+' months':months?'every '+months+' months':answer.dueMonths?'at '+answer.dueMonths+' months':'';
+ const terms=[interval?'every '+miles(interval):answer.dueMileage?'at '+miles(answer.dueMileage):'',ageTerms].filter(Boolean).join(answer.both?' and ':' or ');
  const reason='Haynes: '+terms+'.';
  const date=last?.date&&new Date(last.date);
  const validHistory=date&&Number.isFinite(date.getTime())&&date<=now&&knownMileage(last.mileage)&&last.mileage<=mileage;

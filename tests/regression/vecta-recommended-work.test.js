@@ -13,15 +13,23 @@ test('only exact Haynes evidence is used; verified history resets recurring due 
  const now=new Date('2026-12-08T07:00:00Z');
  const defaultArgs={job,mileage,data,decide:renewalDecision,now};
  const fresh=recommendationItems({...defaultArgs,saved:{items:[],history:{}}});
- assert.deepEqual(fresh.map(x=>x.key),['fuel-filter','timing-belt']);
+ assert.deepEqual(fresh.map(x=>x.key),['brake-fluid','fuel-filter','timing-belt']);
  assert.ok(fresh.every(x=>x.hint==='Check history'));
  const history={'fuel-filter':{mileage:37000,date:'2025-01-01',jobId:'other'}};
  const actual=recommendationItems({...defaultArgs,saved:{items:[],history}});
- assert.equal(actual[0].hint,'Due by schedule');assert.match(actual[0].reason,/Next: 74,500 miles/);
+ const first=actual.find(item=>item.key==='fuel-filter');assert.equal(first.hint,'Due by schedule');assert.match(first.reason,/Next: 74,500 miles/);
  const recentlyDone=recommendationItems({...defaultArgs,saved:{items:[],history:{'fuel-filter':{mileage:72000,date:'2026-11-08'}}}});
  assert.ok(!recentlyDone.some(x=>x.key==='fuel-filter'));
  assert.deepEqual(recommendationItems({...defaultArgs,data:{...data,vehicle:{registration:'AB99XYZ'}}}),[]);
  assert.deepEqual(recommendationItems({...defaultArgs,data:{...data,mileage:50000}}),[]);
+});
+test('brake fluid uses its actual repeating interval after a different first change',()=>{
+ const now=new Date('2026-12-08T07:00:00Z');
+ const schedule={...data,additional:['Replace brake fluid first after three years, then every two years']};
+ const [fluid]=recommendationItems({job,mileage,data:schedule,decide:renewalDecision,now,saved:{history:{'brake-fluid':{mileage:40000,date:'2024-12-07'}}}});
+ assert.equal(fluid.key,'brake-fluid');assert.equal(fluid.hint,'Due by schedule');
+ assert.match(fluid.reason,/first at 36 months, then every 24 months/);
+ assert.match(fluid.reason,/7 Dec 2026/);
 });
 test('a saved checked or approved decision persists without lookup; no synthetic conditions from sheet defaults',()=>{
  const pending=recommendationItems({job,mileage,data:null,decide:renewalDecision,saved:{items:[
