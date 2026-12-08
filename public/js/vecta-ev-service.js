@@ -185,6 +185,9 @@ function prepareInterimServicePresentation(sheet,operations){
 
 function restoreFullServicePresentation(sheet){
   sheet.classList.remove('ssFullLayout');
+  sheet.querySelector('.ssFilterNote')?.remove();
+  const guide=sheet.querySelector(':scope > .ssGuide'),bottom=sheet.querySelector('.ssBottom');
+  if(guide&&bottom)bottom.appendChild(guide);
   const score=sheet.querySelector('.ssFullScore'),top=sheet.querySelector('.ssTopGrid');
   if(score&&top){score.classList.remove('ssFullScore');top.appendChild(score);}
 
