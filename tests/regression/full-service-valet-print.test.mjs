@@ -51,6 +51,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
   assert.equal(await js(`(async()=>{
    while(typeof initHaynesServiceSheet!=='function')await new Promise(resolve=>setTimeout(resolve,25));
    const sheet=document.querySelector('.servicePrint');
+   window.toggleServiceCheck=${source.match(/^function toggleServiceCheck[^\n]+/m)[0]};
    const originalValet=sheet.querySelector('.ssWashHove .ssTickBox'),originalYes=sheet.querySelector('.ssRoadMain>.ssTickBox');
    originalValet.classList.add('selected');originalValet.setAttribute('aria-checked','true');
    prepareBookedPaperwork(sheet,${JSON.stringify(row)});
@@ -62,6 +63,10 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    await initHaynesServiceSheet(sheet,'WW77 WWW','service');
    for(let i=0;i<40&&(!sheet.querySelector('.ssHaynesParts')||!sheet.querySelector('.ssTimingRenewal[data-evidence]'));i++)await new Promise(r=>setTimeout(r,10));
    if(!sheet.querySelector('.ssTimingRenewal')?.textContent.includes('130,000 miles')||sheet.querySelector('.ssFooter')?.previousElementSibling!==sheet.querySelector('.ssTimingRenewal')||!sheet.querySelector('.ssHaynesParts')?.textContent.includes('Fuel filter')||!sheet.querySelector('.ssEngineOilSummary')?.textContent.includes('5.2 L'))return false;
+   const steering=sheet.querySelector('.ssPowerSteeringFluid button');
+   if(!steering||steering.getAttribute('aria-checked')!=='false')return false;
+   steering.click();
+   if(steering.getAttribute('aria-checked')!=='true')return false;
    const fuel=[...sheet.querySelectorAll('.ssOps tr')].find(row=>row.cells[0]?.textContent==='Fuel filter');
    if(!fuel?.querySelector('.ssHaynesRequiredCheck.selected'))return false;
    const logo=sheet.querySelector('.ssWebsiteLogo');
@@ -158,6 +163,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    const spare=loaded.querySelector('.ssTyreMeasure tr:last-child .ssPressure');spare.textContent='';
    saved.replaceWith(loaded);
    await initHaynesServiceSheet(loaded,'WW77 WWW','service');
+   if(loaded.querySelectorAll('.ssPowerSteeringFluid').length!==1||!loaded.querySelector('.ssPowerSteeringFluid .selected'))return false;
    const mot=loaded.querySelector('.ssMotTable'),cells=[...mot.querySelectorAll('td:first-child')];
    if(mot.classList.contains('ssNoAdvisories'))return false;
    for(const cell of cells)cell.textContent='';

@@ -469,7 +469,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssPreHead,#printSheet>.servicePrint.ssFullLayout .ssPreBody{margin:0!important;text-align:left!important;border:0!important;padding:2pt!important;font-size:7.4pt!important;background:transparent!important}
  #printSheet>.servicePrint.ssFullLayout .ssPreBody{height:auto!important;min-height:13pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssField,#printSheet>.servicePrint.ssFullLayout .ssWaterContent,#printSheet>.servicePrint.ssFullLayout .ssHaynesFluidChecks label{font:normal 7pt/1.2 Arial!important}
- #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{grid-template-columns:25% 14% 22% 21% 18%!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
+ #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{grid-template-columns:25% 14% 18% 15% 13% 15%!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
  #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal .ssFluidInline{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:start!important;min-width:0;border:0!important;padding:3pt 2pt!important;gap:2pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssField{border:0!important;white-space:normal!important;text-align:left!important}
  #printSheet>.servicePrint.ssFullLayout .ssOilReference .ssField{
@@ -663,3 +663,5 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.ssFullLayout:has(.ssRecommendedWork) .ssFooter br{display:none}
  #printSheet>.ssFullLayout:has(.ssRecommendedWork) .ssFooter b{margin-right:6pt}
 }
+
+#printSheet>.ssFullLayout .ssPowerSteeringFluid button{padding:0!important}
