@@ -710,3 +710,22 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssInterimLayout>.ssTimingRenewal,
  #printSheet>.servicePrint.ssInterimLayout>.ssFooter{margin-top:4pt!important}
 }
+
+/* Distribute spare A4 space between sections rather than pinning the footer
+   below a large blank area. These dimensions leave room for printer margins. */
+@media print{
+ #printSheet>.servicePrint.ssFullLayout,
+ #printSheet>.servicePrint.ssInterimLayout{
+  display:flex!important;flex-direction:column;justify-content:space-between;box-sizing:border-box;
+ }
+ #printSheet>.servicePrint.ssFullLayout{min-height:292mm!important}
+ #printSheet>.servicePrint.ssInterimLayout{min-height:277mm!important;padding-bottom:0!important}
+ #printSheet>.servicePrint.ssFullLayout>*,
+ #printSheet>.servicePrint.ssInterimLayout>*{flex-shrink:0}
+ #printSheet>.servicePrint.ssInterimLayout .ssFooter{
+  position:static!important;margin-top:6pt!important;
+ }
+ #printSheet>.servicePrint.ssInterimLayout .ssOps td{height:18pt!important}
+ #printSheet>.servicePrint.ssInterimLayout .ssPreBody{height:32pt!important}
+ #printSheet>.servicePrint.ssInterimLayout .ssLower .ssNotesArea{min-height:130px}
+}

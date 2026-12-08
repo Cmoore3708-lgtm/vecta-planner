@@ -87,6 +87,12 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       datesFit:dateLabels.length===3&&dateLabels.every(n=>n===1)&&dateFields.every(r=>r.left>=due.left&&r.right<=due.right&&r.width>0),
       gaps:[box('.ssLower').top-box('.ssTopGrid').bottom,box('.ssBottom').top-box('.ssLower').bottom],
       sheetScale:calcZoom,
+      printSpacing:getComputedStyle(sheet).justifyContent==='space-between'&&
+       getComputedStyle(q('.ssFooter')).position==='static'&&
+       box('.ssFooter').top-box('.ssBottom').bottom<45&&
+       box('.servicePrint').bottom-box('.ssFooter').bottom<9&&
+       box('.ssTopGrid').top-box('.ssSection:has(.ssFluidsHorizontal)').bottom>=12,
+
       arrangement:badge.bottom<=plate.top+3&&Math.abs((badge.left+badge.right)-(plate.left+plate.right))<8&&plate.right<=art.left+2,
       headerDetails:info.top>=header.bottom-2&&due.top>=info.bottom-2&&pre.top>=due.bottom-2,
       opsFont:parseFloat(getComputedStyle(q('.ssOps td')).fontSize),notesHeight:box('.ssNotesArea').height,
@@ -95,7 +101,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2
     };
    })()`);
-   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits&&g.datesFit&&g.sheetScale>0&&g.gaps.every(gap=>gap>=4*g.sheetScale),JSON.stringify({width,media,...g}));
+   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits&&g.datesFit&&g.sheetScale>0&&g.gaps.every(gap=>gap>=4*g.sheetScale)&&(media!=='print'||g.printSpacing),JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();

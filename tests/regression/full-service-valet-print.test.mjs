@@ -167,6 +167,12 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    })()`);
    assert.ok(g.scoreColours&&g.finalChecks&&g.spacedGroups&&g.design&&g.loweredWatermarks&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
+  assert.ok(await js(`(()=>{
+   const sheet=document.querySelector('.servicePrint'),footer=sheet.querySelector('.ssFooter');
+   const bounds=sheet.getBoundingClientRect();
+   return getComputedStyle(sheet).justifyContent==='space-between'&&bounds.height>=273*96/25.4&&
+    getComputedStyle(footer).position==='static'&&bounds.bottom-footer.getBoundingClientRect().bottom<8;
+  })()`),'Full Service uses the printable height and keeps the footer in flow');
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
   assert.equal(output.length,1,'four MOT advisories and long sample notes still fit a single sheet');
