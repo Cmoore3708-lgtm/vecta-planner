@@ -185,6 +185,9 @@ function prepareInterimServicePresentation(sheet,operations){
 
 function restoreFullServicePresentation(sheet){
   sheet.classList.remove('ssFullLayout');
+  const score=sheet.querySelector('.ssFullScore'),top=sheet.querySelector('.ssTopGrid');
+  if(score&&top){score.classList.remove('ssFullScore');top.appendChild(score);}
+
   const valet=sheet.querySelector('.ssWashHove b[data-full-original-label]');
   if(valet){
     valet.textContent=valet.dataset.fullOriginalLabel;

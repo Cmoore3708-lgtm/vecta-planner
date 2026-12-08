@@ -336,3 +336,96 @@
  .servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssBoxNotes{height:48px!important}
  .servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssBrakeNotes{height:24px!important}
 }
+
+/* Branded standard Full Service paperwork. Preserve the original inspection controls and saved values. */
+.servicePrint.ssFullLayout .ssSection>.ssTitle{
+ background:#a41530!important;color:white!important;border:0!important;border-radius:3px;
+ font-weight:900!important;text-transform:none;print-color-adjust:exact
+}
+.servicePrint.ssFullLayout .ssSection{border-color:#ddd!important}
+.servicePrint.ssFullLayout .ssIconBadge{background:transparent!important;border:0!important}
+.servicePrint.ssFullLayout .ssSection:has(>.ssOps){--art:url('/assets/full-service/filters.webp')}
+.servicePrint.ssFullLayout .ssSection:has(>.ssHealthChecks){--art:url('/assets/full-service/spanners.webp')}
+.servicePrint.ssFullLayout .ssSection:has(>.ssTyreMeasure){--art:url('/assets/full-service/tyre.webp')}
+.servicePrint.ssFullLayout .ssRightStack>.ssSection{--art:url('/assets/full-service/brake.webp')}
+.servicePrint.ssFullLayout .ssSection:has(>.ssFluidsHorizontal){--art:url('/assets/full-service/oil.webp')}
+.servicePrint.ssFullLayout .ssSection:has(>.ssMotTable){--art:url('/assets/full-service/mot.webp')}
+.servicePrint.ssFullLayout .ssTitle .ssIconBadge:has(svg){display:inline-flex!important}
+.servicePrint.ssFullLayout .ssSection:is(:has(>.ssOps),:has(>.ssHealthChecks),:has(>.ssTyreMeasure),:has(>.ssFluidsHorizontal),:has(>.ssMotTable),.ssRightStack>*)>.ssTitle .ssIconBadge{
+ background:white var(--art) center/contain no-repeat!important;width:22px;height:18px;padding:0!important
+}
+.servicePrint.ssFullLayout .ssSection:is(:has(>.ssOps),:has(>.ssHealthChecks),:has(>.ssTyreMeasure),:has(>.ssFluidsHorizontal),:has(>.ssMotTable),.ssRightStack>*)>.ssTitle .ssIconBadge svg{visibility:hidden}
+.servicePrint.ssFullLayout :is(.ssOps,.ssHealthChecks,.ssTyreMeasure,.ssRightStack table,.ssFluidsHorizontal){
+ background:linear-gradient(#ffffffe3,#ffffffe3),var(--art) center 65%/auto 68% no-repeat!important;print-color-adjust:exact
+}
+.servicePrint.ssFullLayout :is(.ssOps,.ssHealthChecks,.ssTyreMeasure,.ssRightStack table) td{background-color:transparent!important}
+.servicePrint.ssFullLayout .ssDocumentTitle{color:#a41530!important;background:white!important;border:0!important;text-align:left;font-size:19px!important}
+.servicePrint.ssFullLayout .ssHeader:has(.ssHaynesVehicle){grid-template-columns:30% 32% 1fr!important;grid-template-rows:auto auto!important;min-height:72px!important;height:auto!important;gap:1px 8px!important}
+.servicePrint.ssFullLayout .ssHeader>.ssBrand{grid-column:1!important;grid-row:1/3!important}
+.servicePrint.ssFullLayout .ssHeader>.ssBrand img{width:100%!important;max-height:76px!important;object-fit:contain}
+.servicePrint.ssFullLayout .ssHeader>.ssManufacturerLogo{grid-column:2!important;grid-row:1!important;height:34px!important}
+.servicePrint.ssFullLayout .ssHeader>.ssPlate{grid-column:2!important;grid-row:2!important;justify-self:center!important}
+.servicePrint.ssFullLayout .ssHeader>.ssHaynesVehicle{grid-column:3!important;grid-row:1/3!important}
+.servicePrint.ssFullLayout .ssHeader .ssHaynesVehicle img{height:88px!important}
+.servicePrint.ssFullLayout .ssInfo,.servicePrint.ssFullLayout .ssDueSummary{display:grid!important;grid-template-columns:32% 22% 22% 24%!important;margin:2px 0!important;box-sizing:border-box}
+.servicePrint.ssFullLayout .ssInfo>div{display:contents!important}
+.servicePrint.ssFullLayout .ssInfo .ssInfoRow,.servicePrint.ssFullLayout .ssDueSummary>div{display:flex!important;align-items:baseline;gap:4px;padding:3px 2px!important;margin:0!important;min-width:0}
+.servicePrint.ssFullLayout .ssInfoRow[data-field=vehicle]{grid-area:1/1}
+.servicePrint.ssFullLayout .ssInfoRow[data-field=mileage]{grid-area:1/2}
+.servicePrint.ssFullLayout .ssInfoRow[data-field=date]{grid-area:1/3}
+.servicePrint.ssFullLayout .ssInfoRow[data-field=technician]{grid-area:1/4}
+.servicePrint.ssFullLayout .ssInfoRow[data-field=email]{grid-column:3/5}
+.servicePrint.ssFullLayout .ssDueSummary>div:first-child{grid-column:2}
+.servicePrint.ssFullLayout .ssDueSummary{order:initial}
+.servicePrint.ssFullLayout .ssPre{grid-template-columns:1fr 1fr 1fr 1fr!important}
+.servicePrint.ssFullLayout .ssTopGrid{grid-template-columns:1.05fr 1fr!important}
+.servicePrint.ssFullLayout .ssFullScore{border:2px solid #a41530!important;background:#dedede!important}
+.servicePrint.ssFullLayout .ssHealth{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;height:auto;border:0;background:#dedede!important}
+.servicePrint.ssFullLayout .ssHealth :is(.ssHealthHead,.ssScore,.ssScoreNote){grid-column:1;background:transparent!important;color:#252025!important;padding:2px!important}
+.servicePrint.ssFullLayout .ssHealthHead{grid-row:1}
+.servicePrint.ssFullLayout .ssScore{grid-row:2;font-size:23px!important}
+.servicePrint.ssFullLayout .ssScoreNote{grid-row:3}
+.servicePrint.ssFullLayout .ssHealthBand{grid-row:1/4;grid-template-columns:auto 1fr;font-size:9px}
+.servicePrint.ssFullLayout .ssHealthBand>span:last-child{grid-column:2}
+.servicePrint.ssFullLayout .ssHealth .ssGuide{grid-column:1/-1;display:flex;justify-content:space-around}
+.servicePrint.ssFullLayout .ssHealth .ssGuideHead{display:none}
+.servicePrint.ssFullLayout .ssHealth .ssGuideRow{display:flex;align-items:center;gap:4px}
+.servicePrint.ssFullLayout .ssRoad{display:grid!important;grid-template-columns:1.1fr 1.7fr .8fr;align-items:center}
+.servicePrint.ssFullLayout .ssRoadMain{display:contents}
+.servicePrint.ssFullLayout .ssRoadChecks{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:space-around;gap:4px}
+.servicePrint.ssFullLayout .ssRoadChecks>div{margin:0!important}
+.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{grid-column:3;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove b{font-weight:900;font-size:1.35em;color:#94112a}
+.servicePrint.ssFullLayout .ssRoadMain>.ssFullRoadRow{grid-column:1;grid-row:1}
+.servicePrint.ssFullLayout .ssWaterContent{display:flex;align-items:center;gap:2px;font-size:9px}
+.servicePrint.ssFullLayout .ssWaterContent input{width:4ch;padding:0;border:0;border-bottom:1px solid #666;font:inherit}
+.servicePrint.ssFullLayout :is(.ssTreadDepth,.ssPressure){white-space:nowrap;padding:0!important;text-align:center}
+.servicePrint.ssFullLayout [data-step]{border:0;border-radius:2px;background:#f4e9eb;color:#86162c;font:bold 12px/1 sans-serif;padding:2px 3px;cursor:pointer}
+.servicePrint.ssFullLayout .ssMeasureValue{display:inline-block;min-width:2.2ch;font-variant-numeric:tabular-nums}
+@media print{
+ .servicePrint.ssFullLayout [data-step]{display:none}
+ .servicePrint.ssFullLayout .ssFooter{position:static!important}
+ .servicePrint.ssFullLayout .ssFullScore{break-inside:avoid}
+}
+.servicePrint.ssFullLayout .ssWaterContent input::-webkit-inner-spin-button{appearance:none}
+.servicePrint.ssFullLayout .ssWaterContent input{width:5ch}
+.servicePrint.ssFullLayout .ssHaynesFluidChecks label:has(.ssHaynesReplaced:not(.selected)),
+.servicePrint.ssFullLayout .ssFluidInline:has(.ssWaterContent) .ssHaynesFluidChecks label:not(:has(.selected)){display:none}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid{
+ grid-template-columns:minmax(0,.96fr) minmax(0,1fr);align-items:stretch
+}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid>.ssRightStack{
+ grid-template-columns:1fr 1fr;grid-template-rows:1fr
+}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid>.ssLower{
+ grid-column:1/-1;grid-template-columns:minmax(0,.96fr) minmax(0,1fr);grid-template-rows:auto
+}
+@media print{
+ .servicePrint.ssHaynesCompact.ssFullLayout{zoom:.88;padding-bottom:0!important}
+ .servicePrint.ssFullLayout .ssHaynes:has(.ssHaynesParts){display:block!important}
+ .servicePrint.ssFullLayout .ssSection{break-inside:avoid}
+ .servicePrint.ssFullLayout .ssHaynesIntegrated :is(.ssHaynesStatus,.ssHaynesSelect,.ssHaynesRefresh){display:none!important}
+ .servicePrint.ssFullLayout .ssHaynesLowerGrid .ssBrakeNotes{height:26px!important}
+}
+
+@media print{.servicePrint.ssFullLayout .ssHaynesRecommendations{display:none!important}}
