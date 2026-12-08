@@ -35,12 +35,17 @@ test('can move a routine job later, but cannot move time off, fixed work or miss
 test('review chooses same-day lane from arrival, reserves a handover buffer and commits shifts only after success',()=>{
  const day='2026-12-09',candidate={id:'new',registration:'TEST101',booking_date:day,technician:'Alfie',estimated_hours:1,drop_time:'12:00',status:'booked',completion_deadline:'by 11:15'};
  const held={id:'hold',booking_date:day,technician:'Alfie',estimated_hours:1,drop_time:'08:00',status:'provisional'};
- const routine={id:'plain',booking_date:day,technician:'Alfie',estimated_hours:2,drop_time:'09:00',status:'booked',updated_at:'old'};
+ const routine={id:'plain',booking_date:day,technician:'Alfie',estimated_hours:2,drop_time:'09:00',status:'booked',customer_account:'Staff',updated_at:'old'};
  const app={jobs:[held,routine],websiteRequests:[{job_id:'new',confirmed_time:'10:00',completion_deadline:'by 11:15'}]};
  const trace=[];
  const root=newRules({app,plannerLaneActiveJobs:()=>app.jobs,todayIso:()=> '2026-12-08',timeFromMinutes:n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),confirm:()=>true,alert:v=>trace.push(v),saveLocal:()=>trace.push('local'),persistPlannerJobsInBackground:()=>trace.push('persist'),showPlannerAvailabilityNotice:v=>trace.push(v)});
  const plan=root.VectaPlannerRules.pickupReview(candidate,true);
  assert.equal(candidate.drop_time,'10:00');assert.equal(routine.drop_time,'09:00');assert.equal(held.drop_time,'08:00');
+ // The reconciled allocation takes precedence over a stale Staff label.
+ root.fleetIncomeCustomerForJob=()=> 'NMUK';
+ assert.equal(root.VectaPlannerRules.pickupReview({...candidate},true),false);
+ assert.match(trace.pop(),/no safe slot/);
+ delete root.fleetIncomeCustomerForJob;
  // A concurrent edit does not move any other job on the old plan.
  routine.updated_at='newer';root.VectaPlannerRules.pickupCommit(plan);
  assert.match(trace[0],/Another job changed/);assert.equal(routine.drop_time,'09:00');

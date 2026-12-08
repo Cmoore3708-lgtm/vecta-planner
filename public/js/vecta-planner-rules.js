@@ -179,8 +179,9 @@ function updateContent(container,markup){
     var lane=root.plannerLaneActiveJobs(job.booking_date,job.technician,job.id);
     var rows=lane.map(function(current){
       var text=pickupText(current),due=pickupMinutes(text),start=pickupMinutes(String(current.drop_time||'08:00').slice(0,5));
+      var allocation=root.fleetIncomeCustomerForJob?.(current)||current.customer_account;
       var pinned=timeLocked(current)||current.status!=='booked'||root.hasMotJobType?.(current)||current.card_type==='mini_task'||
-        /^(nmuk|contractor)$/i.test(String(current.customer_account||''))||!!root.fleetIsContractorIncome?.(current.customer_account)||
+        !/^staff$/i.test(String(allocation||'').trim())||
         job.booking_date===root.todayIso?.()&&start<before||!!text&&due===null;
       return {id:current.id,start:start??480,duration:pickupDuration(current),pinned:pinned,deadline:due===null?null:due-15,current:current};
     });
