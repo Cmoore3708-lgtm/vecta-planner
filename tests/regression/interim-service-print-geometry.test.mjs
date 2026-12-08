@@ -80,7 +80,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
     const header=box('.ssHeader'),art=box('.ssHaynesVehicle img'),plate=box('.ssPlate'),badge=box('.ssManufacturerLogo'),info=box('.ssInfo'),paper=box('#printSheet'),due=box('.ssDueSummary'),pre=box('.ssPre');
     const dateLabels=[...sheet.querySelectorAll('.ssDueSummary b')].map(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;});
     const dateFields=[...sheet.querySelectorAll('.ssDueDateDisplay')].map(el=>el.getBoundingClientRect());
-    const calcZoom=paper.width/paper.offsetWidth;
+    const calcZoom=box('.servicePrint').width/sheet.offsetWidth;
     return {
       datesFit:dateLabels.length===3&&dateLabels.every(n=>n===1)&&dateFields.every(r=>r.left>=due.left&&r.right<=due.right&&r.width>0),
       gaps:[box('.ssLower').top-box('.ssTopGrid').bottom,box('.ssBottom').top-box('.ssLower').bottom],
@@ -93,7 +93,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2
     };
    })()`);
-   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits&&g.datesFit&&g.gaps.every(gap=>gap>=4*g.sheetScale),JSON.stringify({width,media,...g}));
+   assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits&&g.datesFit&&g.sheetScale>0&&g.gaps.every(gap=>gap>=4*g.sheetScale),JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
