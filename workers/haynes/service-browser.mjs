@@ -8,7 +8,7 @@ import { ensureHaynesSession } from './session-recovery.mjs';
 import { readSchedule, readOil, readDirectSchedules, readConditionSchedules, readScheduleDiagnostics, readScheduleSelectors } from './service-dom.mjs';
 import { vehicleResult, HaynesError } from '../../lib/haynes-vehicle.js';
 import { serviceRequest, serviceResult, selectServicePeriod, servicePeriodLinks } from '../../lib/haynes-service.js';
-export const SERVICE_WORKER_VERSION = '2026-12-08.1';
+export const SERVICE_WORKER_VERSION = '2026-12-08.2';
 console.log('VECTA Haynes service worker version '+SERVICE_WORKER_VERSION);
 // The Lubricants shell, engine recommendations and capacity notes can paint
 // separately. Don't take the first visible panel as a completed oil lookup.
@@ -16,6 +16,11 @@ export async function readMatchedVehicleLubricants(page,typeId,{samples=22,inter
   if(!/^t_\d+$/.test(typeId))throw new HaynesError('MISMATCH');
   const url=new URL('https://www.workshopdata.com/touch/site/layout/lubricants');
   url.searchParams.set('typeId',typeId);
+  // These values come from Haynes' visible Repair Data > Lubricants and
+  // Fluids link. In its live preview typeId alone returned 400 Bad Request.
+  url.searchParams.set('currentSubject','REPAIR_DATA');
+  url.searchParams.set('currentPage','QUICKGUIDES');
+  url.searchParams.set('groupId','QUICKGUIDES');
   async function verifyPage(){
     const landed=new URL(page.url());
     if(landed.origin===url.origin&&landed.pathname===url.pathname&&landed.searchParams.get('typeId')===typeId)return;

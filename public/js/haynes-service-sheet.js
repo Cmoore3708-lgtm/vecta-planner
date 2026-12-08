@@ -101,7 +101,7 @@ function mountOilLookup(host,jobId,reg,onOil){
    if(data.oil?.length){remember(data);render(data);return;}
    if(!/^t_\d+$/.test(data.typeId||''))throw Error();
    text.textContent=data.workerUpdateRequired?'Open the vehicle’s Lubricants page for its oil details.':'Check the engine oil on the vehicle’s Lubricants page.';
-   const link=document.createElement('a');link.href='https://www.workshopdata.com/touch/site/layout/lubricants?typeId='+encodeURIComponent(data.typeId);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open Lubricants';
+   const link=document.createElement('a');link.href='https://www.workshopdata.com/touch/site/layout/lubricants?typeId='+encodeURIComponent(data.typeId)+'&currentSubject=REPAIR_DATA&currentPage=QUICKGUIDES&groupId=QUICKGUIDES';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open Lubricants';
    const retryButton=document.createElement('button');retryButton.type='button';retryButton.textContent='Retry oil lookup';retryButton.onclick=()=>load(true);actions.replaceChildren(link,retryButton);
   }catch(error){
    if(!active(run))return;

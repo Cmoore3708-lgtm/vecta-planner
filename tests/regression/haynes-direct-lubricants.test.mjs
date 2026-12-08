@@ -12,7 +12,7 @@ test('oil-only worker visits matched vehicle lubricants without touching a sched
   locator:()=>control,waitForTimeout:async()=>{},close:async()=>{},evaluate(fn){if(fn.name==='readVehicle')return vehicle;if(fn.name==='readOil')return oil;throw Error('Unexpected page control '+fn.name);}};
  const result=await browserServiceLookup({newPage:async()=>page})(request);
  assert.deepEqual(urls.map(s=>new URL(s).pathname),['/touch/site/layout/makesOverview','/touch/site/layout/lubricants']);
- assert.equal(new URL(url).searchParams.get('typeId'),vehicle.typeId);
+ assert.deepEqual(Object.fromEntries(new URL(url).searchParams),{typeId:vehicle.typeId,currentSubject:'REPAIR_DATA',currentPage:'QUICKGUIDES',groupId:'QUICKGUIDES'});
  assert.deepEqual(serviceResult(result,request).oil,oil);
 });
 test('older workers supply the direct page identity without a cached maintenance questionnaire',()=>{
