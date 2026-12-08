@@ -213,11 +213,64 @@ root.openServiceResetProcedure=async function(){
   box.textContent=reason+' Press Reset Guide to retry. Manual route: Maintenance → Service indicator reset → Service indicator reset.';
  }finally{delete box.dataset.loading;}
 };
+function upgradeFullServiceFields(sheet,job){
+ const title=sheet.querySelector('.ssDocumentTitle');
+ if(title)title.textContent='Full Service';
+ const technician=sheet.querySelector('.ssTechnicianValue');
+ if(technician&&!technician.textContent.trim())technician.textContent=job?.technician||'';
+ const brake=Array.from(sheet.querySelectorAll('.ssFluidInline')).find(cell=>cell.querySelector('b')?.textContent.trim()==='Brake Fluid');
+ if(brake&&!brake.querySelector('.ssWaterContent'))brake.insertAdjacentHTML('beforeend','<label class="ssWaterContent">Water content <input type="number" min="0" max="100" step="0.1" aria-label="Brake fluid water content (%)"> %</label>');
+ const pre=sheet.querySelector('.oilRange');
+ if(pre)pre.setAttribute('aria-label','Oil level at start');
+ const footer=sheet.querySelector('.ssFooter'),health=sheet.querySelector('.ssHealth')?.closest('.ssSection');
+ if(footer&&health&&!health.classList.contains('ssFullScore')){
+  health.classList.add('ssFullScore');footer.before(health);
+ }
+ for(const cell of sheet.querySelectorAll('.ssTreadDepth,.ssPressure')){
+  if(cell.querySelector('.ssMeasureValue'))continue;
+  const depth=cell.classList.contains('ssTreadDepth'),saved=cell.textContent.trim();
+  const initial=saved||(sheet.dataset.newMeasurements==='true'?(depth?'6':'35'):'');
+  const position=cell.parentElement.firstElementChild.textContent.trim();
+  cell.removeAttribute('contenteditable');
+  cell.innerHTML='<button type="button" data-step="-1">−</button><span class="ssMeasureValue" contenteditable="true" role="textbox" inputmode="decimal"></span><button type="button" data-step="1">+</button>';
+  const label=position+(depth?' tread depth (mm)':' pressure (psi)');
+  const value=cell.querySelector('.ssMeasureValue');value.textContent=initial;value.setAttribute('aria-label',label);
+  for(const button of cell.querySelectorAll('button'))button.setAttribute('aria-label',(button.dataset.step==='1'?'Increase ':'Decrease ')+label);
+ }
+ delete sheet.dataset.newMeasurements;
+ // Rebind after draft recovery and sheet-type switches, which restore cloned HTML.
+ sheet.onclick=function(event){
+  const button=event.target.closest?.('.ssTyreMeasure [data-step]');
+  if(!button)return;
+  const cell=button.parentElement,value=cell.querySelector('.ssMeasureValue');
+  const current=parseFloat(value.textContent.trim().replace(',','.'));
+  const depth=cell.classList.contains('ssTreadDepth'),baseline=depth?6:35;
+  value.textContent=String(Math.max(0,Math.round(((Number.isFinite(current)?current:baseline)+Number(button.dataset.step)*(depth?0.1:1))*10)/10));
+  value.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+}
 root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;
  sheet.dataset.resetRegistration=registration;
  const serviceJob=(root.app?.jobs||[]).find(j=>String(j.id)===sheet.getAttribute('data-job-id'));
  const electric=sheet.dataset.sheetChoice==='standard'?false:sheet.dataset.electricService==='true'||/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||'');
+ const full=sheet.classList.contains('ssFullLayout')&&!electric;
+ if(full){
+  const info=sheet.querySelector('.ssInfo');
+  const oldInfo=sheet.querySelector('.ssHaynesHeaderInfo');
+  if(oldInfo&&info){oldInfo.classList.remove('ssHaynesHeaderInfo');info.appendChild(oldInfo);}
+  if(info&&!Array.from(info.querySelectorAll('.ssInfoRow b')).some(label=>label.textContent.trim()==='Technician:')){
+   info.insertAdjacentHTML('beforeend','<div><div class="ssInfoRow"><b>Technician:</b><span></span></div></div>');
+  }
+  for(const row of info?.querySelectorAll('.ssInfoRow')||[]){
+   const field=row.querySelector('b')?.textContent.trim().replace(':','').toLowerCase();
+   row.dataset.field=field;
+   if(field==='technician')row.querySelector('span')?.classList.add('ssTechnicianValue');
+  }
+  const due=sheet.querySelector('.ssDueSummary');
+  if(info&&due)info.after(due);
+  upgradeFullServiceFields(sheet,serviceJob);
+ }
  const brand=sheet.querySelector('.ssBrand');
  if(brand&&brand.querySelector('.ssWebsiteLogo')?.getAttribute('src')!=='/assets/vecta-service-logo.webp'){
   const logo=document.createElement('img');logo.className='ssWebsiteLogo';logo.src='/assets/vecta-service-logo.webp';logo.alt='VECTA Vehicle Servicing and repairs';brand.replaceChildren(logo);
@@ -225,6 +278,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  for(const cell of sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')){
   if(/^(oil specification|quantity)$/i.test(cell.querySelector('b')?.textContent.trim()||''))cell.classList.add('ssOilReference');
  }
+ if(full){const oilLabel=sheet.querySelector('.ssOilReference b');if(oilLabel)oilLabel.textContent='Oil type';}
  const oilFields=()=>sheet.querySelectorAll('.ssFluidsHorizontal .ssField');
  let summary=sheet.querySelector('.ssEngineOilSummary');
  if(!summary){
@@ -241,7 +295,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
   const source=specification&&spec?.dataset.jobOil===specification?(spec.dataset.jobOilSource==='GSF'?' · GSF':' · HaynesPro'):specification&&spec?.getAttribute('data-haynes-auto')===specification?' · HaynesPro':'';
   const warning=oilSummary(specification,capacity).includes(oilWarning)?oilWarning:'';
-  summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>Grade / specification <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
+  summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>'+(full?'Oil type':'Grade / specification')+' <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
  };
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
@@ -262,8 +316,8 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    updateSummary();
   });
  }else sheet.querySelector('.ssJobOilLookup')?.remove();
- let config;try{config=await fetch('/api/supabase-config',{cache:'no-store'}).then(r=>r.json());}catch{return;}
- if(!sheet.isConnected||!config.haynesServiceTest)return;
+ let config;try{config=await fetch('/api/supabase-config',{cache:'no-store'}).then(r=>r.json());}catch{config=null;}
+ if(!sheet.isConnected||(!full&&!config?.haynesServiceTest))return;
  sheet.classList.add('ssHaynesCompact');
  const setResetLink=v=>{
   if(v?.registration!==registration||!/^t_\d+$/.test(v.typeId||''))return;
@@ -283,9 +337,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   if(tyres)compact.appendChild(tyres);if(brakes)compact.appendChild(brakes);compact.appendChild(lower);
  }
  const info=sheet.querySelector('.ssInfo');
- if(info){const columns=Array.from(info.children);if(columns.length===3)columns[2].remove();}
+ if(info&&!full){const columns=Array.from(info.children);if(columns.length===3)columns[2].remove();}
  const pre=sheet.querySelector('.ssPre');
- if(pre){for(const cell of Array.from(pre.children)){if(cell.querySelector('.ssPreHead')?.textContent.trim()==='Work Required')cell.remove();}}
+ if(pre&&!full){for(const cell of Array.from(pre.children)){if(cell.querySelector('.ssPreHead')?.textContent.trim()==='Work Required')cell.remove();}}
  const fluidCells=Array.from(sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')).filter(cell=>/^(?:Brake Fluid|Coolant|Screenwash)$/i.test(cell.querySelector('b')?.textContent.trim()||''));
  for(const cell of fluidCells){
   if(cell.querySelector('.ssHaynesTopUp'))continue;
@@ -307,8 +361,18 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   const replaceLabel=document.createElement('label');replaceLabel.textContent='Replaced ';replaceLabel.appendChild(replaced);group.appendChild(replaceLabel);
   replaced.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();replaced.click();}};
  }
+ if(full){
+  for(const cell of fluidCells){
+   const name=cell.querySelector('b').textContent.trim().toLowerCase();
+   const label=cell.querySelector('.ssHaynesFluidChecks label');
+   if(label&&name!=='brake fluid'){
+    label.firstChild.textContent=name==='coolant'?'Tested & topped up ':'Refilled ';
+    label.querySelector('[role=checkbox]')?.setAttribute('aria-label',name+' '+label.firstChild.textContent.trim());
+   }
+  }
+ }
  let headerInfo=sheet.querySelector('.ssHaynesHeaderInfo');
- if(!headerInfo&&info&&info.children.length===2){headerInfo=info.children[1];headerInfo.classList.add('ssHaynesHeaderInfo');sheet.querySelector('.ssHeader')?.appendChild(headerInfo);}
+ if(!full&&!headerInfo&&info&&info.children.length===2){headerInfo=info.children[1];headerInfo.classList.add('ssHaynesHeaderInfo');sheet.querySelector('.ssHeader')?.appendChild(headerInfo);}
  let panel=sheet.querySelector('.ssHaynes');
  const archived=!!panel?.querySelector('.ssHaynesColumns');
  for(const row of panel?.querySelectorAll('.ssHaynesConfirm')||[])row.remove();
@@ -318,6 +382,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  const moveAdditional=()=>{
   const extra=panel.querySelector('.ssHaynesColumns>div:nth-child(2)');
   if(!extra)return;
+  if(full&&!extra.querySelector('li')){extra.remove();sheet.querySelector('.ssHaynesRecommendations')?.remove();return;}
   let page=sheet.querySelector('.ssHaynesRecommendations');
   if(!page){page=document.createElement('section');page.className='ssSection ssHaynesRecommendations';sheet.appendChild(page);}
   page.innerHTML='<div class="ssTitle">Manufacturer recommendations — check replacement history</div><p class="ssHaynesRecommendationVehicle"></p>';
@@ -344,7 +409,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  const personalise=img=>{if(!img)return;img.dataset.vehicleLogo='separate';img.dataset.vehicleCrop='tight';showManufacturer(img);const source=img.dataset.haynesSource||img.dataset.vehicleSource||safeImage(img.getAttribute('src'));if(!source)return;img.src=root.VectaHaynesJobTools?.artworkUrl?.(source)||source;img.dataset.haynesSource=source;img.dataset.vehicleSource=source;img.setAttribute('data-vehicle-image','');img.dataset.registration=registration;img.dataset.vehicleName=img.dataset.vehicleName||vehicleJob().make||sheet.querySelector('.ssHaynesHeaderInfo')?.textContent||'';img.dataset.colour=root.VectaHaynesJobTools?.dashboardColour(vehicleJob())||root.VectaVehicleImage?.resolveColour(registration,'')||'';delete img.dataset.personalising;root.VectaVehicleImage?.mount(picture);};
  const savedImage=picture.querySelector('img');if(savedImage){picture.replaceChildren(savedImage);personalise(savedImage);}else picture.textContent='';
 
- const showVehicle=v=>{if(v?.registration!==registration)return;setResetLink(v);root.VectaHaynesJobTools?.remember?.(v);const image=safeImage(v.imageUrl);if(image)picture.innerHTML='<img data-vehicle-make="'+esc(v.make)+'" data-vehicle-name="'+esc(v.vehicle||[v.make,v.model].filter(Boolean).join(' '))+'" src="'+esc(image)+'" alt="'+esc(v.vehicle)+'">';personalise(picture.querySelector('img'));sheet.classList.add('ssHasHaynesVehicle');const rows=sheet.querySelectorAll('.ssInfoRow');for(const row of rows){if(row.querySelector('b')?.textContent.trim()==='Vehicle:'){const value=row.querySelector('span');if(value)value.textContent=v.vehicle;}}};
+ const showVehicle=v=>{if(v?.registration!==registration)return;setResetLink(v);root.VectaHaynesJobTools?.remember?.(v);const image=safeImage(v.imageUrl);if(image)picture.innerHTML='<img data-vehicle-make="'+esc(v.make)+'" data-vehicle-name="'+esc(v.vehicle||[v.make,v.model].filter(Boolean).join(' '))+'" src="'+esc(image)+'" alt="'+esc(v.vehicle)+'">';personalise(picture.querySelector('img'));sheet.classList.add('ssHasHaynesVehicle');const rows=sheet.querySelectorAll('.ssInfoRow');for(const row of rows){if(row.querySelector('b')?.textContent.trim()==='Vehicle:'){const value=row.querySelector('span');if(value&&v.vehicle)value.textContent=v.vehicle;}}};
  if(!archived){
   const tools=root.VectaHaynesJobTools;
   const saved=tools?.storedDrawing?.({...vehicleJob(),registration})||tools?.artworkSnapshot?.(registration)||tools?.snapshot?.(registration)||tools?.genericImage?.(vehicleJob());
@@ -450,7 +515,11 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    if(!jobOil)fillOil(data.oil);
   }catch(e){if(run!==sequence||!sheet.isConnected)return;status.textContent=({WORKER_UPDATE_REQUIRED:'Update the Workshop PC Haynes worker to download service requirements.',LOGIN_REQUIRED:'Sign in to HaynesPro again using the Workshop PC worker login.',VERIFICATION_REQUIRED:'Complete HaynesPro verification in the Workshop PC worker browser.',SCHEDULE_REQUIRED:'No supported UK service schedule was found. Check this vehicle directly in HaynesPro.',AMBIGUOUS:'HaynesPro found more than one vehicle variant. Check the correct variant in HaynesPro.',OFFLINE:'The Workshop PC Haynes worker is offline. Start it and retry.',NOT_CONFIGURED:'The HaynesPro service relay is not configured for this site.',BUSY:'HaynesPro is busy. Wait for the current lookup and retry.',DAILY_LIMIT:'The daily HaynesPro service lookup limit has been reached.',PENDING:'The HaynesPro service lookup timed out. Check the PC worker and retry.'}[e.message]||'HaynesPro service requirements unavailable. Check the PC worker and retry.');body.innerHTML='<button type="button" class="ssHaynesRefresh">Retry Haynes</button>';body.querySelector('button').onclick=()=>load(true);}
  }
- const field=sheet.querySelector('.ssMileageEntry');if(field)field.addEventListener('input',()=>{sequence++;sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
+ const field=sheet.querySelector('.ssMileageEntry');if(field&&config?.haynesServiceTest)field.addEventListener('input',()=>{sequence++;sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
+ if(!config?.haynesServiceTest){
+  if(!archived)status.textContent='HaynesPro schedule unavailable. Reopen the sheet when connected.';
+  return;
+ }
  if(archived){const schedule=body.querySelector('[data-schedule]');if(schedule)schedule.onchange=e=>{system=e.target.value;period='';load();};const select=body.querySelector('[data-period],select:not([data-schedule])');if(select)select.onchange=e=>{period=e.target.value;load();};}
  else load();
 };
