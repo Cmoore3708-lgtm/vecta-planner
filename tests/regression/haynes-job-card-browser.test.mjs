@@ -12,6 +12,8 @@ import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 const run=promisify(execFile);
 const main=readFileSync('index.html','utf8');
 const helper=readFileSync('public/js/haynes-job-tools.js','utf8');
+const renewalsModule=readFileSync('public/js/vecta-haynes-renewals.js','utf8').replace(/^export /gm,'');
+const recommendedModule=readFileSync('public/js/vecta-recommended-work.js','utf8').replace(/^export /gm,'');
 const match={registration:'AB12CDE',make:'MERCEDES-BENZ',model:'EQC 400 AMG LINE 4MATIC',variant:'400 4MATIC',typeId:'t_123',engineCode:'1KR',fetchedAt:'2021-01-01T00:00:00Z'};
 
 export function card(mechanic,oilTest=false){
@@ -35,10 +37,27 @@ export function card(mechanic,oilTest=false){
   '</div></div></div>'+
   '<script>window.VECTA_MECHANIC_DEPLOYMENT='+mechanic+';window.fetch=()=>{throw Error("Unexpected network lookup")};'+
   'window.VectaFleetImages={artwork:()=>\'<svg viewBox="0 0 220 120" xmlns="http://www.w3.org/2000/svg"></svg>\'};</script>'+
-  (oilTest?'<script>'+readFileSync('public/js/haynes-service-sheet.js','utf8')+'</script><script>window.isRoadGoingServiceJob=()=>true;window.__vectaJobEditorBaseline={job:{id:"oil-visit",job_type:"Full Service",registration:"AB12CDE"}};window.fetch=async url=>({json:async()=>url.includes("supabase-config")?{haynesServiceTest:true}:{status:"MATCHED",result:{registration:"AB12CDE",selected:0,oil:[{specification:"SAE 5W-30 · ACEA C3",capacity:"4.5 L"}]}}});</script>':'')+
+  (oilTest?`<script>
+  (()=>{${renewalsModule};window.VectaHaynesRenewalRules={renewalDecision};})();
+  (()=>{${recommendedModule};window.VectaRecommendedWork={mountRecommendedWork};})();
+  </script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script><script>
+  window.isRoadGoingServiceJob=()=>true;window.__vectaJobEditorBaseline={job:{id:"oil-visit",job_type:"Full Service",registration:"AB12CDE",fuel_type:"Petrol"}};
+  window.fetch=async url=>({ok:true,json:async()=>url.includes("workshopRecommendations")?{status:"OK",role:"manager"}:url.includes("supabase-config")?{haynesServiceTest:true}:{status:"MATCHED",result:{registration:"AB12CDE",selected:0,oil:[{specification:"SAE 5W-30 · ACEA C3",capacity:"4.5 L"}]}}});
+  </script>`:'')+
   '<script>'+helper+'</script><script>VectaHaynesJobTools.remember('+JSON.stringify(match)+',true,{allowExpiredIdentity:true});'+
   'initHaynesJobTools(document.querySelector("#jobModal"));'+
-  (oilTest?`setTimeout(()=>{const oil=document.querySelector('.jobEngineOil'),box=oil.getBoundingClientRect(),miles=document.querySelector('#job_current_mileage').getBoundingClientRect();parent.postMessage({engineOil:true,width:innerWidth,mechanic:window.VECTA_MECHANIC_DEPLOYMENT,text:oil.innerText,fits:box.left>=0&&box.right<=innerWidth+1,belowMileage:box.top>=miles.bottom-1},'*');},300);</script>`:
+  (oilTest?`setTimeout(()=>{
+   const oil=document.querySelector('.jobEngineOil'),box=oil.getBoundingClientRect(),miles=document.querySelector('#job_current_mileage').getBoundingClientRect();
+   const renewals=document.querySelector('.jobHaynesRenewals'),recommended=document.querySelector('.jobRecommendedWork');
+   const panels=[renewals,recommended],status=renewals.querySelector('[role=status] span'),button=recommended.querySelector(':scope > button'),refresh=button.getBoundingClientRect();
+   const recommendationBox=recommended.getBoundingClientRect();
+   parent.postMessage({engineOil:true,width:innerWidth,mechanic:window.VECTA_MECHANIC_DEPLOYMENT,text:oil.innerText,fits:box.left>=0&&box.right<=innerWidth+1,belowMileage:box.top>=miles.bottom-1,
+    panelsFit:panels.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=innerWidth+1),
+    statusWidth:status.getBoundingClientRect().width,
+    refreshFits:refresh.width>0&&refresh.right<=recommendationBox.right,
+    clearOfEachOther:(renewals.getBoundingClientRect().right<=recommendationBox.left+1||renewals.getBoundingClientRect().bottom<=recommendationBox.top+1),
+    usingFullPhoneRow:panels.every(el=>el.getBoundingClientRect().width>=box.width-2),
+    panelText:recommended.innerText},'*');},300);</script>`:
   `const rect=selector=>document.querySelector(selector).getBoundingClientRect();
   const caption=document.querySelector(innerWidth<=700?'.jobCardPhoneCustomerName':'.jobCardCustomerCaption'),details=document.querySelector('.haynesJobVehicle strong');
   const body=rect('.jobCardDetailButtons'),matchBox=rect('.haynesJobTools'),mot=rect('#job_mileage'),current=rect('#job_current_mileage'),model=rect('.jobCardHeaderModel');
@@ -103,18 +122,21 @@ test('the reopened job header keeps identity, matching, customer controls and mi
   for(const mechanic of [false,true]){
    const file=(mechanic?'mechanic':'main')+'.html';writeFileSync(path.join(dir,file),card(mechanic));
    const oilFile='oil-'+file;writeFileSync(path.join(dir,oilFile),card(mechanic,true));
-   for(const width of [1440,820,390])frames.push('<iframe width="'+width+'" height="900" src="'+oilFile+'"></iframe>');
+   for(const width of [1440,820,390,320])frames.push('<iframe width="'+width+'" height="900" src="'+oilFile+'"></iframe>');
    for(const width of [1440,820,390,320])frames.push('<iframe width="'+width+'" height="900" src="'+file+'"></iframe>');
   }
   const report=path.join(dir,'report.html');
   writeFileSync(report,'<!doctype html><pre id="results"></pre><script>onmessage=e=>results.textContent+=JSON.stringify(e.data)+"\\n"</script>'+frames.join(''));
   const {stdout}=await run(process.env.VECTA_CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--allow-file-access-from-files','--no-first-run','--user-data-dir='+dir+'/profile','--virtual-time-budget=3000','--dump-dom',pathToFileURL(report).href],{timeout:90000,maxBuffer:1024*1024});
   const rows=stdout.match(/<pre id="results">([^<]*)<\/pre>/)?.[1].trim().split('\n').filter(Boolean).map(JSON.parse)||[];
-  assert.equal(rows.length,14);
+  assert.equal(rows.length,16);
   for(const row of rows){
    if(row.engineOil){
     assert.match(row.text,/5W-30.*ACEA C3.*4.5 L/);
-    assert.ok(row.fits&&row.belowMileage,JSON.stringify(row));continue;
+    assert.match(row.panelText,/No recommendations recorded/);
+    assert.ok(row.fits&&row.belowMileage&&row.panelsFit&&row.refreshFits&&row.clearOfEachOther&&row.statusWidth>60,JSON.stringify(row));
+    if(row.width<=700)assert.ok(row.usingFullPhoneRow,JSON.stringify(row));
+    continue;
    }
    assert.equal(row.visible,true,JSON.stringify(row));
    assert.equal(row.whatsappFits,true,JSON.stringify(row));assert.equal(row.whatsappDestination,true,JSON.stringify(row));
