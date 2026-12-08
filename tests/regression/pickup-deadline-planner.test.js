@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+const rulesSource=fs.readFileSync('public/js/vecta-planner-rules.js','utf8');
+const pickupSource=fs.readFileSync('public/js/vecta-pickup-deadline.js','utf8');
+const newRules=(extra={})=>{
+ const root=vm.createContext({...extra});vm.runInContext(pickupSource+'\n'+rulesSource,root);return root;
+};
+const row=(id,start,duration=60,opts={})=>({id,start,duration,...opts});
+const visible=val=>JSON.parse(JSON.stringify(val));
+test('parse a clear pickup time; no assumption for shifts, ranges, or merely preferred arrival',()=>{
+ const rules=newRules().VectaPlannerRules;
+ for(const [raw,expected] of [['14:30',870],['3pm',900],['by 2:30 p.m.',870],['Need the car back by 13:15 please.',795],['noon',720],['Pickup: 11:45',705]]){
+  assert.equal(rules.pickupMinutes(raw),expected,raw);
+ }
+ for(const raw of ['after 3pm','by end of my shift','3','between 2pm and 4pm','13:00 tomorrow','25:00','2:78 pm','by 12pm; coming in at 9am','']){
+  assert.equal(rules.pickupMinutes(raw),null,raw);
+ }
+});
+test('use an open slot before committing any reordering',()=>{
+ const {VectaPlannerRules:r}=newRules();
+ const rows=[row('fixed',480,60,{pinned:true}),row('routine',570,45)];
+ assert.deepEqual(visible(r.reservePickup({earliest:480,limit:690,duration:30,rows})),{start:540,shifts:[]});
+ assert.equal(rows[1].start,570);
+});
+test('can move a routine job later, but cannot move time off, fixed work or miss another pickup',()=>{
+ const {VectaPlannerRules:r}=newRules();
+ const rows=[row('fixed',480,60,{pinned:true}),row('routine',540,60),row('pickup',600,30,{deadline:690})];
+ const off=(start,duration)=>start<660&&start+duration>630;
+ assert.deepEqual(visible(r.reservePickup({earliest:480,limit:600,duration:60,rows})),{start:540,shifts:[{id:'routine',start:600},{id:'pickup',start:660}]});
+ assert.equal(r.reservePickup({earliest:480,limit:600,duration:60,rows,conflict:off}),null);
+ assert.equal(r.reservePickup({earliest:480,limit:600,duration:60,rows:[...rows.slice(0,2),row('pickup',600,30,{deadline:660})],conflict:off}),null);
+});
+test('review chooses same-day lane from arrival, reserves a handover buffer and commits shifts only after success',()=>{
+ const day='2026-12-09',candidate={id:'new',registration:'TEST101',booking_date:day,technician:'Alfie',estimated_hours:1,drop_time:'12:00',status:'booked',completion_deadline:'by 11:15'};
+ const held={id:'hold',booking_date:day,technician:'Alfie',estimated_hours:1,drop_time:'08:00',status:'provisional'};
+ const routine={id:'plain',booking_date:day,technician:'Alfie',estimated_hours:2,drop_time:'09:00',status:'booked',updated_at:'old'};
+ const app={jobs:[held,routine],websiteRequests:[{job_id:'new',confirmed_time:'10:00',completion_deadline:'by 11:15'}]};
+ const trace=[];
+ const root=newRules({app,plannerLaneActiveJobs:()=>app.jobs,todayIso:()=> '2026-12-08',timeFromMinutes:n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),confirm:()=>true,alert:v=>trace.push(v),saveLocal:()=>trace.push('local'),persistPlannerJobsInBackground:()=>trace.push('persist'),showPlannerAvailabilityNotice:v=>trace.push(v)});
+ const plan=root.VectaPlannerRules.pickupReview(candidate,true);
+ assert.equal(candidate.drop_time,'10:00');assert.equal(routine.drop_time,'09:00');assert.equal(held.drop_time,'08:00');
+ // A concurrent edit does not move any other job on the old plan.
+ routine.updated_at='newer';root.VectaPlannerRules.pickupCommit(plan);
+ assert.match(trace[0],/Another job changed/);assert.equal(routine.drop_time,'09:00');
+ routine.updated_at='old';root.VectaPlannerRules.pickupCommit(plan);
+ assert.equal(routine.drop_time,'11:00');assert.deepEqual(trace.slice(1),['local','persist']);
+});
+test('an impossible request is flagged, a later explicit move is rejected, and ambiguous input is never guessed',()=>{
+ let text=[];
+ const job={id:'today',registration:'TEST202',booking_date:'2026-12-09',technician:'Alfie',estimated_hours:2,drop_time:'08:00',status:'booked',completion_deadline:'10:30'};
+ const root=newRules({app:{jobs:[job]},plannerLaneActiveJobs:()=>[],todayIso:()=> '2026-12-08',timeFromMinutes:n=>String(Math.floor(n/60))+':'+String(n%60),confirm:v=>{text.push(v);return false;},alert:v=>text.push(v),hasMotJobType:()=>true,motTimeFromJob:()=> '10:00'});
+ assert.equal(root.VectaPlannerRules.pickupReview({...job},true),false);
+ assert.match(text.pop(),/no safe slot/);
+ assert.throws(()=>root.VectaPlannerRules.checkPickupMovement([{...job,drop_time:'10:00',estimated_hours:3}]),/would miss/);
+ assert.equal(root.VectaPlannerRules.pickupReview({...job,completion_deadline:'end of shift'},true),false);
+ assert.match(text.pop(),/does not give one clear clock time/);
+});

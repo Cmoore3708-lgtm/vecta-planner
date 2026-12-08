@@ -97,10 +97,151 @@ function updateContent(container,markup){
     var hours=types.reduce(function(total,type){var value=Number(templateForType(type).estimated_hours);return total+(isFinite(value)&&value>0?value:0)},0);
     return hours>0?Math.round(hours*4)/4:1;
   }
+  function laneActive(jobs,date,tech,excludeId,plannerTechnicianLane,isSoftDeletedJob,jobCompletionEvidence,isJobInvoiced,clockMinutes){var wantedLane=plannerTechnicianLane(tech);return (jobs||[]).filter(function(x){var st=String(x&&x.status||'').toLowerCase();return x&&st!=='quote'&&String(x.id)!==String(excludeId||'')&&!x.archived&&!isSoftDeletedJob(x)&&!jobCompletionEvidence(x)&&st!=='cancelled'&&st!=='ready_to_invoice'&&!isJobInvoiced(x)&&String(x.booking_date||'')===String(date||'')&&plannerTechnicianLane(x.technician)===wantedLane&&String(x.technician||'')!=='Unallocated'}).sort(function(a,b){var d=clockMinutes(a.drop_time||'08:00')-clockMinutes(b.drop_time||'08:00');return d||String(a.created_at||'').localeCompare(String(b.created_at||''))})}
+  function dropOrder(jobs,rawMinutes,clockMinutes,roundPlannerMinutesUp){var index=jobs.length;for(var i=0;i<jobs.length;i++){var start=clockMinutes(jobs[i].drop_time||'08:00'),dur=Math.max(15,roundPlannerMinutesUp(Number(jobs[i].estimated_hours||1)*60)),mid=start+(dur/2);if(rawMinutes<mid){index=i;break}}return {jobs:jobs,index:index}}
+  function pickupMinutes(text){
+    var value=String(text||'').trim().toLowerCase().replace(/[’]/g,"'");
+    if(!value)return null;
+    // Accept a single definite time, never guess a shift, range or "after".
+    value=value.replace(/^(?:(?:(?:i |we )?need (?:it|the car) (?:back |ready )?|(?:ready|collect(?:ion)?|pick[ -]?up) (?:time )?)?(?:by|before|at)\s+|(?:ready|collect(?:ion)?|pick[ -]?up)\s*:\s*)/,'').replace(/(?:,?\s+please)?[.!]?$/,'').trim();
+    if(/^(?:noon|midday|12 noon|12 midday)$/.test(value))return 720;
+    var match=value.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$/);
+    if(!match)return null;
+    var hour=Number(match[1]),minute=Number(match[2]||0),period=match[3];
+    if(minute>59||(!period&&!match[2])||(!period&&hour>23)||(period&&(hour<1||hour>12)))return null;
+    return (period?hour%12+(period[0]==='p'?12:0):hour)*60+minute;
+  }
+  function reservePickup({earliest,limit,duration,rows,conflict}){
+    var opening=480,closing=1020;
+    if(!Number.isFinite(earliest)||!Number.isFinite(limit)||!Number.isFinite(duration)||duration<15)return null;
+    earliest=Math.max(opening,Math.ceil(earliest/15)*15);
+    limit=Math.min(closing,limit);
+    if(earliest+duration>limit)return null;
+    var overlap=function(start,length,list){return list.some(function(row){return start<row.start+row.duration&&start+length>row.start})};
+    var sorted=rows.slice().sort(function(a,b){return a.start-b.start});
+    var pinned=sorted.filter(function(row){return row.pinned}),flex=sorted.filter(function(row){return !row.pinned});
+    var unavailable=function(start,length,id){return typeof conflict==='function'&&conflict(start,length,id)};
+    for(var slot=earliest;slot+duration<=limit;slot+=15){
+      if(!overlap(slot,duration,sorted)&&!unavailable(slot,duration))return {start:slot,shifts:[]};
+    }
+    // If no gap is available, try moving only later, non-urgent flexible jobs.
+    // Never move a fixed appointment, started job, hold, or contracted job.
+    for(var candidate=earliest;candidate+duration<=limit;candidate+=15){
+      if(overlap(candidate,duration,pinned)||unavailable(candidate,duration))continue;
+      var reserved=pinned.concat([{start:candidate,duration:duration}]),cursor=opening,shifts=[],works=true;
+      for(var row of flex){
+        var start=Math.max(row.start,cursor);
+        if(start!==row.start||overlap(start,row.duration,reserved)){
+          start=Math.ceil(start/15)*15;
+          var latest=Number.isFinite(row.deadline)?Math.max(row.start+row.duration,Math.min(closing,row.deadline)):closing;
+          for(;start+row.duration<=latest;start+=15)if(!overlap(start,row.duration,reserved)&&!unavailable(start,row.duration,row.id))break;
+          if(start+row.duration>latest){works=false;break;}
+          if(start!==row.start)shifts.push({id:row.id,start:start});
+        }
+        cursor=start+row.duration;
+      }
+      if(works)return {start:candidate,shifts:shifts};
+    }
+    return null;
+  }
+
+  function pickupText(job){
+    return root.VectaPickupDeadline?.read(job,root.app?.websiteRequests)||'';
+  }
+  function pickupDuration(job){return Math.max(15,Math.ceil((Number(job.estimated_hours)||1)*4)*15);}
+  function pickupFinish(job){
+    var start=pickupMinutes(String(job.drop_time||'').slice(0,5));
+    if(start===null)return null;
+    var test=pickupMinutes(String(root.motTimeFromJob?.(job)||'').slice(0,5));
+    return Math.max(start+pickupDuration(job),root.hasMotJobType?.(job)&&test!==null?test+60:0);
+  }
+  function pickupReview(job,shouldPlan){
+    if(!shouldPlan)return null;
+    var input=pickupText(job);
+    if(!input)return null;
+    var deadline=pickupMinutes(input),test=pickupMinutes(String(root.motTimeFromJob?.(job)||'').slice(0,5));
+    var extra=root.hasMotJobType?.(job);
+    if(deadline===null||extra&&test===null){
+      return root.confirm('Pickup requested: '+input+'\n\n'+(deadline===null?'This note does not give one clear clock time.':'Enter the booked MOT test time to check this pickup.')+'\n\nAccept only if you have checked the timing yourself.')?null:false;
+    }
+    var fail=function(){root.alert('There is no safe slot to finish before the requested pickup at '+root.timeFromMinutes(deadline)+'. Try another technician or agree a new pickup time before accepting.');return false;};
+    // Leave a workshop quarter-hour to finish paperwork / hand the car back.
+    var limit=deadline-15;
+    if(!job.booking_date||isUnallocated(job)||extra&&test+60>limit)return fail();
+    var before=480,request=(root.app?.websiteRequests||[]).find(function(row){return String(row.job_id||'')===String(job.id)||String(row.id||'')===root.websiteRequestIdFromJob?.(job)});
+    var arrival=(job.website_arrival_fixed&&job.website_arrival_time)||request?.confirmed_time||job.website_arrival_time;
+    var arrivalMinute=pickupMinutes(String(arrival||'').slice(0,5));
+    if(arrivalMinute!==null)before=Math.max(before,arrivalMinute);
+    if(job.booking_date===root.todayIso?.()){
+      var nowClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+      before=Math.max(before,pickupMinutes(nowClock)||0);
+    }
+    var lane=root.plannerLaneActiveJobs(job.booking_date,job.technician,job.id);
+    var rows=lane.map(function(current){
+      var text=pickupText(current),due=pickupMinutes(text),start=pickupMinutes(String(current.drop_time||'08:00').slice(0,5));
+      var pinned=timeLocked(current)||current.status!=='booked'||root.hasMotJobType?.(current)||current.card_type==='mini_task'||
+        /^(nmuk|contractor)$/i.test(String(current.customer_account||''))||!!root.fleetIsContractorIncome?.(current.customer_account)||
+        job.booking_date===root.todayIso?.()&&start<before||!!text&&due===null;
+      return {id:current.id,start:start??480,duration:pickupDuration(current),pinned:pinned,deadline:due===null?null:due-15,current:current};
+    });
+    var plan=reservePickup({earliest:before,limit:limit,duration:pickupDuration(job),rows:rows,conflict:function(start,length,id){
+      var original=id?lane.find(function(other){return other.id===id}):job;
+      var probe=Object.assign({},original,{drop_time:root.timeFromMinutes(start),estimated_hours:length/60});
+      return root.vectaTimeOffConflict?.(probe,original?.id);
+    }});
+    if(!plan)return fail();
+    job.drop_time=root.timeFromMinutes(plan.start);
+    plan.shifts=plan.shifts.map(function(item){
+      var original=lane.find(function(other){return other.id===item.id}),target=root.timeFromMinutes(item.start);
+      return {id:item.id,target:target,before:original?.drop_time,updated:original?.updated_at,date:original?.booking_date,technician:original?.technician};
+    });
+    return plan;
+  }
+  function pickupCommit(plan){
+    if(!plan?.shifts?.length)return;
+    var live=plan.shifts.map(function(shift){return root.app?.jobs?.find(function(row){return row.id===shift.id;});});
+    if(live.some(function(job,i){
+      var shift=plan.shifts[i];
+      return !job||job.status!=='booked'||job.drop_time!==shift.before||job.updated_at!==shift.updated||job.booking_date!==shift.date||job.technician!==shift.technician;
+    })){
+      root.showPlannerAvailabilityNotice?.('Another job changed while this booking saved. Check the pickup timing in the planner before confirming it with the customer.');
+      return;
+    }
+    var stamp=new Date().toISOString();
+    live.forEach(function(job,i){job.drop_time=plan.shifts[i].target;job.updated_at=stamp;});
+    root.saveLocal();root.persistPlannerJobsInBackground(live,'Pickup deadline planning');
+  }
+  function checkPickupMovement(plan){
+    if(!root.VectaPickupDeadline)return;
+    for(var proposed of plan){
+      var previous=root.app?.jobs?.find(function(j){return j.id===proposed.id;});
+      var deadline=pickupMinutes(pickupText(proposed)),after=pickupFinish(proposed),before=previous&&pickupFinish(previous);
+      if(deadline!==null&&after!==null&&after>deadline-15&&(before===null||before===undefined||after>before||previous.booking_date!==proposed.booking_date))
+        throw Error((proposed.registration||'This job')+' would miss its '+root.timeFromMinutes(deadline)+' pickup. Choose an earlier slot.');
+    }
+  }
+
+  function confirmTimeMove(before,after,normaliseClock,confirm){
+  try{if(after.booking_date&&after.technician!=='Unallocated')checkPickupMovement([after]);}catch(error){root.showPlannerAvailabilityNotice?.(error.message);return false;}
+  if(!timeLocked(before))return true;
+  var same=String(before.booking_date||'')===String(after.booking_date||'')&&String(before.technician||'')===String(after.technician||'')&&normaliseClock(before.drop_time)===normaliseClock(after.drop_time);
+  if(same&&timeLocked(after))return true;
+  var target=!after.booking_date||after.technician==='Unallocated'?'Unallocated':(!timeLocked(after)?'Next available space':normaliseClock(after.drop_time))+' on '+after.booking_date+' with '+after.technician;
+  return confirm((before.registration||'This booking')+' is fixed at '+normaliseClock(before.drop_time)+' on '+before.booking_date+'.\n\nMove it to '+target+'?');
+}
   root.VectaPlannerRules=Object.freeze({
     provisionalOrder:provisionalOrder,
     byTime:byTime,
     timeLocked:timeLocked,
+    laneActive:laneActive,
+    dropOrder:dropOrder,
+    pickupMinutes:pickupMinutes,
+    reservePickup:reservePickup,
+    pickupText:pickupText,
+    pickupReview:pickupReview,
+    pickupCommit:pickupCommit,
+    checkPickupMovement:checkPickupMovement,
+    confirmTimeMove:confirmTimeMove,
     hoursForTypes:hoursForTypes,
     deferRender:deferRender,
     updateContent:updateContent,
