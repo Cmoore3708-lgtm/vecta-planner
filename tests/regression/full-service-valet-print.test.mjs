@@ -40,6 +40,11 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    socket.send(JSON.stringify({id,method,params}));return result;
   }
   const js=async expression=>{const {result,exceptionDetails}=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.ok(!exceptionDetails,JSON.stringify(exceptionDetails));return result.value;};
+  // Wait for the file navigation before starting work in its execution context.
+  for(let i=0;i<100;i++){
+   if(await js("document.readyState==='complete' && typeof initHaynesServiceSheet==='function'").catch(()=>false))break;
+   await delay(50);
+  }
   assert.equal(await js(`(async()=>{
    while(typeof initHaynesServiceSheet!=='function')await new Promise(resolve=>setTimeout(resolve,25));
    const sheet=document.querySelector('.servicePrint');
@@ -49,7 +54,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    if(originalValet!==sheet.querySelector('.ssWashHove .ssTickBox')||originalYes!==sheet.querySelector('.ssFullRoadAnswer .ssTickBox'))return false;
    window.app={jobs:[${JSON.stringify(row)}]};
    const reg='WW77 WWW';
-   const schedule={vehicle:{registration:reg},mileage:123456,menuFlow:'guided',period:'mp_1',periods:[{id:'mp_1',label:'120,000 miles'}],parts:['Oil filter','Air filter','Fuel filter'],conditions:'Normal',additional:['Check manufacturer replacement history'],oil:[]};
+   const schedule={vehicle:{registration:reg,vehicle:'BMW 120d M Sport'},mileage:123456,menuFlow:'guided',period:'mp_1',periods:[{id:'mp_1',label:'120,000 miles'}],parts:['Oil filter','Air filter','Fuel filter'],conditions:'Normal',additional:['Check manufacturer replacement history'],oil:[]};
    window.fetch=async url=>({json:async()=>String(url).includes('supabase-config')?{haynesServiceTest:true}:{status:'MATCHED',result:String(url).includes('haynes=service')?schedule:{registration:reg,selected:0,oil:[{specification:'5W-30 BMW Longlife-04',capacity:'5.2 L'}]}}});
    await initHaynesServiceSheet(sheet,'WW77 WWW','service');
    for(let i=0;i<40&&!sheet.querySelector('.ssHaynesParts');i++)await new Promise(r=>setTimeout(r,10));
@@ -70,6 +75,8 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
   assert.equal(await js(`(()=>{
    const sheet=document.querySelector('.servicePrint'),depth=sheet.querySelector('.ssTreadDepth'),pressure=sheet.querySelector('.ssPressure');
    const value=cell=>cell.querySelector('.ssMeasureValue').textContent;
+   const oil=sheet.querySelector('.oilRange');oil.value=65;oil.dispatchEvent(new Event('input',{bubbles:true}));
+   if(Number(sheet.querySelector('#oilLevelFill').getAttribute('width'))<79)return false;
    if(value(depth)!=='6'||value(pressure)!=='35')return false;
    for(const cell of [depth,pressure])cell.querySelector('[data-step="-1"]').click();
    if(value(depth)!=='5.9'||value(pressure)!=='34')return false;
@@ -102,5 +109,13 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
   assert.equal(await js("document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height"),0,'reference material stays outside the one-page print');
   await command('Emulation.setEmulatedMedia',{media:'screen'});
   assert.ok(await js("document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height>0"),'Haynes recommendations remain available to the mechanic');
+  assert.ok(await js(`(async()=>{
+   const saved=document.querySelector('.servicePrint'),loaded=saved.cloneNode(true);
+   const old=loaded.querySelector('.ssTreadDepth');old.textContent='4.8';old.setAttribute('contenteditable','true');
+   const spare=loaded.querySelector('.ssTyreMeasure tr:last-child .ssPressure');spare.textContent='';
+   saved.replaceWith(loaded);
+   await initHaynesServiceSheet(loaded,'WW77 WWW','service');
+   return old.querySelector('.ssMeasureValue').textContent==='4.8'&&spare.querySelector('.ssMeasureValue').textContent===''&&loaded.querySelectorAll('.ssFullScore').length===1;
+  })()`),'reopening retains existing readings and leaves an unmeasured historical spare blank');
  }finally{socket?.close();proc.kill();await delay(150);rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
 });
