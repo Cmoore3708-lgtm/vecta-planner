@@ -183,7 +183,19 @@ function prepareInterimServicePresentation(sheet,operations){
   }
 }
 
+function setSectionHeading(sheet,selector,heading){
+  const title=sheet.querySelector(selector)?.previousElementSibling;
+  if(!title?.classList.contains('ssTitle'))return;
+  const label=Array.from(title.childNodes).find(node=>node.nodeType===3&&node.textContent.trim());
+  if(label)label.textContent=heading;
+}
+
 function restoreFullServicePresentation(sheet){
+  setSectionHeading(sheet,'.ssRoad','Road Test');
+  setSectionHeading(sheet,'.ssTyreMeasure','Tyre Measurements ');
+  setSectionHeading(sheet,'.ssMotTable','MOT Advisories');
+  const tread=sheet.querySelector('.ssTyreMeasure th:nth-child(2)');
+  if(tread)tread.textContent='Tread Depth';
   sheet.querySelector('.ssFullPageFormat')?.remove();
   sheet.classList.remove('ssFullLayout');
   sheet.querySelector('.ssFilterNote')?.remove();
@@ -203,6 +215,11 @@ function restoreFullServicePresentation(sheet){
   }
 }
 function prepareFullServicePresentation(sheet){
+  setSectionHeading(sheet,'.ssRoad','Final checks');
+  setSectionHeading(sheet,'.ssTyreMeasure','Tyres');
+  setSectionHeading(sheet,'.ssMotTable','Previous MOT advisories');
+  const tread=sheet.querySelector('.ssTyreMeasure th:nth-child(2)');
+  if(tread)tread.textContent='Tread depth (mm)';
   sheet.classList.add('ssFullLayout');
   if(!sheet.querySelector('.ssFullPageFormat')){
     const format=sheet.ownerDocument.createElement('style');

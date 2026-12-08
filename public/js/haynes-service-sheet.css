@@ -461,15 +461,15 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssSection{border:0!important;border-radius:0!important;margin:0 0 5pt!important;overflow:visible}
  #printSheet>.servicePrint.ssFullLayout .ssSection>.ssTitle{position:relative;min-height:17pt!important;height:auto!important;box-sizing:border-box;font:bold 9pt/1.1 Arial!important;text-align:left!important;letter-spacing:0!important;padding:3pt 6pt!important;text-transform:none!important;gap:0!important}
  #printSheet>.servicePrint.ssFullLayout .ssTitle .ssIconBadge{display:none!important}
- #printSheet>.servicePrint.ssFullLayout .ssSection:is(:has(>.ssHealthChecks),:has(>.ssTyreMeasure),:has(>.ssFluidsHorizontal),:has(>.ssMotTable),.ssRightStack>*)>.ssTitle{margin-left:29pt!important}
- #printSheet>.servicePrint.ssFullLayout .ssSection:is(:has(>.ssHealthChecks),:has(>.ssTyreMeasure),:has(>.ssFluidsHorizontal),:has(>.ssMotTable),.ssRightStack>*)>.ssTitle::before{content:"";position:absolute;left:-29pt;top:-1pt;width:26pt;height:20pt;background:var(--art) center/contain no-repeat}
+ #printSheet>.servicePrint.ssFullLayout .ssSection:is(:has(>.ssOps),:has(>.ssHealthChecks),:has(>.ssTyreMeasure),:has(>.ssFluidsHorizontal),:has(>.ssMotTable),.ssRightStack>*)>.ssTitle{margin-left:29pt!important}
+ #printSheet>.servicePrint.ssFullLayout .ssSection:is(:has(>.ssOps),:has(>.ssHealthChecks),:has(>.ssTyreMeasure),:has(>.ssFluidsHorizontal),:has(>.ssMotTable),.ssRightStack>*)>.ssTitle::before{content:"";position:absolute;left:-29pt;top:-1pt;width:26pt;height:20pt;background:var(--art) center/contain no-repeat}
  #printSheet>.servicePrint.ssFullLayout .ssSection .ssTitle>.ssIconBadge{display:none!important}
  #printSheet>.servicePrint.ssFullLayout .ssPre{margin:2pt 0 0!important;gap:7pt;border:0!important}
  #printSheet>.servicePrint.ssFullLayout .ssPre>div{min-height:0!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
  #printSheet>.servicePrint.ssFullLayout .ssPreHead,#printSheet>.servicePrint.ssFullLayout .ssPreBody{margin:0!important;text-align:left!important;border:0!important;padding:2pt!important;font-size:7.4pt!important;background:transparent!important}
  #printSheet>.servicePrint.ssFullLayout .ssPreBody{height:auto!important;min-height:13pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssField,#printSheet>.servicePrint.ssFullLayout .ssWaterContent,#printSheet>.servicePrint.ssFullLayout .ssHaynesFluidChecks label{font:normal 7pt/1.2 Arial!important}
- #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{grid-template-columns:40% 11% 17% 17% 15%!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
+ #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{grid-template-columns:25% 14% 22% 21% 18%!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
  #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal .ssFluidInline{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:start!important;min-width:0;border:0!important;padding:3pt 2pt!important;gap:2pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssField{border:0!important;white-space:normal!important;text-align:left!important}
  #printSheet>.servicePrint.ssFullLayout .ssFluidInline>b{font:bold 7pt/1.2 Arial!important}
@@ -572,6 +572,33 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 #printSheet>.ssFullLayout .ssHeader .ssPlateReg{font:bold 20pt/1 Arial!important;text-align:center}
 #printSheet>.ssFullLayout .ssTopGrid :is(.ssOps,.ssHealthChecks) th:not(:first-child){text-align:left!important}
 #printSheet>.ssFullLayout .ssHealthBand span:last-child{font-weight:700!important}
+
+#printSheet>.servicePrint.ssFullLayout .ssRoad .ssTickBox{
+ display:inline-block!important;box-sizing:border-box!important;flex:none!important;
+ width:10pt!important;height:10pt!important;min-width:10pt!important;min-height:10pt!important;
+ max-width:10pt!important;max-height:10pt!important;padding:0!important;
+}
+@media screen{
+ #printSheet>.servicePrint.ssFullLayout td:has(>.ssRagDot){
+  container-type:inline-size;white-space:nowrap;text-align:center;height:19px!important;
+ }
+ #printSheet>.servicePrint.ssFullLayout td>.ssRagDot{
+  position:relative;box-sizing:border-box;width:9px!important;height:9px!important;
+  margin:0 clamp(2px,calc((100% - 28px)/6),12px)!important;
+ }
+ #printSheet>.servicePrint.ssFullLayout td>.ssRagDot::before{
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(33cqw,32px);height:18px;cursor:pointer;
+ }
+}
+
+#printSheet>.servicePrint.ssFullLayout .ssSection:has(>.ssOps)>.ssTitle::before{
+ background-image:url('/assets/full-service/black-oil-filter.webp');
+}
+#printSheet>.servicePrint.ssFullLayout .ssSection:has(>.ssTyreMeasure)>.ssTitle small{display:none}
+#printSheet>.servicePrint.ssFullLayout .ssNoAdvisories tr:nth-child(2)>td:first-child:not(:focus)::before{
+ content:"No previous MOT advisories";color:#554d50;pointer-events:none;
+}
 .jobHaynesRenewals{padding:7px 9px;border-radius:8px;border:1px solid #c8d0da;font-size:.88rem;min-width:0}
 .jobHaynesRenewals[hidden]{display:none!important}
 .jobHaynesRenewals small{display:block;margin-top:3px}
