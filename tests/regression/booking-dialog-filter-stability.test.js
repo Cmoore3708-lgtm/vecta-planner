@@ -10,7 +10,7 @@ test('fuel filter and spark plug choices retain the dropdown, tyre artwork and p
   const {document}=parseHTML('<div class="tyre-picker"><img></div><select data-service-extra><option value="check">Check</option><option value="replace">Replace</option><option value="none">No</option></select><div class="guide-price-wrap">£100</div>');
   const select=document.querySelector('select'),tyres=document.querySelector('.tyre-picker');let actions=0,renders=0;
   const state={form:{registration:'AB12 CDE'}},c={document,state,serviceExtraKind:()=>kind,pricingHtml:()=>`<div class="guide-price-wrap">£${state.form.service_extra_choice==='replace'?150:100}</div>`,render(){renders++},renderActions(){actions++}};
-  vm.createContext(c);load('bindServiceExtra',c);c.bindServiceExtra();
+  vm.createContext(c);load('bindBrakeFluid',c);load('bindServiceExtra',c);c.bindServiceExtra();
   for(const value of ['replace','none','check']){Object.defineProperty(select,'value',{value,configurable:true});select.onchange();assert.equal(state.form.service_extra_choice,value);assert.equal(document.querySelector('select'),select);assert.equal(document.querySelector('.tyre-picker'),tyres);assert.equal(document.querySelector('.guide-price-wrap').textContent,value==='replace'?'£150':'£100');}
   assert.equal(state.form.service_extra_kind,kind);assert.equal(state.form.service_extra_registration,'AB12CDE');assert.equal(renders,0);assert.equal(actions,3);
  }

@@ -10,10 +10,10 @@ function browser(form={}) {
   serviceEngineSize:()=>1600,serviceGuidePrices:()=>({oil:130,full:180,major:220}),
   liveServiceQuote:()=>null,serviceExtraAddedPence:()=>0,selectedTyreGuide:()=>null,savedTyreGuide:()=>null,
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
-  serviceVehicleHtml:()=>'',esc:s=>s});
+  serviceVehicleHtml:()=>'',confirmedEvServiceVehicle:()=>false,esc:s=>s});
  vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),c);c.VectaRetailRates=c.window.VectaRetailRates;
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
- for(const name of ['nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
+ for(const name of ['brakeFluidEligible','brakeFluidChoice','brakeFluidAddedPence','brakeFluidSummary','brakeFluidReviewHtml','nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),c);
  }
@@ -229,4 +229,17 @@ test('the live install guide is also offered before pricing without nesting a li
  assert.match(c.vectaBookingBonusContent(350,{inPortal:true}),/Click here to see your bonus/);
  assert.match(c.vectaBookingBonusContent(350,{inPortal:true}),/Towards your next booking/);
  assert.equal(parseHTML(c.vectaBookingBonusContent(350,{inPortal:true})).document.querySelector('a'),null);
+});
+
+test('a selected brake-fluid change adds £60 to review and bonus without sending a doubled base',()=>{
+ const c=serviceReview({brake_fluid_registration:'FX69XWU',brake_fluid_choice:'replace'});
+ assert.equal(amount(c),'£400');
+ assert.equal(c.estimateCost(),340);
+ assert.equal(c.bookingTotal().pence,40000);
+ assert.match(c.brakeFluidReviewHtml(),/Estimated £60 including VAT added/);
+ c.state.form.brake_fluid_choice='check';
+ assert.equal(amount(c),'£340');
+ assert.match(c.brakeFluidReviewHtml(),/above 2\.5%.*only if replaced/);
+ c.state.form.brake_fluid_choice='none';
+ assert.equal(amount(c),'£340');
 });

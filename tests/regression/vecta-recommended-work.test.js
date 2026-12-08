@@ -97,3 +97,11 @@ test('a verified Haynes result received before the private history request still
  panel.setSchedule(data);
  assert.doesNotMatch(host.textContent,/Diesel fuel filterCheck history/);
 });
+
+test('an explicit brake-fluid booking choice is not suggested again',()=>{
+ for(const instruction of ['Replace as requested.','Test moisture; replace only if above 2.5%.','Customer declined replacement.']){
+  const items=recommendationItems({job:{...job,work_required:'Full Service\n\nBrake fluid — '+instruction},mileage,data,decide:renewalDecision});
+  assert.ok(!items.some(item=>item.key==='brake-fluid'));
+  assert.ok(items.some(item=>item.key==='fuel-filter'));
+ }
+});
