@@ -13,7 +13,7 @@ function fixture(html=sheetHtml()){
  return {...context,sheet:document.querySelector('.servicePrint')};
 }
 const job={job_type:'MOT || Full Service',fuel_type:'Diesel'};
-test('Full Service renames and highlights the original selected valet control and reopens without duplicate checks',()=>{
+test('Full Service renames the original selected valet control and reopens without duplicate checks',()=>{
  const live=fixture();
  const wash=live.sheet.querySelector('.ssWashHove .ssTickBox'),yes=live.sheet.querySelector('.ssRoadMain>.ssTickBox'),stamp=live.sheet.querySelector('.ssRoadChecks div .ssTickBox');
  live.prepareBookedPaperwork(live.sheet,job);

@@ -70,13 +70,14 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const valet=box('.ssWashHove .ssTickBox'),yes=box('.ssFullRoadAnswer .ssTickBox'),no=box('.ssFullRoadAnswer:nth-child(2) .ssTickBox'),paper=box('#printSheet');
     const complete=[...document.querySelectorAll('.ssMotTable .ssCompleteCol')].map(cell=>[cell.getBoundingClientRect(),cell.querySelector('.ssCheck').getBoundingClientRect()]);
     const row=q('.ssWashHove'),label=row.querySelector('b');
-    const banner=getComputedStyle(row).backgroundColor==='rgb(255, 242, 206)'&&parseFloat(getComputedStyle(label).fontSize)>parseFloat(getComputedStyle(q('.ssFullRoadRow>b')).fontSize);
+    const labelStyle=getComputedStyle(label),rowStyle=getComputedStyle(row),roadLabelStyle=getComputedStyle(q('.ssFullRoadRow>b'));
+    const plainBold=rowStyle.backgroundColor==='rgba(0, 0, 0, 0)'&&rowStyle.borderTopColor==='rgba(0, 0, 0, 0)'&&labelStyle.color===roadLabelStyle.color&&Number(labelStyle.fontWeight)===900&&parseFloat(labelStyle.fontSize)>parseFloat(roadLabelStyle.fontSize);
     const tyre=box('.ssTyreMeasure'),brakes=box('.ssHaynesLowerGrid>.ssRightStack'),position=box('.ssTyreMeasure tr>th:first-child'),last=box('.ssTyreMeasure tr:nth-child(2)>td:last-child');
     const rag=[...q('.ssTyreMeasure .ssCondition').children].map(dot=>dot.getBoundingClientRect());
     const compact=tyre.width<paper.width*.5&&position.width<tyre.width*.4&&brakes.left>=tyre.right&&brakes.top<=tyre.top&&rag.every(dot=>dot.left>=last.left-1&&dot.right<=last.right+1);
-    return {banner,align:Math.abs(valet.left-yes.left)<=1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    return {plainBold,align:Math.abs(valet.left-yes.left)<=1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
    })()`);
-   assert.ok(g.banner&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
