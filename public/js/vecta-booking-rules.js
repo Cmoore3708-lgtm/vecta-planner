@@ -54,7 +54,7 @@
   }
 
   // Only shorten text produced by a known service template or booking quote.
-  function serviceCardDescription(raw,types,mechanic){
+  function serviceCardDescription(raw,types,mechanic,fuel){
     var labels=String(types||'').split(/\s*(?:\|\||,)\s*/);
     var service=labels.find(function(label){return /^(?:Interim Service|Full Service|Oil & Filter Change)$/i.test(label)});
     if(!service)return null;
@@ -86,7 +86,7 @@
           var oil=line.match(/^(.*?)\s*\[[^\]]+\] · Required ([\d.]+)L(?:; charged [\d.]+L)?$/i);
           if(oil){
             var grade=oil[1].match(/\b\d{1,2}W\s*[-–]?\s*\d{2}\b/i);
-            result.push(grade?grade[0].replace(/W\s*[-–]?\s*/i,'W-'):oil[1],'Required '+oil[2]+'L');continue;
+            result.push('Engine oil: '+(grade?grade[0].replace(/W\s*[-–]?\s*/i,'W-'):oil[1]),'Required '+oil[2]+'L');continue;
           }
           var part=line.match(/^(.*?)\s*\[[^\]]+\]\s*×\s*([\d.]+)$/);
           if(part){
@@ -104,11 +104,12 @@
       var missing=standard.filter(function(filter){return !result.some(function(line){return line.toLowerCase().startsWith(filter.toLowerCase())})});
       result.splice(result.indexOf(service)+1,0,...missing);
     }
+    if(!/^(?:electric|electricity|bev|battery electric)$/i.test(String(fuel||'').trim())&&!result.some(function(line){return /^Engine oil(?:\b|:)/i.test(line.trim())}))result.splice(result.indexOf(service)+1,0,'Engine oil');
     return mechanic?mechanicWorkLines(result.join('\n')):result.join('\n');
   }
 
   function jobDescriptionSection(j,mechanicWork,website,dashboardTitleEditorHtml,jobPartsRangeWorkHtml,esc){
-    var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork);
+    var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork,j.fuel_type);
     var compactOwner=!mechanicWork&&compactServiceWork!==null;
     var ordinaryWork=compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||'')));
     var editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+(compactOwner?' data-full-service-editor':'')+' required>'+esc(compactOwner?j.work_required:ordinaryWork)+'</textarea>';
@@ -118,7 +119,7 @@
 
   function refreshServiceDescriptionSummary(editor,types){
     var summary=editor?.closest?.('.field')?.querySelector('[data-service-description-summary]');
-    if(summary)summary.value=serviceCardDescription(editor.value,types,false)??editor.value;
+    if(summary)summary.value=serviceCardDescription(editor.value,types,false,editor.closest('#jobModal')?.querySelector('#job_fuel_type')?.value)??editor.value;
   }
 
   // Keep the visual summary in step with manual and preset edits. It has no

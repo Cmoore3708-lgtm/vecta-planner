@@ -16,8 +16,8 @@ function oilCheckMessage(specification,capacity,{showApprovalWarning=true}={}){
  if(showApprovalWarning&&!approved)return 'Oil approval or quality standard not confirmed';
  return capacity?'':'Refill quantity needs checking';
 }
-function oilSummary(specification,capacity){
- return [specification,compactCapacity(capacity),oilCheckMessage(specification,capacity)].filter(Boolean).join(' · ');
+function oilSummary(specification,capacity,options){
+ return [specification,compactCapacity(capacity),oilCheckMessage(specification,capacity,options)].filter(Boolean).join(' · ');
 }
 const serviceRequests=new Map();
 function serviceReply(jobId,query){
@@ -222,7 +222,8 @@ function jobOilReply(query){
  if(!oilRequests.has(key))oilRequests.set(key,serviceReply(null,query).finally(()=>oilRequests.delete(key)));
  return oilRequests.get(key);
 }
-function mountOilLookup(host,jobId,reg,onOil){
+function mountOilLookup(host,jobId,reg,onOil,{jobCard=false}={}){
+ const summary=row=>oilSummary(row.specification,row.capacity,{showApprovalWarning:!jobCard});
  const url=new URLSearchParams({haynes:'oil',job:String(jobId),reg});
  let generation=0;
  const text=document.createElement('span'),actions=document.createElement('span');
@@ -237,9 +238,9 @@ function mountOilLookup(host,jobId,reg,onOil){
  }
  function render(data){
   const row=data.oil[data.selected];actions.replaceChildren();host.classList.toggle('oilResolved',!!row);
-  text.textContent=row?oilSummary(row.specification,row.capacity)+(data.source==='GSF'?' · GSF':''):'Choose the applicable engine oil';
+  text.textContent=row?summary(row)+(!jobCard&&data.source==='GSF'?' · GSF':''):'Choose the applicable engine oil';
   if(row)onOil?.(row,data.source==='GSF'?'GSF':'HaynesPro');
-  if(data.oil.length>1&&!row)choose('Choose oil',data.oil.map(r=>[r.applicability,oilSummary(r.specification,r.capacity)].filter(Boolean).join(' · ')),async selected=>{
+  if(data.oil.length>1&&!row)choose('Choose oil',data.oil.map(r=>[r.applicability,summary(r)].filter(Boolean).join(' · ')),async selected=>{
    const run=++generation;actions.firstChild.disabled=true;
    try{
     const reply=await fetch('/api/availability?'+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:data.version,selected})}).then(r=>r.json());
@@ -309,7 +310,7 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
   if(reg===last&&out.childNodes.length)return;
   last=reg;
   if(!/^[A-Z0-9]{2,8}$/.test(reg)){out.textContent='Enter the registration for the oil lookup.';return;}
-  mountOilLookup(out,job.id,reg);
+  mountOilLookup(out,job.id,reg,undefined,{jobCard:true});
  }
  (modal.querySelector('.jobModalCard')||modal).addEventListener('click',e=>{if(e.target.closest?.('[data-template]'))refresh();});
  for(const name of ['job_type','no_vehicle','registration','fuel_type'])field(name)?.addEventListener('change',refresh);

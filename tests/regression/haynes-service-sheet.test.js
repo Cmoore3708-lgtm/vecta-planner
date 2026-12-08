@@ -322,7 +322,7 @@ test('service sheet and printable job card retain the complete grade and manufac
  await context.printJob({...job,job_type:'MOT'});assert.equal(root.querySelector('.printJobOil'),null);
 });
 
-test('GSF fallback is labelled and uses the exact refill on the job card, service sheet and saved-only print',async()=>{
+test('GSF fallback shows only grade and quantity on the job card and keeps source on paperwork',async()=>{
  const calls=[];
  const {document,window,sheet}=setup(async url=>{
   const query=new URL(url,'https://example.test').searchParams;calls.push(query);
@@ -332,7 +332,7 @@ test('GSF fallback is labelled and uses the exact refill on the job card, servic
  const job={id:'gsf-oil-example',registration:vehicle.registration,job_type:'Full Service'};
  const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><div class="controls"></div>';document.body.appendChild(modal);
  const controls=modal.querySelector('.controls');window.mountJobEngineOil(modal,controls,job);await settle();
- assert.match(controls.textContent,/5W-30.*4\.25 L.*Oil approval or quality standard not confirmed.*GSF/);
+ assert.equal(controls.querySelector('.jobEngineOilDetails').textContent,'5W-30 · 4.25 L');
  sheet.dataset.jobId=job.id;sheet.querySelector('.ssMileageEntry').textContent='';
  await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
  const summary=sheet.querySelector('.ssEngineOilSummary');
@@ -343,6 +343,16 @@ test('GSF fallback is labelled and uses the exact refill on the job card, servic
  assert.match(root.querySelector('.printJobOil').textContent,/Engine oil \(GSF\): 5W-30.*4\.25 L/);
  assert.equal(calls.at(-1).get('saved_only'),'1');
  assert.ok(calls.every(q=>!q.has('mileage')));
+});
+
+test('the compact oil row keeps a genuine oil specification and flags missing quantities',async()=>{
+ const specification='5W-30 Stellantis FPW9.55535/03';
+ const {document,window}=setup(async()=>({status:'MATCHED',result:{registration:vehicle.registration,selected:0,source:'GSF',oil:[{specification,capacity:''}]}}));
+ window.isRoadGoingServiceJob=()=>true;
+ const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><div class="controls"></div>';document.body.appendChild(modal);
+ window.mountJobEngineOil(modal,modal.querySelector('.controls'),{id:'partial-oil-example',job_type:'Full Service'});
+ await settle();
+ assert.equal(modal.querySelector('.jobEngineOilDetails').textContent,specification+' · Refill quantity needs checking');
 });
 
 test('manual Open Lubricants uses the full Haynes Repair Data link for that vehicle',async()=>{
