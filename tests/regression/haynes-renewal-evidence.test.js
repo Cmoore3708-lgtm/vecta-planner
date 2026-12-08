@@ -65,3 +65,22 @@ test('spark plugs and diesel filter stay separate, reject unknown or missing cur
  assert.equal(renewalDecision(data,'timing-belt',65000).status,'unknown');
  for(const mileage of [undefined,0,-1,65000.7,Infinity,'65000'])assert.equal(renewalDecision(data,'fuel-filter',mileage).status,'unknown');
 });
+
+test('brake fluid age-only schedule does not invent a mileage or assume it was never changed',()=>{
+ const lookup=(ageMonths,lines)=>renewalDecision({source:'HaynesPro',mileage:37000,ageMonths,additional:lines},'brake-fluid',37000);
+ const rows=['Renew the brake fluid (every 2 years)'];
+ assert.equal(lookup(20,rows).status,'no');
+ assert.equal(lookup(24,rows).status,'yes');
+ assert.equal(lookup(24,rows).dueMileage,null);
+ assert.equal(lookup(28,rows).status,'unknown');
+ assert.equal(lookup(28,rows).historyNeeded,true);
+ assert.equal(lookup(undefined,rows).status,'unknown');
+ const mixed=['Change brake fluid first after 3 years, then every 24 months'];
+ assert.equal(lookup(35,mixed).status,'no');
+ assert.equal(lookup(36,mixed).status,'yes');
+ assert.equal(lookup(60,mixed).status,'yes');
+ assert.equal(lookup(62,mixed).historyNeeded,true);
+ for(const line of ['Check brake fluid every 24 months','Top up brake fluid every 24 months','Replace brake fluid if water exceeds 3%','Change brake fluid only if necessary at 24 months'])assert.equal(lookup(24,[line]).dueMonths,undefined);
+ assert.equal(lookup(24,['Change brake fluid every 2 years','Change brake fluid every 3 years']).dueMonths,undefined);
+ assert.equal(lookup(24,['Replace brake fluid every 37,000 miles / 24 months']).status,'yes');
+});

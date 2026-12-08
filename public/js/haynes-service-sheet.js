@@ -60,22 +60,50 @@ const renewalMiles=value=>Number(value).toLocaleString('en-GB')+' miles';
 function renewalText(answer){
  if(!answer)return 'Not confirmed by Haynes';
  const threshold=answer.status==='unknown'&&answer.intervalMileage?' · Every '+renewalMiles(answer.intervalMileage):answer.dueMileage?' · Scheduled at '+renewalMiles(answer.dueMileage):'';
- const age=answer.dueMonths?' / '+answer.dueMonths+' months':'';
+ const age=answer.dueMonths?(threshold?' / ':' · ')+answer.dueMonths+' months':'';
+ if(answer.dueMileage===null&&answer.dueMonths){
+  const schedule=answer.intervalMonths===answer.firstDueMonths?'Every '+answer.intervalMonths+' months':
+   'At '+answer.firstDueMonths+' months'+(answer.intervalMonths?', then every '+answer.intervalMonths+' months':'');
+  if(answer.status==='yes')return 'Yes, by schedule · '+schedule+' · Check service history';
+  if(answer.status==='no')return 'No, by age · '+schedule;
+  return (answer.historyNeeded?'Check replacement history':'Check age')+' · '+schedule;
+ }
  if(answer.status==='yes')return 'Yes, by schedule'+threshold+age+' · Check service history';
  if(answer.status==='no')return 'No, by mileage'+threshold+age;
  return answer.historyNeeded?'Check replacement history'+threshold+age:threshold?'Check schedule'+threshold+age:'Not confirmed by Haynes';
 }
+const renewalTitle=kind=>kind==='fuel-filter'?'Diesel fuel filter due?':kind==='spark-plugs'?'Spark plugs due?':'Brake fluid change due?';
+const jobRenewalPrint=new Map();
+const renewalKey=(jobId,reg,current)=>JSON.stringify([String(jobId),reg,current]);
+function rememberRenewals(jobId,reg,current,kind,rows){
+ if(!jobId||!current)return;
+ const key=renewalKey(jobId,reg,current);
+ if(jobRenewalPrint.size>=40)jobRenewalPrint.delete(jobRenewalPrint.keys().next().value);
+ jobRenewalPrint.set(key,{kind,rows,at:Date.now()});
+}
+function renewalRows(target,kind,rows={},placeholder='Not confirmed by Haynes'){
+ target.replaceChildren();
+ for(const key of [kind,'brake-fluid'].filter(Boolean)){
+  const row=document.createElement('div'),label=document.createElement('strong'),value=document.createElement('span');
+  const answer=rows[key];
+  label.textContent=renewalTitle(key);value.textContent=answer?renewalText(answer):placeholder;
+  if(answer?.status==='yes')row.dataset.renewalAlert='due';
+  else if(answer?.historyNeeded)row.dataset.renewalAlert='history';
+  row.append(label,value);target.appendChild(row);
+ }
+}
 let newestRenewal;
 function mountJobRenewals(modal,controls,job){
  const section=document.createElement('section');section.className='jobHaynesRenewals';
- const title=document.createElement('strong'),result=document.createElement('div'),selectBox=document.createElement('div');
- result.setAttribute('role','status');result.setAttribute('aria-live','polite');section.append(title,result,selectBox);controls.appendChild(section);
+ const title=document.createElement('strong'),result=document.createElement('div'),selectBox=document.createElement('div'),beltText=document.createElement('small');
+ title.textContent='Scheduled renewals';
+ result.setAttribute('role','status');result.setAttribute('aria-live','polite');section.append(title,result,beltText,selectBox);controls.appendChild(section);
  const field=id=>modal.querySelector('#job_'+id),input=field('current_mileage');
  let run=0,timer,lastKey='',choices=[],system='',period='',guided=true;
  function snapshot(){
   const registration=String(field('registration')?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const fuel=field('fuel_type')?.value||job.fuel_type||'',kind=fuelRenewal(fuel);
-  return {registration,kind,current:renewalNumber(input?.value??root.confirmedJobMileage?.(job)),visible:!field('no_vehicle')?.checked&&!!kind};
+  return {registration,kind,current:renewalNumber(input?.value??root.confirmedJobMileage?.(job)),visible:!field('no_vehicle')?.checked&&!!registration};
  }
  function choice(label,values,onChange){
   const wrapper=document.createElement('label'),select=document.createElement('select');
@@ -86,7 +114,8 @@ function mountJobRenewals(modal,controls,job){
  }
  async function lookup(current,registration,kind,retry=false){
   const here=++run;const active=()=>section.isConnected&&here===run;
-  selectBox.replaceChildren();result.textContent='Checking the Haynes schedule…';
+  jobRenewalPrint.delete(renewalKey(job.id,registration,current));
+  selectBox.replaceChildren();beltText.textContent='';renewalRows(result,kind,{},'Checking Haynes…');
   try{
    const q=serviceQuery(registration,current,period,system,guided,choices);
    if(retry)q.set('retry','1');
@@ -100,32 +129,32 @@ function mountJobRenewals(modal,controls,job){
     const normal=data.menu.options.filter(o=>/^Normal conditions(?:\s*\(United Kingdom\))?$/i.test(o.label.trim()));
     const next=option=>{choices.push({menu:data.menu.id,option});system='';period='';void lookup(current,registration,kind);};
     if(normal.length===1&&!repeated){next(normal[0].id);return;}
-    result.textContent='Choose the correct Haynes option to check due mileage.';
+    renewalRows(result,kind,{},'Choose the correct Haynes option');
     choice(data.menu.label,data.menu.options,next);return;
    }
    // A named/ambiguous schedule needs a choice. Do not substitute a nearby
    // interval or another model to manufacture a yes/no.
    if(data.kind==='schedule_choices'&&data.schedules?.length){
-    result.textContent='Choose the vehicle’s maintenance schedule.';
+    renewalRows(result,kind,{},'Choose the vehicle’s Haynes schedule');
     choice('Haynes maintenance schedule',data.schedules,selected=>{guided=false;system=selected;period='';void lookup(current,registration,kind);});return;
    }
    if(data.kind==='period_choices'&&data.menuFlow!=='guided'&&data.periods?.length){
-    result.textContent='Choose the service interval for the recorded mileage.';
+    renewalRows(result,kind,{},'Choose the Haynes service interval');
     choice('Haynes service interval',data.periods,selected=>{guided=false;system=data.system;period=selected;void lookup(current,registration,kind);});return;
    }
    if(data.kind==='manual_step'||data.kind==='period_choices'||!data.period){
-    result.textContent='Check the correct Haynes schedule on the service sheet.';
+    renewalRows(result,kind,{},'Check the Haynes schedule on the service sheet');
     return;
    }
    newestRenewal={jobId:String(job.id),registration,mileage:current,data,choices:[...choices],guided,system:data.system||system,period:data.period||period};
    const rules=await getRenewalRules();if(!active())return;
-   const answer=rules.renewalDecision(data,kind,current);
-   const belt=rules.renewalDecision(data,'timing-belt',current);
-   const next=document.createElement('small');next.textContent='Timing belt renewal: '+renewalText(belt);
-   result.replaceChildren(document.createTextNode(renewalText(answer)),next);
+   const rows=Object.fromEntries([kind,'brake-fluid'].filter(Boolean).map(key=>[key,rules.renewalDecision(data,key,current)]));
+   rememberRenewals(job.id,registration,current,kind,rows);
+   renewalRows(result,kind,rows);
+   if(kind)beltText.textContent='Timing belt renewal: '+renewalText(rules.renewalDecision(data,'timing-belt',current));
   }catch{
    if(!active())return;
-   result.textContent='Could not verify the Haynes schedule.';
+   renewalRows(result,kind,{},'Could not verify with Haynes');
    const button=document.createElement('button');button.type='button';button.textContent='Retry';button.onclick=()=>{choices=[];system='';period='';guided=true;void lookup(current,registration,kind,true);};selectBox.replaceChildren(button);
   }
  }
@@ -135,14 +164,16 @@ function mountJobRenewals(modal,controls,job){
   const key=visible?registration+'|'+kind+'|'+current:'';
   section.hidden=!visible;
   if(lastKey===key)return;lastKey=key;run++;choices=[];system='';period='';guided=true;
-  selectBox.replaceChildren();result.replaceChildren();
+  selectBox.replaceChildren();result.replaceChildren();beltText.textContent='';
   if(!visible)return;
-  title.textContent=kind==='fuel-filter'?'Diesel fuel filter due?':'Spark plugs due?';
-  if(!current){result.textContent='Enter the current mileage to check.';return;}
-  if(!/^[A-Z0-9]{2,8}$/.test(registration)){result.textContent='Enter the registration to check.';return;}
+  if(!current){
+   renewalRows(result,kind,{},'Enter current mileage to check');
+   return;
+  }
+  if(!/^[A-Z0-9]{2,8}$/.test(registration)){renewalRows(result,kind,{},'Enter the registration to check');return;}
   void lookup(current,registration,kind);
  }
- function edited(){run++;lastKey='';result.textContent='';selectBox.replaceChildren();clearTimeout(timer);timer=setTimeout(refresh,700);}
+ function edited(){run++;lastKey='';result.textContent='';beltText.textContent='';selectBox.replaceChildren();clearTimeout(timer);timer=setTimeout(refresh,700);}
  for(const id of ['registration','current_mileage','fuel_type']){
   field(id)?.addEventListener('input',edited);
   field(id)?.addEventListener('change',()=>{clearTimeout(timer);refresh();});
@@ -284,8 +315,25 @@ async function populatePrintedJobOil(sheet,job){
  line.className='printJobOil';line.append(label,row?.specification?oilSummary(row.specification,row.capacity):'Check specification and refill quantity in HaynesPro or GSF.');
  work.appendChild(line);
 }
+function populatePrintedRenewals(sheet,job){
+ if(!job?.id||job.no_vehicle)return;
+ const work=sheet.querySelector('[data-print-job-work]');
+ if(!work?.isConnected)return;
+ const reg=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(!/^[A-Z0-9]{2,8}$/.test(reg))return;
+ const current=renewalNumber(root.confirmedJobMileage?.(job)||String(job.customer_note||'').match(/\[\[VECTA_CURRENT_MILEAGE:(\d+)\]\]/)?.[1]);
+ const kind=fuelRenewal(job.fuel_type);
+ const fromCard=jobRenewalPrint.get(renewalKey(job.id,reg,current));
+ const rows=fromCard?.kind===kind&&Date.now()-fromCard.at<8*60*60*1000?fromCard.rows:{};
+ work.querySelector('.printJobRenewals')?.remove();
+ const section=document.createElement('section'),title=document.createElement('h3'),content=document.createElement('div');
+ section.className='printJobRenewals';title.textContent='Scheduled renewals';
+ section.append(title,content);work.appendChild(section);
+ renewalRows(content,kind,rows,current?'Not checked on this device':'Enter current mileage to check');
+}
 root.printJobWithOil=async function(sheet,job,print){
  const header=sheet.firstElementChild;
+ populatePrintedRenewals(sheet,job);
  try{await populatePrintedJobOil(sheet,job);}catch{}
  if(sheet.firstElementChild===header)print();
 };
@@ -687,6 +735,14 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    }
    if(!period&&data.menuFlow!=='guided'){const intervals=data.periods.slice().sort((a,b)=>Number(a.label.split(' ')[0].replace(/,/g,''))-Number(b.label.split(' ')[0].replace(/,/g,''))),selected=intervals.find(p=>Number(p.label.split(' ')[0].replace(/,/g,''))>=current);if(selected&&selected.id!==data.period){period=selected.id;return load();}}
    setBeltTiming(data,current);
+   if(jobId){
+    const recordedFuel=fuelRenewal(serviceJob?.fuel_type);
+    getRenewalRules().then(rules=>{
+     if(run!==sequence||!sheet.isConnected||mileage(sheet)!==current)return;
+     const rows=Object.fromEntries([recordedFuel,'brake-fluid'].filter(Boolean).map(key=>[key,rules.renewalDecision(data,key,current)]));
+     rememberRenewals(jobId,registration,current,recordedFuel,rows);
+    }).catch(()=>{});
+   }
    showVehicle(data.vehicle);showRequired(data.parts);panel.setAttribute('data-required-parts',JSON.stringify(data.parts));period=data.period;panel.setAttribute('data-fetched-at',data.fetchedAt);
    status.textContent='HaynesPro · '+data.conditions+' · Current mileage: '+current.toLocaleString('en-GB')+' miles'+(data.ageMonths!==null?' · '+data.ageMonths+' months since registration':' · Age unavailable');
    body.innerHTML=(data.schedules?.length>1?scheduleControl(system):'')+'<label class="ssHaynesSelect">Service interval <select data-period aria-label="Haynes service interval">'+data.periods.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===period?' selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label><div class="ssHaynesColumns"><div><b>Scheduled parts / filters</b><p class="ssHaynesParts">'+data.parts.map(esc).join(' · ')+'</p></div><div><b>Additional work — check replacement history</b><ul>'+data.additional.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul></div></div>';

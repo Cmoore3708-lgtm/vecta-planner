@@ -606,3 +606,11 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 .jobHaynesRenewals select{max-width:100%;min-width:0}
 .servicePrint .ssTimingRenewal{margin:2px 0;padding:2px 4px;border-top:1px solid #aaa;font-size:10px;line-height:1.15;break-inside:avoid}
 @media print{.servicePrint .ssTimingRenewal{margin:0;padding:1px 4px;font-size:8px}.servicePrint .ssTimingRenewal:not([data-evidence]){display:none!important}}
+
+.jobHaynesRenewals [role=status]>div,.printJobRenewals>div>div{display:grid;grid-template-columns:minmax(7em,1fr) minmax(0,1.45fr);gap:3px 8px;margin-top:4px}
+.jobHaynesRenewals [role=status] span{overflow-wrap:anywhere}
+.printJobRenewals{margin-top:6px;padding-top:4px;border-top:1px solid #bbb;break-inside:avoid;font-size:10px;line-height:1.15}
+.printJobRenewals h3{margin:0 0 2px;font-size:11px}
+
+:is(.jobHaynesRenewals,.printJobRenewals) [data-renewal-alert=due]{color:#962128;font-weight:700}
+:is(.jobHaynesRenewals,.printJobRenewals) [data-renewal-alert=history]{font-weight:650}
