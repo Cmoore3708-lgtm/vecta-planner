@@ -375,7 +375,7 @@
 .servicePrint.ssFullLayout .ssInfoRow[data-field=date]{grid-area:1/3}
 .servicePrint.ssFullLayout .ssInfoRow[data-field=technician]{grid-area:1/4}
 .servicePrint.ssFullLayout .ssInfoRow[data-field=email]{grid-column:3/5}
-.servicePrint.ssFullLayout .ssDueSummary>div:first-child{grid-column:2}
+.servicePrint.ssFullLayout .ssDueSummary>div:first-child{grid-column:1}
 .servicePrint.ssFullLayout .ssDueSummary{order:initial}
 .servicePrint.ssFullLayout .ssPre{grid-template-columns:1fr 1fr 1fr 1fr!important}
 .servicePrint.ssFullLayout .ssTopGrid{grid-template-columns:1.05fr 1fr!important}
@@ -614,3 +614,15 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 
 :is(.jobHaynesRenewals,.printJobRenewals) [data-renewal-alert=due]{color:#962128;font-weight:700}
 :is(.jobHaynesRenewals,.printJobRenewals) [data-renewal-alert=history]{font-weight:650}
+
+#printSheet>.servicePrint.ssFullLayout .ssDueSummary{grid-template-columns:repeat(3,24%) 1fr!important}
+@media screen{
+ #printSheet>.servicePrint.ssFullLayout .ssInfo .ssMileageEntry{
+  display:block!important;box-sizing:border-box;min-width:0;width:95%;max-width:115pt;
+  padding:3pt 5pt!important;border:1px solid #9c1835!important;border-radius:3pt;background:#fff9fa;
+  text-align:left!important;cursor:text;
+ }
+ #printSheet>.servicePrint.ssFullLayout .ssMileageEntry:focus{outline:2px solid #9c1835;outline-offset:1px}
+ #printSheet>.servicePrint.ssFullLayout .ssMileageEntry:empty::before,
+ #printSheet>.servicePrint.ssFullLayout .ssMileageEntry:has(>br:only-child)::before{content:"Enter mileage";color:#6b4149;pointer-events:none}
+}
