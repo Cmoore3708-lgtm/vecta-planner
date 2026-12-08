@@ -206,7 +206,7 @@
   const state=bindPaperworkMot(sheet);
   if(!state)return false;
   const {table}=state;
-  const locked=()=>sheet.dataset.saving==='true'||sheet.hasAttribute('data-mechanic-signed')||
+  const locked=()=>sheet.dataset.saving==='true'||
    job.archived||job.completed_at||/^(complete[d]?|invoiced|cancelled|deleted)$/i.test(job.status||'')||
    String(job.booking_source||'').includes('Contractor spreadsheet import');
   const matches=()=>sheet.isConnected&&document.querySelector('#printSheet .servicePrint')===sheet&&
@@ -223,6 +223,21 @@
   if(!findings)return false;
   const rows=motRows(table);
   if(!rows.length)return false;
+  // An active job can already have a signed service sheet. Show official
+  // history on its preview/print without writing it into the signed snapshot.
+  if(sheet.hasAttribute('data-mechanic-signed')){
+   const first=rows[0].querySelector('td'),doc=first.ownerDocument,preview=doc.createElement('span');
+   preview.dataset.optionalTool='mot-history-preview';
+   preview.setAttribute('contenteditable','false');
+   const lines=findings.lines.length?findings.lines:['No previous MOT advisories'];
+   for(const [i,line] of lines.entries()){
+    if(i)preview.appendChild(doc.createElement('br'));
+    preview.appendChild(doc.createTextNode(line));
+   }
+   first.appendChild(preview);
+   state.refresh();
+   return true;
+  }
   for(const [i,line] of findings.lines.entries()){
    let row=rows[i];
    if(!row){row=rows[0].cloneNode(true);rows[0].parentElement.appendChild(row);}

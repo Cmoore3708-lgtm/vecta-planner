@@ -113,13 +113,13 @@ test('no previous MOT advisories needs explicitly empty findings on the latest t
  }
 });
 test('does not replace edits, ticks, completed or signed sheets, or a different vehicle/job',async()=>{
- for(const action of ['text','tick','edit-and-clear','new sheet','wrong lookup','completed','signed','archive','saving','non-service']){
+ for(const action of ['text','tick','edit-and-clear','new sheet','wrong lookup','completed','signed completed','archive','saving','non-service']){
   const {window,document}=fixture(),request=deferred();
   const sheet=document.querySelector('.servicePrint'),cell=sheet.querySelector('td'),check=sheet.querySelector('.ssCheck');
-  if(action==='signed')sheet.dataset.mechanicSigned='true';
+  if(action==='signed completed')sheet.dataset.mechanicSigned='true';
   if(action==='saving')sheet.dataset.saving='true';
   if(action==='non-service')sheet.dataset.sheetType='safety';
-  const info={...job,status:action==='completed'?'completed':'in progress',archived:action==='archive'};
+  const info={...job,status:['completed','signed completed'].includes(action)?'completed':'in progress',archived:action==='archive'};
   const update=window.VectaJobMotAdvisories.paperworkMot(info,job.registration,request.promise);
   if(action==='text')cell.textContent='Workshop note';
   if(action==='tick')check.setAttribute('aria-checked','true');
@@ -138,4 +138,27 @@ test('offline can use matching saved evidence, and extra advisories get their ow
  assert.equal(await window.VectaJobMotAdvisories.paperworkMot(saved,job.registration,lookup),true);
  const cells=Array.from(document.querySelectorAll('.ssMotTable td[contenteditable]'));
  assert.deepEqual(cells.map(c=>c.textContent),expected);
+});
+
+test('an active signed service sheet shows verified history without editing its saved record',async()=>{
+ for(const layout of ['ssInterimLayout','ssFullLayout']){
+  for(const [defects,expected] of [[[],'No previous MOT advisories'],[[{type:'ADVISORY',text:'Front tyre worn'}],'Front tyre worn']]){
+   const {window,document}=fixture();
+   vm.runInNewContext(readFileSync('public/js/vecta-paperwork-recovery.js','utf8'),{window,document});
+   document.getElementById('printSheet').innerHTML=sheetHtml(job.id,job.registration,'service',layout);
+   const sheet=document.querySelector('.servicePrint');
+   sheet.dataset.mechanicSigned='true';
+   const info={...job,status:'in_progress'};
+   const result={...findings,motTests:[{completedDate:'2025-11-27T14:30:07.000Z',testResult:'PASSED',defects}]};
+   assert.equal(await window.VectaJobMotAdvisories.paperworkMot(info,job.registration,Promise.resolve(result)),true);
+   const preview=sheet.querySelector('[data-optional-tool="mot-history-preview"]');
+   assert.equal(preview.textContent,expected);
+   assert.equal(preview.getAttribute('contenteditable'),'false');
+   assert.equal(sheet.dataset.mechanicSigned,'true');
+   const saved=window.VectaServiceSheetRecovery.snapshot(sheet,'');
+   assert.ok(saved.includes('data-mechanic-signed="true"'));
+   assert.ok(!saved.includes('mot-history-preview')&&!saved.includes('Front tyre worn'));
+   assert.equal(parseHTML(saved).document.querySelector('.ssMotTable td').textContent,'');
+  }
+ }
 });
