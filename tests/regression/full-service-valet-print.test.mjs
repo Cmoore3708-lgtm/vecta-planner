@@ -93,6 +93,12 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect(),sheet=q('.servicePrint');
     sizeServicePaper();
     const valet=box('.ssWashHove .ssTickBox'),yes=box('.ssFullRoadAnswer .ssTickBox'),no=box('.ssFullRoadAnswer:nth-child(2) .ssTickBox'),paper=box('#printSheet');
+    const finalBoxes=[...q('.ssRoad').querySelectorAll('.ssTickBox')].map(el=>el.getBoundingClientRect());
+    const finalChecks=q('.ssRoad').previousElementSibling.textContent.trim()==='Final checks'&&finalBoxes.length===5&&finalBoxes.every(r=>Math.abs(r.width-yes.width)<.1&&Math.abs(r.height-yes.width)<.1);
+    const spacedGroups=[...sheet.querySelectorAll('td:has(>.ssRagDot)')].every(cell=>{
+     const [g,a,r]=[...cell.children].map(dot=>dot.getBoundingClientRect());
+     return matchMedia('print').matches||(a.left-g.right>=3&&r.left-a.right>=3&&g.left>=cell.getBoundingClientRect().left-1&&r.right<=cell.getBoundingClientRect().right+1);
+    });
     const complete=[...document.querySelectorAll('.ssMotTable .ssCompleteCol')].map(cell=>[cell.getBoundingClientRect(),cell.querySelector('.ssCheck').getBoundingClientRect()]);
     const row=q('.ssWashHove'),label=row.querySelector('b');
     const labelStyle=getComputedStyle(label),rowStyle=getComputedStyle(row),roadLabelStyle=getComputedStyle(q('.ssFullRoadRow>b'));
@@ -103,13 +109,20 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const datesAligned=Math.abs(box('.ssInfoRow[data-field=mileage]').left-box('.ssDueSummary>div:first-child').left)<=2;
     const bands=[...sheet.querySelectorAll('.ssHealthBand')].map(el=>el.getBoundingClientRect());
     const scoreRows=bands.every((rect,i)=>!i||(rect.top>=bands[i-1].bottom-1&&Math.abs(rect.left-bands[0].left)<1));
-    const design=scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
+    const tyreTitle=q('.ssTyreMeasure').previousElementSibling;
+    const headings=tyreTitle.innerText.trim()==='Tyres'&&q('.ssTyreMeasure th:nth-child(2)').textContent==='Tread depth (mm)'
+     &&q('.ssMotTable').previousElementSibling.innerText.trim()==='Previous MOT advisories';
+    const fluids=[...sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')];
+    const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
+    const fluidLayout=oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
+    const design=headings&&fluidLayout&&filter&&scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
      &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
      &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
      &&box('.ssDocumentTitle').bottom<=box('.ssInfo').top&&box('.ssOps').left<box('.ssHealthChecks').left;
-    return {design,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    return {finalChecks,spacedGroups,design,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
    })()`);
-   assert.ok(g.design&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.finalChecks&&g.spacedGroups&&g.design&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
@@ -124,6 +137,16 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    const spare=loaded.querySelector('.ssTyreMeasure tr:last-child .ssPressure');spare.textContent='';
    saved.replaceWith(loaded);
    await initHaynesServiceSheet(loaded,'WW77 WWW','service');
+   const mot=loaded.querySelector('.ssMotTable'),cells=[...mot.querySelectorAll('td:first-child')];
+   if(mot.classList.contains('ssNoAdvisories'))return false;
+   for(const cell of cells)cell.textContent='';
+   cells[0].dispatchEvent(new Event('input',{bubbles:true}));
+   if(!getComputedStyle(cells[0],'::before').content.includes('No previous MOT advisories'))return false;
+   cells[1].textContent='Tyre worn';cells[1].dispatchEvent(new Event('input',{bubbles:true}));
+   if(mot.classList.contains('ssNoAdvisories'))return false;
+   const pressure=loaded.querySelector('.ssPressure'),plus=pressure.querySelector('[data-step="1"]');
+   plus.dataset.step='0.1';plus.click();
+   if(pressure.querySelector('.ssMeasureValue').textContent!=='36')return false;
    return old.querySelector('.ssMeasureValue').textContent==='4.8'&&spare.querySelector('.ssMeasureValue').textContent===''&&loaded.querySelectorAll('.ssFullScore').length===1;
   })()`),'reopening retains existing readings and leaves an unmeasured historical spare blank');
  }finally{socket?.close();proc.kill();await delay(150);rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});}

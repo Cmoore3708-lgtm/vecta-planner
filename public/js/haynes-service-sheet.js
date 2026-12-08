@@ -389,6 +389,15 @@ function upgradeFullServiceFields(sheet,job){
   cell.lastElementChild.textContent=job?.work_required||'';
   preGrid.prepend(cell);
  }
+ const advisories=sheet.querySelector('.ssMotTable');
+ if(advisories){
+  const updateEmptyState=()=>{
+   const rows=Array.from(advisories.rows).slice(1);
+   advisories.classList.toggle('ssNoAdvisories',rows.every(row=>!row.cells[0].textContent.trim()));
+  };
+  advisories.oninput=updateEmptyState;
+  updateEmptyState();
+ }
  const ops=sheet.querySelector('.ssOps');
  if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
 
@@ -425,8 +434,11 @@ function upgradeFullServiceFields(sheet,job){
   if(!button)return;
   const cell=button.parentElement,value=cell.querySelector('.ssMeasureValue');
   const current=parseFloat(value.textContent.trim().replace(',','.'));
-  const depth=cell.classList.contains('ssTreadDepth'),baseline=depth?6:35;
-  value.textContent=String(Math.max(0,Math.round(((Number.isFinite(current)?current:baseline)+Number(button.dataset.step)*(depth?0.1:1))*10)/10));
+  const pressure=cell.classList.contains('ssPressure');
+  const reading=Number.isFinite(current)?current:(pressure?35:6);
+  const direction=button.dataset.step.startsWith('-')?-1:1;
+  const next=pressure?reading+direction:(Math.round(reading*10)+direction)/10;
+  value.textContent=String(Math.max(0,Number(next.toFixed(1))));
   value.dispatchEvent(new Event('input',{bubbles:true}));
  };
 }
@@ -572,7 +584,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    const name=cell.querySelector('b').textContent.trim().toLowerCase();
    const label=cell.querySelector('.ssHaynesFluidChecks label');
    if(label&&name!=='brake fluid'){
-    label.firstChild.textContent=name==='coolant'?'Tested & topped up ':'Refilled ';
+    label.firstChild.textContent=name==='coolant'?'Tested ':'Refilled ';
     label.querySelector('[role=checkbox]')?.setAttribute('aria-label',name+' '+label.firstChild.textContent.trim());
    }
   }
