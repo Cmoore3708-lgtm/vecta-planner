@@ -418,22 +418,6 @@ function upgradeFullWorkHeading(sheet,job){
  const mileageField=sheet.querySelector('.ssMileageEntry');
  if(mileageField)mileageField.setAttribute('inputmode','numeric');
 }
-function updateServiceMotPlaceholder(sheet,job,interim){
- const advisories=sheet.querySelector('.ssMotTable');
- if(advisories){
-  const hasPreviousTest=Array.isArray(job?.dvsa_mot_tests)&&job.dvsa_mot_tests.length>0;
-  if(interim){
-   const firstCell=advisories.querySelector('td');
-   if(firstCell)firstCell.dataset.motEmptyLabel=hasPreviousTest?'No previous MOT advisories':'Previous MOT advisories not confirmed';
-  }
-  const updateEmptyState=()=>{
-   const rows=Array.from(advisories.querySelectorAll('tr')).slice(1);
-   advisories.classList.toggle('ssNoAdvisories',rows.every(row=>!row.querySelector('td')?.textContent.trim()));
-  };
-  advisories.oninput=updateEmptyState;
-  updateEmptyState();
- }
-}
 function upgradeFullServiceFields(sheet){
  const ops=sheet.querySelector('.ssOps');
  if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
@@ -515,7 +499,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    const mileageField=sheet.querySelector('.ssMileageEntry');
    if(mileageField)mileageField.setAttribute('inputmode','numeric');
   }
-  updateServiceMotPlaceholder(sheet,serviceJob,interim);
+  root.VectaJobMotAdvisories?.bindPaperworkMot?.(sheet);
   if(full)upgradeFullServiceFields(sheet);
  }
  const brand=sheet.querySelector('.ssBrand');

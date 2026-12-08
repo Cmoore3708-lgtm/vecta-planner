@@ -25,7 +25,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
  const sheet=render(row,false,true,'service',String,()=>[],()=>'Service Sheet',dates,value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
- <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
+ <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/vecta-job-mot-advisories.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
  const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+dir,pathToFileURL(page).href],{stdio:'ignore'});
  let socket;
  try{
@@ -55,6 +55,8 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
    edit.click();if(getComputedStyle(fluids).display==='none'||edit.getAttribute('aria-expanded')!=='true')throw Error('oil editor did not open');
    edit.click();
    const first=mot.querySelector('td');
+   if(!getComputedStyle(first,'::before').content.includes('Previous MOT advisories not confirmed'))throw Error('Blank history was reported as clear');
+   await window.VectaJobMotAdvisories.paperworkMot(${JSON.stringify(row)},'WW77 WWW',Promise.resolve({registration:'WW77WWW',motTests:[{completedDate:'2026-06-08',defects:[]}]}));
    if(!mot.classList.contains('ssNoAdvisories')||!getComputedStyle(first,'::before').content.includes('No previous MOT advisories'))throw Error('MOT: '+mot.className+' / '+getComputedStyle(first,'::before').content);
    first.textContent='Example real advisory';first.dispatchEvent(new Event('input',{bubbles:true}));
    if(mot.classList.contains('ssNoAdvisories'))throw Error('placeholder remained with a real advisory');

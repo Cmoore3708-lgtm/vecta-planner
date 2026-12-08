@@ -9262,7 +9262,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-message-centre.js"></script>
 <script src="/js/vecta-job-photos.js"></script>
 <link rel="stylesheet" href="/js/vecta-workshop-photos.css">
-<script src="/js/vecta-job-mot-advisories.js?v=20261208-tax"></script>
+<script src="/js/vecta-job-mot-advisories.js?v=20261208-paperwork"></script>
 <script src="/js/vecta-workshop-photos.js"></script>
 <script src="/js/vecta-review-queue.js" defer></script>
 <script src="/js/vecta-device-notifications.js"></script>
@@ -17147,7 +17147,7 @@ async function printService(id,draft){
   var kind=paperworkKindForJob(j),safety=kind==='safety',internal=kind==='internal',onsite=kind==='onsite',inspection=safety||internal||onsite;
   var interimService=kind==='service'&&/\b(?:interim\s+service|oil\s*(?:&|and)\s*filter\s+change)\b/i.test([j.job_type,j.work_required,j.service_type,j.serviceType].filter(Boolean).join(' '));
   activeServiceRegistration=normReg(j.registration||'');activeServiceKind=kind;activeServiceJobId=String(j.id||'');
-  var regForTax=activeServiceRegistration,lookup=fetchDvsaVehicle(regForTax),fillTax=()=>window.VectaJobMotAdvisories?.paperworkTax?.(j.id,regForTax,lookup,()=>serviceSheetDueData(j,kind).taxDue);
+  var regForTax=activeServiceRegistration,lookup=fetchDvsaVehicle(regForTax),fillTax=()=>window.VectaJobMotAdvisories?.paperwork?.(j,regForTax,lookup,()=>serviceSheetDueData(j,kind).taxDue);
   try{applyDvsaToJob(j,await vectaWithTimeout(lookup,2500,'Service sheet vehicle lookup'))}catch(e){console.warn('DVSA lookup unavailable while opening paperwork',e)}
   if(historicalPaperwork)j.mileage=paperworkMileage||'';
   if(await openLatestServiceSheet(activeServiceRegistration,j,null,kind)){fillTax();return}

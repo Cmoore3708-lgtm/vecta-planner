@@ -161,5 +161,80 @@
    input.removeEventListener('change',startedEditing);
   }
  }
- root.VectaJobMotAdvisories={mount,accept,paperworkTax};
+ // Both service sheets use the same history request as the tax date. A
+ // due date by itself, or a test without findings data, proves nothing.
+ const paperworkMotStates=new WeakMap();
+ const motRows=table=>Array.from(table.querySelectorAll('tr')).filter(r=>r.querySelector('td'));
+ function bindPaperworkMot(sheet){
+  if(!sheet?.matches('.ssFullLayout,.ssInterimLayout')||sheet.dataset.electricService==='true')return null;
+  const table=sheet.querySelector('.ssMotTable');
+  if(!table)return null;
+  if(paperworkMotStates.has(table))return paperworkMotStates.get(table);
+  const state={table,touched:false,refresh(){
+   const cells=motRows(table).map(row=>row.querySelector('td'));
+   const first=cells[0],empty=!!first&&cells.every(cell=>!cell.textContent.trim());
+   if(first)first.dataset.motEmptyLabel=realTaxDate(table.dataset.motVerifiedEmpty)?
+    'No previous MOT advisories':'Previous MOT advisories not confirmed';
+   table.classList.toggle('ssNoAdvisories',empty);
+  }};
+  for(const type of ['input','change'])table.addEventListener(type,()=>{
+   state.touched=true;
+   delete table.dataset.motVerifiedEmpty;
+   state.refresh();
+  });
+  table.addEventListener('click',event=>{if(event.target.closest?.('.ssCheck'))state.touched=true;});
+  paperworkMotStates.set(table,state);
+  state.refresh();
+  return state;
+ }
+ function verifiedPaperworkFindings(tests,serviceDate){
+  if(!Array.isArray(tests)||!realTaxDate(serviceDate))return null;
+  const latest=tests.map(test=>({test,date:realTaxDate(String(test?.completedDate||'').slice(0,10).replaceAll('.','-'))}))
+   .filter(item=>item.date&&item.date<=serviceDate)
+   .sort((a,b)=>b.date.localeCompare(a.date)||String(b.test.completedDate).localeCompare(String(a.test.completedDate)))[0];
+  if(!latest)return null;
+  const defects=latest.test.defects??latest.test.rfrAndComments;
+  if(!Array.isArray(defects))return null;
+  const lines=[...new Set(defects.filter(item=>['ADVISORY','MINOR'].includes(String(item?.type||'').toUpperCase()))
+   .map(item=>String(item?.text||'').trim()).filter(Boolean))];
+  if(!lines.length&&defects.length)return null;
+  return {date:latest.date,lines};
+ }
+ async function paperworkMot(job,registration,lookup){
+  const reg=plate(registration),sheet=document.querySelector('#printSheet .servicePrint[data-sheet-type="service"]');
+  if(!job?.id||reg.length<2||reg.length>8)return false;
+  const state=bindPaperworkMot(sheet);
+  if(!state)return false;
+  const {table}=state;
+  const locked=()=>sheet.dataset.saving==='true'||sheet.hasAttribute('data-mechanic-signed')||
+   job.archived||job.completed_at||/^(complete[d]?|invoiced|cancelled|deleted)$/i.test(job.status||'')||
+   String(job.booking_source||'').includes('Contractor spreadsheet import');
+  const matches=()=>sheet.isConnected&&document.querySelector('#printSheet .servicePrint')===sheet&&
+   sheet.dataset.jobId===String(job.id)&&plate(sheet.querySelector('.ssPlateReg')?.textContent)===reg&&sheet.contains(table);
+  const blank=()=>!state.touched&&!table.querySelector('.ssCheck.selected,.ssCheck[aria-checked="true"]')&&
+   motRows(table).every(row=>!row.querySelector('td').textContent.trim());
+  if(!matches()||!blank()||locked())return false;
+  let data;
+  try{data=await lookup;}catch{/* Valid saved history may still be available offline. */}
+  if(!matches()||!blank()||locked())return false;
+  const live=plate(data?.registration)===reg&&!data.lookupPartial&&Array.isArray(data.motTests);
+  const tests=live?data.motTests:plate(job.registration)===reg?job.dvsa_mot_tests:null;
+  const findings=verifiedPaperworkFindings(tests,sheet.dataset.serviceDate);
+  if(!findings)return false;
+  const rows=motRows(table);
+  if(!rows.length)return false;
+  for(const [i,line] of findings.lines.entries()){
+   let row=rows[i];
+   if(!row){row=rows[0].cloneNode(true);rows[0].parentElement.appendChild(row);}
+   row.querySelector('td').textContent=line;
+  }
+  if(findings.lines.length)delete table.dataset.motVerifiedEmpty;
+  else table.dataset.motVerifiedEmpty=findings.date;
+  state.refresh();
+  return true;
+ }
+ function paperwork(job,registration,lookup,savedDate){
+  return Promise.all([paperworkTax(job.id,registration,lookup,savedDate),paperworkMot(job,registration,lookup)]);
+ }
+ root.VectaJobMotAdvisories={mount,accept,paperworkTax,bindPaperworkMot,paperworkMot,paperwork};
 })(window);

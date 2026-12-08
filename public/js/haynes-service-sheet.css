@@ -599,9 +599,6 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  background-image:url('/assets/full-service/black-oil-filter.webp');
 }
 #printSheet>.servicePrint.ssFullLayout .ssSection:has(>.ssTyreMeasure)>.ssTitle small{display:none}
-#printSheet>.servicePrint.ssFullLayout .ssNoAdvisories tr:nth-child(2)>td:first-child:not(:focus)::before{
- content:"No previous MOT advisories";color:#554d50;pointer-events:none;
-}
 .jobHaynesRenewals{padding:7px 9px;border-radius:8px;border:1px solid #c8d0da;font-size:.88rem;min-width:0}
 .jobHaynesRenewals[hidden]{display:none!important}
 .jobHaynesRenewals small{display:block;margin-top:3px}
@@ -678,7 +675,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 #printSheet>.servicePrint.ssInterimLayout .ssPre{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 #printSheet>.servicePrint.ssInterimLayout .ssSection:has(>.ssOps){width:100%}
 #printSheet>.servicePrint.ssInterimLayout .ssTopGrid{grid-template-columns:minmax(0,1fr)!important}
-#printSheet>.servicePrint.ssInterimLayout .ssNoAdvisories tr:nth-child(2)>td:first-child:not(:focus)::before{
+#printSheet>.servicePrint:is(.ssInterimLayout,.ssFullLayout) .ssNoAdvisories tr:nth-child(2)>td:first-child:not(:focus)::before{
  content:attr(data-mot-empty-label);color:#554d50;pointer-events:none;
 }
 .servicePrint.ssInterimLayout .ssInterimOilEdit{margin-left:auto;color:#7a2034;font:inherit;background:white;border:1px solid #c0a0a8;border-radius:3px;padding:2px 5px;cursor:pointer}
