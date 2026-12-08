@@ -16,7 +16,7 @@ const hold={id:'chris-hold',registration:'TEST001',vehicle:'Nissan Qashqai',tech
 export function diaryContext(mechanic=false){
  const entry=mechanic?mechanicVariant(main):main,c=summaryContext(entry,mechanic);
  Object.assign(c,{selectedDate:'2026-11-10',mechanicBoardSelection:'',PLANNER_PX_PER_HOUR:60,
-  todayIso:()=>"2026-11-10",selectedIso:()=>c.selectedDate,isVehicleTaxJob:()=>false,jobCompletionEvidence:j=>!!j.completed_at,
+  todayIso:()=>"2026-11-10",selectedIso:()=>c.selectedDate,isVehicleTaxJob:()=>false,jobCompletionEvidence:j=>!!j.completed_at||['completed','invoiced'].includes(j.status),
   vectaJobIsDeletedForLists:j=>['deleted','cancelled'].includes(j.status),isJobInvoiced:j=>!!j.invoice_id,
   unallocatedJobs:()=>[],unallocatedPanelHtml:()=>'',quoteJobs:()=>[],myTasksHtml:()=>'',plannerMetricsHtml:()=>'',
   plannerWindowConfig:()=>({startMinutes:480,dayLast:1080,gridPosition:0}),plannerLiveControlsHtml:()=>'',
@@ -33,7 +33,7 @@ export function diaryContext(mechanic=false){
   {...hold,id:'booked',status:'booked',drop_time:'11:00'},
   {...hold,id:'archived',archived:true},{...hold,id:'cancelled',status:'cancelled'},
   {...hold,id:'finished',status:'completed',completed_at:'2026-11-10T12:00:00Z'},
-  {...hold,id:'quote',status:'quote'},{...hold,id:'invoiced',invoice_id:'invoice'},
+  {...hold,id:'quote',status:'quote'},{...hold,id:'invoiced',status:'invoiced',invoice_id:'invoice'},
  ]};
  for(const name of ['byTime','jobTypeInlineStyle','configuredMechanicNames','plannerLaneMechanics','plannerTechnicianName','isUnallocatedJob','allJobsForDate','jobsForDate','laneHtml','mobilePlannerHtml','mechanicPlannerHtml','plannerHtml']){
   const start=entry.indexOf('function '+name+'(');assert.ok(start>=0,name);
