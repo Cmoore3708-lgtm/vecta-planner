@@ -299,3 +299,26 @@ test('service sheet and printable job card retain the complete grade and manufac
  await context.printJob({...job,fuel_type:'Electric'});assert.equal(root.querySelector('.printJobOil'),null);
  await context.printJob({...job,job_type:'MOT'});assert.equal(root.querySelector('.printJobOil'),null);
 });
+
+test('GSF fallback is labelled and uses the exact refill on the job card, service sheet and saved-only print',async()=>{
+ const calls=[];
+ const {document,window,sheet}=setup(async url=>{
+  const query=new URL(url,'https://example.test').searchParams;calls.push(query);
+  return {status:'MATCHED',result:{registration:vehicle.registration,selected:0,source:'GSF',oil:[{specification:'5W-30',capacity:'4.25 L'}]}};
+ });
+ window.isRoadGoingServiceJob=j=>/service/i.test(j.job_type);
+ const job={id:'gsf-oil-example',registration:vehicle.registration,job_type:'Full Service'};
+ const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><div class="controls"></div>';document.body.appendChild(modal);
+ const controls=modal.querySelector('.controls');window.mountJobEngineOil(modal,controls,job);await settle();
+ assert.match(controls.textContent,/5W-30.*4\.25 L.*Oil specification needs checking.*GSF/);
+ sheet.dataset.jobId=job.id;sheet.querySelector('.ssMileageEntry').textContent='';
+ await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
+ const summary=sheet.querySelector('.ssEngineOilSummary');
+ assert.match(summary.textContent,/Engine oil · GSF.*5W-30.*4\.25 L/);
+ assert.doesNotMatch(summary.textContent,/HaynesPro/);
+ const root=document.createElement('div');root.innerHTML='<div></div><div data-print-job-work></div>';document.body.appendChild(root);
+ await window.printJobWithOil(root,job,()=>{});
+ assert.match(root.querySelector('.printJobOil').textContent,/Engine oil \(GSF\): 5W-30.*4\.25 L/);
+ assert.equal(calls.at(-1).get('saved_only'),'1');
+ assert.ok(calls.every(q=>!q.has('mileage')));
+});
