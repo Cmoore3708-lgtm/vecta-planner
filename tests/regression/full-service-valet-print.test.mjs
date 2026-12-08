@@ -20,7 +20,10 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
  assert.ok(start>0&&end>start);
  const render=Function('j','inspection','interimService','kind','esc','dvsaAdvisoryArray','paperworkTitle','serviceSheetSummaryHtml','emailLinkHtml','confirmedJobMileage','serviceSectionTitle',source.slice(start,end)+'return html;');
  const row={registration:'WW77 WWW',vehicle:'BMW 120d 2.0 M Sport Automatic Diesel Hatchback',id:'example-full',job_type:'MOT || Full Service',technician:'Alfie',customer_name:'Sample customer with a longer name',customer_phone:'07700 900123',customer_email:'longer.name@example.invalid',booking_date:'2026-12-08',technician_notes:'Example of a longer note. Tech found the vehicle needed checks before return. Customer advised. Larger writing space should stay visible and printable.'};
- const sheet=render(row,false,false,'service',String,()=>Array.from({length:4},(_,i)=>'Advisory '+(i+1)+' — tyre tread or brake component to monitor; check at the next inspection.'),()=>'Service Sheet',()=>'<div class="ssDueSummary"><div><b>MOT due</b><span>02/06/2027</span></div><div><b>Tax due</b><span>DD/MM/YYYY</span></div><div><b>Next service due</b><span>24/11/2027</span></div></div>',value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
+ const titles=Function(source.slice(source.indexOf('function serviceSectionIcon('),source.indexOf('function serviceSheetDraftKey('))+'return serviceSectionTitle;')();
+ const dateInput=Function('esc',source.slice(source.indexOf('function serviceSheetDate(value)'),source.indexOf('function serviceSheetDueData('))+source.slice(source.indexOf('function serviceSheetDateInput('),source.indexOf('function serviceSheetSummaryHtml('))+'return serviceSheetDateInput;')(String);
+ const due=()=>'<div class="ssDueSummary">'+[['MOT due','2027-06-02','mot'],['Tax due','2027-06-01','tax'],['Next service due','2027-11-24','service']].map(([label,date,field])=>'<div><b>'+label+'</b>'+dateInput(date,label,field)+'</div>').join('')+'</div>';
+ const sheet=render(row,false,false,'service',String,()=>Array.from({length:4},(_,i)=>'Advisory '+(i+1)+' — tyre tread or brake component to monitor; check at the next inspection.'),()=>'Service Sheet',due,value=>value,()=>123456,titles);
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
  <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
@@ -98,9 +101,15 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const rag=[...q('.ssTyreMeasure .ssCondition').children].map(dot=>dot.getBoundingClientRect());
     const compact=tyre.width<paper.width*.5&&position.width<tyre.width*.4&&brakes.left>=tyre.right&&brakes.top<=tyre.top&&rag.every(dot=>dot.left>=last.left-1&&dot.right<=last.right+1);
     const datesAligned=Math.abs(box('.ssInfoRow[data-field=mileage]').left-box('.ssDueSummary>div:first-child').left)<=2;
-    return {datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    const bands=[...sheet.querySelectorAll('.ssHealthBand')].map(el=>el.getBoundingClientRect());
+    const scoreRows=bands.every((rect,i)=>!i||(rect.top>=bands[i-1].bottom-1&&Math.abs(rect.left-bands[0].left)<1));
+    const design=scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
+     &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
+     &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
+     &&box('.ssDocumentTitle').bottom<=box('.ssInfo').top&&box('.ssOps').left<box('.ssHealthChecks').left;
+    return {design,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
    })()`);
-   assert.ok(g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.design&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();

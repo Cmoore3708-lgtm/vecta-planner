@@ -216,10 +216,25 @@ root.openServiceResetProcedure=async function(){
 function upgradeFullServiceFields(sheet,job){
  const title=sheet.querySelector('.ssDocumentTitle');
  if(title)title.textContent='Full Service';
+ const preGrid=sheet.querySelector('.ssPre');
+ if(preGrid&&!Array.from(preGrid.querySelectorAll('.ssPreHead')).some(el=>el.textContent.trim()==='Work Required')){
+  const cell=document.createElement('div');
+  cell.innerHTML='<div class="ssPreHead">Work Required</div><div class="ssPreBody editable" contenteditable="true"></div>';
+  cell.lastElementChild.textContent=job?.work_required||'';
+  preGrid.prepend(cell);
+ }
+ const ops=sheet.querySelector('.ssOps');
+ if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
+
  const technician=sheet.querySelector('.ssTechnicianValue');
  if(technician&&!technician.textContent.trim())technician.textContent=job?.technician||'';
  const brake=Array.from(sheet.querySelectorAll('.ssFluidInline')).find(cell=>cell.querySelector('b')?.textContent.trim()==='Brake Fluid');
  if(brake&&!brake.querySelector('.ssWaterContent'))brake.insertAdjacentHTML('beforeend','<label class="ssWaterContent">Water content <input type="number" min="0" max="100" step="0.1" aria-label="Brake fluid water content (%)"> %</label>');
+ // An empty saved reading stays empty on the printed record. Show the stepper's
+ // starting point on screen so a recovered draft still has a legible control.
+ for(const value of sheet.querySelectorAll('.ssMeasureValue')){
+  value.dataset.startingValue=value.closest('.ssTreadDepth')?'6':'35';
+ }
  const pre=sheet.querySelector('.oilRange');
  if(pre)pre.setAttribute('aria-label','Oil level at start');
  const footer=sheet.querySelector('.ssFooter'),health=sheet.querySelector('.ssHealth')?.closest('.ssSection');
@@ -234,7 +249,7 @@ function upgradeFullServiceFields(sheet,job){
   cell.removeAttribute('contenteditable');
   cell.innerHTML='<button type="button" data-step="-1">−</button><span class="ssMeasureValue" contenteditable="true" role="textbox" inputmode="decimal"></span><button type="button" data-step="1">+</button>';
   const label=position+(depth?' tread depth (mm)':' pressure (psi)');
-  const value=cell.querySelector('.ssMeasureValue');value.textContent=initial;value.setAttribute('aria-label',label);
+  const value=cell.querySelector('.ssMeasureValue');value.textContent=initial;value.dataset.startingValue=depth?'6':'35';value.setAttribute('aria-label',label);
   for(const button of cell.querySelectorAll('button'))button.setAttribute('aria-label',(button.dataset.step==='1'?'Increase ':'Decrease ')+label);
  }
  delete sheet.dataset.newMeasurements;
@@ -329,7 +344,8 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(resetBox){delete resetBox.dataset.loading;if(resetBox.dataset.registration!==registration||!resetBox.querySelector('ol'))resetBox.remove();}
  setResetLink(root.VectaHaynesJobTools?.snapshot?.(registration));
  const guide=sheet.querySelector('.ssGuide'),health=sheet.querySelector('.ssHealth');
- if(guide&&health)health.appendChild(guide);
+ if(full&&guide&&health?.closest('.ssFullScore'))health.closest('.ssFullScore').before(guide);
+ else if(guide&&health)health.appendChild(guide);
  const measures=sheet.querySelector('.ssMeasureGrid'),lower=sheet.querySelector('.ssLower');
  if(measures&&lower&&!sheet.querySelector('.ssHaynesLowerGrid')){
   const compact=document.createElement('div');compact.className='ssHaynesLowerGrid';measures.replaceWith(compact);
@@ -391,7 +407,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  };
  moveAdditional();
  const fluidsSection=sheet.querySelector('.ssFluidsHorizontal')?.closest('.ssSection');
- if(fluidsSection){fluidsSection.appendChild(panel);panel.classList.add('ssHaynesIntegrated');}
+ const footer=sheet.querySelector('.ssFooter');
+ if(full&&footer){footer.after(panel);panel.classList.remove('ssHaynesIntegrated');}
+ else if(fluidsSection){fluidsSection.appendChild(panel);panel.classList.add('ssHaynesIntegrated');}
  let picture=sheet.querySelector('.ssHaynesVehicle');
  if(!picture){picture=document.createElement('div');picture.className='ssHaynesVehicle';sheet.querySelector('.ssHeader')?.appendChild(picture);}
  if(headerInfo&&picture.parentNode)picture.parentNode.insertBefore(headerInfo,picture);
