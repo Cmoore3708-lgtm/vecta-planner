@@ -432,7 +432,7 @@
 
 /* Full Service uses the A4 artwork's point measurements on both media.
    Use the real editable elements so screen, saved paperwork and print agree. */
-@page full-service {size:A4 portrait;margin:0!important}
+
 body.servicePreviewing #printSheet:has(>.ssFullLayout){
  width:210mm!important;max-width:none!important;box-sizing:border-box;padding:0!important
 }
@@ -453,10 +453,10 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssInfo{border:0!important;margin:5pt 0 3pt!important;grid-template-columns:32% 22% 22% 24%!important;row-gap:4pt}
  #printSheet>.servicePrint.ssFullLayout .ssInfo .ssInfoRow{display:flex!important;flex-direction:column;align-items:start!important;gap:2pt!important;border:0!important;padding:0!important}
  #printSheet>.servicePrint.ssFullLayout .ssInfoRow b{font:700 6.3pt/1.1 Arial!important;color:#635d60;text-transform:uppercase}
- #printSheet>.servicePrint.ssFullLayout .ssInfoRow :is(span,a){font:bold 9pt/1.1 Arial!important}
+ #printSheet>.servicePrint.ssFullLayout .ssInfoRow span, #printSheet>.servicePrint.ssFullLayout .ssInfoRow a{font:bold 9pt/1.1 Arial!important}
  #printSheet>.servicePrint.ssFullLayout .ssDueSummary{min-height:17pt!important;border:0!important;border-radius:0!important;background:#f4f1f1!important;margin:2pt 0 6pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssDueSummary>div{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;padding:1pt 0!important;border:0!important;min-height:0!important}
- #printSheet>.servicePrint.ssFullLayout .ssDueSummary :is(b,span,input){font:bold 7pt/1.1 Arial!important;letter-spacing:0!important;text-transform:none!important;color:#211d20!important;min-height:0!important;margin:0!important}
+ #printSheet>.servicePrint.ssFullLayout .ssDueSummary b, #printSheet>.servicePrint.ssFullLayout .ssDueSummary span, #printSheet>.servicePrint.ssFullLayout .ssDueSummary input{font:bold 7pt/1.1 Arial!important;letter-spacing:0!important;text-transform:none!important;color:#211d20!important;min-height:0!important;margin:0!important}
  #printSheet>.servicePrint.ssFullLayout .ssDueDateDisplay{width:10ch!important;height:11pt!important;border:0!important;padding:0!important}
  #printSheet>.servicePrint.ssFullLayout .ssSection{border:0!important;border-radius:0!important;margin:0 0 5pt!important;overflow:visible}
  #printSheet>.servicePrint.ssFullLayout .ssSection>.ssTitle{position:relative;min-height:17pt!important;height:auto!important;box-sizing:border-box;font:bold 9pt/1.1 Arial!important;text-align:left!important;letter-spacing:0!important;padding:3pt 6pt!important;text-transform:none!important;gap:0!important}
@@ -477,11 +477,11 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssWaterContent input{font:inherit!important;width:3ch}
  #printSheet>.servicePrint.ssFullLayout .ssHaynesFluidChecks{justify-content:start}
  #printSheet>.servicePrint.ssFullLayout .ssEngineOilSummary:not([hidden]){margin:0;padding:0!important;font:7pt/1.15 Arial!important}
- #printSheet>.servicePrint.ssFullLayout .ssEngineOilSummary :is(.jobEngineOilIcon,b,span>span){display:none!important}
+ #printSheet>.servicePrint.ssFullLayout .ssEngineOilSummary .jobEngineOilIcon, #printSheet>.servicePrint.ssFullLayout .ssEngineOilSummary b, #printSheet>.servicePrint.ssFullLayout .ssEngineOilSummary span>span{display:none!important}
  #printSheet>.servicePrint.ssFullLayout .ssEngineOilSummary em{font:italic 7pt/1.15 Arial!important}
- #printSheet>.servicePrint.ssFullLayout .ssTopGrid{grid-template-columns:54fr 44fr!important;gap:9pt!important}
+ #printSheet>.servicePrint.ssFullLayout .ssTopGrid{grid-template-columns:54fr 46fr!important;gap:9pt!important}
  #printSheet>.servicePrint.ssFullLayout table{width:100%;border-collapse:collapse!important;table-layout:fixed}
- #printSheet>.servicePrint.ssFullLayout :is(th,td){height:10pt!important;min-height:0!important;border:0!important;border-bottom:.5pt solid #dad5d5!important;padding:.3pt 2pt!important;font:normal 7.6pt/1.1 Arial!important;text-align:left}
+ #printSheet>.servicePrint.ssFullLayout th, #printSheet>.servicePrint.ssFullLayout td{height:10pt!important;min-height:0!important;border:0!important;border-bottom:.5pt solid #dad5d5!important;padding:.3pt 2pt!important;font:normal 7.6pt/1.1 Arial!important;text-align:left}
  #printSheet>.servicePrint.ssFullLayout th{background:#f1eff0!important;color:#514b4f!important;font:bold 6.8pt/1.12 Arial!important;height:12pt!important}
  #printSheet>.servicePrint.ssFullLayout td:first-child,#printSheet>.servicePrint.ssFullLayout .ssTyreMeasure tr:not(:first-child)>th,#printSheet>.servicePrint.ssFullLayout .ssRightStack tr:not(:first-child)>th{font-weight:normal!important;color:#211d20!important;background:transparent!important}
  #printSheet>.servicePrint.ssFullLayout .ssTopGrid .ssSection{margin:0!important}
@@ -496,7 +496,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssFilterNote{display:block;font:7pt/1.2 Arial;color:#635d60;padding:2pt}
  #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid{margin:5pt 0 0!important;gap:6pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid .ssSection{margin:0!important}
- #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid :is(th,td){height:12pt!important;padding:.3pt 2pt!important}
+ #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid th, #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid td{height:12pt!important;padding:.3pt 2pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid .ssBoxNotes,#printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid .ssBrakeNotes{border:0!important;border-bottom:.5pt solid #dad5d5!important;height:13pt!important;min-height:0!important;font:7pt/1.2 Arial!important}
  #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid .ssNotesArea{height:auto!important;min-height:54pt!important;padding:2pt!important;border:0!important;background:repeating-linear-gradient(transparent 0 13pt,#dad5d5 13pt 13.5pt)!important;font:7.5pt/13.5pt Arial!important}
  #printSheet>.servicePrint.ssFullLayout .ssLower{gap:8pt!important}
@@ -543,7 +543,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid .ssRightStack table tr>:first-child{width:32%}
  #printSheet>.servicePrint.ssFullLayout .ssHaynesLowerGrid .ssRightStack table tr>:not(:first-child){width:34%}
 @media print{
- body:has(#printSheet>.ssFullLayout){page:full-service;margin:0!important;padding:0!important}
+ body:has(#printSheet>.ssFullLayout){background:white!important;page:full-service;margin:0!important;padding:0!important}
  html:has(#printSheet>.ssFullLayout){scrollbar-gutter:auto;overflow:visible!important}
  body.servicePreviewing #printSheet:has(>.ssFullLayout),#printSheet>.servicePrint.ssFullLayout{width:100%!important}
 }

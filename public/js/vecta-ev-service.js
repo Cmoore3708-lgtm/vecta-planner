@@ -184,6 +184,7 @@ function prepareInterimServicePresentation(sheet,operations){
 }
 
 function restoreFullServicePresentation(sheet){
+  sheet.querySelector('.ssFullPageFormat')?.remove();
   sheet.classList.remove('ssFullLayout');
   sheet.querySelector('.ssFilterNote')?.remove();
   const guide=sheet.querySelector(':scope > .ssGuide'),bottom=sheet.querySelector('.ssBottom');
@@ -203,6 +204,12 @@ function restoreFullServicePresentation(sheet){
 }
 function prepareFullServicePresentation(sheet){
   sheet.classList.add('ssFullLayout');
+  if(!sheet.querySelector('.ssFullPageFormat')){
+    const format=sheet.ownerDocument.createElement('style');
+    format.className='ssFullPageFormat';
+    format.textContent='@page full-service {size:A4 portrait;margin:0!important}';
+    sheet.appendChild(format);
+  }
   const valet=sheet.querySelector('.ssWashHove b');
   if(valet&&valet.textContent.trim()!=='Mini Valet'){
     valet.dataset.fullOriginalLabel=valet.textContent;
