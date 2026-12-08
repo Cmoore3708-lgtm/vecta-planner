@@ -71,6 +71,12 @@
   card.addEventListener('click',activate);type?.addEventListener('change',activate);type?.addEventListener('vecta-service-type',activate);activate();
  };
  root.initHaynesServiceSheet=initService;
+ root.printJobWithOil=async function(sheet,job,print){
+  if(!job?.id||job.no_vehicle||/^(?:electric|electricity|bev)$/i.test(job.fuel_type||'')||!root.isRoadGoingServiceJob?.(job))return print();
+  const header=sheet.firstElementChild;
+  try{await load('service');}catch{if(sheet.firstElementChild===header)print();return;}
+  if(sheet.firstElementChild===header)return root.printJobWithOil(sheet,job,print);
+ };
  root.prepareHaynesServicePrint=async function(scope){await load('service');return root.prepareHaynesServicePrint(scope);};
  root.openServiceResetProcedure=function(){load('service').then(()=>root.openServiceResetProcedure()).catch(error=>root.alert(error.message));};
  root.VectaRepairQuote={mount:mountRepair};

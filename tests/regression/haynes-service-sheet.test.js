@@ -288,7 +288,7 @@ test('service sheet and printable job card retain the complete grade and manufac
  assert.match(sheet.querySelector('.ssEngineOilSummary').textContent,/3.25 L/);
  const root=document.createElement('div');root.id='printSheet';document.body.appendChild(root);
  const job={id:'oil-example',registration:vehicle.registration,job_type:'Full Service'};
- const src=readFileSync('index.html','utf8'),start=src.indexOf('async function printJob(j)'),end=src.indexOf('\nfunction ',start);
+ const src=readFileSync('index.html','utf8'),start=src.indexOf('function printJob(j)'),end=src.indexOf('\nfunction ',start);
  let printed;
  const context={window,document,esc:String,BRAND_LOGO_SRC:'fixture',jobVehicleLabel:j=>j.registration,jobPartsRangeWorkHtml:()=>'',printWhenImagesReady:()=>{printed=root.querySelector('.printJobOil')?.textContent;}};
  vm.createContext(context);vm.runInContext(src.slice(start,end),context);await context.printJob(job);

@@ -145,7 +145,7 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
 };
 
 const safeImage=value=>/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(value||'')?value:'';
-root.populatePrintedJobOil=async function(sheet,job){
+async function populatePrintedJobOil(sheet,job){
  if(!job?.id||job.no_vehicle||/^(?:electric|electricity|bev)$/i.test(job.fuel_type||'')||!root.isRoadGoingServiceJob?.(job))return;
  const reg=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const work=sheet.querySelector('[data-print-job-work]');
@@ -165,6 +165,11 @@ root.populatePrintedJobOil=async function(sheet,job){
  label.textContent='Engine oil: ';
  line.className='printJobOil';line.append(label,row?.specification?oilSummary(row.specification,row.capacity):'Check specification and refill quantity in HaynesPro.');
  work.appendChild(line);
+}
+root.printJobWithOil=async function(sheet,job,print){
+ const header=sheet.firstElementChild;
+ try{await populatePrintedJobOil(sheet,job);}catch{}
+ if(sheet.firstElementChild===header)print();
 };
 // Freeze the already personalised screen artwork at print resolution.
 root.prepareHaynesServicePrint=async function(scope){
