@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {parseHTML,DOMParser} from 'linkedom';
+import {renewalDecision} from '../../public/js/vecta-haynes-renewals.js';
 const source=readFileSync(new URL('../../public/js/haynes-service-sheet.js',import.meta.url),'utf8');
 const vehicle={registration:'FX69XWU',vehicle:'NISSAN Qashqai (J11) 1.7 dCi',engineCode:'R9N-401',modelYears:'2018 - 2020',imageUrl:'https://www.haynespro-assets.com/workshop/images/123.svg'};
 const data={vehicle,mileage:50000,period:'mp_1',periods:[{id:'mp_1',label:'50,000 miles/48 months'}],conditions:'Normal conditions (United Kingdom)',parts:['Oil filter','Filter, cabin air'],additional:['Renew fuel filter every 37,500 miles/36 months'],oil:[{specification:'SAE 5W-30 · ACEA C3',capacity:'Engine sump, including filter 5.9 (l)',applicability:'Engine (except North America)'}],ageMonths:84,fetchedAt:'2026-10-06T10:00:00Z'};
@@ -332,4 +333,45 @@ test('manual Open Lubricants uses the full Haynes Repair Data link for that vehi
  const link=modal.querySelector('.jobEngineOil a');
  assert.equal(link.textContent,'Open Lubricants');
  assert.equal(link.href,'https://www.workshopdata.com/touch/site/layout/lubricants?typeId=t_318011912&currentSubject=REPAIR_DATA&currentPage=QUICKGUIDES&groupId=QUICKGUIDES');
+});
+
+test('job card checks the correct fuel item from current mileage, not Last MOT mileage',async()=>{
+ const queries=[];
+ const {document,window}=setup(async url=>{
+  const q=new URL(url,'https://example.test').searchParams;
+  if(q.get('haynes')==='oil')return {status:'OFFLINE'};
+  queries.push(q);
+  return {status:'MATCHED',result:{...data,source:'HaynesPro',mileage:Number(q.get('mileage')),additional:[
+   'Replace diesel fuel filter every 37,500 miles','Renew spark plugs at 50,000 miles','Renew timing belt at 90,000 miles'
+  ]}};
+ });
+ window.VectaHaynesRenewalRules={renewalDecision};
+ const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><input id="job_mileage" value="37500"><input id="job_current_mileage"><input id="job_fuel_type" value="Diesel"><div class="controls"></div>';document.body.appendChild(modal);
+ window.mountJobEngineOil(modal,modal.querySelector('.controls'),{id:'fuel-example',registration:vehicle.registration,job_type:'General'});
+ await settle();assert.equal(queries.length,0);
+ const box=modal.querySelector('.jobHaynesRenewals'),mileageField=modal.querySelector('#job_current_mileage'),fuel=modal.querySelector('#job_fuel_type');
+ assert.match(box.textContent,/Diesel fuel filter due\?.*Enter the current mileage/);
+ mileageField.value='37,500';mileageField.dispatchEvent(new window.Event('change'));await settle();
+ assert.equal(queries[0].get('mileage'),'37500');
+ assert.match(box.textContent,/Diesel fuel filter due\?.*Yes, by schedule.*37,500 miles/);assert.doesNotMatch(box.textContent,/Spark plugs/);
+ fuel.value='Petrol Hybrid';fuel.dispatchEvent(new window.Event('change'));await settle();
+ assert.match(box.textContent,/Spark plugs due\?.*No, by mileage.*50,000 miles/);assert.equal(queries.length,1);
+ fuel.value='Electric';fuel.dispatchEvent(new window.Event('change'));assert.equal(box.hidden,true);
+});
+test('timing belt interval appears at the bottom of the service sheet and clears when mileage is changed',async()=>{
+ const {document,window,sheet}=setup(async url=>{
+  const q=new URL(url,'https://example.test').searchParams;
+  if(q.get('haynes')==='oil')return {status:'OFFLINE'};
+  return {status:'MATCHED',result:{...data,source:'HaynesPro',mileage:Number(q.get('mileage')),additional:['Renew timing belt at 90,000 miles']}};
+ });
+ window.VectaHaynesRenewalRules={renewalDecision};
+ sheet.dataset.jobId='belt-example';
+ const footer=document.createElement('div');footer.className='ssFooter';sheet.appendChild(footer);
+ await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
+ const belt=sheet.querySelector('.ssTimingRenewal');
+ assert.equal(footer.previousElementSibling,belt);assert.equal(belt.dataset.evidence,'true');
+ assert.match(belt.textContent,/Timing belt renewal: No, by mileage.*90,000 miles/);
+ const field=sheet.querySelector('.ssMileageEntry');field.textContent='';field.dispatchEvent(new window.Event('input'));
+ assert.equal(belt.dataset.evidence,undefined);assert.doesNotMatch(belt.textContent,/90,000/);assert.match(belt.textContent,/Enter current mileage/);
+ sheet.remove();
 });

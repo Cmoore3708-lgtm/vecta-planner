@@ -599,3 +599,10 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 #printSheet>.servicePrint.ssFullLayout .ssNoAdvisories tr:nth-child(2)>td:first-child:not(:focus)::before{
  content:"No previous MOT advisories";color:#554d50;pointer-events:none;
 }
+.jobHaynesRenewals{padding:7px 9px;border-radius:8px;border:1px solid #c8d0da;font-size:.88rem;min-width:0}
+.jobHaynesRenewals[hidden]{display:none!important}
+.jobHaynesRenewals small{display:block;margin-top:3px}
+.jobHaynesRenewals label{display:grid;gap:3px;margin-top:4px;max-width:100%}
+.jobHaynesRenewals select{max-width:100%;min-width:0}
+.servicePrint .ssTimingRenewal{margin:2px 0;padding:2px 4px;border-top:1px solid #aaa;font-size:10px;line-height:1.15;break-inside:avoid}
+@media print{.servicePrint .ssTimingRenewal{margin:0;padding:1px 4px;font-size:8px}.servicePrint .ssTimingRenewal:not([data-evidence]){display:none!important}}

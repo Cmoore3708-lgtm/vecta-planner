@@ -26,7 +26,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
  const sheet=render(row,false,false,'service',String,()=>Array.from({length:4},(_,i)=>'Advisory '+(i+1)+' — tyre tread or brake component to monitor; check at the next inspection.'),()=>'Service Sheet',due,value=>value,()=>123456,titles);
  const page=join(dir,'sheet.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
- <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
+ <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/vecta-haynes-renewals.js','utf8').replace('export function','function')}window.VectaHaynesRenewalRules={renewalDecision};</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
  const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+dir,pathToFileURL(page).href],{stdio:'ignore'});
  let socket;
  try{
@@ -57,11 +57,11 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    if(originalValet!==sheet.querySelector('.ssWashHove .ssTickBox')||originalYes!==sheet.querySelector('.ssFullRoadAnswer .ssTickBox'))return false;
    window.app={jobs:[${JSON.stringify(row)}]};
    const reg='WW77 WWW';
-   const schedule={vehicle:{registration:reg,vehicle:'BMW 120d M Sport'},mileage:123456,menuFlow:'guided',period:'mp_1',periods:[{id:'mp_1',label:'120,000 miles'}],parts:['Oil filter','Air filter','Fuel filter'],conditions:'Normal',additional:['Check manufacturer replacement history'],oil:[]};
+   const schedule={vehicle:{registration:reg,vehicle:'BMW 120d M Sport'},mileage:123456,menuFlow:'guided',period:'mp_1',periods:[{id:'mp_1',label:'120,000 miles'}],parts:['Oil filter','Air filter','Fuel filter'],conditions:'Normal',additional:['Check manufacturer replacement history','Renew timing belt at 130,000 miles'],oil:[]};
    window.fetch=async url=>({json:async()=>String(url).includes('supabase-config')?{haynesServiceTest:true}:{status:'MATCHED',result:String(url).includes('haynes=service')?schedule:{registration:reg,selected:0,oil:[{specification:'5W-30 BMW Longlife-04',capacity:'5.2 L'}]}}});
    await initHaynesServiceSheet(sheet,'WW77 WWW','service');
-   for(let i=0;i<40&&!sheet.querySelector('.ssHaynesParts');i++)await new Promise(r=>setTimeout(r,10));
-   if(!sheet.querySelector('.ssHaynesParts')?.textContent.includes('Fuel filter')||!sheet.querySelector('.ssEngineOilSummary')?.textContent.includes('5.2 L'))return false;
+   for(let i=0;i<40&&(!sheet.querySelector('.ssHaynesParts')||!sheet.querySelector('.ssTimingRenewal[data-evidence]'));i++)await new Promise(r=>setTimeout(r,10));
+   if(!sheet.querySelector('.ssTimingRenewal')?.textContent.includes('130,000 miles')||sheet.querySelector('.ssFooter')?.previousElementSibling!==sheet.querySelector('.ssTimingRenewal')||!sheet.querySelector('.ssHaynesParts')?.textContent.includes('Fuel filter')||!sheet.querySelector('.ssEngineOilSummary')?.textContent.includes('5.2 L'))return false;
    const fuel=[...sheet.querySelectorAll('.ssOps tr')].find(row=>row.cells[0]?.textContent==='Fuel filter');
    if(!fuel?.querySelector('.ssHaynesRequiredCheck.selected'))return false;
    const logo=sheet.querySelector('.ssWebsiteLogo');
