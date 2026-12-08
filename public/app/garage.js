@@ -15,6 +15,7 @@
  const imagePattern=/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/;
  let heroImageKey='';
  function renderPortalHero(){
+  if(!heroArt)return; // Older cached portal shells may not have the artwork slot yet.
   let vehicle;
   if(session&&garage){
    if(currentTab==='current'&&bookingFrame.getAttribute('src')){

@@ -46,3 +46,19 @@ test('portal artwork persists above booking details and only reflects a car on t
  assert.equal(art.firstElementChild,null,'sign-out clears private artwork');
  assert.equal($('loyaltyAmount').textContent,'5%');
 });
+
+test('new portal script works with an older cached HTML shell lacking the artwork slot',async()=>{
+ const html=fs.readFileSync('public/app/home.html','utf8').replace('<div id="portalHeroArt" aria-hidden="true"></div>','');
+ const {document}=parseHTML(html),$=id=>document.getElementById(id);
+ $('modal').close=()=>{};
+ const vehicle={id:'first',registration:'DEMO01',image_url:'https://www.haynespro-assets.com/workshop/images/111.svg',colour:'RED'};
+ vm.runInNewContext(fs.readFileSync('public/app/garage.js','utf8'),{
+  document,window:{addEventListener(){}},navigator:{onLine:true,userAgent:'test'},
+  matchMedia:()=>({matches:false}),localStorage:{getItem:()=> 'session'},requestAnimationFrame:fn=>fn(),
+  URL,URLSearchParams,AbortSignal,fetch:async(url,options)=>({ok:true,json:async()=>JSON.parse(options.body).action==='garage-status'?{vehicles:[vehicle]}:{active:true,earned_bonus_pence:1250}}),
+ });
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('status').textContent,'');
+ assert.equal($('signedin').hidden,false);
+ assert.equal($('loyaltyAmount').textContent,'£12.50');
+});
