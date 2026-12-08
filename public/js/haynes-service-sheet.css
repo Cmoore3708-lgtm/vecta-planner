@@ -264,3 +264,31 @@
 }
 .servicePrint .ssResetInstructions{margin:12px 0;padding:10px;border:1px solid #ccc;font:14px/1.45 Arial,sans-serif}
 @media print{.servicePrint .ssResetInstructions{display:none!important}}
+
+/* An Interim sheet has fewer checks: use that room for readable details and notes. */
+.servicePrint.ssInterimLayout .ssFluidsHorizontal{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)!important}
+.servicePrint.ssInterimLayout .ssFluidInline:nth-last-child(1 of .ssFluidInline){border-right:0!important}
+.servicePrint.ssInterimLayout .ssInterimFluidHistory{display:block;font-size:.85em;font-weight:normal}
+.servicePrint.ssHaynesCompact.ssInterimLayout .ssHeader:has(.ssHaynesVehicle){
+ grid-template-columns:minmax(76px,16%) max-content minmax(34px,1fr) 42%!important;
+ min-height:164px
+}
+.servicePrint.ssHaynesCompact.ssInterimLayout .ssHeader .ssHaynesVehicle img{height:164px!important}
+.servicePrint.ssHaynesCompact.ssInterimLayout .ssHeader>.ssHaynesHeaderInfo{
+ display:grid!important;grid-template-columns:minmax(0,1fr) max-content;
+ column-gap:12px;row-gap:4px;font-size:13px!important
+}
+.servicePrint.ssHaynesCompact.ssInterimLayout .ssHaynesHeaderInfo>.ssInfoRow:first-child{grid-column:1/-1}
+.servicePrint.ssInterimLayout .ssInfo .ssInfoRow{font-size:13px!important;line-height:1.35!important;min-width:0;overflow-wrap:anywhere}
+.servicePrint.ssInterimLayout .ssLower{grid-template-columns:minmax(0,1.13fr) minmax(0,1fr)!important;align-items:stretch;gap:8px!important}
+.servicePrint.ssInterimLayout .ssHaynesLowerGrid:has(>.ssLower:only-child){grid-template-columns:minmax(0,1fr)!important}
+.servicePrint.ssInterimLayout .ssLower .ssSection{display:flex;min-width:0;flex-direction:column}
+.servicePrint.ssInterimLayout .ssLower .ssMotTable{min-height:122px}
+.servicePrint.ssInterimLayout .ssLower .ssMotTable td{height:39px!important;padding:3px 5px!important}
+.servicePrint.ssInterimLayout .ssLower .ssNotesArea{height:auto!important;min-height:122px;padding:6px!important;flex:1}
+@media print{
+ .servicePrint.ssInterimLayout .ssFluidsHorizontal:has(.ssOilReference){display:none!important}
+ .servicePrint.ssInterimLayout .ssLower .ssMotTable,
+ .servicePrint.ssInterimLayout .ssLower .ssNotesArea{min-height:100px}
+ .servicePrint.ssInterimLayout .ssLower .ssMotTable td{height:36px!important;padding:2px 5px!important}
+}

@@ -13,6 +13,7 @@ function updateServiceBattery(input){
 }
 function applyElectricServiceSheet(sheet,job){
   if(!sheet||sheet.dataset.sheetType!=='service'||!(sheet.dataset.sheetChoice==='ev'||(sheet.dataset.sheetChoice!=='standard'&&(sheet.dataset.electricService||isBatteryElectricService(job)))))return;
+  restoreInterimServicePresentation(sheet);
   sheet.dataset.electricService='true';
   if(!sheet.querySelector('style[data-ev-layout]'))sheet.insertAdjacentHTML('afterbegin',`<style data-ev-layout>
 .servicePrint .ssCharge{display:grid;gap:3px;justify-items:center;padding:4px;font-weight:bold}
@@ -111,14 +112,89 @@ function switchServiceSheet(sheet,job,choice){
 }
 
 
+const interimFluidOperations=[
+  ['brake',/^brake fluid\b/i,'Brake fluid level checked / topped up'],
+  ['coolant',/^coolant\b/i,'Coolant / antifreeze checked / topped up'],
+  ['steering',/^power steering\b/i,'Power steering fluid checked / topped up'],
+  ['screenwash',/^screenwash\b/i,'Screenwash checked / topped up']
+];
+function restoreInterimServicePresentation(sheet){
+  sheet.classList.remove('ssInterimLayout');
+  for(const marker of sheet.querySelectorAll('template[data-interim-parked]'))marker.outerHTML=marker.dataset.interimParked;
+}
+function prepareInterimServicePresentation(sheet,operations){
+  sheet.classList.add('ssInterimLayout');
+  const doc=sheet.ownerDocument;
+  const park=item=>{
+    const marker=doc.createElement('template');
+    marker.dataset.interimParked=item.outerHTML;
+    item.replaceWith(marker);
+  };
+  for(const wash of sheet.querySelectorAll('.ssWashHove'))park(wash);
+  if(!operations)return;
+  const original=Array.from(operations.querySelectorAll('tr')).filter(row=>row.querySelector('td'));
+  const legacy=/^interim service$/i.test(original[0]?.querySelector('td')?.textContent.trim()||'');
+  const operationRows=new Map();
+  for(const row of original){
+    row.querySelector('.ssDone .ssCheck[aria-checked="true"]')?.classList.add('selected');
+    const label=row.querySelector('td');
+    const text=label.textContent.trim();
+    const fluid=interimFluidOperations.find(([,pattern])=>pattern.test(text));
+    if(!fluid){
+      if(legacy&&row===original[0])label.textContent='Engine oil and filter change';
+      // A legacy generic template showed Full-only checks. Keep any marked
+      // completed or specifically recorded operation; omit untouched defaults.
+      else if(legacy&&/^(?:air filter|pollen filter|fuel filter|spark plugs|battery condition|tyre pressures(?: set)?|warning lights(?: checked)?)$/i.test(text)&&!row.querySelector('.ssDone .selected,.ssDone [aria-checked="true"]'))park(row);
+      continue;
+    }
+    operationRows.set(fluid[0],row);
+    if(legacy)label.textContent=fluid[2];
+  }
+  function record(row,text){
+    if(!text)return;
+    const cell=row.querySelector('td');
+    const existing=cell.querySelector('.ssInterimFluidHistory');
+    if(existing?.textContent.includes(text))return;
+    const note=existing||doc.createElement('small');
+    note.className='ssInterimFluidHistory';
+    note.textContent=note.textContent?note.textContent+' · '+text:text;
+    if(!existing)cell.appendChild(note);
+  }
+  for(const cell of sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')){
+    const name=cell.querySelector('b')?.textContent.trim()||'';
+    const fluid=interimFluidOperations.find(([,pattern])=>pattern.test(name));
+    const row=fluid&&operationRows.get(fluid[0]);
+    // Keep the original Service Operations checkbox. The inert template
+    // only restores the separate original control if the sheet switches to EV.
+    if(!row||fluid[0]==='steering')continue;
+    const tick=row.querySelector('.ssDone .ssCheck');
+    const checked=el=>!!el&&(el.classList.contains('selected')||el.getAttribute('aria-checked')==='true');
+    const top=checked(cell.querySelector('.ssHaynesTopUp:not(.ssHaynesReplaced),.ssTickBox:not(.ssHaynesReplaced)'));
+    const replaced=checked(cell.querySelector('.ssHaynesReplaced'));
+    if(!cell.hasAttribute('data-interim-migrated')){
+      if(tick&&(top||replaced)){tick.classList.add('selected');tick.setAttribute('aria-checked','true');}
+      if(replaced)record(row,'Replaced');
+      if(top)record(row,'Topped up');
+      record(row,cell.querySelector('.ssHaynesPreviousFluid,.ssField')?.textContent.trim());
+      cell.setAttribute('data-interim-migrated','');
+    }
+    park(cell);
+  }
+}
+
 function prepareBookedPaperwork(sheet, job) {
   if (!sheet || sheet.dataset.sheetType !== 'service') return;
-  const interim = sheet.classList.contains('interimServicePrint');
+  const operations = sheet.querySelector('.ssOps');
+  const types=[job?.job_type,job?.service_type,job?.serviceType].filter(Boolean).join(' ');
+  const interim = !/\b(?:full|major) service\b/i.test(types)&&(sheet.classList.contains('interimServicePrint')||/\b(?:interim service|oil\s*(?:&|and)\s*filter change)\b/i.test(types));
   if (interim) {
+    if(sheet.dataset.electricService!=='true'&&sheet.dataset.sheetChoice!=='ev'&&!isBatteryElectricService(job)){
+      sheet.classList.add('interimServicePrint');
+      prepareInterimServicePresentation(sheet,operations);
+    }
     for (const section of sheet.querySelectorAll('.ssInterimNotCompleted,.ssMeasureGrid,.ssGuide')) section.remove();
     sheet.querySelector('.ssHealth')?.closest('.ssSection')?.remove();
   }
-  const operations = sheet.querySelector('.ssOps');
   if (!operations) return;
   const rows = Array.from(operations.querySelectorAll('tr'));
   const heading = rows.shift();
