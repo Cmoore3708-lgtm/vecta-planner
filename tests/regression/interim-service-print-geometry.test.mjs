@@ -78,5 +78,12 @@ test('Interim paperwork has bigger details, car and lower areas on screen and st
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
   assert.equal(output.length,1,'six MOT advisories and long sample notes still fit a single sheet');
   assert.ok(Math.abs(output[0].getWidth()-595)<2&&Math.abs(output[0].getHeight()-842)<2);
+  assert.equal(await js(`(()=>{
+   document.querySelector('.servicePrint').insertAdjacentHTML('beforeend','<section class="ssSection ssHaynesRecommendations"><div class="ssTitle">Manufacturer recommendations</div><ul><li>Sample item for a separate check</li></ul></section>');
+   return document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height>0;
+  })()`),true,'manufacturer recommendations must stay visible in print');
+  const withRecommendations=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
+  const withReverse=(await PDFDocument.load(Buffer.from(withRecommendations.data,'base64'))).getPages();
+  assert.equal(withReverse.length,2,'a non-empty manufacturer recommendation still prints separately');
  }finally{socket?.close();proc.kill();await delay(150);rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
 });
