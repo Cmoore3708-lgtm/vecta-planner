@@ -82,7 +82,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    if(Number(sheet.querySelector('#oilLevelFill').getAttribute('width'))<79)return false;
    if(value(depth)!=='6'||value(pressure)!=='35')return false;
    for(const cell of [depth,pressure])cell.querySelector('[data-step="-1"]').click();
-   if(value(depth)!=='5.9'||value(pressure)!=='34')return false;
+   if(value(depth)!=='5'||value(pressure)!=='34')return false;
    for(const cell of [depth,pressure])cell.querySelector('[data-step="1"]').click();
    return value(depth)==='6'&&value(pressure)==='35'&&sheet.querySelector('.ssTechnicianValue').textContent==='Alfie'&&!!sheet.querySelector('.ssWaterContent input')&&!!sheet.querySelector('.oilRange');
   })()`),true);
@@ -106,7 +106,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const tyre=box('.ssTyreMeasure'),brakes=box('.ssHaynesLowerGrid>.ssRightStack'),position=box('.ssTyreMeasure tr>th:first-child'),last=box('.ssTyreMeasure tr:nth-child(2)>td:last-child');
     const rag=[...q('.ssTyreMeasure .ssCondition').children].map(dot=>dot.getBoundingClientRect());
     const compact=tyre.width<paper.width*.5&&position.width<tyre.width*.4&&brakes.left>=tyre.right&&brakes.top<=tyre.top&&rag.every(dot=>dot.left>=last.left-1&&dot.right<=last.right+1);
-    const datesAligned=Math.abs(box('.ssInfoRow[data-field=mileage]').left-box('.ssDueSummary>div:first-child').left)<=2;
+    const datesAligned=Math.abs(box('.ssDueSummary').left-box('.ssDueSummary>div:first-child').left)<=2&&box('.ssDueSummary>div:last-child').right<box('.ssDueSummary').right-20;
     const bands=[...sheet.querySelectorAll('.ssHealthBand')].map(el=>el.getBoundingClientRect());
     const scoreRows=bands.every((rect,i)=>!i||(rect.top>=bands[i-1].bottom-1&&Math.abs(rect.left-bands[0].left)<1));
     const tyreTitle=q('.ssTyreMeasure').previousElementSibling;
@@ -116,7 +116,12 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
     const fluidLayout=oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
     const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
-    const design=headings&&fluidLayout&&filter&&scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
+    const entry=q('.ssMileageEntry'),stored=entry.textContent;
+    entry.textContent='';
+    const mileageVisible=matchMedia('print').matches||getComputedStyle(entry,'::before').content.includes('Enter mileage')&&getComputedStyle(entry).borderTopStyle==='solid';
+    entry.textContent=stored;
+    const work=[...sheet.querySelectorAll('.ssPreHead')].find(el=>el.textContent==='Work Required').nextElementSibling.textContent;
+    const design=mileageVisible&&work==='Full Service'&&headings&&fluidLayout&&filter&&scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
      &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
      &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
      &&box('.ssDocumentTitle').bottom<=box('.ssInfo').top&&box('.ssOps').left<box('.ssHealthChecks').left;

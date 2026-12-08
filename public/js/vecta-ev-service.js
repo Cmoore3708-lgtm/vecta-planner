@@ -348,7 +348,13 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   const wrap = document.createElement('div');
   wrap.innerHTML = record?.html || '';
   const sheet = wrap.querySelector('.servicePrint');
-  if (record && job.id && serviceRecordJobId(record)===String(job.id) && sheet?.dataset.mechanicSigned==='true' && paperworkFilled(sheet)) return true;
+  if (record && job.id && serviceRecordJobId(record)===String(job.id) && sheet?.dataset.mechanicSigned==='true' && paperworkFilled(sheet)) {
+    if(kind==='service'&&!normaliseCurrentJobMileage(sheet.querySelector('.ssMileageEntry')?.textContent)){
+      alert('Enter the current mileage on the service sheet and save it before marking this job complete.');
+      return false;
+    }
+    return true;
+  }
   alert('The mechanic must finish and save the '+paperworkTitle(kind)+' for this job before marking it complete.');
   return false;
 }

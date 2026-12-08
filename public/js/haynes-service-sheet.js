@@ -405,9 +405,13 @@ function upgradeFullServiceFields(sheet,job){
  if(preGrid&&!Array.from(preGrid.querySelectorAll('.ssPreHead')).some(el=>el.textContent.trim()==='Work Required')){
   const cell=document.createElement('div');
   cell.innerHTML='<div class="ssPreHead">Work Required</div><div class="ssPreBody editable" contenteditable="true"></div>';
-  cell.lastElementChild.textContent=job?.work_required||'';
   preGrid.prepend(cell);
  }
+ const workHeading=Array.from(preGrid?.querySelectorAll('.ssPreHead')||[]).find(el=>el.textContent.trim()==='Work Required');
+ const work=workHeading?.nextElementSibling;
+ if(work&&(sheet.dataset.newMeasurements==='true'||!work.textContent.trim()||work.textContent.trim()===job?.work_required?.trim()))work.textContent='Full Service';
+ const mileageField=sheet.querySelector('.ssMileageEntry');
+ if(mileageField)mileageField.setAttribute('inputmode','numeric');
  const advisories=sheet.querySelector('.ssMotTable');
  if(advisories){
   const updateEmptyState=()=>{
@@ -456,7 +460,7 @@ function upgradeFullServiceFields(sheet,job){
   const pressure=cell.classList.contains('ssPressure');
   const reading=Number.isFinite(current)?current:(pressure?35:6);
   const direction=button.dataset.step.startsWith('-')?-1:1;
-  const next=pressure?reading+direction:(Math.round(reading*10)+direction)/10;
+  const next=reading+direction;
   value.textContent=String(Math.max(0,Number(next.toFixed(1))));
   value.dispatchEvent(new Event('input',{bubbles:true}));
  };
