@@ -242,9 +242,10 @@
    const money=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100);
    const display=(r,force=false)=>{
     bonusPanel.querySelector('[data-credit]').textContent=money(r.remaining_pence)+' available. '+(r.held_pence?money(r.held_pence)+' reserved for this booking. ':'')+'Your final discount is shown on the invoice.';
-    input.max=(r.usable_pence/100).toFixed(2);
+    if(r.standalone_mot)bonusPanel.querySelector('[data-credit]').textContent='You can earn loyalty credit on an MOT, but cannot use it on an MOT-only booking.'+(r.held_pence?' You can return the existing reservation to your available balance.':'');
+    input.max=(r.standalone_mot?0:r.usable_pence/100).toFixed(2);
     if(force||document.activeElement!==input)input.value=r.held_pence?(r.held_pence/100).toFixed(2):'';
-    remove.hidden=!r.held_pence;apply.disabled=!r.usable_pence;input.disabled=!r.usable_pence;
+    remove.hidden=!r.held_pence;apply.hidden=input.closest('label').hidden=!!r.standalone_mot;apply.disabled=input.disabled=!!r.standalone_mot||!r.usable_pence;
    };
    const save=async pence=>{
     apply.disabled=remove.disabled=true;status.textContent='Saving…';
@@ -252,10 +253,10 @@
      const r=await api('portal-loyalty',{pence});verifiedBonus=r.estimate||null;paintBonus();display(r,true);
      status.textContent=pence?'Bonus reserved for this booking.':'Bonus returned to your available balance.';
      if(window.parent!==window)window.parent.postMessage({type:'vecta-loyalty-updated'},location.origin);
-    }catch(e){status.textContent=e.message;apply.disabled=false;}
+    }catch(e){status.textContent=e.message;apply.disabled=input.disabled;}
     finally{remove.disabled=false;}
    };
-   bonusPanel.querySelector('form').onsubmit=e=>{e.preventDefault();if(input.value!=='')void save(Math.round(Number(input.value)*100));};
+   bonusPanel.querySelector('form').onsubmit=e=>{e.preventDefault();if(!input.disabled&&input.value!=='')void save(Math.round(Number(input.value)*100));};
    remove.onclick=()=>save(0);display(data);
   }catch{/* An unavailable rewards endpoint must not break booking messages. */}
   finally{bonusLoading=false;}
