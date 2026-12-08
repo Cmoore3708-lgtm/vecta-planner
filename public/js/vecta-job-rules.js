@@ -88,12 +88,73 @@
     return Array.from(groups.values()).map(function(group){return [group.dates.join('; '),group.registration,group.types.join('; '),group.descriptions.join('; '),group.amount.toFixed(2),group.costCentre]});
   }
 
+  function bindTowbarMvos(modal,job,savedId){
+    if(savedId||!job||root.VECTA_MECHANIC_DEPLOYMENT||job.status==='quote'||
+      root.isWebsiteBookingJob?.(job)||/website[ _-]+booking/i.test([job.source,job.booking_source].join(' ')))return;
+    var find=function(name){return modal.querySelector('#job_'+name)};
+    var field=find('job_type'),account=find('customer_account'),subtype=find('nmuk_vehicle_type'),reg=find('registration');
+    if(!field||!account||!subtype)return;
+    var optedOut=false,setting=false,applied=null;
+    var norm=function(input){return String(input||'').trim().toUpperCase()};
+    var registration=function(){return norm(reg?.value).replace(/[^A-Z0-9]/g,'')};
+    var contacts=['customer_name','customer_phone','customer_email'];
+    function restoreContacts(previous){
+      if(!previous||previous.reg!==registration())return;
+      previous.contacts.forEach(function(pair){var input=find(pair[0]);if(input&&!input.value)input.value=pair[1]});
+    }
+    function notify(){
+      account.dispatchEvent(new root.Event('change',{bubbles:true}));
+      subtype.dispatchEvent(new root.Event('change',{bubbles:true}));
+    }
+    function manual(){
+      if(setting)return;
+      optedOut=true;
+      if(norm(account.value)!=='NMUK')restoreContacts(applied);
+      applied=null;
+    }
+    function apply(){
+      if(optedOut)return;
+      var tow=String(field.value||'').split(/[,;|]+/).some(function(type){
+        return /^tow[\s-]*bar[\s-]+(?:fit(?:ment|ting)?|removal)$/i.test(type.trim());
+      });
+      var accountName=root.fleetIncomeCustomerFromVehicle?.(reg?.value)||'',typeName=root.fleetNmukTypeFromVehicle?.(reg?.value)||'';
+      var vehicleAccount=norm(accountName),vehicleType=norm(typeName);
+      var knownMismatch=vehicleAccount&&vehicleAccount!=='STAFF'&&vehicleAccount!=='NMUK'||vehicleAccount==='NMUK'&&vehicleType&&vehicleType!=='MVOS';
+      if(applied){
+        if(norm(account.value)!=='NMUK'||norm(subtype.value)!=='MVOS'){applied=null;optedOut=true;return;}
+        if(tow&&!knownMismatch)return;
+        var previous=applied;applied=null;setting=true;
+        try{
+          account.value=knownMismatch?accountName:previous.account;
+          subtype.value=knownMismatch&&vehicleAccount==='NMUK'?typeName:previous.subtype;
+          if(norm(account.value)!=='NMUK')restoreContacts(previous);
+          notify();
+        }finally{setting=false;}
+        return;
+      }
+      if(!tow||knownMismatch||!['','STAFF','NMUK'].includes(norm(account.value))||
+        norm(account.value)==='NMUK'&&norm(subtype.value)&&norm(subtype.value)!=='MVOS')return;
+      if(norm(account.value)==='NMUK'&&norm(subtype.value)==='MVOS')return;
+      applied={account:account.value,subtype:subtype.value,reg:registration(),
+        contacts:contacts.map(function(key){return [key,find(key)?.value||'']})};
+      setting=true;
+      try{account.value='NMUK';subtype.value='MVOS';notify();}
+      finally{setting=false;}
+    }
+    account.addEventListener('change',manual);
+    subtype.addEventListener('change',manual);
+    field.addEventListener('vecta-service-type',apply);
+    reg?.addEventListener('change',function(){root.queueMicrotask(apply)});
+    apply();
+  }
+
   root.VectaJobRules=Object.freeze({
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,
     fleetNmukCsvVehicleRows:fleetNmukCsvVehicleRows,
     bindRegistration:bindRegistration,
+    bindTowbarMvos:bindTowbarMvos,
     softDeleteMeta:softDeleteMeta,
     isSoftDeleted:isSoftDeleted,
     isDeleted:isDeleted
