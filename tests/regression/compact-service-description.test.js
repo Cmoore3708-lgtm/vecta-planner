@@ -69,3 +69,29 @@ test('editing compact service cards saves the entire quote and edited instructio
     assert.equal(mechanic.save().work_required,persisted.work_required);
   }
 });
+
+test('tapping the compact description opens and focuses the editable field; mechanics stay read-only',()=>{
+  const {window,document}=parseHTML('<main id="jobModal"></main>');
+  const helpers=readFileSync(new URL('../../public/js/vecta-booking-rules.js',import.meta.url),'utf8');
+  vm.runInNewContext(helpers,{window,queueMicrotask});
+  const job={id:'editable-service',job_type:'Full Service',work_required:'Full Service\n\n'+quote};
+  const root=document.querySelector('main');
+  for(const mechanic of [false,true]){
+    root.innerHTML=window.VectaBookingRules.jobDescriptionSection(job,mechanic?{editor:'Read only'}:null,true,()=>'',()=>'',escape);
+    const editor=root.querySelector('#job_work_required'),summary=root.querySelector('[data-service-description-summary]');
+    if(mechanic){assert.equal(summary,null);assert.equal(editor.hasAttribute('readonly'),true);continue;}
+    const details=editor.closest('details');
+    assert.equal(details.hasAttribute('open'),false);
+    let focused=0;editor.focus=()=>{focused++;};
+    summary.dispatchEvent(new window.Event('click',{bubbles:true,cancelable:true}));
+    assert.equal(details.open,true);
+    assert.equal(focused,1);
+    assert.equal(editor.value,job.work_required);
+    details.open=false;
+    const enter=new window.Event('keydown',{bubbles:true,cancelable:true});
+    Object.defineProperty(enter,'key',{value:'Enter'});
+    summary.dispatchEvent(enter);
+    assert.equal(details.open,true);
+    assert.equal(focused,2);
+  }
+});
