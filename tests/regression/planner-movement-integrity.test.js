@@ -132,7 +132,7 @@ test('opening an existing job uses the configured mechanic names for legacy allo
  assert.ok(start>-1&&end>start);
  for(const [technician,expected] of [['Jordan','Other'],['alfie','Alfie'],['Alfie','Alfie']]){
   const ctx={id:'existing-job',j:{technician},app:{settings:{mechanics:['Alfie','Other']}}};
-  const result={...ctx,esc:v=>String(v),String};vm.runInNewContext(namedFunctionSource('configuredMechanicNames')+';'+namedFunctionSource('configuredMechanicChoice')+';'+open.slice(start,end)+';'+namedFunctionSource('select')+";markup=select('Technician','technician',j.technician,mechanics)",result);
+  const result={...ctx,esc:v=>String(v),String};vm.runInNewContext(namedFunctionSource('configuredMechanicNames')+';'+namedFunctionSource('configuredMechanicChoice')+';'+namedFunctionSource('plannerLaneMechanics')+';'+open.slice(start,end)+';'+namedFunctionSource('select')+";markup=select('Technician','technician',j.technician,mechanics)",result);
   assert.match(result.markup,new RegExp('<option value="'+expected+'" selected>'));
  }
 });
@@ -198,8 +198,25 @@ test('renamed second column receives both Chris and legacy Other bookings',()=>{
 test('legacy Other is shown as Chris in the editor after renaming the column',()=>{
  const open=namedFunctionSource('openJobModal'),start=open.indexOf("var mechanics=['Unallocated']"),end=open.indexOf('var ramps=',start);
  const ctx={id:'job',j:{technician:'Other'},app:{settings:{mechanics:['Alfie','Chris','Anyone']}},plannerTechnicianLane:()=> 'Chris',esc:v=>String(v)};
- vm.runInNewContext(namedFunctionSource('configuredMechanicNames')+';'+namedFunctionSource('configuredMechanicChoice')+';'+open.slice(start,end)+';'+namedFunctionSource('select')+";markup=select('Technician','technician',j.technician,mechanics)",ctx);
+ vm.runInNewContext(namedFunctionSource('configuredMechanicNames')+';'+namedFunctionSource('configuredMechanicChoice')+';'+namedFunctionSource('plannerLaneMechanics')+';'+open.slice(start,end)+';'+namedFunctionSource('select')+";markup=select('Technician','technician',j.technician,mechanics)",ctx);
  assert.match(ctx.markup,/<option value="Chris" selected>/);assert.doesNotMatch(ctx.markup,/<option value="Other"/);
+});
+
+test('the job card offers the planner’s Anyone lane separately from Unallocated and preserves the selected lane',()=>{
+ const open=namedFunctionSource('openJobModal'),start=open.indexOf("var mechanics=['Unallocated']"),end=open.indexOf('var ramps=',start);
+ const editor=[...['configuredMechanicNames','configuredMechanicChoice','plannerLaneMechanics','select'].map(namedFunctionSource),open.slice(start,end),"markup=select('Technician','technician',j.technician,mechanics)"].join(';');
+ for(const [listed,id,technician,expected] of [
+  [['Alfie','Chris','Anyone'],'saved','Anyone','Anyone'],
+  [['Alfie','Chris'],'saved',' anyone ','Anyone'],
+  [['Alfie','Chris','Anyone'],'saved','Unallocated','Unallocated'],
+  [['Alfie','Chris','Anyone'],null,'Alfie','Alfie'],
+  [['Alfie','Chris','Anyone'],null,'Anyone','Anyone']
+ ]){
+  const ctx={id,j:{technician},app:{settings:{mechanics:listed}},esc:String};
+  vm.runInNewContext(editor,ctx);
+  assert.deepEqual([...ctx.markup.matchAll(/<option value="([^"]+)"[^>]*>/g)].map(x=>x[1]),['Unallocated','Alfie','Chris','Anyone']);
+  assert.equal(ctx.markup.match(/<option value="([^"]+)" selected>/)[1],expected);
+ }
 });
 
 test('unrelated settings saves preserve the shared renamed mechanic list',async()=>{
