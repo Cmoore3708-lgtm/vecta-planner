@@ -1,4 +1,5 @@
 import {sendPushSubscription,supabaseRest} from './_push.js';
+import {dispatchMotAppointmentReminders} from '../lib/mot-appointment-reminders.js';
 
 export async function dispatchTaskReminders(db=supabaseRest,send=sendPushSubscription){
   const rows=await db('rpc/claim_task_reminders',{method:'POST',body:{}});
@@ -26,7 +27,9 @@ export default async function handler(req,res){
   if(req.method!=='GET')return res.status(405).end();
   if(!process.env.CRON_SECRET||req.headers.authorization!=='Bearer '+process.env.CRON_SECRET)return res.status(401).end();
   try{
-    const result=await dispatchTaskReminders();
-    return res.status(result.failed?503:200).json(result);
+    // A fault in one reminder queue must not delay the other queue.
+    const settled=await Promise.allSettled([dispatchTaskReminders(),dispatchMotAppointmentReminders(supabaseRest,sendPushSubscription)]);
+    const [result,mot]=settled.map(item=>item.status==='fulfilled'?item.value:{claimed:0,failed:1});
+    return res.status(result.failed||mot.failed?503:200).json({...result,mot});
   }catch{ return res.status(503).json({error:'Task reminders will retry.'}); }
 }

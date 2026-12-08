@@ -10,13 +10,14 @@ import {confirmationContent} from '../../lib/portal-email.js';
 import {customerApproval} from '../../lib/progress-approvals.js';
 const migration=readFileSync('supabase/migrations/20261110053559_customer_portal.sql','utf8');
 const dateAuditFix=readFileSync('supabase/migrations/20261110133720_portal_null_booking_date.sql','utf8');
+const separateWebsiteArrival=readFileSync('supabase/migrations/20261208081500_website_arrival_separate_from_planner.sql','utf8');
 const fixedAppointmentCutoff=readFileSync('supabase/migrations/20261206215500_portal_fixed_appointment_cutoff.sql','utf8');
 const id='11111111-1111-4111-8111-111111111111',rid='22222222-2222-4222-8222-222222222222',event='33333333-3333-4333-8333-333333333333';
 const job={id,booking_date:'2026-11-12',drop_time:'08:00',registration:'TEST001',customer_email:'driver@example.invalid',status:'booked',work_required:'MOT'};
 async function database({upgrade=true}={}){
  const db=new PGlite();
  await db.exec(`create role anon;create role authenticated;create role service_role;
- create table jobs(id uuid primary key,booking_date date,drop_time time,card_type text,status text,archived boolean default false,registration text,customer_email text,customer_note text,work_required text,created_at timestamptz default now(),updated_at timestamptz default now());
+ create table jobs(id uuid primary key,booking_date date,drop_time time,source text,card_type text,status text,archived boolean default false,registration text,customer_email text,customer_note text,work_required text,created_at timestamptz default now(),updated_at timestamptz default now());
  create table website_booking_requests(id uuid primary key,job_id uuid,registration text,email text,status text,created_at timestamptz default now(),confirmed_date date,preferred_date_1 date,confirmed_time time,work_required text,customer_preferences jsonb);
  create table additional_work_approvals(id uuid primary key,job_id uuid,registration text,customer_email text,progress_message text,progress_review_state text,progress_estimate_pence int,progress_from_mechanic boolean,created_at timestamptz default now(),decided_at timestamptz,status text);
  create table invoices(job_id uuid,fleet_job_ids jsonb,status text);
@@ -274,5 +275,37 @@ test('amended confirmation wording reaches the job and customer message history 
   assert.ok(rows[0].message.includes(edits.work));assert.ok(rows[0].message.includes(edits.parking));
   await db.query("update nmuk_service_reminder_sends set status='sent' where id='portal-confirmation:edit'");
   assert.equal((await db.query("select count(*)::int n from customer_portal_events where kind='correspondence'")).rows[0].n,1);
+ }finally{await db.close();}
+});
+
+test('an old fixed website arrival stays intact as the internal start changes twice',async()=>{
+ const db=await database();
+ try{
+  await db.exec(separateWebsiteArrival);
+  await db.query("update jobs set source='Website booking',drop_time='09:30',customer_note='[[VECTA_BOOKING_TIME:fixed]]' where id=$1",[id]);
+  // Initial booking creation would already have set this old, fixed time.
+  await db.query("update jobs set drop_time='13:00' where id=$1",[id]);
+  await db.query("update jobs set drop_time='11:00',customer_note='[[VECTA_BOOKING_TIME:next]]' where id=$1",[id]);
+  const [saved]=(await db.query("select booking_date::text,drop_time::text,website_arrival_time::text,website_arrival_fixed,status,customer_note from jobs where id=$1",[id])).rows;
+  assert.equal(saved.drop_time,'11:00:00');assert.equal(saved.website_arrival_time,'09:30:00');assert.equal(saved.website_arrival_fixed,true);
+  assert.equal(bookingRules({job:saved,request:{confirmed_time:'08:00'}},Date.now()).booking_time,'09:30');
+  assert.equal(await db.query("select has_function_privilege('anon','vecta_keep_website_arrival()','execute') allowed").then(r=>r.rows[0].allowed),false);
+ }finally{await db.close();}
+});
+test('linked website arrival wins over planner fallback; non-website appointments are unchanged',async()=>{
+ const db=await database();
+ try{
+  await db.exec(separateWebsiteArrival);
+  await db.query("update jobs set source='website-booking' where id=$1",[id]);
+  await db.query("update website_booking_requests set confirmed_time='10:00' where id=$1",[rid]);
+  await db.query("update jobs set drop_time='14:00' where id=$1",[id]);
+  const [saved]=(await db.query("select booking_date::text,drop_time::text,website_arrival_time::text,website_arrival_fixed,status,customer_note from jobs where id=$1",[id])).rows;
+  assert.equal(saved.website_arrival_fixed,false);
+  assert.equal(bookingRules({job:saved,request:{confirmed_time:'10:00'}},Date.now()).booking_time,'10:00');
+  assert.equal(bookingRules({job:saved},Date.now()).booking_time,'08:00');
+  const [manual]=(await db.query("insert into jobs(id,booking_date,drop_time,status,source,customer_note) values($1,current_date+3,'09:00','booked','manual','[[VECTA_BOOKING_TIME:fixed]]') returning id",[event])).rows;
+  const [moved]=(await db.query("update jobs set drop_time='10:30' where id=$1 returning booking_date::text,drop_time::text,website_arrival_time,status,customer_note",[manual.id])).rows;
+  assert.equal(moved.website_arrival_time,null);
+  assert.equal(bookingRules({job:moved},Date.now()).booking_time,'10:30');
  }finally{await db.close();}
 });

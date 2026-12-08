@@ -560,3 +560,15 @@ test('phone insertion persists the chosen gap and rejects impossible positions w
   assert.throws(() => move(jobs[0], 'c'), /provisional/);
   assert.equal(JSON.stringify(jobs), before);
 });
+
+test('a booked website vehicle can drag ahead of another job without a fixed start confirmation',()=>{
+ const jobs=[stackedJob('first','08:00'),fixedJob('website','11:00',{source:'Website booking',status:'booked',customer_note:'[[VECTA_BOOKING_TIME:fixed]]\n[[MOT_TIME:10:15]]'})];
+ const ctx=stackedPlanner(jobs);
+ ctx.confirm=()=>{throw Error('website workshop start must not be fixed')};
+ assert.equal(ctx.plannerJobTimeLocked(jobs[1]),false);
+ assert.ok(ctx.plannerInsertJob(jobs[1],'2026-11-04','Alfie',480,{beforeId:'first'}).length);
+ assert.equal(jobs[1].drop_time,'08:00');
+ assert.equal(jobs[0].drop_time,'09:00');
+ assert.match(jobs[1].customer_note,/MOT_TIME:10:15/);
+ assert.match(html,/isWebsiteBookingJob\(j\)\?'':halfHourTimeSelect\('Booking time'/);
+});

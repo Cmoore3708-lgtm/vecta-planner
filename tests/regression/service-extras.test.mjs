@@ -178,6 +178,7 @@ test('the brake-fluid selector is optional, keeps the three requested choices, a
  vm.createContext(root);
  vm.runInContext(html.slice(html.indexOf('function brakeFluidEligible(){'),html.indexOf('function serviceOptionsHtml(){')),root);
  document.querySelector('#root').innerHTML=root.brakeFluidHtml();
+ assert.doesNotMatch(document.querySelector('#root').textContent,/Estimate includes VAT/i);
  assert.equal(root.brakeFluidChoice(),'');
  const select=document.querySelector('[data-brake-fluid]');
  assert.deepEqual([...select.querySelectorAll('option')].map(x=>x.textContent),['Choose an option','Yes, please replace','No, thank you','Replace if moisture content is above 2.5%']);

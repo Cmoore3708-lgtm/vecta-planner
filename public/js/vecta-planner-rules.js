@@ -15,6 +15,11 @@
   }
 
   function timeLocked(job){
+    var source=function(value){return String(value||'').trim().toLowerCase().replace(/[_-]+/g,' ')};
+    var note=String(job&&job.customer_note||'');
+    // Website arrival times are customer commitments, not fixed ramp starts.
+    if(job&&(source(job.source)==='website booking'||source(job.booking_source)==='website booking'||
+       String(job.website_request_id||'').trim()||/Website request ID:|Website booking dates:|\[\[VECTA_WEB_DETAILS:/i.test(note)))return false;
     return String(job&&job.status||'').toLowerCase()!=='provisional'&&/\[\[VECTA_BOOKING_TIME:fixed\]\]/.test(String(job&&job.customer_note||''));
   }
 
