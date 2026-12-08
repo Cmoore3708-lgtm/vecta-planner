@@ -254,3 +254,37 @@ test('new tariff quotes £69 standalone, £64 with service and £3.45 standalone
  assert.equal(db.rows.get(combined.request_id).approximate_cost,64);
  assert.equal(db.rows.get(combined.request_id).customer_preferences.mot_package_pence,6400);
 }));
+
+test('brake-fluid choices reach the job; £60 is added only for unconditional replacement and only once',async()=>{
+ for(const [choice,total,note] of [
+  ['replace',215,/Brake fluid — Replace as requested\. Estimated £60\.00 including VAT/],
+  ['check',155,/Brake fluid — Test moisture; replace only if above 2\.5%\. Estimated £60\.00 including VAT only if replaced/],
+  ['none',155,/Brake fluid — Customer declined replacement/],
+  ['',155,null]
+ ])await withDatabase(async({submit,rows})=>{
+  const body={...payload,request_id:id,job_types:['Full Service'],service_choice:'Full Service',approximate_cost:155,brake_fluid_choice:choice};
+  assert.equal((await submit(body)).code,201);
+  assert.equal(rows.get(id).approximate_cost,total);
+  if(note)assert.match(rows.get(id).work_required,note);
+  else assert.doesNotMatch(rows.get(id).work_required,/Brake fluid/);
+  assert.equal((await submit(body)).code,200);
+  assert.equal(rows.size,1);
+  if(choice)assert.equal((await submit({...body,brake_fluid_choice:''})).code,409);
+ });
+});
+test('brake-fluid pricing is independent of the MOT, Mini Valet, and missing service price',()=>withDatabase(async({submit,rows})=>{
+ const body={...payload,request_id:id,job_types:['Interim Service','MOT'],service_choice:'Interim Service',
+  service_estimate_version:5,customer_preferences:{version:1,parts:'budget',serious_repairs:'book_later'},
+  service_price_pending:true,mini_valet:true,approximate_cost:64,brake_fluid_choice:'replace'};
+ assert.equal((await submit(body)).code,201);
+ const row=rows.get(id);
+ assert.equal(row.approximate_cost,154);
+ assert.match(row.work_required,/Service price to be confirmed/);
+ assert.match(row.work_required,/Brake fluid — Replace as requested/);
+ assert.equal((await submit(body)).code,200);
+}));
+test('a brake-fluid add-on cannot be booked on its own or with an invalid choice',()=>withDatabase(async({submit,rows})=>{
+ assert.equal((await submit({...payload,brake_fluid_choice:'replace'})).code,400);
+ assert.equal((await submit({...payload,job_types:['Full Service'],service_choice:'Full Service',brake_fluid_choice:'maybe'})).code,400);
+ assert.equal(rows.size,0);
+}));

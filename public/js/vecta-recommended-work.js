@@ -54,6 +54,9 @@ export function recommendationItems({job,mileage,data,saved,decide,now=new Date(
   const keys=['brake-fluid','timing-belt','cabin-filter','air-filter','coolant','auxiliary-belt'];
   if(diesel!==petrol)keys.push(diesel?'fuel-filter':'spark-plugs');
   for(const key of keys){
+   // The booking already records the customer's answer. Do not suggest
+   // quoting the same brake-fluid change again.
+   if(key==='brake-fluid'&&/^Brake fluid — (?:Replace as requested|Test moisture; replace only if above|Customer declined replacement)/m.test(String(job?.work_required||'')))continue;
    if(out.has(key)||bundledRecommendation(job,key))continue;
    const summary=evidenceSummary(decide(data,key,mileage),saved?.history?.[key],mileage,now);
    if(summary)out.set(key,{key,label:recommendationLabels[key],state:'suggested',...summary});

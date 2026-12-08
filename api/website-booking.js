@@ -9,7 +9,7 @@ import {databaseEnvironment} from './_database-environment.js';
 import {bookingServicePrice} from '../lib/booking-service-price.js';
 import {bookingTyreParts} from '../lib/tyre-cost-token.js';
 import {bookingServiceParts} from '../lib/booking-service-parts.js';
-import {bookingServiceExtra,serviceExtraSnapshot} from '../lib/service-extras.js';
+import {bookingBrakeFluid,bookingServiceExtra,serviceExtraSnapshot} from '../lib/service-extras.js';
 import {bookingBonusPence} from '../lib/customer-portal.js';
 import {emailNewBookingPortal} from '../lib/portal-entry.js';
 import {requestProgressJob,requestTrackingPath} from '../lib/job-progress.js';
@@ -60,7 +60,7 @@ export default async function handler(req,res){
   if(preferences!=null&&!globalThis.VectaBookingRules.validCustomerPreferences(preferences))return res.status(400).json({error:'Choose your parts preference and serious-repair instruction.'});
   const photos=bookingPhotos(b.work_photos);
   const types=bookingTypes(b);
-  const extra=bookingServiceExtra(b);
+  const extra=bookingServiceExtra(b),brakeFluid=bookingBrakeFluid(b,types);
   let servicePrice;
   try {servicePrice=bookingServicePrice(b,types);}catch{return res.status(409).json({error:'Your service price has expired or the service details have changed. Please review the service price and try again.'});}
   let tyreParts;
@@ -101,12 +101,13 @@ export default async function handler(req,res){
   const pendingService=!servicePrice&&combinedMot&&
    (b.service_price_pending===true||(!currentPrices&&(request.approximate_cost===60||request.approximate_cost===65)));
   if(pendingService&&(currentPrices||!(request.approximate_cost>65)))request.approximate_cost=globalThis.VectaRetailRates.motPence(true,priceVersion??0)/100;
-  // Apply the fixed valet price after verifying the service quote or known subtotal.
+  // Apply fixed extras after verifying the service quote or known subtotal.
   const baseEstimate=request.approximate_cost;
+  if(brakeFluid?.addedPence)request.approximate_cost=(Math.round((request.approximate_cost||0)*100)+brakeFluid.addedPence)/100;
   if(b.mini_valet===true){
    // Keep the paid extra in the receipt and distinguish this from an MOT-only job.
    request.job_types=[...types,'Mini valet'];
-   request.approximate_cost=(Math.round((baseEstimate||0)*100)+3000)/100;
+   request.approximate_cost=(Math.round((request.approximate_cost||0)*100)+3000)/100;
    request.work_required+=miniValetLine;
   }
   const pendingBaseWork=request.work_required;
@@ -116,6 +117,7 @@ export default async function handler(req,res){
    else if(types.some(type=>/Service|Oil & Filter/i.test(type))&&baseEstimate>0)request.work_required+=guideTotalLine(request.approximate_cost);
    request.work_required+=extraSnapshot;
   }
+  if(brakeFluid)request.work_required+=brakeFluid.snapshot;
   const previousFormatWork=request.work_required;
   request.work_required=globalThis.VectaBookingRules.bookingWorkDescription(previousFormatWork);
   const inserted=photos.length
@@ -136,7 +138,7 @@ export default async function handler(req,res){
     }
     if(legacyDescriptions.includes(existing.work_required))request.work_required=existing.work_required;
    }
-   if(existing&&pendingService&&baseEstimate===60){
+   if(existing&&pendingService&&baseEstimate===60&&!brakeFluid){
     // Recover a reservation created by the previous calculator. Only the exact
     // generated old note and its paired amount may differ; compare all other fields as before.
     for(const legacyBase of [60,65]){

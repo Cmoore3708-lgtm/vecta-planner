@@ -120,7 +120,7 @@ test('CM14 KEL e-POWER offers spark plugs with guide prices while generic hybrid
 test('the service picker keeps Interim and Full and places the extra outside the clickable Full button',()=>{
  const html=readFileSync(new URL('../../website/booking/index.html',import.meta.url),'utf8');
  const start=html.indexOf('function serviceOptionsHtml(){'),end=html.indexOf('\nlet tyreGuideState=',start);
- const root={state:{form:{job_types:['Service'],service_choice:'Full Service'}},serviceGuidePrices:()=>({oil:85,full:155}),serviceEngineSize:()=>1600,serviceGuideFallback:()=>true,servicePriceState:{status:'unavailable'},serviceVehicleHtml:()=>'<img alt="Your car">',serviceExtraHtml:()=>'<section data-extra></section>',confirmedEvServiceVehicle:()=>false,liveServiceQuote:()=>null,majorServiceFuelFilterNote:()=>'',servicePriceLabel:()=> '£155'};
+ const root={state:{form:{job_types:['Service'],service_choice:'Full Service'}},serviceGuidePrices:()=>({oil:85,full:155}),serviceEngineSize:()=>1600,serviceGuideFallback:()=>true,servicePriceState:{status:'unavailable'},serviceVehicleHtml:()=>'<img alt="Your car">',serviceExtraHtml:()=>'<section data-extra></section>',brakeFluidHtml:()=>'<section data-brake-fluid></section>',confirmedEvServiceVehicle:()=>false,liveServiceQuote:()=>null,majorServiceFuelFilterNote:()=>'',servicePriceLabel:()=> '£155'};
  vm.createContext(root);vm.runInContext(html.slice(start,end),root);
  const {document}=parseHTML(root.serviceOptionsHtml());
  assert.equal(document.querySelectorAll('[data-service-choice]').length,2);
@@ -168,4 +168,27 @@ test('new checkout adds £10 labour once, after the parts tier, and keeps the £
  assert.equal(booked(4).approximateCost,tiered+10+59+64);
  assert.equal(booked(5).approximateCost,currentTier+10+59+64);
  assert.ok(booked(3).snapshot.includes('£'+(tiered+10).toFixed(2)+' estimated including VAT.'));
+});
+
+test('the brake-fluid selector is optional, keeps the three requested choices, and binds to one registration',()=>{
+ const html=readFileSync(new URL('../../website/booking/index.html',import.meta.url),'utf8');
+ const {document}=parseHTML('<div id="root"></div>');
+ const state={form:{job_types:['Service'],service_choice:'Full Service',registration:'AB12 CDE'}};
+ let refreshes=0;const root={state,document,VectaRetailRates:globalThis.VectaRetailRates,esc:String,confirmedEvServiceVehicle:()=>false,refreshServicePrices:()=>refreshes++,renderActions(){}};
+ vm.createContext(root);
+ vm.runInContext(html.slice(html.indexOf('function brakeFluidEligible(){'),html.indexOf('function serviceOptionsHtml(){')),root);
+ document.querySelector('#root').innerHTML=root.brakeFluidHtml();
+ assert.equal(root.brakeFluidChoice(),'');
+ const select=document.querySelector('[data-brake-fluid]');
+ assert.deepEqual([...select.querySelectorAll('option')].map(x=>x.textContent),['Choose an option','Yes, please replace','No, thank you','Replace if moisture content is above 2.5%']);
+ root.bindBrakeFluid();
+ for(const [choice,amount] of [['replace',6000],['check',0],['none',0]]){
+  select.querySelector('[value="'+choice+'"]').selected=true;
+  select.onchange();
+  assert.equal(root.brakeFluidChoice(),choice);
+  assert.equal(root.brakeFluidAddedPence(),amount);
+ }
+ assert.equal(refreshes,3);
+ state.form.registration='XY12 XYZ';assert.equal(root.brakeFluidChoice(),'');
+ state.form.job_types=['MOT'];assert.equal(root.brakeFluidHtml(),'');
 });

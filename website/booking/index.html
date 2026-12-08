@@ -153,12 +153,12 @@ function guideServicePence(choice,band){
   const key={'Oil & Filter Change':'oil','Interim Service':'oil','Full Service':'full','Major Service':'major'}[choice];
   return key&&Number.isFinite(band[key])?serviceEstimatePence(Math.round(band[key]*100),choice):null;
 }
-function serviceChoicePrice(choice,band){
+function serviceChoicePrice(choice,band,additionalPence=0){
   if(choice==='EV Servicing')return 'Price on request';
   if(!band)return '';
   if(band.individual)return 'Price individually';
   const pence=guideServicePence(choice,band);
-  return pence===null?'Price on request':'£'+(pence/100).toLocaleString('en-GB',{maximumFractionDigits:2});
+  return pence===null?'Price on request':'£'+((pence+additionalPence)/100).toLocaleString('en-GB',{maximumFractionDigits:2});
 }
 function confirmedEvServiceVehicle(){const f=state.form;return f.fuel_registration===f.registration.toUpperCase().replace(/[^A-Z0-9]/g,'')&&['electric','electricity','battery electric','bev'].includes(String(f.fuel_type||'').trim().toLowerCase());}
 function serviceVehicleHtml(){
@@ -269,7 +269,7 @@ function serviceExtraReviewHtml(){
  if(serviceExtraSelection()!=='replace'||!offer||!quote)return `<div class="review-service-extra">${esc(summary)}</div>`;
  const label=serviceExtraKind()==='fuel_filter'?'Fuel filter replacement':'Spark plug replacement';
  const money=pence=>'£'+(pence/100).toLocaleString('en-GB',{maximumFractionDigits:2});
- return `<div class="review-service-extra"><div class="review-service-extra-heading"><b>${label}</b><span class="review-service-extra-included">Included</span></div><p>${money(offer.totalPence)} of your ${money(serviceEstimatePence(quote.totalPence)+serviceExtraAddedPence())} estimated service total, including fitting and VAT.</p></div>`;
+ return `<div class="review-service-extra"><div class="review-service-extra-heading"><b>${label}</b><span class="review-service-extra-included">Included</span></div><p>${money(offer.totalPence)} of your ${money(serviceEstimatePence(quote.totalPence)+serviceExtraAddedPence()+brakeFluidAddedPence())} estimated service total, including fitting and VAT.</p></div>`;
 }
 function serviceExtraHtml(){
  const kind=serviceExtraKind();if(!kind)return '';
@@ -278,8 +278,31 @@ function serviceExtraHtml(){
  return `<section class="service-extra-strip" aria-label="Optional ${label.toLowerCase()}"><div class="service-extra-title"><h4>${label}</h4>${petrol?'<span class="service-extra-plugs" role="img" aria-label="Spark plugs"></span>':'<img src="/assets/service-fuel-filter.webp" alt="Hand-drawn fuel filter" width="38" height="28">'}${offer?`<span class="service-extra-estimate" role="status" aria-label="${price}"><small>Estimated</small><strong>£${(offer.totalPence/100).toLocaleString('en-GB')}</strong></span>`:''}</div><p>${petrol?'Spark plugs are changed at various mileage intervals. What would you like us to do?':'Fuel filters are changed at various mileage intervals. What would you like us to do?'}</p><select data-service-extra aria-label="${label} replacement choice"><option value="replace" ${choice==='replace'?'selected':''}>Yes please, change ${petrol?'them':'it'}</option><option value="check" ${choice==='check'?'selected':''}>Check first — replace if due</option><option value="none" ${choice==='none'?'selected':''}>No thanks</option></select>${offer?'':`<p class="service-extra-price" role="status">${price}</p>`}</section>`;
 }
 function bindServiceExtra(){
+ bindBrakeFluid();
  const select=document.querySelector('[data-service-extra]');if(!select)return;
  select.onchange=()=>{state.form.service_extra_choice=select.value;state.form.service_extra_kind=serviceExtraKind();state.form.service_extra_registration=state.form.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');const price=document.querySelector('.guide-price-wrap');if(price)price.outerHTML=pricingHtml();renderActions();};
+}
+
+
+function brakeFluidEligible(){const f=state.form;return f.job_types.includes('Service')&&f.nevos_vehicle!=='yes'&&VectaRetailRates.coreService(f.service_choice)&&!confirmedEvServiceVehicle();}
+function brakeFluidChoice(){const f=state.form;return brakeFluidEligible()&&f.brake_fluid_registration===String(f.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'')&&['replace','none','check'].includes(f.brake_fluid_choice)?f.brake_fluid_choice:'';}
+function brakeFluidAddedPence(){return brakeFluidChoice()==='replace'?VectaRetailRates.brakeFluidPence:0;}
+function brakeFluidSummary(){
+ const choice=brakeFluidChoice(),price='£'+(VectaRetailRates.brakeFluidPence/100)+' including VAT';
+ if(choice==='replace')return 'Brake fluid: replacement requested. Estimated '+price+' added.';
+ if(choice==='check')return 'Brake fluid: replace only if moisture content is above '+VectaRetailRates.brakeFluidMoisture+'%. Estimated '+price+' only if replaced.';
+ if(choice==='none')return 'Brake fluid: replacement declined.';
+ return '';
+}
+function brakeFluidReviewHtml(){const summary=brakeFluidSummary();return summary?'<div class="review-service-extra">'+esc(summary)+'</div>':'';}
+function brakeFluidHtml(){
+ if(!brakeFluidEligible())return '';
+ const choice=brakeFluidChoice(),price='£'+(VectaRetailRates.brakeFluidPence/100);
+ return `<section class="service-extra-strip brake-fluid-extra" aria-label="Optional brake fluid change"><div class="brake-fluid-extra-title"><h4>Brake fluid change</h4><span class="service-extra-estimate"><small>Estimated</small><strong>${price}</strong></span></div><p>Many manufacturers recommend replacing brake fluid every 24 months. Would you like yours replaced? Estimate includes VAT.</p><select data-brake-fluid aria-label="Brake fluid replacement choice"><option value="" ${!choice?'selected':''}>Choose an option</option><option value="replace" ${choice==='replace'?'selected':''}>Yes, please replace</option><option value="none" ${choice==='none'?'selected':''}>No, thank you</option><option value="check" ${choice==='check'?'selected':''}>Replace if moisture content is above ${VectaRetailRates.brakeFluidMoisture}%</option></select></section>`;
+}
+function bindBrakeFluid(){
+ const select=document.querySelector('[data-brake-fluid]');if(!select)return;
+ select.onchange=()=>{const f=state.form;f.brake_fluid_choice=select.value;f.brake_fluid_registration=f.registration.toUpperCase().replace(/[^A-Z0-9]/g,'');refreshServicePrices();renderActions();};
 }
 
 function serviceOptionsHtml(){
@@ -297,7 +320,7 @@ function serviceOptionsHtml(){
     const interval=choice==='Oil & Filter Change'?'6 months /<br>6,000&nbsp;miles':choice==='Major Service'?'24 months / 24,000 miles':'12 months / 12,000 miles';
     const button=`<button type="button" class="service-option service-compact ${tier} ${f.service_choice===choice?'selected':''}" data-service-choice="${choice}" aria-pressed="${f.service_choice===choice}"><span class="service-compact-head"><span class="service-title-row"><strong>${title}</strong></span><span class="service-compact-price">${choice==='EV Servicing'?'<span class="price">Price on request</span><span class="ev-price-guide">Estimate £90 - £150</span>':`<span class="price-label">${liveServiceQuote(choice)?.request.service===choice?'Estimate including VAT':serviceGuideFallback()&&band&&!band.individual?'Estimate including VAT':''}</span><span class="price${pricePending?' service-price-status':''}" aria-live="polite">${servicePriceLabel(choice,band)}</span>`}</span></span><span class="service-compact-middle"><span class="service-interval"><span class="service-interval-top"><span class="service-calendar">${calendar}</span>${freeClean?'<span class="free-clean">Includes<br>Mini Valet</span>':''}</span><span class="service-interval-caption">Ideal every</span><b>${interval}</b></span>${customerArtwork}</span>${majorServiceFuelFilterNote(choice)}<span class="service-features">${features.map(x=>`<span class="service-feature">${x}</span>`).join('')}</span></button>`;
     if(ev)return button;
-    return `<div class="service-with-extra">${button}${f.service_choice===choice?serviceExtraHtml():''}</div>`;
+    return `<div class="service-with-extra">${button}${f.service_choice===choice?serviceExtraHtml()+brakeFluidHtml():''}</div>`;
   };
   return `<div class="service-picker"><div class="service-picker-head">${ev?'':'<div class="service-price-notice"><span class="service-notice-label">SERVICE PRICE UPDATE</span><p>Engine oil prices have almost doubled since 2025</p></div>'}<h3>Select a Service</h3></div>${enginePicker}<div class="service-options">
     ${ev?'':card('Oil & Filter Change','Interim Service','bronze','Engine oil & Filter change with all other fluids checked and topped up - ideal every 6 months or 6,000 miles.',['Engine oil changed','Oil filter replaced','All other fluids topped up and tested','Service book stamped'],false,false)}
@@ -433,11 +456,11 @@ function refreshServicePrices(){
    if(current&&updated)updatePriceNode(current,updated);
    else if(current)current.remove();
    else if(updated&&selector==='.service-live-price-status')picker.querySelector('.service-options')?.after(updated.cloneNode(true));
-   else if(updated)picker.querySelector('.service-extra-strip')?.append(updated.cloneNode(true));
+   else if(updated)picker.querySelector('.service-extra-strip:not(.brake-fluid-extra)')?.append(updated.cloneNode(true));
   }
  }
  const review=document.querySelector('.review-price'),summary=document.querySelector('.guide-price-wrap');
- if(review)updatePriceContent(review,pricingHtml()+serviceExtraReviewHtml());
+ if(review)updatePriceContent(review,pricingHtml()+serviceExtraReviewHtml()+brakeFluidReviewHtml());
  else if(summary){const next=document.createElement('template');next.innerHTML=pricingHtml();updatePriceNode(summary,next.content.firstElementChild);}
  refreshBookingTotal();
 }
@@ -459,8 +482,8 @@ function refreshBookingTotal(){
 }
 function pricingHtml(){let f=state.form,band=serviceGuidePrices(serviceEngineSize()),choice=f.service_choice==='Oil & Filter Change'?'Interim Service':f.service_choice||'Service',q=liveServiceQuote(),isGuide=q?.guidePrice||(serviceExtraSelection()==='replace'&&serviceExtraOffer()?.guidePrice);
  const reviewDescription=state.step===5&&choice!=='EV Servicing'?'Engine oil, oil filter, all the fluids checked and topped up. Full inspection and safety report. Service book stamped.':'';
- if(q)return `<div class="guide-price-wrap"><div class="guide-price-card"><small>${esc(choice.toUpperCase())} · ESTIMATE INCLUDING VAT</small><strong>£${((serviceEstimatePence(q.totalPence)+serviceExtraAddedPence())/100).toLocaleString('en-GB',{maximumFractionDigits:2})}</strong><p>${reviewDescription||(isGuide?'Guide price — includes estimated parts costs.':'Includes the selected service parts, engine oil, labour and VAT. Valid for 30 minutes.')}</p></div></div>`;
- return `<div class="guide-price-wrap"><div class="guide-price-card"><small>${esc(choice.toUpperCase())} · ESTIMATE</small><strong>${['loading','guide_pending'].includes(servicePriceState.status)?'Retrieving live prices…':serviceGuideFallback()?(serviceChoicePrice(f.service_choice,band)||'Price on request'):'Price to be confirmed'}</strong><p role="status" aria-live="polite">${['loading','guide_pending'].includes(servicePriceState.status)?'Checking service parts and oil prices…':serviceGuideFallback()?(reviewDescription||'Guide price based on engine size.'):'Waiting for service pricing.'}</p></div></div>`;
+ if(q)return `<div class="guide-price-wrap"><div class="guide-price-card"><small>${esc(choice.toUpperCase())} · ESTIMATE INCLUDING VAT</small><strong>£${((serviceEstimatePence(q.totalPence)+serviceExtraAddedPence()+brakeFluidAddedPence())/100).toLocaleString('en-GB',{maximumFractionDigits:2})}</strong><p>${reviewDescription||(isGuide?'Guide price — includes estimated parts costs.':'Includes the selected service parts, engine oil, labour and VAT. Valid for 30 minutes.')}</p></div></div>`;
+ return `<div class="guide-price-wrap"><div class="guide-price-card"><small>${esc(choice.toUpperCase())} · ESTIMATE</small><strong>${['loading','guide_pending'].includes(servicePriceState.status)?'Retrieving live prices…':serviceGuideFallback()?(serviceChoicePrice(f.service_choice,band,brakeFluidAddedPence())||'Price on request'):'Price to be confirmed'}</strong><p role="status" aria-live="polite">${['loading','guide_pending'].includes(servicePriceState.status)?'Checking service parts and oil prices…':serviceGuideFallback()?(reviewDescription||'Guide price based on engine size.'):'Waiting for service pricing.'}</p></div></div>`;
 }
 function isNevosEligibleVehicle(){const f=state.form,identity=f.haynes_identity||{},make=f.vehicle_make||identity.make||f.vehicle||'',model=[f.vehicle,identity.model,identity.vehicle].filter(Boolean).join(' ');return /\bnissan\b/i.test(make)&&/\b(qashqai|juke)\b/i.test(model)}
 function isMotBooking(){return (state.form.job_types||[]).some(x=>/(^|\b)mot(\b|$)/i.test(String(x||'').trim()))}
@@ -751,7 +774,7 @@ function miniValetReviewHtml(){
 function bookingTotal(){
  const f=state.form,q=liveServiceQuote(),band=serviceGuidePrices(serviceEngineSize());
  if(f.job_types.includes('Service')&&f.service_choice!=='EV Servicing'&&!q&&['loading','guide_pending'].includes(servicePriceState.status))return {pence:0,pending:['Service']};
- let pence=Math.round((estimateCost()||0)*100),pending=[];
+ let pence=Math.round((estimateCost()||0)*100)+brakeFluidAddedPence(),pending=[];
  if(f.job_types.includes('Service')&&!q&&(!serviceGuideFallback()||!guideServicePence(f.service_choice,band)))pending.push('Service');
  if(f.job_types.includes('Tyres')){
   const tyre=f.tyre_size_unknown?null:(selectedTyreGuide()||savedTyreGuide());
@@ -826,7 +849,7 @@ function stepHtml(){
  const combinedMotService=f.job_types.includes('MOT')&&f.job_types.includes('Service');
  const additionalWorkHtml=additionalWorkLabels.map(label=>label==='MOT'?`<span class="review-mot-line"><b>MOT booking &amp; handling</b><span class="review-mot-price">${combinedMotService?'<del aria-label="Original MOT package price £69">£69</del> <strong aria-label="Discounted MOT package price £64">£64</strong>':'<strong>£69</strong>'}</span></span>${combinedMotService?'<span class="review-mot-saving">£5 saving with your service</span>':''}`:`<b class="review-additional-item">${esc(label)}</b>`).join('');
 
- return `<h2>Review your booking</h2><div class="review">${f.job_types.includes('Service')?`<div class="review-price" aria-label="Service guide pricing">${pricingHtml()}${serviceExtraReviewHtml()}</div>`:''}${additionalWorkLabels.length||showDescription?`<div class="review-work"><small>${f.job_types.includes('Service')?'Additional work':'Work required'}</small>${additionalWorkHtml}${showDescription?`<p>${esc(description)}</p>`:''}</div>`:''}${typeof VectaWorkPhotos!=='undefined'?VectaWorkPhotos.html(f,true):''}${tyreReviewHtml()}${customerPartsSummaryHtml()}${miniValetReviewHtml()}<div class="review-total" data-booking-total aria-live="polite" aria-atomic="true">${bookingTotalContent()}</div><div class="review-appointment"><small>Appointment</small><b class="appointment-review">${f.appointment_date?prettyDate(f.appointment_date):'No appointment selected'}</b></div><div class="review-contact"><small>Contact</small><b>${esc(f.customer_name)}</b><p>${esc(f.email)}<br>${esc(f.phone)}</p></div></div>${seriousRepairChoiceHtml()}`
+ return `<h2>Review your booking</h2><div class="review">${f.job_types.includes('Service')?`<div class="review-price" aria-label="Service guide pricing">${pricingHtml()}${serviceExtraReviewHtml()}${brakeFluidReviewHtml()}</div>`:''}${additionalWorkLabels.length||showDescription?`<div class="review-work"><small>${f.job_types.includes('Service')?'Additional work':'Work required'}</small>${additionalWorkHtml}${showDescription?`<p>${esc(description)}</p>`:''}</div>`:''}${typeof VectaWorkPhotos!=='undefined'?VectaWorkPhotos.html(f,true):''}${tyreReviewHtml()}${customerPartsSummaryHtml()}${miniValetReviewHtml()}<div class="review-total" data-booking-total aria-live="polite" aria-atomic="true">${bookingTotalContent()}</div><div class="review-appointment"><small>Appointment</small><b class="appointment-review">${f.appointment_date?prettyDate(f.appointment_date):'No appointment selected'}</b></div><div class="review-contact"><small>Contact</small><b>${esc(f.customer_name)}</b><p>${esc(f.email)}<br>${esc(f.phone)}</p></div></div>${seriousRepairChoiceHtml()}`
 }
 // Keep the journey clock outside render: availability/photo updates must not replay it.
 function bookingProgressHtml(){
@@ -920,7 +943,7 @@ async function sendBookingRequest(payload){
 function bookingConfirmationSummaryHtml(){
  const f=state.form,image=document.querySelector('.vehicle-photo .haynes-image img')?.outerHTML||'';
  const work=f.job_types.map(type=>type==='Service'?(f.service_choice==='Oil & Filter Change'?'Interim Service':f.service_choice||type):type==='Other'?'Something else':type).join(', ');
- return `<section class="booking-receipt" aria-label="Your booking"><div class="receipt-vehicle"><div><small>Your vehicle</small><div class="summary-plate"><span class="summary-plate-gb">GB</span><strong class="summary-plate-reg">${esc(f.registration)}</strong></div><b>${esc(f.vehicle)}</b></div>${image?`<figure class="receipt-image">${image}</figure>`:''}</div><div class="receipt-work"><small>Requested work</small><strong>${esc(work)}</strong>${f.mini_valet?'<p>Mini valet · £30</p>':''}${tyreReviewHtml()}${f.work_required.trim()?`<p class="receipt-description">${esc(f.work_required)}</p>`:''}${f.inspect_mot_advisories==='yes'&&f.mot_advisories.length?`<p>Please check the MOT advisories:</p><ul>${f.mot_advisories.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`:''}</div></section>`;
+ return `<section class="booking-receipt" aria-label="Your booking"><div class="receipt-vehicle"><div><small>Your vehicle</small><div class="summary-plate"><span class="summary-plate-gb">GB</span><strong class="summary-plate-reg">${esc(f.registration)}</strong></div><b>${esc(f.vehicle)}</b></div>${image?`<figure class="receipt-image">${image}</figure>`:''}</div><div class="receipt-work"><small>Requested work</small><strong>${esc(work)}</strong>${f.mini_valet?'<p>Mini valet · £30</p>':''}${brakeFluidReviewHtml()}${tyreReviewHtml()}${f.work_required.trim()?`<p class="receipt-description">${esc(f.work_required)}</p>`:''}${f.inspect_mot_advisories==='yes'&&f.mot_advisories.length?`<p>Please check the MOT advisories:</p><ul>${f.mot_advisories.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`:''}</div></section>`;
 }
 function calendarEscape(value){return String(value||'').replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');}
 function bookingCalendarContent(date,requestId){
@@ -965,7 +988,7 @@ function bookingReceiptActionsHtml(date,requestId){
  const calendar=bookingCalendarContent(date,requestId);
  return `<div class="receipt-actions" aria-label="Booking shortcuts">${calendar?`<a class="receipt-calendar" aria-describedby="booking-calendar-help" href="/api/booking-calendar?${esc(new URLSearchParams({date,registration:state.form.registration,work:state.form.job_types.map(t=>t==='Service'?(state.form.service_choice||t):t).join(', '),id:String(requestId||'')}).toString())}"><span aria-hidden="true">＋</span> Add to Calendar</a>`:''}<a class="receipt-directions" href="https://www.google.com/maps/dir/?api=1&amp;destination=54.9165354%2C-1.470565&amp;waypoints=54.9111134%2C-1.4865161%7C54.9144683%2C-1.482233&amp;travelmode=driving" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> Get directions</a></div>${calendar?'<p class="calendar-note" id="booking-calendar-help">Save the requested date to your calendar. This does not confirm your booking.</p>':''}`;
 }
-async function submit(){if(!valid()){renderActions();return;}if(fullServiceSelected())state.form.mini_valet=false;bookingSubmitting=true;let b=document.getElementById('send');b.disabled=true;b.textContent=state.form.appointment_date?'Booking…':'Sending…';try{let f=state.form;f.estimated_hours=estimateHours();const submittedBonus=Math.round(bookingTotal().pence*5/100);let d=await sendBookingRequest({...f,customer_preferences:{version:1,parts:f.parts_preference,serious_repairs:f.serious_repair_choice},service_estimate_version:5,service_price_token:liveServiceQuote()?.token||null,service_price_pending:f.job_types.includes('Service')&&f.job_types.includes('MOT')&&bookingServicePence()===null,service_extra_choice:serviceExtraSelection(),service_extra_kind:serviceExtraKind(),work_photos:f.job_types.includes('Other')?(f.work_photos||[]):[],customer_note:'',approximate_cost:estimateCost(),engine_size:serviceEngineSize(),job_types:f.job_types.map(x=>x==='Service'?(f.service_choice||x):x),work_required:(f.job_types.includes('Service')&&f.mileage_unknown?'Current mileage unknown.\n\n':'')+(f.inspect_mot_advisories==='yes'&&hasTyreAdvisory()&&f.advisory_tyre_choice==='workshop'?'Tyre advisory: customer would like VECTA to find the best-priced tyres when the vehicle arrives. Discuss options before fitting.\n\n':'')+(f.job_types.includes('MOT')&&f.job_types.includes('Service')?'MOT + Service offer: £5 discount.'+(['Full Service','Major Service'].includes(f.service_choice)?' Car clean included.':'')+'\n\n':'')+(isNevosEligibleVehicle()?`NEVOS vehicle: ${f.nevos_vehicle==='yes'?'YES':'NO'}\n\n`:'' )+(f.inspect_mot_advisories==='yes'&&f.mot_advisories.length?`MOT Advisories, customer would like these done: ${f.mot_advisories.join('; ')}\n\n`:'' )+(f.job_types.includes('Tyres')&&(f.tyre_choice||f.tyre_size_unknown)?tyreBookingDescription()+'\n\n':'' )+(f.work_required.trim()||f.job_types.map(x=>x==='Service'?(f.service_choice||x):x).join(', '))});const receiptBonus=bookingBonusContent(d.bonus_pence??submittedBonus);garageBookingBridge?.confirmed(d.request_id);app.innerHTML=`<div class="success"><h1>Booking request received</h1><p>We’ll email you when the workshop confirms your booking.</p>${bookingConfirmationSummaryHtml()}<p>Requested date: <b>${prettyDate(d.date||f.appointment_date)}</b></p>${receiptPortalAction(d,!!garageBookingBridge)}${bookingReceiptActionsHtml(d.date||f.appointment_date,d.request_id)}<p>Booking reference: ${esc(String(d.request_id||'').slice(0,8).toUpperCase())}</p>${receiptLoyaltyHtml(d,receiptBonus,!!garageBookingBridge)}</div>`;window.scrollTo?.({top:0,behavior:'instant'});VectaVehicleImage.mount();servicePricing.reset();if(typeof tyreLookup!=='undefined')tyreLookup.dispose?.();bookingSubmitting=false;showReceiptCalendarPrompt(d.date||f.appointment_date);}catch(e){bookingSubmitting=false;b.disabled=false;b.textContent='Request booking';render();alert('We could not complete your booking: '+e.message)}}
+async function submit(){if(!valid()){renderActions();return;}if(fullServiceSelected())state.form.mini_valet=false;bookingSubmitting=true;let b=document.getElementById('send');b.disabled=true;b.textContent=state.form.appointment_date?'Booking…':'Sending…';try{let f=state.form;f.estimated_hours=estimateHours();const submittedBonus=Math.round(bookingTotal().pence*5/100);let d=await sendBookingRequest({...f,customer_preferences:{version:1,parts:f.parts_preference,serious_repairs:f.serious_repair_choice},service_estimate_version:5,service_price_token:liveServiceQuote()?.token||null,service_price_pending:f.job_types.includes('Service')&&f.job_types.includes('MOT')&&bookingServicePence()===null,service_extra_choice:serviceExtraSelection(),service_extra_kind:serviceExtraKind(),brake_fluid_choice:brakeFluidChoice(),work_photos:f.job_types.includes('Other')?(f.work_photos||[]):[],customer_note:'',approximate_cost:estimateCost(),engine_size:serviceEngineSize(),job_types:f.job_types.map(x=>x==='Service'?(f.service_choice||x):x),work_required:(f.job_types.includes('Service')&&f.mileage_unknown?'Current mileage unknown.\n\n':'')+(f.inspect_mot_advisories==='yes'&&hasTyreAdvisory()&&f.advisory_tyre_choice==='workshop'?'Tyre advisory: customer would like VECTA to find the best-priced tyres when the vehicle arrives. Discuss options before fitting.\n\n':'')+(f.job_types.includes('MOT')&&f.job_types.includes('Service')?'MOT + Service offer: £5 discount.'+(['Full Service','Major Service'].includes(f.service_choice)?' Car clean included.':'')+'\n\n':'')+(isNevosEligibleVehicle()?`NEVOS vehicle: ${f.nevos_vehicle==='yes'?'YES':'NO'}\n\n`:'' )+(f.inspect_mot_advisories==='yes'&&f.mot_advisories.length?`MOT Advisories, customer would like these done: ${f.mot_advisories.join('; ')}\n\n`:'' )+(f.job_types.includes('Tyres')&&(f.tyre_choice||f.tyre_size_unknown)?tyreBookingDescription()+'\n\n':'' )+(f.work_required.trim()||f.job_types.map(x=>x==='Service'?(f.service_choice||x):x).join(', '))});const receiptBonus=bookingBonusContent(d.bonus_pence??submittedBonus);garageBookingBridge?.confirmed(d.request_id);app.innerHTML=`<div class="success"><h1>Booking request received</h1><p>We’ll email you when the workshop confirms your booking.</p>${bookingConfirmationSummaryHtml()}<p>Requested date: <b>${prettyDate(d.date||f.appointment_date)}</b></p>${receiptPortalAction(d,!!garageBookingBridge)}${bookingReceiptActionsHtml(d.date||f.appointment_date,d.request_id)}<p>Booking reference: ${esc(String(d.request_id||'').slice(0,8).toUpperCase())}</p>${receiptLoyaltyHtml(d,receiptBonus,!!garageBookingBridge)}</div>`;window.scrollTo?.({top:0,behavior:'instant'});VectaVehicleImage.mount();servicePricing.reset();if(typeof tyreLookup!=='undefined')tyreLookup.dispose?.();bookingSubmitting=false;showReceiptCalendarPrompt(d.date||f.appointment_date);}catch(e){bookingSubmitting=false;b.disabled=false;b.textContent='Request booking';render();alert('We could not complete your booking: '+e.message)}}
 
 
 function daysTo(iso){if(!iso)return null;let a=new Date();a.setHours(0,0,0,0);let b=new Date(iso+'T00:00:00');return Math.ceil((b-a)/86400000)}
@@ -1369,7 +1392,7 @@ window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('chan
 </script>
 
 <style id="service-extra-compact">
-.service-options{align-items:start}.service-with-extra{min-width:0}.service-with-extra>.service-option{width:100%}
+.brake-fluid-extra-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.brake-fluid-extra-title h4{margin:0}.service-options{align-items:start}.service-with-extra{min-width:0}.service-with-extra>.service-option{width:100%}
 .service-extra-strip{background:#252c33;color:#fff;border:1px solid #59616b;border-radius:10px;padding:8px 12px;margin:8px 0 0;text-align:left}
 .service-extra-title{display:flex;align-items:center;gap:8px;height:28px}
 .service-extra-estimate{margin-left:auto;display:flex;align-items:baseline;gap:5px;white-space:nowrap}.service-extra-estimate small{font:12px Arial,sans-serif;color:#e0e5eb}.service-extra-estimate strong{font:700 18px Arial,sans-serif;color:#fff}
