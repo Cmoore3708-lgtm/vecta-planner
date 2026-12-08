@@ -39,7 +39,7 @@ test('wait for Haynes, then try one shared GSF fallback when a result has no mat
    else assert.equal(body.id,pendingId);
    if(haynes==='pending')return Response.json({status:'PENDING',...(body.action==='enqueue'?{id:pendingId}:{})});
    if(haynes==='offline')return Response.json({status:'OFFLINE'});
-   return Response.json({status:'MATCHED',result:{kind:haynes==='legacy'?'manual_step':'lubricants',mileage:1,period:'',vehicle,
+   return Response.json({status:'MATCHED',result:{kind:haynes==='legacy'?'manual_step':'lubricants',mileage:1,period:'',vehicle:{...vehicle,registration:body.request?.registration||reg},
     oil:[{specification:haynes==='missing-grade'?'ACEA C3':'5W-30 ACEA C3',capacity:haynes==='complete'||haynes==='missing-grade'?'4.3 L':''}]}});
   }
   if(url.endsWith('/rpc/gsf_service_queue')){
@@ -75,4 +75,8 @@ test('wait for Haynes, then try one shared GSF fallback when a result has no mat
  haynes='offline';assert.equal((await call('offline-haynes')).result.source,'GSF');
  rows.set('job_oil:old-saved:'+reg,{value:{registration:reg,selected:0,oil:[{specification:'5W-30',capacity:''}]},updated_at:'prior'});
  assert.equal((await call('old-saved')).result.source,'GSF');
+ haynes='legacy';
+ const short=await call('short-plate',{reg:'A1'});
+ assert.equal(short.result.typeId,'t_42','a plate unsupported by GSF still gets its direct Haynes link');
+ assert.equal(calls.at(-1),'haynes:enqueue');
 });
