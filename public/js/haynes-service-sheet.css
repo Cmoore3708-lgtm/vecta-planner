@@ -302,10 +302,7 @@
  display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;
  gap:4px;padding:3px 5px;margin:0!important;border:1px solid transparent;box-sizing:border-box
 }
-.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{
- background:#fff2ce;border-color:#b26b09;border-radius:4px;color:#593404
-}
-.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove b{font-size:1.18em;font-weight:900}
+.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove b{font-size:1.24em;font-weight:900}
 .servicePrint.ssFullLayout .ssFullRoadOptions,
 .servicePrint.ssFullLayout .ssFullRoadAnswer{display:flex;align-items:center;gap:3px}
 .servicePrint.ssFullLayout .ssFullRoadOptions{gap:9px}
@@ -314,7 +311,6 @@
 .servicePrint.ssFullLayout .ssMotTable .ssCompleteCol .ssCheck{margin:0!important;vertical-align:middle}
 .servicePrint.ssFullLayout .ssMotTable .ssCompleteCol{text-align:center!important;vertical-align:middle}
 @media print{
- .servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .servicePrint.ssFullLayout .ssFullRoadRow,.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{padding-block:2px}
 }
 
