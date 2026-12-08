@@ -77,7 +77,7 @@ export default async function handler(req,res){
   const request={id,customer_name:String(b.customer_name).trim(),email:String(b.email).trim(),phone:String(b.phone).trim(),registration:reg(b.registration),vehicle:String(b.vehicle).trim(),mileage:String(b.mileage||'').trim(),mot_due:b.mot_due||null,job_types:types,work_required:String(b.work_required).trim(),preferred_date_1:appointment,preferred_date_2:null,preferred_date_3:null,completion_deadline:String(b.completion_deadline||'').trim(),contact_preference:String(b.contact_preference||'Email'),source:'Website booking',status:'awaiting_review',confirmed_date:appointment,confirmed_time:b.appointment_time||null,approximate_cost:hasTotal?Number(suppliedTotal):null,created_at:new Date().toISOString()};
   if(preferences)request.customer_preferences={version:1,parts:preferences.parts,serious_repairs:preferences.serious_repairs};
   const priceVersion=b.service_estimate_version;
-  const currentPrices=priceVersion===3||priceVersion===4;
+  const currentPrices=priceVersion===3||priceVersion===4||priceVersion===5;
   const combinedMot=hasCombinedServiceMot(types)||(currentPrices&&types.includes('MOT')&&types.includes('EV Servicing'));
   if(currentPrices&&types.includes('MOT')&&!preferences)return res.status(400).json({error:'Reload the booking page and choose your parts and repair preferences.'});
   if(currentPrices&&types.includes('MOT')){

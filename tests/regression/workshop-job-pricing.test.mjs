@@ -149,14 +149,14 @@ test('lookup is visibly busy, then main price box replaces the estimate and dupl
 test('unreachable supplier endpoint uses estimated costs for every required part in the final total',async()=>{
  const app=ui(async()=>({ok:true,json:async()=>({status:'OFFLINE'})}));app.document.getElementById('job_job_type').value='Full Service';
  app.root.VectaJobPricing.selected('Full Service',true);await tick();
- assert.equal(app.parts().length,4);assert.ok(app.parts().every(p=>p.cost_price>0&&p.description.startsWith('ESTIMATED COST £')));assert.equal(app.prices()[0].price,240);
+ assert.equal(app.parts().length,4);assert.ok(app.parts().every(p=>p.cost_price>0&&p.description.startsWith('ESTIMATED COST £')));assert.equal(app.prices()[0].price,239);
  assert.match(app.document.getElementById('servicePricingAdvisor').textContent,/Full Service estimate/);assert.match(app.document.querySelector('.job-live-pricing').textContent,/Estimated costs: Engine oil, Oil filter, Air filter, Cabin filter/);
 });
 test('partial result retains known supplier costs and explicitly marks missing oil',async()=>{
  const partial=workshopEstimate(request,[{kind:'oil_filter',costNetPence:630,part:{id:'gsf-partial-oil_filter',description:'GSF filter',cost_price:6.3,quantity:1}}],workshopAllowances,offlineWorkshopPolicy);
  const app=ui(async()=>({ok:true,json:async()=>partial}));
  app.root.VectaJobPricing.selected('Interim Service',true);await tick();assert.equal(app.parts().find(p=>p.id==='gsf-partial-oil_filter').cost_price,6.3);
- assert.equal(app.parts().find(p=>p.id==='gsf-estimate-oil').cost_price,43.41);assert.match(app.document.querySelector('.job-live-pricing').textContent,/Estimated costs: Engine oil/);assert.equal(app.prices()[0].price,120);
+ assert.equal(app.parts().find(p=>p.id==='gsf-estimate-oil').cost_price,43.41);assert.match(app.document.querySelector('.job-live-pricing').textContent,/Estimated costs: Engine oil/);assert.equal(app.prices()[0].price,119);
 });
 test('manual edits during service lookup are kept until explicitly applied',async()=>{
  let complete;const app=ui(()=>new Promise(resolve=>{complete=resolve;}));app.root.VectaJobPricing.selected('Interim Service',true);
@@ -263,7 +263,7 @@ test('wheel selections survive real part encoding, editor inputs and save/reopen
  const saved=context.noteWithJobParts('Keep my note',context.gatherJobPartsEditor()),reopened=context.jobParts({customer_note:saved});
  assert.deepEqual(JSON.parse(JSON.stringify(reopened[0].tyre_selection)),selected);assert.equal(reopened[0].quantity,2);assert.equal(reopened[0].cost_price,21);assert.match(saved,/Keep my note/);
 });
-test('4 November full-service example: £180 with every cost; £190 when only the cabin filter is estimated',async()=>{
+test('4 November full-service example: £179 with every cost; £195 when only the cabin filter is estimated',async()=>{
  const {estimatedFilter}=await import('../../lib/service-guide-costs.js');
  const source={...request,service:'Full Service'},now=Date.now();
  const filter=(kind,net)=>({...costs.items[1],kind,sku:'TEST-'+kind,description:kind,unitNetPence:net});
@@ -272,8 +272,8 @@ test('4 November full-service example: £180 with every cost; £190 when only th
   const result=missing?{...captured,guidePrice:true,items:[...captured.items.slice(0,3),estimatedFilter('cabin_filter')]}:captured;
   const signed=signServicePrice(publicServicePrice(calculateServicePrice(result,source,policy,now)),secret,now,result),payload=workshopServiceResult({status:'MATCHED',quote:signed},secret);
   const app=ui(async()=>({ok:true,json:async()=>payload}));app.document.getElementById('job_job_type').value='Full Service';app.root.VectaJobPricing.selected('Full Service',true);await tick();
-  assert.equal(app.parts().length,4);assert.deepEqual(app.parts().map(p=>p.cost_price),[43.41,6.30,9.65,missing?19.34:12.94]);assert.equal(app.prices()[0].price,missing?190:180);
-  const box=app.document.getElementById('servicePricingAdvisor').textContent;assert.ok(box.includes(missing?'£190.00':'£180.00'));assert.ok(!box.includes('£140.00'));
+  assert.equal(app.parts().length,4);assert.deepEqual(app.parts().map(p=>p.cost_price),[43.41,6.30,9.65,missing?19.34:12.94]);assert.equal(app.prices()[0].price,missing?195:179);
+  const box=app.document.getElementById('servicePricingAdvisor').textContent;assert.ok(box.includes(missing?'£195.00':'£179.00'));assert.ok(!box.includes('£140.00'));
   if(missing){assert.match(app.parts()[3].description,/ESTIMATED COST £19.34/);assert.match(box,/estimate/);assert.match(app.document.querySelector('.job-live-pricing').textContent,/Missing GSF prices: Cabin filter/);}
  }
 });

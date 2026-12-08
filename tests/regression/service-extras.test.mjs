@@ -25,22 +25,22 @@ async function offers(raw=costs(),service='Full Service'){
 function body(quote,choice='replace',kind='fuel_filter'){
  return {registration:request.registration,service_choice:'Full Service',mileage_unknown:true,parts_range:'Mid Range',service_price_token:quote.token,service_extra_kind:kind,service_extra_choice:choice};
 }
-test('fuel-filter estimate is the VAT-inclusive GSF cost plus 30 percent plus £25, rounded up to £5',async()=>{
- const q=await offers();assert.equal(q.serviceExtra.kind,'fuel_filter');assert.equal(q.serviceExtra.totalPence,6000);
+test('fuel-filter estimate is the VAT-inclusive GSF cost plus 30 percent plus £25, rounded to a price ending in 5 or 9',async()=>{
+ const q=await offers();assert.equal(q.serviceExtra.kind,'fuel_filter');assert.equal(q.serviceExtra.totalPence,5900);
  assert.equal(q.serviceExtra.netPence+q.serviceExtra.vatPence,q.serviceExtra.totalPence);
- assert.equal(verifyServicePrice(q.token,q.request,secret).serviceExtra.totalPence,6000);
+ assert.equal(verifyServicePrice(q.token,q.request,secret).serviceExtra.totalPence,5900);
  assert.ok(!JSON.stringify(q).includes('unitNetPence'));
 });
 test('replace includes the extra once; check-first keeps it conditional; none excludes it',async()=>{
  const q=await offers(),base=q.totalPence/100;
  const replace=bookingServicePrice(body(q),['Full Service'],secret);
- assert.equal(replace.approximateCost,base+60);assert.match(replace.snapshot,/Customer requests replacement/);
+ assert.equal(replace.approximateCost,base+59);assert.match(replace.snapshot,/Customer requests replacement/);
  assert.equal(replace.quote.items.filter(i=>i.kind==='fuel_filter').length,1);
  const check=bookingServicePrice(body(q,'check'),['Full Service'],secret);
  assert.equal(check.approximateCost,base);assert.match(check.snapshot,/replace if due/);
  assert.ok(!check.quote.items.some(i=>i.kind==='fuel_filter'));
  assert.equal(bookingServicePrice(body(q,'none'),['Full Service'],secret).approximateCost,base);
- assert.equal(bookingServicePrice(body(q,'replace'),['Full Service','MOT'],secret).approximateCost,base+120);
+ assert.equal(bookingServicePrice(body(q,'replace'),['Full Service','MOT'],secret).approximateCost,base+119);
 });
 test('changed kind, customer supplied prices and missing plug quotes never invent a price',async()=>{
  const q=await offers();const b={...body(q,'replace','spark_plug'),service_extra_price:1};
@@ -51,13 +51,13 @@ test('changed kind, customer supplied prices and missing plug quotes never inven
 });
 test('only verified, explicitly counted spark-plug sets produce a live extra',async()=>{
  const raw=costs('petrol');raw.optionalParts=[{...item('spark_plug',1000,4000),fitmentVerified:true,quantityVerified:true}];
- const q=await offers(raw);assert.equal(q.serviceExtra.kind,'spark_plug');assert.equal(q.serviceExtra.items[0].quantityMilli,4000);assert.equal(q.serviceExtra.totalPence,9000);
+ const q=await offers(raw);assert.equal(q.serviceExtra.kind,'spark_plug');assert.equal(q.serviceExtra.items[0].quantityMilli,4000);assert.equal(q.serviceExtra.totalPence,8900);
  for(const patch of [{quantityVerified:false},{fitmentVerified:false},{quantityMilli:4500},{quantityMilli:17000},{unitNetPence:0},{inStock:false},{vatBasis:'UNKNOWN'}]){
   const invalid={...raw,optionalParts:[{...raw.optionalParts[0],...patch}]};
   assert.ok(cleanServiceCosts(invalid,request,now));assert.equal((await offers(invalid)).serviceExtra,null);
  }
  const booked=bookingServicePrice(body(q,'replace','spark_plug'),['Full Service'],secret);
- assert.equal(booked.approximateCost,(q.totalPence+9000)/100);assert.match(booked.snapshot,/Estimated additional cost: £90\.00/);
+ assert.equal(booked.approximateCost,(q.totalPence+8900)/100);assert.match(booked.snapshot,/Estimated additional cost: £89\.00/);
  const conditional=bookingServicePrice(body(q,'check','spark_plug'),['Full Service'],secret);assert.equal(conditional.approximateCost,q.totalPence/100);
  const parts=bookingServiceParts(booked.quote,[{result:raw}],secret);
  const plugs=parts.find(p=>p.id.endsWith('spark_plug'));assert.equal(plugs.cost_price,10);assert.equal(plugs.quantity,4);
@@ -136,7 +136,7 @@ test('the service picker keeps Interim and Full and places the extra outside the
 });
 
 test('rounding keeps exact £5 totals and rounds one penny above upward',()=>{
- for(const [cost,expected] of [[5000,9000],[5001,9500],[4999,9000]]){
+ for(const [cost,expected] of [[4615,8500],[4616,8900],[4614,8500]]){
   const result=serviceExtraPrice({fuelType:'diesel',items:[item('fuel_filter',cost)]},{vatBps:0});
   assert.equal(result.totalPence,expected);
  }
@@ -160,7 +160,12 @@ test('new checkout adds £10 labour once, after the parts tier, and keeps the £
  const q=await offers();
  const booked=version=>bookingServicePrice({...body(q),service_estimate_version:version,customer_preferences:{parts:'mid_range'}},['Full Service','MOT'],secret);
  const tiered=Math.ceil(q.totalPence*115/50000)*5;
- assert.equal(booked(2).approximateCost,tiered+60+60);
- assert.equal(booked(3).approximateCost,tiered+10+60+70);
+ assert.equal(booked(2).approximateCost,tiered+59+60);
+ assert.equal(booked(3).approximateCost,tiered+10+59+70);
+ const currentTierPence=Math.ceil(q.totalPence*115/100);
+ const decade=Math.floor(currentTierPence/1000)*1000;
+ const currentTier=(decade+(currentTierPence-decade<=500?500:currentTierPence-decade<=900?900:1500))/100;
+ assert.equal(booked(4).approximateCost,tiered+10+59+64);
+ assert.equal(booked(5).approximateCost,currentTier+10+59+64);
  assert.ok(booked(3).snapshot.includes('£'+(tiered+10).toFixed(2)+' estimated including VAT.'));
 });
