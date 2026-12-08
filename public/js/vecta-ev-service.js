@@ -183,7 +183,15 @@ function prepareInterimServicePresentation(sheet,operations){
   }
 }
 
+function setRoadSectionHeading(sheet,heading){
+  const title=sheet.querySelector('.ssRoad')?.previousElementSibling;
+  if(!title?.classList.contains('ssTitle'))return;
+  const label=Array.from(title.childNodes).find(node=>node.nodeType===3&&node.textContent.trim());
+  if(label)label.textContent=heading;
+}
+
 function restoreFullServicePresentation(sheet){
+  setRoadSectionHeading(sheet,'Road Test');
   sheet.querySelector('.ssFullPageFormat')?.remove();
   sheet.classList.remove('ssFullLayout');
   sheet.querySelector('.ssFilterNote')?.remove();
@@ -203,6 +211,7 @@ function restoreFullServicePresentation(sheet){
   }
 }
 function prepareFullServicePresentation(sheet){
+  setRoadSectionHeading(sheet,'Final checks');
   sheet.classList.add('ssFullLayout');
   if(!sheet.querySelector('.ssFullPageFormat')){
     const format=sheet.ownerDocument.createElement('style');

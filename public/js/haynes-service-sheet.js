@@ -259,8 +259,11 @@ function upgradeFullServiceFields(sheet,job){
   if(!button)return;
   const cell=button.parentElement,value=cell.querySelector('.ssMeasureValue');
   const current=parseFloat(value.textContent.trim().replace(',','.'));
-  const depth=cell.classList.contains('ssTreadDepth'),baseline=depth?6:35;
-  value.textContent=String(Math.max(0,Math.round(((Number.isFinite(current)?current:baseline)+Number(button.dataset.step)*(depth?0.1:1))*10)/10));
+  const pressure=cell.classList.contains('ssPressure');
+  const reading=Number.isFinite(current)?current:(pressure?35:6);
+  const direction=button.dataset.step.startsWith('-')?-1:1;
+  const next=pressure?reading+direction:(Math.round(reading*10)+direction)/10;
+  value.textContent=String(Math.max(0,Number(next.toFixed(1))));
   value.dispatchEvent(new Event('input',{bubbles:true}));
  };
 }
