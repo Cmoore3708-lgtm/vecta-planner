@@ -133,6 +133,12 @@ test('database persists preferences through atomic provisional creation, photos,
   const [newJob]=(await db.query("select * from public.jobs where work_required='New MOT booking'")).rows;
   assert.equal(newJob.vat_mode,'inc_vat');assert.equal(Number(newJob.amount_quoted),75);
   assert.equal((await db.query("select vat_mode from public.jobs where work_required='Legacy'")).rows[0].vat_mode,'no_vat');
+  await db.exec(read('supabase/migrations/20261208023200_mot_package_69_vat.sql'));
+  const updated={...retail,id:'44444444-4444-4444-8444-444444444444',work_required:'£69 MOT booking',approximate_cost:69,customer_preferences:{...preferences,mot_package_pence:6900}};
+  await db.query('select * from public.insert_website_booking_with_photos($1::jsonb,$2::jsonb)',[JSON.stringify(updated),JSON.stringify(['fixture-photo'])]);
+  const [updatedJob]=(await db.query('select amount_quoted,vat_mode from public.jobs where work_required=$1',[updated.work_required])).rows;
+  assert.equal(updatedJob.vat_mode,'inc_vat');assert.equal(Number(updatedJob.amount_quoted),69);
+  assert.equal(Number((await db.query("select amount_quoted from public.jobs where work_required='New MOT booking'")).rows[0].amount_quoted),75);
   const guide={...pending,approximate_cost:210,work_required:'Interim Service and MOT\n\nBooking guide total: £210.00 including VAT.',customer_preferences:{...preferences,mot_package_pence:7000}};
   assert.equal((await portalSnapshot(async()=>[],{request:guide,job})).booking.interim_service_price,'£140.00 including VAT');
 

@@ -76,11 +76,12 @@ export default async function handler(req,res){
   const hasTotal=(typeof suppliedTotal==='number'||(typeof suppliedTotal==='string'&&suppliedTotal.trim()!==''))&&Number.isFinite(Number(suppliedTotal))&&Number(suppliedTotal)>=0;
   const request={id,customer_name:String(b.customer_name).trim(),email:String(b.email).trim(),phone:String(b.phone).trim(),registration:reg(b.registration),vehicle:String(b.vehicle).trim(),mileage:String(b.mileage||'').trim(),mot_due:b.mot_due||null,job_types:types,work_required:String(b.work_required).trim(),preferred_date_1:appointment,preferred_date_2:null,preferred_date_3:null,completion_deadline:String(b.completion_deadline||'').trim(),contact_preference:String(b.contact_preference||'Email'),source:'Website booking',status:'awaiting_review',confirmed_date:appointment,confirmed_time:b.appointment_time||null,approximate_cost:hasTotal?Number(suppliedTotal):null,created_at:new Date().toISOString()};
   if(preferences)request.customer_preferences={version:1,parts:preferences.parts,serious_repairs:preferences.serious_repairs};
-  const currentPrices=b.service_estimate_version===3;
+  const priceVersion=b.service_estimate_version;
+  const currentPrices=priceVersion===3||priceVersion===4;
   const combinedMot=hasCombinedServiceMot(types)||(currentPrices&&types.includes('MOT')&&types.includes('EV Servicing'));
   if(currentPrices&&types.includes('MOT')&&!preferences)return res.status(400).json({error:'Reload the booking page and choose your parts and repair preferences.'});
   if(currentPrices&&types.includes('MOT')){
-   const motPence=globalThis.VectaRetailRates.motPence(combinedMot);
+   const motPence=globalThis.VectaRetailRates.motPence(combinedMot,priceVersion);
    // The version is saved with the booking, not inferred from dates or a later tariff.
    if(preferences)request.customer_preferences.mot_package_pence=motPence;
    if(!combinedMot)request.approximate_cost=motPence/100;
@@ -99,7 +100,7 @@ export default async function handler(req,res){
   // Do not label a known component as an engine-size estimate for the service.
   const pendingService=!servicePrice&&combinedMot&&
    (b.service_price_pending===true||(!currentPrices&&(request.approximate_cost===60||request.approximate_cost===65)));
-  if(pendingService&&(currentPrices||!(request.approximate_cost>65)))request.approximate_cost=globalThis.VectaRetailRates.motPence(true,currentPrices)/100;
+  if(pendingService&&(currentPrices||!(request.approximate_cost>65)))request.approximate_cost=globalThis.VectaRetailRates.motPence(true,priceVersion??0)/100;
   // Apply the fixed valet price after verifying the service quote or known subtotal.
   const baseEstimate=request.approximate_cost;
   if(b.mini_valet===true){

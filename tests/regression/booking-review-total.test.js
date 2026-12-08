@@ -112,27 +112,27 @@ test('review preserves combined MOT discount, service extras, tyre quantity and 
  c.liveServiceQuote=()=>({totalPence:13099});
  c.serviceExtraAddedPence=()=>3500;
  c.selectedTyreGuide=()=>({totalPence:16000});
- assert.equal(amount(c),'£435.99');
+ assert.equal(amount(c),'£429.99');
 });
 
-test('review and the MOT suggestion keep the £70 offer even before the service is priced',()=>{
+test('review and the MOT suggestion keep the £64 offer even before the service is priced',()=>{
  const c=browser({job_types:['Service','MOT'],service_choice:'Interim Service'});
  c.serviceGuidePrices=()=>({individual:true});
- assert.equal(c.estimateCost(),70);
- assert.equal(amount(c),'£70');
+ assert.equal(c.estimateCost(),64);
+ assert.equal(amount(c),'£64');
  assert.match(c.bookingTotalContent(),/Service price to be confirmed/);
  c.state.form.mini_valet=true;
- assert.equal(amount(c),'£100');
+ assert.equal(amount(c),'£94');
  c.daysTo=()=>10;c.prettyDate=()=> '20 December';c.isMotBooking=()=>false;
  c.state.form.job_types=['Service'];
- assert.match(c.recommendationsHtml(),/Add MOT · £70/);
+ assert.match(c.recommendationsHtml(),/Add MOT · £64/);
  c.state.form.job_types=['Brakes'];
- assert.match(c.recommendationsHtml(),/Add MOT · £75/);
+ assert.match(c.recommendationsHtml(),/Add MOT · £69/);
 });
 
 test('Full Service never adds a paid valet and MOT-only includes its selected valet',()=>{
  assert.equal(amount(browser({service_choice:'Full Service',mini_valet:true})),'£190');
- assert.equal(amount(browser({job_types:['MOT'],mini_valet:true})),'£105');
+ assert.equal(amount(browser({job_types:['MOT'],mini_valet:true})),'£99');
 });
 
 test('unknown repairs, missing service prices and unknown tyres cannot look like a complete or free booking',()=>{
@@ -155,8 +155,8 @@ test('both booking entry points contain the same accessible total after the vale
 test('booking bonus uses the entire inclusive total with discounts and rounds once to pennies',()=>{
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
- assert.equal(amount(c),'£435.99');
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£21.80/);
+ assert.equal(amount(c),'£429.99');
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£21.50/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
  assert.match(card.querySelector('.bonusInstall').textContent,/Earn 5% back on eligible paid work. No app needed/);
@@ -167,14 +167,14 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.equal(guide.getAttribute('target'),'_blank');
  assert.equal(guide.getAttribute('rel'),'noopener');
  c.state.form.mini_valet=false;
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.30/);
- assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.75/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.00/);
+ assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.45/);
  assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£8.50/);
 });
 
 test('incomplete prices show an estimate, never a guaranteed full bonus or a zero reward',()=>{
  const c=browser({job_types:['MOT','Tyres'],tyre_size_unknown:true});
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.75/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.45/);
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
  assert.match(c.bookingBonusContent(),/Added to your balance after payment/);
@@ -205,7 +205,7 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
   assert.doesNotMatch(c.bookingBonusContent(),/£[0-9]/);
  }
  c.liveServiceQuote=()=>({totalPence:17200});
- assert.equal(amount(c),'£282');
+ assert.equal(amount(c),'£276');
 });
 
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{

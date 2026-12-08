@@ -240,3 +240,17 @@ test('new MOT package prices persist once, and pending service keeps a £70 MOT 
  assert.equal(db.rows.get(combined.request_id).customer_preferences.mot_package_pence,7000);
  assert.match(db.rows.get(combined.request_id).work_required,/Service price to be confirmed/);
 }));
+
+test('new tariff quotes £69 standalone, £64 with service and £3.45 standalone loyalty',async()=>withDatabase(async db=>{
+ const common={...payload,request_id:id,service_estimate_version:4,customer_preferences:{version:1,parts:'budget',serious_repairs:'book_later'}};
+ const mot={...common,job_types:['MOT'],approximate_cost:75};
+ const response=await db.submit(mot);
+ assert.equal(response.code,201);
+ assert.equal(response.data.bonus_pence,345);
+ assert.equal(db.rows.get(id).approximate_cost,69);
+ assert.equal(db.rows.get(id).customer_preferences.mot_package_pence,6900);
+ const combined={...common,request_id:'11111111-1111-4111-8111-111111111111',job_types:['Interim Service','MOT'],service_price_pending:true,approximate_cost:70};
+ assert.equal((await db.submit(combined)).code,201);
+ assert.equal(db.rows.get(combined.request_id).approximate_cost,64);
+ assert.equal(db.rows.get(combined.request_id).customer_preferences.mot_package_pence,6400);
+}));
