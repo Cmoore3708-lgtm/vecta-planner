@@ -17,8 +17,8 @@ test('loyalty retains old earnings, protects holds, applies once at proper VAT, 
    create table customer_garage_accounts(id uuid primary key,email text);
    create table customers(id uuid primary key,email text);
    create table workshop_settings(id text primary key,value jsonb);
-   create table jobs(id uuid primary key,source text,customer_account text,status text,registration text,customer_email text,customer_id uuid,customer_note text);
-   create table website_booking_requests(id uuid primary key,job_id uuid,status text);
+   create table jobs(id uuid primary key,source text,customer_account text,status text,registration text,customer_email text,customer_id uuid,customer_note text,job_type text,work_required text);
+   create table website_booking_requests(id uuid primary key,job_id uuid,status text,job_types jsonb,work_required text);
    create table invoices(id uuid primary key,job_id uuid unique,registration text,lines jsonb,amount numeric,total numeric,subtotal numeric,vat numeric,
     status text,source text,payment_method text,fleet_customer text,eom_month text);
   `);
@@ -69,6 +69,43 @@ test('loyalty retains old earnings, protects holds, applies once at proper VAT, 
   assert.equal((await wallet()).spent_pence,799);
   assert.equal((await wallet()).remaining_pence,701);
   assert.equal(await scalar("select vecta_loyalty_discount($1,1500)",[JSON.stringify([{description:'MOT test fee',amount:75,vat_mode:'inc_vat'},{description:'Test fee',amount:30,vat_mode:'no_vat'}])]),0);
+
+ // Old reservations remain removable, but new ones are refused for a known
+ // standalone MOT at either price. Different/uncertain work stays eligible.
+ const pure=mk(),preexisting=mk(),manual=mk(),mixed=mk(),amended=mk(),valet=mk(),tyres=mk(),unknown=mk(),withParts=mk();
+ for (const id of [pure,preexisting,manual,mixed,amended,valet,tyres,unknown,withParts]) await job(id);
+ const scope=async(id,jobType,work,requestTypes,requestWork=work)=> {
+  await q('update jobs set job_type=$2,work_required=$3 where id=$1',[id,jobType,work]);
+  if(requestTypes) await q("insert into website_booking_requests values($1,$2,'confirmed',$3,$4)",[mk(),id,JSON.stringify(requestTypes),requestWork]);
+ };
+ await scope(pure,'MOT','MOT',['MOT']);
+ await scope(preexisting,'MOT','NEVOS vehicle: NO\n\nMOT',['MOT']);
+ await scope(manual,'mot','MOT test / MOT preparation.');
+ await scope(mixed,'MOT || Full Service','MOT and Full Service',['MOT','Full Service']);
+ await scope(amended,'MOT','MOT\nCustomer also requested wiper blades.',['MOT'],'MOT');
+ await scope(valet,'MOT','MOT',['MOT','Mini valet']);
+ await scope(tyres,'MOT','MOT',['MOT','Tyres']);
+ await scope(unknown,'MOT','Check what else is needed',['MOT']);
+ await scope(withParts,'MOT','MOT',['MOT']);
+ await q("update jobs set customer_note='[[JOB_PARTS_URI:parts]]' where id=$1",[withParts]);
+ assert.equal((await hold(preexisting,500)).held_pence,500);
+ await pg.exec(readFileSync(new URL('../../supabase/migrations/20261208023300_block_standalone_mot_loyalty_holds.sql',import.meta.url),'utf8'));
+ for (const id of [pure,preexisting,manual]) {
+  assert.equal((await hold(id,null)).standalone_mot,true);
+  assert.match((await hold(id,100)).error,/cannot use it on an MOT-only booking/);
+ }
+ assert.equal((await wallet()).reserved_pence,500,'the denied holds leave the existing reservation unchanged');
+ assert.equal((await hold(preexisting,0)).held_pence,0);
+ assert.equal((await wallet()).remaining_pence,701);
+ for (const id of [mixed,amended,valet,tyres,unknown,withParts]) {
+  assert.equal((await hold(id,100)).standalone_mot,false);
+  assert.equal((await hold(id,null)).held_pence,100);
+  assert.equal((await hold(id,0)).held_pence,0);
+ }
+ const motInvoice=mk(),earnedBeforeMot=(await wallet()).earned_pence;
+ await q("update jobs set status='completed' where id=$1",[pure]);
+ await invoice(motInvoice,pure,[{type:'Work',description:'MOT booking and handling',vat_mode:'inc_vat',amount:75,invoice_paid_date:'2025-01-04'}],75,'paid','card');
+ assert.equal((await wallet()).earned_pence,earnedBeforeMot+375,'a paid MOT still earns 5%');
   await pg.exec('set role authenticated');
   await assert.rejects(()=>q('select * from vecta_loyalty_holds'),/permission denied/);
   await assert.rejects(()=>scalar('select vecta_loyalty_job($1,$2,$3)',[next,a,100]),/permission denied/);

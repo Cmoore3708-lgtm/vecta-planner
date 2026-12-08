@@ -49,22 +49,33 @@
    let status;
    const add=async()=>{
     try{status=await loyaltyStatus(jobId);}catch{return;}
-    if(!status?.eligible||!summary.isConnected)return;
+    if(!status?.eligible||(status.standalone_mot&&!status.held_pence)||!summary.isConnected)return;
     const panel=doc.createElement('div');panel.className='noPrintControl';panel.style.cssText='margin:12px 0;padding:12px;border:1px solid #777;border-radius:8px';
-    panel.innerHTML='<b>Vecta loyalty bonus</b><p data-loyalty-balance></p><label>Amount to use (£) <input type="number" min="0" step="0.01" inputmode="decimal"></label> <button type="button" class="btn">Apply</button><p role="status"></p>';
+    panel.innerHTML='<b>Vecta loyalty bonus</b><p data-loyalty-balance></p><label>Amount to use (£) <input type="number" min="0" step="0.01" inputmode="decimal"></label> <button type="button" class="btn">Apply</button> <button type="button" class="btn" data-loyalty-remove hidden>Remove bonus</button><p role="status"></p>';
     summary.before(panel);
-    const input=panel.querySelector('input'),button=panel.querySelector('button'),message=panel.querySelector('[role=status]');
+    const input=panel.querySelector('input'),button=panel.querySelector('button'),remove=panel.querySelector('[data-loyalty-remove]'),message=panel.querySelector('[role=status]');
     const display=()=>{
      panel.querySelector('[data-loyalty-balance]').textContent=loyaltyMoney(status.remaining_pence)+' available'+(status.held_pence?' · '+loyaltyMoney(status.held_pence)+' reserved for this job':'')+'. The eligible discount is added to the final invoice when saved.';
      input.max=(status.usable_pence/100).toFixed(2); input.value=(status.held_pence/100).toFixed(2);
+     input.closest('label').hidden=button.hidden=!!status.standalone_mot;
+     remove.hidden=!status.held_pence;
+     if(status.standalone_mot)panel.querySelector('[data-loyalty-balance]').textContent='Loyalty credit cannot be used on an MOT-only booking. Return any existing reservation to the customer’s balance.';
+
     };
     display();
+    remove.onclick=async()=>{
+     if(!root.confirm('Return the reserved loyalty credit to this customer’s balance?'))return;
+     button.disabled=remove.disabled=true;
+     try{status=await loyaltyStatus(jobId,0);display();message.textContent='Bonus returned to the customer’s balance.';}catch(error){message.textContent=error.message;}
+     finally{button.disabled=remove.disabled=false;}
+    };
     button.onclick=async()=>{
+     if(status.standalone_mot)return;
      if(!input.checkValidity())return input.reportValidity();
      if(!root.confirm('Apply '+loyaltyMoney(Math.round(Number(input.value)*100))+' in loyalty credit to this customer’s booking?'))return;
-     button.disabled=true;
+     button.disabled=remove.disabled=true;
      try{status=await loyaltyStatus(jobId,Math.round(Number(input.value)*100));display();message.textContent='Saved. Check the final invoice total before taking payment.';}catch(error){message.textContent=error.message;}
-     finally{button.disabled=false;}
+     finally{button.disabled=remove.disabled=false;}
     };
    };
    void add();
