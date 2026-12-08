@@ -29,9 +29,10 @@ test('oil lookup keeps its vehicle result and selected row per visit independent
   const res={setHeader(){},status(){return this;},json(v){this.value=v;}};
   await handler(req,res);return res.value;
  }
+ assert.equal((await call('GET',null,{saved_only:'1'})).status,'NOT_FOUND');assert.equal(lookups,0);
  const first=await call('GET');assert.equal(first.status,'MATCHED');assert.equal(first.result.oil.length,2);assert.equal(first.result.selected,null);assert.equal('mileage' in first.result,false);
  const choice=await call('POST',{selected:1,version:first.result.version});assert.equal(choice.result.selected,1);
- assert.equal((await call('GET')).result.selected,1);assert.equal(lookups,1);
+ assert.equal((await call('GET',null,{saved_only:'1'})).result.selected,1);assert.equal(lookups,1);
  assert.equal((await call('POST',{selected:0,version:'old'})).status,'RELOAD');
  offline=true;
  const [a,b]=await Promise.all([call('GET',null,{job:'second'}),call('GET',null,{job:'second'})]);

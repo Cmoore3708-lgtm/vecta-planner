@@ -11,7 +11,8 @@ function oilSummary(specification,capacity){
  const quality=spec.replace(viscosity,'').replace(/^[\s·,;:/-]+|[\s·,;:/-]+$/g,'').trim();
  // Only treat identifiable lubricant standards as a quality specification.
  const approved=/\b(?:ACEA|API|ILSAC|JASO|dexos|VW|VAG|BMW|Longlife|MB|Mercedes|PSA|Stellantis|Ford|WSS|Renault|RN\s?\d|Fiat|FCA|Chrysler|Volvo|VCC|Porsche|JLR|STJLR|OV\d|GM[- ])\s*[-: ]*[^·]*\d|\b(?:API\s+[SC][A-Z]|ILSAC\s+GF|ACEA\s+[A-F]\d|dexos\s*D)/i.test(quality);
- return [grade,quality,compactCapacity(capacity),!grade||!approved?oilWarning:!capacity?'Refill quantity needs checking':''].filter(Boolean).join(' · ');
+ // Keep each grade together with the supplier wording that follows it.
+ return [spec,compactCapacity(capacity),!grade||!approved?oilWarning:!capacity?'Refill quantity needs checking':''].filter(Boolean).join(' · ');
 }
 const serviceRequests=new Map();
 function serviceReply(jobId,query){
@@ -144,6 +145,32 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
 };
 
 const safeImage=value=>/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(value||'')?value:'';
+async function populatePrintedJobOil(sheet,job){
+ if(!job?.id||job.no_vehicle||/^(?:electric|electricity|bev)$/i.test(job.fuel_type||'')||!root.isRoadGoingServiceJob?.(job))return;
+ const reg=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const work=sheet.querySelector('[data-print-job-work]');
+ if(!work||!(/^[A-Z0-9]{2,8}$/.test(reg)))return;
+ const cacheKey='vecta:job-oil:'+job.id+':'+reg;
+ let data;
+ try{data=JSON.parse(root.localStorage?.getItem(cacheKey)||'null');}catch{}
+ try{
+  const query=new URLSearchParams({haynes:'oil',job:String(job.id),reg,saved_only:'1'});
+  const reply=await fetch('/api/availability?'+query,{cache:'no-store',signal:AbortSignal.timeout(2200)}).then(r=>r.json());
+  if(reply.status==='MATCHED'&&reply.result?.registration===reg)data=reply.result;
+  else if(reply.status==='NOT_FOUND')data=null;
+ }catch{/* The job's own last selected oil is available offline. */}
+ if(!work.isConnected)return;
+ const row=data?.registration===reg&&Number.isInteger(data.selected)?data.oil?.[data.selected]:null;
+ const line=document.createElement('p'),label=document.createElement('strong');
+ label.textContent='Engine oil: ';
+ line.className='printJobOil';line.append(label,row?.specification?oilSummary(row.specification,row.capacity):'Check specification and refill quantity in HaynesPro.');
+ work.appendChild(line);
+}
+root.printJobWithOil=async function(sheet,job,print){
+ const header=sheet.firstElementChild;
+ try{await populatePrintedJobOil(sheet,job);}catch{}
+ if(sheet.firstElementChild===header)print();
+};
 // Freeze the already personalised screen artwork at print resolution.
 root.prepareHaynesServicePrint=async function(scope){
 const logo=scope?.querySelector('.ssWebsiteLogo');

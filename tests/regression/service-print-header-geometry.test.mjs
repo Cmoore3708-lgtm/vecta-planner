@@ -109,7 +109,7 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
    for(const pressure of sheet.querySelectorAll('.ssPressure'))pressure.textContent='33';
    for(const tick of sheet.querySelectorAll('.ssDone .ssCheck,.ssRagDot.green,.ssRoadChecks .ssTickBox'))tick.classList.add('selected');
    sheet.querySelector('.ssHaynesRequiredCheck').click();
-   return info.children.length===3&&!sheet.querySelector('.ssOilChoice')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes('3.25 L');
+   return info.children.length===3&&!sheet.querySelector('.ssOilChoice')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes('3.25 L')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes(oil.specification);
   })()`});assert.equal(setup.result.value,true);
   for(const [width,media] of [[1366,'screen'],[390,'screen'],[794,'print']]){
    await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});
