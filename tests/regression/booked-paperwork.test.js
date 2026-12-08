@@ -18,6 +18,9 @@ test('an interim sheet has required operations, no health report and needs its o
  sheet.dataset.mechanicSigned='true';record={job_id:'current',html:sheet.outerHTML};
  assert.equal(await ctx.paperworkAllowsStatus(job,'completed','booked'),false);
  for(const tick of sheet.querySelectorAll('.ssDone span,.ssRoadChecks span'))tick.classList.add('selected');
+ vm.runInNewContext(fs.readFileSync('index.html','utf8').match(/^function normaliseCurrentJobMileage[^\n]+/m)[0],ctx);
+ record.html=sheet.outerHTML;assert.equal(await ctx.paperworkAllowsStatus(job,'completed','booked'),false);
+ sheet.insertAdjacentHTML('afterbegin','<span class="ssMileageEntry">52,310</span>');
  record.html=sheet.outerHTML;assert.equal(await ctx.paperworkAllowsStatus(job,'completed','booked'),true);
  record.job_id='earlier';assert.equal(await ctx.paperworkAllowsStatus(job,'completed','booked'),false);
 });
