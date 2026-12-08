@@ -6,7 +6,7 @@ import {parseHTML,DOMParser} from 'linkedom';
 const source=readFileSync(new URL('../../public/js/haynes-service-sheet.js',import.meta.url),'utf8');
 const vehicle={registration:'FX69XWU',vehicle:'NISSAN Qashqai (J11) 1.7 dCi',engineCode:'R9N-401',modelYears:'2018 - 2020',imageUrl:'https://www.haynespro-assets.com/workshop/images/123.svg'};
 const data={vehicle,mileage:50000,period:'mp_1',periods:[{id:'mp_1',label:'50,000 miles/48 months'}],conditions:'Normal conditions (United Kingdom)',parts:['Oil filter','Filter, cabin air'],additional:['Renew fuel filter every 37,500 miles/36 months'],oil:[{specification:'SAE 5W-30 · ACEA C3',capacity:'Engine sump, including filter 5.9 (l)',applicability:'Engine (except North America)'}],ageMonths:84,fetchedAt:'2026-10-06T10:00:00Z'};
-function setup(service){const {document,window}=parseHTML('<html><body><div class="servicePrint"><div class="ssHeader"></div><div class="ssInfo"><span class="ssMileageEntry">50000</span></div><div class="ssFluidsHorizontal"><div class="ssField"></div><div class="ssField"></div></div></div></body></html>');const context={window,document,URLSearchParams,setTimeout,clearTimeout,console,fetch:async (url,options)=>({json:async()=>url.includes('supabase-config')?{haynesServiceTest:true}:url.includes('haynes-vehicle')?{status:'MATCHED',vehicle}:await service(url,options)})};vm.runInNewContext(source,context);return{document,window,sheet:document.querySelector('.servicePrint')};}
+function setup(service){const {document,window}=parseHTML('<html><body><div class="servicePrint"><div class="ssHeader"></div><div class="ssInfo"><span class="ssMileageEntry">50000</span></div><div class="ssFluidsHorizontal"><div class="ssField"></div><div class="ssField"></div></div></div></body></html>');const context={window,document,URLSearchParams,AbortSignal,setTimeout,clearTimeout,console,fetch:async (url,options)=>({json:async()=>url.includes('supabase-config')?{haynesServiceTest:true}:url.includes('haynes-vehicle')?{status:'MATCHED',vehicle}:await service(url,options)})};vm.runInNewContext(source,context);return{document,window,sheet:document.querySelector('.servicePrint')};}
 const settle=()=>new Promise(r=>setImmediate(r));
 test('service sheet saves a supplier snapshot, preserves mechanic oil edits, and clears stale requirements immediately on mileage change',async()=>{
  const {document,window,sheet}=setup(async()=>({status:'MATCHED',result:data}));
@@ -271,4 +271,31 @@ test('Reset Guide inserts matched instructions once and preserves them in saved 
  await window.openServiceResetProcedure();await window.openServiceResetProcedure();
  assert.equal(calls,1);assert.deepEqual(Array.from(sheet.querySelectorAll('.ssResetInstructions li'),li=>li.textContent),['First fixture step','Second fixture step']);
  assert.match(sheet.outerHTML,/Second fixture step/);
+});
+
+test('service sheet and printable job card retain the complete grade and manufacturer oil wording',async()=>{
+ const specification='SAE 5W-30 Stellantis FPW9.55535/03 / SAE 0W-30 PSA B71 2312';
+ const oil=[{specification,capacity:'Engine sump, including filter 3.25 (l)'}];
+ const requests=[];
+ const {document,window,sheet}=setup(async url=>{
+  requests.push(new URL(url,'https://example.test').searchParams);
+  return {status:'MATCHED',result:{registration:vehicle.registration,selected:0,oil}};
+ });
+ window.isRoadGoingServiceJob=j=>/service/i.test(j.job_type);
+ sheet.dataset.jobId='oil-example';sheet.querySelector('.ssMileageEntry').textContent='';
+ await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
+ assert.equal(sheet.querySelector('.ssEngineOilSummary strong').textContent,specification);
+ assert.match(sheet.querySelector('.ssEngineOilSummary').textContent,/3.25 L/);
+ const root=document.createElement('div');root.id='printSheet';document.body.appendChild(root);
+ const job={id:'oil-example',registration:vehicle.registration,job_type:'Full Service'};
+ const src=readFileSync('index.html','utf8'),start=src.indexOf('async function printJob(j)'),end=src.indexOf('\nfunction ',start);
+ let printed;
+ const context={window,document,esc:String,BRAND_LOGO_SRC:'fixture',jobVehicleLabel:j=>j.registration,jobPartsRangeWorkHtml:()=>'',printWhenImagesReady:()=>{printed=root.querySelector('.printJobOil')?.textContent;}};
+ vm.createContext(context);vm.runInContext(src.slice(start,end),context);await context.printJob(job);
+ assert.ok(printed.includes(specification));
+ assert.match(printed,/3.25 L \(inc. filter\)/);
+ assert.equal(requests.at(-1).get('saved_only'),'1');
+ assert.equal(requests.at(-1).get('job'),job.id);
+ await context.printJob({...job,fuel_type:'Electric'});assert.equal(root.querySelector('.printJobOil'),null);
+ await context.printJob({...job,job_type:'MOT'});assert.equal(root.querySelector('.printJobOil'),null);
 });
