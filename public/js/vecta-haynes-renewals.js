@@ -4,7 +4,8 @@
 const subjects = {
   'timing-belt': '(?:engine )?(?:(?:(?:camshaft )?timing|camshaft(?: drive)?|cam)[ -]belt|camshaft toothed[ -]belt|toothed[ -]belt\\s*\\(camshaft\\))(?:\\s+and\\s+(?:(?:the|its|belt)\\s+)*(?:tensioners?|idlers?|rollers?)(?:\\s+rollers?)?)?',
   'fuel-filter': '(?:(?:diesel )?fuel filters?|diesel filters?)',
-  'spark-plugs': 'spark[ -]plugs?'
+  'spark-plugs': 'spark[ -]plugs?',
+  'brake-fluid': 'brake[ -]fluid'
 };
 const number = '(\\d{1,3}(?:[, ]\\d{3})+|\\d+)';
 const ageUnits = '(months?|years?|yrs?)';
@@ -32,6 +33,22 @@ function explicitRule(suffix) {
   return {distance,dueMonths,recurs:/^(?:every|each)$/i.test(m[1]),both:/^and$/i.test(m[4]||'')&&!/whichever (?:occurs|comes) first/i.test(suffix)};
 }
 
+// A brake-fluid replacement rule can be on age alone. In particular, a
+// first change followed by a different repeat interval is not one cadence.
+function brakeAgeRule(suffix) {
+  const tail=suffix.trim().replace(/^[\s:–—,-]+|[\s.;]+$/g,'').replace(/^\((.*)\)$/,'$1').trim();
+  const match=tail.match(new RegExp('^(every|each|first (?:at|after)|initially (?:at|after)|at|after)\\s*'+number+'\\s*'+ageUnits+
+    '(?:\\s*(?:[,;]\\s*)?(?:and\\s+)?then\\s+(?:every|each)\\s*'+number+'\\s*'+ageUnits+')?$', 'i'));
+  if(!match)return null;
+  const months=(amount,unit)=>whole(amount)*(/^(?:year|yr)/i.test(unit)?12:1);
+  const first=months(match[2],match[3]);
+  const repeating=/^(?:every|each)$/i.test(match[1]);
+  if(repeating&&match[4])return null;
+  const interval=match[4]?months(match[4],match[5]):repeating?first:null;
+  if(!Number.isSafeInteger(first)||first<1||first>1200||interval!==null&&(!Number.isSafeInteger(interval)||interval<1||interval>1200))return null;
+  return {distance:null,dueMonths:first,recurs:interval!==null,both:false,intervalMonths:interval};
+}
+
 export function renewalDecision(data,kind,mileage) {
   if (!Object.hasOwn(subjects,kind) || !validMileage(mileage) || mileage===0) return unknown('Enter the current mileage to check Haynes.');
   if ((data?.mileage!=null && (!validMileage(data.mileage) || data.mileage!==mileage)) || namedPlans.has(data?.kind) || (data?.source&&data.source!=='HaynesPro')) return unknown('No verified Haynes schedule for this mileage.');
@@ -43,14 +60,26 @@ export function renewalDecision(data,kind,mileage) {
     const prefix=evidence.match(starts);
     if(!prefix)continue;
     const tail=evidence.slice(prefix[0].length);
-    const rule=explicitRule(tail);
+    const rule=explicitRule(tail)||(kind==='brake-fluid'?brakeAgeRule(tail):null);
     if(rule)rules.push({...rule,evidence});
     else if(tail && /\d|if\b|unless\b|whichever\b|severe\b|except\b/i.test(tail))ambiguousRule=true;
   }
   if (!rules.length) return unknown('Haynes did not give a verified renewal mileage.');
   const first=rules[0];
-  if (ambiguousRule || rules.some(rule => rule.distance!==first.distance || rule.recurs!==first.recurs || rule.dueMonths!==first.dueMonths || rule.both!==first.both)) return unknown('Haynes lists different or conditional renewal intervals. Check the matched schedule.');
+  if (ambiguousRule || rules.some(rule => rule.distance!==first.distance || rule.recurs!==first.recurs || rule.dueMonths!==first.dueMonths || rule.both!==first.both || rule.intervalMonths!==first.intervalMonths)) return unknown('Haynes lists different or conditional renewal intervals. Check the matched schedule.');
   const {distance,dueMonths,recurs,both,evidence}=first;
+  if(distance===null){
+    const result={status:'unknown',dueMileage:null,evidence,dueMonths,firstDueMonths:dueMonths,intervalMonths:first.intervalMonths};
+    const age=data?.ageMonths;
+    if(!Number.isSafeInteger(age)||age<0||age>1200)return result;
+    if(age<dueMonths){result.status='no';return result;}
+    if(!recurs){result.status='yes';return result;}
+    const elapsed=age-dueMonths;
+    result.dueMonths=dueMonths+Math.floor(elapsed/first.intervalMonths)*first.intervalMonths;
+    if(elapsed%first.intervalMonths===0)result.status='yes';
+    else result.historyNeeded=true;
+    return result;
+  }
   const firstMileage=mileageFloor(distance);
   const result={status:'unknown',dueMileage:firstMileage,evidence,dueMonths,...(recurs?{intervalMileage:firstMileage}:{})};
   const knownAge=Number.isSafeInteger(data?.ageMonths)&&data.ageMonths>=0&&data.ageMonths<=1200;

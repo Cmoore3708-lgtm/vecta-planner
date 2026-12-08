@@ -60,21 +60,20 @@
   let loading=false;
   async function activate(){
    const selected=type?.value||job.job_type;
-   const fuel=modal.querySelector('#job_fuel_type')?.value||job.fuel_type||'';
-   const combustion=/\bpetrol\b/i.test(fuel)!==/\bdiesel\b/i.test(fuel);
-   if(loading||!combustion&&!root.isRoadGoingServiceJob?.({...job,job_types:null,job_type:selected,work_required:type?'':job.work_required}))return;
+   const registration=modal.querySelector('#job_registration')?.value||job.registration||'';
+   if(loading||!registration&&!root.isRoadGoingServiceJob?.({...job,job_types:null,job_type:selected,work_required:type?'':job.work_required}))return;
    loading=true;
    try{
     await load('service');
     if(controls.isConnected)root.mountJobEngineOil(modal,controls,job);
     card.removeEventListener('click',activate);type?.removeEventListener('change',activate);type?.removeEventListener('vecta-service-type',activate);mileage?.removeEventListener('input',activate);
-   }catch{loading=false;if(controls.isConnected)notice(controls,'Oil specification needs checking.',activate,'oil');}
+   }catch{loading=false;if(controls.isConnected)notice(controls,'Maintenance checks unavailable.',activate,'oil');}
   }
   card.addEventListener('click',activate);type?.addEventListener('change',activate);type?.addEventListener('vecta-service-type',activate);mileage?.addEventListener('input',activate);activate();
  };
  root.initHaynesServiceSheet=initService;
  root.printJobWithOil=async function(sheet,job,print){
-  if(!job?.id||job.no_vehicle||/^(?:electric|electricity|bev)$/i.test(job.fuel_type||'')||!root.isRoadGoingServiceJob?.(job))return print();
+  if(!job?.id||job.no_vehicle)return print();
   const header=sheet.firstElementChild;
   try{await load('service');}catch{if(sheet.firstElementChild===header)print();return;}
   if(sheet.firstElementChild===header)return root.printJobWithOil(sheet,job,print);
