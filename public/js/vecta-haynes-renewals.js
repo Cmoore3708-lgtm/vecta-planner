@@ -5,7 +5,11 @@ const subjects = {
   'timing-belt': '(?:engine )?(?:(?:(?:camshaft )?timing|camshaft(?: drive)?|cam)[ -]belt|camshaft toothed[ -]belt|toothed[ -]belt\\s*\\(camshaft\\))(?:\\s+and\\s+(?:(?:the|its|belt)\\s+)*(?:tensioners?|idlers?|rollers?)(?:\\s+rollers?)?)?',
   'fuel-filter': '(?:(?:diesel )?fuel filters?|diesel filters?)',
   'spark-plugs': 'spark[ -]plugs?',
-  'brake-fluid': 'brake[ -]fluid'
+  'brake-fluid': 'brake[ -]fluid',
+  'cabin-filter': '(?:cabin|pollen|dust and pollen)(?: air)? filter',
+  'air-filter': '(?:engine )?air filter(?: element)?',
+  'coolant': '(?:engine )?coolant',
+  'auxiliary-belt': '(?:auxiliary|ancillary|accessory)(?: drive)? belt'
 };
 const number = '(\\d{1,3}(?:[, ]\\d{3})+|\\d+)';
 const ageUnits = '(months?|years?|yrs?)';
@@ -60,7 +64,7 @@ export function renewalDecision(data,kind,mileage) {
     const prefix=evidence.match(starts);
     if(!prefix)continue;
     const tail=evidence.slice(prefix[0].length);
-    const rule=explicitRule(tail)||(kind==='brake-fluid'?brakeAgeRule(tail):null);
+    const rule=explicitRule(tail)||(['brake-fluid','coolant','cabin-filter','air-filter','auxiliary-belt'].includes(kind)?brakeAgeRule(tail):null);
     if(rule)rules.push({...rule,evidence});
     else if(tail && /\d|if\b|unless\b|whichever\b|severe\b|except\b/i.test(tail))ambiguousRule=true;
   }
@@ -81,7 +85,7 @@ export function renewalDecision(data,kind,mileage) {
     return result;
   }
   const firstMileage=mileageFloor(distance);
-  const result={status:'unknown',dueMileage:firstMileage,evidence,dueMonths,...(recurs?{intervalMileage:firstMileage}:{})};
+  const result={status:'unknown',dueMileage:firstMileage,evidence,dueMonths,...(recurs?{intervalMileage:firstMileage}:{}),...(both?{both:true}:{})};
   const knownAge=Number.isSafeInteger(data?.ageMonths)&&data.ageMonths>=0&&data.ageMonths<=1200;
   const ageReached=dueMonths!==null&&knownAge&&data.ageMonths>=dueMonths;
   const ageAtLimit=ageReached&&data.ageMonths===dueMonths;

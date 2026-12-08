@@ -48,6 +48,15 @@ function getRenewalRules(){
  if(root.VectaHaynesRenewalRules)return Promise.resolve(root.VectaHaynesRenewalRules);
  return renewalRules||=(import('/js/vecta-haynes-renewals.js').catch(error=>{renewalRules=null;throw error;}));
 }
+let recommendedTools,recommendedPaperwork;
+function getRecommendedTools(){
+ if(root.VectaRecommendedWork)return Promise.resolve(root.VectaRecommendedWork);
+ return recommendedTools||=(import('/js/vecta-recommended-work.js').catch(error=>{recommendedTools=null;throw error;}));
+}
+function getRecommendedPaperwork(){
+ if(root.VectaRecommendedWorkPaperwork)return Promise.resolve(root.VectaRecommendedWorkPaperwork);
+ return recommendedPaperwork||=(import('/js/vecta-recommended-work-paperwork.js').catch(error=>{recommendedPaperwork=null;throw error;}));
+}
 const renewalNumber=value=>{
  const text=String(value||'').trim().replace(/[,\s]/g,'');const n=Number(text);
  return /^\d+$/.test(text)&&Number.isSafeInteger(n)&&n>0&&n<=2000000?n:0;
@@ -99,7 +108,7 @@ function mountJobRenewals(modal,controls,job){
  title.textContent='Scheduled renewals';
  result.setAttribute('role','status');result.setAttribute('aria-live','polite');section.append(title,result,beltText,selectBox);controls.appendChild(section);
  const field=id=>modal.querySelector('#job_'+id),input=field('current_mileage');
- let run=0,timer,lastKey='',choices=[],system='',period='',guided=true;
+ let run=0,timer,lastKey='',choices=[],system='',period='',guided=true,recommendations=null,recommendationSchedule=null;
  function snapshot(){
   const registration=String(field('registration')?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const fuel=field('fuel_type')?.value||job.fuel_type||'',kind=fuelRenewal(fuel);
@@ -148,6 +157,7 @@ function mountJobRenewals(modal,controls,job){
    }
    newestRenewal={jobId:String(job.id),registration,mileage:current,data,choices:[...choices],guided,system:data.system||system,period:data.period||period};
    const rules=await getRenewalRules();if(!active())return;
+   recommendationSchedule=data;recommendations?.setSchedule(data);
    const rows=Object.fromEntries([kind,'brake-fluid'].filter(Boolean).map(key=>[key,rules.renewalDecision(data,key,current)]));
    rememberRenewals(job.id,registration,current,kind,rows);
    renewalRows(result,kind,rows);
@@ -164,6 +174,7 @@ function mountJobRenewals(modal,controls,job){
   const key=visible?registration+'|'+kind+'|'+current:'';
   section.hidden=!visible;
   if(lastKey===key)return;lastKey=key;run++;choices=[];system='';period='';guided=true;
+  recommendationSchedule=null;recommendations?.setSchedule(null);void recommendations?.refresh();
   selectBox.replaceChildren();result.replaceChildren();beltText.textContent='';
   if(!visible)return;
   if(!current){
@@ -173,7 +184,7 @@ function mountJobRenewals(modal,controls,job){
   if(!/^[A-Z0-9]{2,8}$/.test(registration)){renewalRows(result,kind,{},'Enter the registration to check');return;}
   void lookup(current,registration,kind);
  }
- function edited(){run++;lastKey='';result.textContent='';beltText.textContent='';selectBox.replaceChildren();clearTimeout(timer);timer=setTimeout(refresh,700);}
+ function edited(){run++;lastKey='';recommendationSchedule=null;recommendations?.setSchedule(null);result.textContent='';beltText.textContent='';selectBox.replaceChildren();clearTimeout(timer);timer=setTimeout(refresh,700);}
  for(const id of ['registration','current_mileage','fuel_type']){
   field(id)?.addEventListener('input',edited);
   field(id)?.addEventListener('change',()=>{clearTimeout(timer);refresh();});
@@ -188,6 +199,14 @@ function mountJobRenewals(modal,controls,job){
  field('job_type')?.addEventListener('vecta-service-type',refresh);
  (modal.querySelector('.jobModalCard')||modal).addEventListener('click',event=>{if(event.target.closest?.('[data-template]'))refresh();});
  Promise.resolve().then(refresh);
+ Promise.all([getRecommendedTools(),getRenewalRules()]).then(([tool,rules])=>{
+  if(!section.isConnected||!controls.isConnected)return;
+  recommendations=tool.mountRecommendedWork(controls,{job,decide:rules.renewalDecision,read:()=>{
+   const state=snapshot();
+   return {...state,fuel:field('fuel_type')?.value||job.fuel_type,jobType:field('job_type')?.value||job.job_type};
+  }});
+  if(recommendationSchedule)recommendations.setSchedule(recommendationSchedule);
+ }).catch(()=>{});
 }
 
 // Share only in-flight reads. A later visit must see a newly selected oil row.
@@ -493,6 +512,40 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
  const jobId=sheet.getAttribute('data-job-id');
+ let paperworkRecommendationsRun=0,paperworkSchedule=null;
+ function renderPaperworkRecommendations(data){
+  if(!jobId||!sheet.isConnected)return;
+  paperworkSchedule=data;
+  const run=++paperworkRecommendationsRun,current=mileage(sheet);
+  Promise.all([getRecommendedTools(),getRecommendedPaperwork(),getRenewalRules()]).then(async ([tools,paper,rules])=>{
+   const state=await tools.getRecommendedWork(jobId,registration);
+   if(run!==paperworkRecommendationsRun||!sheet.isConnected||mileage(sheet)!==current)return;
+   const job={...serviceJob,registration};
+   const items=tools.recommendationItems({job,mileage:current,data:paperworkSchedule,saved:state,decide:rules.renewalDecision});
+   // The customer copy must not carry typed staff notes or unsent quote
+   // details. Reuse the same structured schedule evidence, not private prose.
+   const scheduled=tools.recommendationItems({job,mileage:current,data:paperworkSchedule,saved:{history:state.history},decide:rules.renewalDecision});
+   const reasons=new Map(scheduled.map(item=>[item.key,item.reason]));
+   const summary=paper.renderRecommendedWorkOnSheet(sheet,{items:items.map(item=>({...item,reason:reasons.get(item.key)||''}))});
+   if(!summary||!current)return;
+   for(const item of items.filter(item=>item.state==='approved')){
+    const row=Array.from(summary.querySelectorAll('[data-recommendation-key]')).find(row=>row.dataset.recommendationKey===item.key);
+    if(!row)continue;
+    const button=document.createElement('button');button.type='button';button.className='ssRecommendedWorkAction';button.textContent='Mark replaced';
+    const notice=document.createElement('small');notice.className='ssRecommendedWorkAction';notice.setAttribute('role','status');
+    button.onclick=async()=>{
+     if(mileage(sheet)!==current||!root.confirm?.('Record '+item.label.toLowerCase()+' as replaced at '+renewalMiles(current)+'?'))return;
+     button.disabled=true;
+     try{
+      await tools.getRecommendedWork(jobId,registration,{version:state.version,key:item.key,action:'complete',mileage:current});
+      if(sheet.isConnected)renderPaperworkRecommendations(data);
+     }catch(error){if(row.isConnected){button.disabled=false;notice.textContent=error.status===409?'Changed elsewhere. Reopen this sheet and try again.':'Could not record the replacement.';}}
+    };
+    row.append(button,notice);
+   }
+  }).catch(()=>{});
+ }
+ renderPaperworkRecommendations(null);
  let beltSection=sheet.querySelector('.ssTimingRenewal'),beltRun=0;
  if(electric)beltSection?.remove();
  else if(jobId&&!beltSection){
@@ -735,6 +788,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    }
    if(!period&&data.menuFlow!=='guided'){const intervals=data.periods.slice().sort((a,b)=>Number(a.label.split(' ')[0].replace(/,/g,''))-Number(b.label.split(' ')[0].replace(/,/g,''))),selected=intervals.find(p=>Number(p.label.split(' ')[0].replace(/,/g,''))>=current);if(selected&&selected.id!==data.period){period=selected.id;return load();}}
    setBeltTiming(data,current);
+   renderPaperworkRecommendations(data);
    if(jobId){
     const recordedFuel=fuelRenewal(serviceJob?.fuel_type);
     getRenewalRules().then(rules=>{
@@ -751,7 +805,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    if(!jobOil)fillOil(data.oil);
   }catch(e){if(run!==sequence||!sheet.isConnected)return;status.textContent=({WORKER_UPDATE_REQUIRED:'Update the Workshop PC Haynes worker to download service requirements.',LOGIN_REQUIRED:'Sign in to HaynesPro again using the Workshop PC worker login.',VERIFICATION_REQUIRED:'Complete HaynesPro verification in the Workshop PC worker browser.',SCHEDULE_REQUIRED:'No supported UK service schedule was found. Check this vehicle directly in HaynesPro.',AMBIGUOUS:'HaynesPro found more than one vehicle variant. Check the correct variant in HaynesPro.',OFFLINE:'The Workshop PC Haynes worker is offline. Start it and retry.',NOT_CONFIGURED:'The HaynesPro service relay is not configured for this site.',BUSY:'HaynesPro is busy. Wait for the current lookup and retry.',DAILY_LIMIT:'The daily HaynesPro service lookup limit has been reached.',PENDING:'The HaynesPro service lookup timed out. Check the PC worker and retry.'}[e.message]||'HaynesPro service requirements unavailable. Check the PC worker and retry.');body.innerHTML='<button type="button" class="ssHaynesRefresh">Retry Haynes</button>';body.querySelector('button').onclick=()=>load(true);}
  }
- const field=sheet.querySelector('.ssMileageEntry');if(field&&config?.haynesServiceTest)field.addEventListener('input',()=>{sequence++;setBeltTiming(null,mileage(sheet));sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
+ const field=sheet.querySelector('.ssMileageEntry');if(field&&config?.haynesServiceTest)field.addEventListener('input',()=>{sequence++;paperworkRecommendationsRun++;sheet.querySelector('.ssRecommendedWork')?.remove();setBeltTiming(null,mileage(sheet));sheet.querySelector('.ssHaynesRecommendations')?.remove();clearTimeout(timer);period='';menuChoices=[];panel.removeAttribute('data-haynes-menu-choices');clearAuto();clearRequired();panel.removeAttribute('data-required-parts');body.innerHTML='';status.textContent='Mileage changed — updating Haynes requirements…';panel.removeAttribute('data-confirmed');timer=setTimeout(load,900);});
  if(!config?.haynesServiceTest){
   if(!archived)status.textContent='HaynesPro schedule unavailable. Reopen the sheet when connected.';
   return;

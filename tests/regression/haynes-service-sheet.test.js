@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {parseHTML,DOMParser} from 'linkedom';
 import {renewalDecision} from '../../public/js/vecta-haynes-renewals.js';
+import {recommendationItems} from '../../public/js/vecta-recommended-work.js';
+import {renderRecommendedWorkOnSheet} from '../../public/js/vecta-recommended-work-paperwork.js';
 const source=readFileSync(new URL('../../public/js/haynes-service-sheet.js',import.meta.url),'utf8');
 const vehicle={registration:'FX69XWU',vehicle:'NISSAN Qashqai (J11) 1.7 dCi',engineCode:'R9N-401',modelYears:'2018 - 2020',imageUrl:'https://www.haynespro-assets.com/workshop/images/123.svg'};
 const data={vehicle,mileage:50000,period:'mp_1',periods:[{id:'mp_1',label:'50,000 miles/48 months'}],conditions:'Normal conditions (United Kingdom)',parts:['Oil filter','Filter, cabin air'],additional:['Renew fuel filter every 37,500 miles/36 months'],oil:[{specification:'SAE 5W-30 · ACEA C3',capacity:'Engine sump, including filter 5.9 (l)',applicability:'Engine (except North America)'}],ageMonths:84,fetchedAt:'2026-10-06T10:00:00Z'};
@@ -404,4 +406,30 @@ test('job card and printed job sheet show both matched renewals without a new sc
  assert.match(sheet.querySelector('.printJobRenewals').textContent,/Not checked on this device/);
  assert.doesNotMatch(sheet.querySelector('.printJobRenewals').textContent,/37,500 miles/);
  assert.equal(sheet.querySelectorAll('.printJobRenewals').length,1);
+});
+
+test('recommendations follow the approved job to its service sheet without leaking staff notes',async()=>{
+ let status='approved',writes=0;
+ const {document,window,sheet}=setup(async url=>{
+  if(url.includes('haynes=oil'))return {status:'OFFLINE'};
+  return {status:'MATCHED',result:{...data,source:'HaynesPro',additional:['Renew brake fluid at 45,000 miles']}};
+ });
+ window.VectaHaynesRenewalRules={renewalDecision};
+ window.VectaRecommendedWorkPaperwork={renderRecommendedWorkOnSheet};
+ window.VectaRecommendedWork={recommendationItems,getRecommendedWork:async (id,reg,body)=>{
+  assert.equal(id,'proof-service');assert.equal(reg,vehicle.registration);
+  if(body){assert.deepEqual(JSON.parse(JSON.stringify(body)),{version:1,key:'brake-fluid',action:'complete',mileage:50000});status='completed';writes++;}
+  return {version:1,items:[{key:'brake-fluid',state:status,reason:'private staff note to omit'},{key:'fuel-filter',state:'deferred',reason:'private deferred context'}],history:{}};
+ }};
+ window.confirm=()=>true;sheet.dataset.jobId='proof-service';
+ const footer=document.createElement('div');footer.className='ssFooter';sheet.append(footer);
+ const wait=()=>new Promise(r=>setImmediate(r));
+ await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await wait();
+ let group=sheet.querySelector('.ssRecommendedWork');
+ assert.match(group.textContent,/Work to carry out.*Brake fluid.*Approved.*Advisories.*Diesel fuel filter.*Deferred/);
+ assert.doesNotMatch(group.textContent,/private staff|private deferred/);
+ await group.querySelector('button').onclick();await wait();
+ group=sheet.querySelector('.ssRecommendedWork');
+ assert.match(group.textContent,/Brake fluid.*Completed/);assert.equal(writes,1);
+ assert.equal(group.querySelector('button'),null);
 });
