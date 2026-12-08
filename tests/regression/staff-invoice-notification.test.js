@@ -12,8 +12,9 @@ function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
  const {document}=parseHTML('<html><body><div id="invoiceModal"></div></body></html>');
  const events=[],tab={closed:false,document:{body:{}},location:{replace:url=>events.push(['navigate',url])},close(){this.closed=true;events.push(['close'])}};
  const inv={id:'i',job_id:'j',total:175,customer_phone:'07700123456',customer_email:'customer@example.com'};
- const ctx={navigator,document,console,URL,AbortSignal,render(){},financialSection:'main',view:'planner',app:{jobs:[{id:'j',customer_account:'Staff',customer_note:'Contact preference: Email || Other: detail'}],customers:[],websiteRequests:[],invoices:[]},invoiceNotificationSaves:{},invoiceCustomerAccount:()=> 'STAFF',vehicleTaxInvoiceTitle:()=>'',invoiceEmailRecipient:i=>({email:i.customer_email,name:'Jane Smith'}),fleetInvoiceFormatRegistration:()=> 'AB12 CDE',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),closeModals:()=>document.getElementById('invoiceModal').classList.remove('open'),window:{open:()=>{events.push(['open']);return tab}},gatherInvoice:()=>inv,saveInvoice:async()=>{events.push(['save']);ctx.app.invoices=[inv];return true},createInvoiceCustomerLink:async()=>{events.push(['link']);return 'https://workshop.example/invoice?token=secure'}};
+ const ctx={navigator,document,console,URL,AbortSignal,render(){},financialSection:'main',view:'planner',app:{jobs:[{id:'j',status:'completed',customer_account:'Staff',customer_note:'Contact preference: Email || Other: detail'}],customers:[],websiteRequests:[],invoices:[]},invoiceNotificationSaves:{},invoiceCustomerAccount:()=> 'STAFF',vehicleTaxInvoiceTitle:()=>'',invoiceEmailRecipient:i=>({email:i.customer_email,name:'Jane Smith'}),fleetInvoiceFormatRegistration:()=> 'AB12 CDE',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),closeModals:()=>document.getElementById('invoiceModal').classList.remove('open'),window:{open:()=>{events.push(['open']);return tab}},gatherInvoice:()=>inv,saveInvoice:async()=>{events.push(['save']);ctx.app.invoices=[inv];return true},createInvoiceCustomerLink:async()=>{events.push(['link']);return 'https://workshop.example/invoice?token=secure'}};
  vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-visit-rules.js',import.meta.url),'utf8'),ctx);
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
   const ast=parse(match[1],{sourceType:'script'});(traverse.default||traverse)(ast,{FunctionDeclaration(path){if(names.includes(path.node.id.name))vm.runInContext((gen.default||gen)(path.node).code,ctx)}});
  }
@@ -22,7 +23,7 @@ function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
 test('Staff Save & Message uses WhatsApp even with an older Email preference; includes gross total and signed link',()=>{
  const {ctx,inv}=setup(),url='https://workshop.example/invoice?token=secure',n=ctx.invoiceCustomerNotification(inv,url);
  assert.equal(n.channel,'whatsapp');assert.equal(n.preferredUrl,n.whatsapp);
- assert.equal(new URL(n.email).searchParams.get('body'),'Hi Jane,\n\nWe have completed the work on your car. The total price is £175.00.\n\nYou can view your invoice here:\n'+url+'\n\nWe will send a payment link from BeePaid via text message shortly… Thank you for your custom.');
+ assert.equal(new URL(n.email).searchParams.get('body'),'Hi Jane,\n\nWork is complete and your car is ready to collect. The total price is £175.00.\n\nYou can view your invoice here:\n'+url+'\n\nWe will send a payment link from BeePaid via text message shortly… Thank you for your custom.');
  ctx.app.jobs[0].customer_note='Contact preference: WhatsApp';const w=ctx.invoiceCustomerNotification(inv,url);assert.equal(w.preferredUrl,w.whatsapp);assert.equal(new URL(w.whatsapp).hostname,'web.whatsapp.com');assert.equal(new URL(w.whatsapp).pathname,'/send');assert.equal(new URL(w.whatsapp).searchParams.get('phone'),'447700123456');
 });
 test('reserve on click before asynchronous save; open only with confirmed invoice and PDF link; repeat saves supported',async()=>{
@@ -90,4 +91,12 @@ test('message links go directly to the signed invoice and reject external redire
  for(const url of ['https://tinyurl.com/test123','https://attacker.example/invoice?token=secure','https://workshop.example/invoice','https://user@workshop.example/invoice?token=secure']){
   ctx.fetch=async()=>({ok:true,json:async()=>({url})});await assert.rejects(ctx.createInvoiceCustomerLink(inv),/Unexpected invoice address/);
  }
+});
+
+test('preparing an early-invoice message does not announce collection',()=>{
+ const {ctx,inv}=setup();ctx.app.jobs[0].status='in_progress';
+ const notice=ctx.invoiceCustomerNotification(inv,'https://workshop.example/invoice');
+ assert.match(notice.body,/Your invoice is ready/);
+ assert.doesNotMatch(notice.body,/work is complete|and your car is ready to collect/i);
+ assert.match(new URL(notice.email).searchParams.get('subject'),/invoice$/);
 });

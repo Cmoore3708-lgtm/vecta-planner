@@ -14,15 +14,15 @@ test('morning defaults, persistent no-show, workshop, collection and future date
   const missing={visit_presence:'missing',visit_presence_date:date};
   assert.equal(state(missing),'missing');
   assert.equal(state({...missing,status:'in_progress'}),'underway');
-  assert.equal(state({...missing,visit_billing:'due'}),'due');
-  assert.equal(state({...missing,visit_billing:'paid'}),'paid');
+  assert.equal(state({...missing,visit_billing:'due'}),'missing');
+  assert.equal(state({...missing,status:'completed',visit_billing:'paid'}),'paid');
   assert.equal(state({...missing,visit_billing:'paid',visit_presence:'collected'}),'collected');
   assert.equal(state({...missing,booking_date:'2026-11-19'}),'scheduled');
   assert.equal(state({...missing,visit_presence_date:'2026-11-17'}),'waiting');
   assert.equal(londonDay(Date.parse('2026-07-01T23:00:00Z')),'2026-07-02');
 });
 test('registration tracking hides payment while private tracking and eligible alerts follow the invoice',()=>{
-  const paid={...job,visit_billing:'paid',source:'staff'};
+  const paid={...job,status:'completed',visit_billing:'paid',source:'staff'};
   const now=Date.parse(date+'T10:00Z');
   assert.match(progressSnapshot(paid,{account:'Staff',now}).title,/Paid/);
   assert.doesNotMatch(progressSnapshot(paid,{now}).title,/paid|payment/i);
@@ -52,5 +52,25 @@ test('Postgres updates visit billing atomically on invoice creation, payment cha
     await db.query("insert into invoices(id,job_id,registration,status) values (2,$1,'AB12CDE','saved')",[id]);assert.equal(await billing(),'due');
     await db.exec('delete from invoices where id=2');assert.equal(await billing(),'paid');
     await db.exec('delete from invoices');assert.equal(await billing(),null);
+  }finally{await db.close();}
+});
+
+test('an old Workshop Pro tab cannot archive a newly tagged early invoice',async()=>{
+  const db=new PGlite();
+  try{
+    await db.exec(`create role anon; create role authenticated;
+     create table jobs(id int primary key,status text,archived boolean default false,completed_at timestamptz,customer_note text);
+     create table invoices(job_id int unique,source text);
+     insert into jobs(id,status) values(1,'in_progress'),(2,'in_progress'),(3,'booked'),(4,'in_progress');
+     insert into invoices values(1,'workshop_early'),(2,'workshop_early'),(3,null),(4,'workshop_early');`);
+    await db.exec(readFileSync('supabase/migrations/20261208140000_keep_early_invoices_separate.sql','utf8'));
+    await assert.rejects(db.exec("update jobs set status='completed',archived=true,completed_at=now() where id=1"),/An early invoice is not completion/);
+    await assert.rejects(db.exec("update jobs set status='ready_to_invoice' where id=1"),/An early invoice is not completion/);
+    await db.exec("update jobs set status='work_complete' where id=1");
+    await db.exec("update jobs set status='completed',archived=true,completed_at=now() where id=1");
+    await db.exec("update jobs set status='completed',archived=true,completed_at=now(),customer_note='[[VECTA_WORK_COMPLETED:2026-12-08T12:00:00Z]]' where id=2");
+    await db.exec("update jobs set status='completed',archived=true,completed_at=now() where id=3");
+    await db.exec("update jobs set status='cancelled',archived=true where id=4");
+    assert.deepEqual((await db.query('select status from jobs order by id')).rows.map(x=>x.status),['completed','completed','completed','cancelled']);
   }finally{await db.close();}
 });
