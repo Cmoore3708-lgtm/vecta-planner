@@ -9252,6 +9252,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-fleet-rules.js"></script>
 <script src="/js/vecta-fleet-concurrency.js"></script>
 <script src="/js/vecta-booking-rules.js?v=20261207"></script>
+<script src="/js/vecta-pickup-deadline.js?v=20261208"></script>
 <script src="/js/vecta-task-editor.js"></script>
 <script src="/js/vecta-dashboard-titles.js"></script>
 <script src="/js/vecta-dashboard-parts.js"></script>
@@ -13105,7 +13106,6 @@ function openWebsiteRequestJobCard(request,draft){
   draft.lookup_local_only=true;
   openJobModal((app.jobs||[]).some(function(j){return String(j.id)===String(draft.id)})?draft.id:null,draft);
   globalThis.window?.vectaMarkWebsiteBookingRead?.({request_id:String(request.id)});
-  // Server-created holds use the existing four provisional controls from either entry point.
   if(draft.status==='provisional')return;
   var modal=document.getElementById('jobModal'),button=modal.querySelector('#saveJob');
   modal.dataset.websiteRequestId=String(request.id);
@@ -14786,7 +14786,7 @@ function minutesFromTime(t){var p=String(t||'08:00').split(':');return Number(p[
 function timeFromMinutes(total){total=Math.max(0,Math.round(total));return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0')}
 /* VECTA stacked planner: the clock is a guide; jobs are ordered and packed together.
    A gap is only introduced when recorded mechanic time-off makes the next position unavailable. */
-function plannerLaneActiveJobs(date,tech,excludeId){var wantedLane=plannerTechnicianLane(tech);return (app.jobs||[]).filter(function(x){var st=String(x&&x.status||'').toLowerCase();return x&&st!=='quote'&&String(x.id)!==String(excludeId||'')&&!x.archived&&!isSoftDeletedJob(x)&&!jobCompletionEvidence(x)&&st!=='cancelled'&&st!=='ready_to_invoice'&&!isJobInvoiced(x)&&String(x.booking_date||'')===String(date||'')&&plannerTechnicianLane(x.technician)===wantedLane&&String(x.technician||'')!=='Unallocated'}).sort(function(a,b){var d=clockMinutes(a.drop_time||'08:00')-clockMinutes(b.drop_time||'08:00');return d||String(a.created_at||'').localeCompare(String(b.created_at||''))})}
+function plannerLaneActiveJobs(date,tech,excludeId){return window.VectaPlannerRules.laneActive(app.jobs,date,tech,excludeId,plannerTechnicianLane,isSoftDeletedJob,jobCompletionEvidence,isJobInvoiced,clockMinutes)}
 function plannerSafeStackStart(job,cursor){var start=Math.max(8*60,Math.round(Number(cursor||8*60)/15)*15),guard=0;while(guard++<80){job.drop_time=timeFromMinutes(start);var conflict=window.vectaTimeOffConflict&&window.vectaTimeOffConflict(job,job.id);if(!conflict)return start;start+=15}return start}
 function plannerCompactLane(){return []} /* Explicit positions are retained; legacy callers must not repack a lane. */
 
@@ -14795,17 +14795,11 @@ function plannerBookingTimeNote(note,locked){
   var clean=String(note||'').replace(/\s*\[\[VECTA_BOOKING_TIME:(?:fixed|next)\]\]/g,'').trim();
   return (clean?clean+'\n':'')+'[[VECTA_BOOKING_TIME:'+(locked?'fixed':'next')+']]';
 }
-function plannerConfirmTimeMove(before,after){
-  if(!plannerJobTimeLocked(before))return true;
-  var same=String(before.booking_date||'')===String(after.booking_date||'')&&String(before.technician||'')===String(after.technician||'')&&normaliseClock(before.drop_time)===normaliseClock(after.drop_time);
-  if(same&&plannerJobTimeLocked(after))return true;
-  var target=!after.booking_date||after.technician==='Unallocated'?'Unallocated':(!plannerJobTimeLocked(after)?'Next available space':normaliseClock(after.drop_time))+' on '+after.booking_date+' with '+after.technician;
-  return confirm((before.registration||'This booking')+' is fixed at '+normaliseClock(before.drop_time)+' on '+before.booking_date+'.\n\nMove it to '+target+'?');
-}
-function plannerPackOrderedJobs(jobs,startMinutes){
+function plannerConfirmTimeMove(before,after){return window.VectaPlannerRules.confirmTimeMove(before,after,normaliseClock,confirm)}
+function plannerPackOrderedJobs(jobs,startMinutes,automatic){
   var cursor=Number(startMinutes),changed=[],stamp=new Date().toISOString(),planned=[];
   jobs=jobs.slice().sort(window.VectaPlannerRules.provisionalOrder);
-  var fixedJobs=jobs.filter(plannerJobTimeLocked);
+  var fixedJobs=jobs.filter(function(j){return plannerJobTimeLocked(j)||automatic&&(j.status==='in_progress'||window.VectaPlannerRules.pickupText?.(j))});
   var fixed=fixedJobs.map(function(job){var start=clockMinutes(job.drop_time||'08:00');return {start:start,end:start+Math.max(15,roundPlannerMinutesUp(Number(job.estimated_hours||1)*60))}}).sort(function(a,b){return a.start-b.start});
   for(var i=0;i<jobs.length;i++){
     var job=jobs[i],probe=Object.assign({},job),duration=Math.max(15,roundPlannerMinutesUp(Number(job.estimated_hours||1)*60));
@@ -14830,7 +14824,7 @@ function plannerPackVisibleDay(){
   var lanes={},changed=[];
   (app.jobs||[]).forEach(function(job){if(job&&job.booking_date===date&&job.technician&&job.technician!=='Unallocated')lanes[plannerTechnicianLane(job.technician)]=true});
   Object.keys(lanes).forEach(function(tech){
-    try{changed=changed.concat(plannerPackOrderedJobs(plannerLaneActiveJobs(date,tech),8*60))}
+    try{changed=changed.concat(plannerPackOrderedJobs(plannerLaneActiveJobs(date,tech),8*60,true))}
     catch(error){console.warn('Planner gap closing could not fit the recorded time off.',error)}
   });
   if(changed.length){saveLocal();persistPlannerJobsInBackground(changed,'Close planner gaps from 08:00');}
@@ -14840,7 +14834,7 @@ function plannerCloseCompletedGap(previous){
   if(!previous||!previous.booking_date||!previous.technician||previous.technician==='Unallocated')return [];
   var jobs=plannerLaneActiveJobs(previous.booking_date,previous.technician,previous.id);
   if(!jobs.length)return [];
-  return plannerPackOrderedJobs(jobs,8*60);
+  return plannerPackOrderedJobs(jobs,8*60,true);
 }
 function plannerInsertJob(job,date,tech,rawMinutes,insertion){
   var oldDate=job.booking_date,oldTech=job.technician,oldTime=job.drop_time;
@@ -14872,12 +14866,13 @@ function plannerInsertJob(job,date,tech,rawMinutes,insertion){
     var source=plannerLaneActiveJobs(oldDate,oldTech,job.id).map(function(row){return Object.assign({},row)});
     if(source.length){plannerPackOrderedJobs(source,8*60);copies=copies.concat(source);}
   }
+  window.VectaPlannerRules.checkPickupMovement?.(copies);
   var changed=[],stamp=new Date().toISOString();
   copies.forEach(function(copy){var live=String(copy.id)===String(job.id)?job:app.jobs.find(function(row){return String(row.id)===String(copy.id)});if(live&&(live.booking_date!==copy.booking_date||live.technician!==copy.technician||normaliseClock(live.drop_time)!==copy.drop_time)){Object.assign(live,{booking_date:copy.booking_date,technician:copy.technician,drop_time:copy.drop_time,updated_at:stamp});changed.push(live)}});
   return changed;
 }
 
-function plannerDropOrder(date,tech,excludeId,rawMinutes){var jobs=plannerLaneActiveJobs(date,tech,excludeId),index=jobs.length;for(var i=0;i<jobs.length;i++){var start=clockMinutes(jobs[i].drop_time||'08:00'),dur=Math.max(15,roundPlannerMinutesUp(Number(jobs[i].estimated_hours||1)*60)),mid=start+(dur/2);if(rawMinutes<mid){index=i;break}}return {jobs:jobs,index:index}}
+function plannerDropOrder(date,tech,excludeId,rawMinutes){return window.VectaPlannerRules.dropOrder(plannerLaneActiveJobs(date,tech,excludeId),rawMinutes,clockMinutes,roundPlannerMinutesUp)}
 async function vectaVerifyPlannerJobSaved(j){
   if(!remoteClient||!navigator.onLine||!j||!j.id)return true;
   if(!plannerChangeIsCurrent(j))return true;
@@ -14942,6 +14937,7 @@ function plannerResizePlan(job,proposal){
 function plannerResizeJob(job,proposal){
   var plan=plannerResizePlan(job,proposal),resized=plan.find(function(row){return String(row.id)===String(job.id)});
   if(!resized||!plannerConfirmTimeMove(job,resized))return [];
+  window.VectaPlannerRules.checkPickupMovement?.(plan);
   var changed=[],stamp=new Date().toISOString();
   plan.forEach(function(copy){var live=app.jobs.find(function(row){return String(row.id)===String(copy.id)});if(live&&(normaliseClock(live.drop_time)!==copy.drop_time||Number(live.estimated_hours||1)!==Number(copy.estimated_hours||1))){live.drop_time=copy.drop_time;live.estimated_hours=copy.estimated_hours;live.updated_at=stamp;changed.push(live)}});
   return changed;
@@ -15612,7 +15608,9 @@ function installDashboardJobActions(id){
 function technicianForNmukRegistration(registration){
   return normReg(registration)==='NMUK'?configuredMechanicChoice('Chris'):'';
 }
+function jobPickupDeadlineHtml(j){return window.VectaPickupDeadline.requestedPickupBannerHtml(j,app.websiteRequests,esc)}
 function openJobModal(id,preset){delete document.getElementById('jobModal').dataset.websiteRequestId;editingJobId=id||null;var liveJob=id?(app.jobs||[]).find(function(x){return x.id===id}):null,importedJob=id?(window.CONTRACTOR_2026_JOBS||[]).find(function(x){return x.id===id}):null;window.__vectaJobEditorBaseline=liveJob?{id:String(id),job:JSON.parse(JSON.stringify(liveJob))}:null;var j=id?hydrateJobContactDetails(Object.assign({},liveJob||importedJob||{})):Object.assign({id:uid(),booking_date:selectedIso(),drop_time:'08:00',technician:'Alfie',ramp:'',status:'booked',job_type:'general',job_colour:'general',estimated_hours:1,card_type:'job',source:'manual',booking_source:'',created_at:new Date().toISOString()},preset||{});var mechanics=['Unallocated'].concat(configuredMechanicNames());j.technician=configuredMechanicChoice(j.technician)||(id?'Unallocated':(mechanics[1]||'Unallocated'));var ramps=[''].concat(app.settings.ramps||['Left','Middle','Right']);var templateSource=Object.assign({},templates,app.settings.jobTemplates||{}),templateNames=Object.keys(templateSource).filter(function(name){var key=normaliseJobTypeKey(name);return key!=='vehicle tax'&&key!=='road tax'});applyWebsiteDefaultService(j);if(!id){j.job_type=jobTypeStorageValue(jobTypeValues(j).map(function(type){return isRetiredMajorService(type)?'Full Service':type}));j.work_required=String(j.work_required||'').replace(/\bMajor Service\b/gi,'Full Service')}var mechanicWork=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true?mechanicWorkView(j):null;var selectedTypes=jobTypeValues(j);if(!id)j.technician=technicianForNmukRegistration(j.registration)||(hasMotJobType(selectedTypes)?'Unallocated':j.technician);templateNames=jobEditorTemplateNames(templateNames,j);if(!id)j.parts_status=newBookingPartsStatusForTypes(selectedTypes);var initialTemplateWork=templateWorkForTypes(selectedTypes);if(!String(j.work_required||'').trim()&&initialTemplateWork)j.work_required=initialTemplateWork;var motTime=motTimeFromJob(j);var paperworkKind=paperworkKindForJob(j),isSafety=paperworkKind==='safety',isOnsite=paperworkKind==='onsite';var completedStampText=vectaCompletionDisplay(j);var incomeCustomers=fleetIncomeCustomers(),selectedAccount=fleetNormaliseCustomer(j.customer_account||''),storedContractorName=fleetNormaliseCustomer(j.customer_name||''),selectedContractorIncome=(String(selectedAccount).toUpperCase()==='CONTRACTOR'&&fleetIsContractorIncome(storedContractorName)&&String(storedContractorName).toUpperCase()!=='CONTRACTOR')?storedContractorName:'',selectedIncome=(String(selectedAccount).toUpperCase()==='STAFF'?'Staff':String(selectedAccount).toUpperCase()==='NMUK'?'NMUK':String(selectedAccount).toUpperCase()==='CONTRACTOR'?(selectedContractorIncome||'CONTRACTOR'):selectedAccount)||(j.registration&&fleetIncomeCustomerFromVehicle(j.registration))||(id?'':'Staff'),selectedNmukType=(isVehicleTaxJob(j)&&String(selectedIncome).toUpperCase()==='NMUK')?'Pool':(fleetNmukTypeForJob(j)||''),showCustomerName=selectedIncome==='Staff'||selectedIncome==='CONTRACTOR'||(selectedIncome==='NMUK'&&selectedNmukType==='MVOS'),customerNameValue=showCustomerName&&fleetNormaliseCustomer(j.customer_name||'')!==selectedIncome?(j.customer_name||''):'',selectedFleetContact=fleetVehicleForRegistration(j.registration),selectedTaxReference=(selectedFleetContact&&selectedFleetContact.taxReference)||'';var defaultJobVatMode=String(j.vat_mode||'')==='no_vat'?'no_vat':(String(selectedIncome).toUpperCase()==='STAFF'?'inc_vat':'ex_vat');var isHistoricalImport=!!importedJob&&!liveJob;var showService=!!id&&(isSafety||isOnsite||/service/i.test(j.job_type||'')||/service/i.test(j.work_required||''));var paperworkLabel=isSafety?'Open 6 Month Safety Check':isOnsite?'Open On-Site Service':'Open Service Sheet';var html='<div class="modalCard jobModalCard"><div class="modalHead jobModalHead"><h2>'+(id?'Edit Job':'New Job')+'</h2><div class="jobModalHeadActions"><button class="btn jobPrintSmall" id="printJobCard">Print Job Card</button>'+(!isHistoricalImport?'<button type="button" class="primary" id="saveJobMobile">'+(id?'Save & Close':'Create Job')+'</button>':'')+'<button class="btn" data-close-modal>Close</button></div></div><div class="modalBody jobModalBody">'+
+jobPickupDeadlineHtml(j)+
 '<details class="jobTypesDisclosure"'+(!id||j.status==='quote'||j.status==='provisional'?' open':'')+'><summary>Job Types</summary><div class="templateBtns multiSelect">'+templateNames.map(function(k){var templateData=templateSource[k]||{},typeJob={job_type:k,work_required:templateData.work_required||''};return '<button class="jobTypeTemplate '+(selectedTypes.some(function(type){return normaliseJobTypeKey(type)===normaliseJobTypeKey(k)})?'selected':'')+'" style="'+jobTypeInlineStyle(typeJob)+'" data-template="'+esc(k)+'">'+esc(k)+'</button>'}).join('')+'</div></details>'+
 '<div class="jobCardSections">'+
 '<section class="jobFormSection jobVehicleSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">1</span><div><h3>Vehicle details</h3><p>Registration, vehicle identity and current due dates</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+
@@ -16076,8 +16074,6 @@ function mechanicBookingIntervals(date,technician,excludeId){var wantedLane=plan
 function findNextMechanicSlot(job,excludeId){
   if(!job||!job.booking_date||!job.technician||job.technician==='Unallocated')return null;
   var duration=Math.max(15,roundPlannerMinutesUp(Number(job.estimated_hours||1)*60)),date=String(job.booking_date),requested=roundPlannerMinutesUp(clockMinutes(/\[\[VECTA_BOOKING_TIME:next\]\]/.test(String(job.customer_note||''))?'08:00':job.drop_time||'08:00')),dayStart=8*60,intervals=mechanicBookingIntervals(date,job.technician,excludeId),candidate=Math.max(dayStart,requested),guard=0;
-  /* Bookings must never be pushed onto another day automatically. Walk forward
-     through this mechanic's existing work and append later on the same date. */
   while(guard++<500){var conflict=null;for(var i=0;i<intervals.length;i++){var occupied=intervals[i];if(candidate<occupied.end&&candidate+duration>occupied.start){conflict=occupied;break}}if(!conflict)return {booking_date:date,drop_time:timeFromMinutes(candidate),requested_date:date,requested_time:normaliseClock(job.drop_time||'08:00')};candidate=roundPlannerMinutesUp(conflict.end)}
   return {booking_date:date,drop_time:timeFromMinutes(candidate),requested_date:date,requested_time:normaliseClock(job.drop_time||'08:00')};
 }
@@ -16088,9 +16084,6 @@ async function repairExistingPlannerOverlaps(){return 0} /* Cloud refresh is rea
 function shouldAutoAllocateJobSlot(existing,job){
   if(!job||!job.technician||job.technician==='Unallocated'||!job.booking_date||plannerJobTimeLocked(job))return false;
   if(!existing||plannerJobTimeLocked(existing))return true;
-  /* Editing work or duration keeps the existing queue position. The planner's
-     ordered packing adjusts the following jobs; only a scheduling change asks
-     for a different free slot. Job-type presets can also change the duration. */
   return String(existing.technician||'')!==String(job.technician||'')||String(existing.booking_date||'')!==String(job.booking_date||'')||normaliseClock(existing.drop_time||'08:00')!==normaliseClock(job.drop_time||'08:00');
 }
 async function restoreAug13JobsMovedByOldOverlapRule(){var affected={'YR74JKU':true,'PO11YFC':true},changed=(app.jobs||[]).filter(function(j){return affected[normReg(j.registration||'').replace(/\s/g,'')]&&String(j.booking_date||'')==='2026-08-14'&&!j.archived&&String(j.status||'').toLowerCase()!=='completed'});if(!changed.length)return 0;changed.forEach(function(j){j.booking_date='2026-08-13';j.updated_at=new Date().toISOString()});saveLocal();await repairExistingPlannerOverlaps({persistRemote:false});if(remoteClient){for(var i=0;i<changed.length;i++)await upsertRemote('jobs',changed[i],{silent:true});await repairExistingPlannerOverlaps({persistRemote:true})}return changed.length}
@@ -16276,9 +16269,10 @@ async function saveJob(id){
     if(workField){workField.classList.add('requiredMissing');workField.focus();workField.oninput=function(){if(String(this.value||'').trim())this.classList.remove('requiredMissing')}}
     return;
   }
-  /* V316: past website-booking times do not block save, completion or Ready to invoice. */
   if(savedJobBeforeEdit&&plannerJobTimeLocked(savedJobBeforeEdit)&&!plannerConfirmTimeMove(savedJobBeforeEdit,j))return false;
-  if(j.status!=='quote'&&j.status!=='completed'&&!isVehicleTaxJob(j)&&shouldAutoAllocateJobSlot(existingJob,j)){
+  var pickup=window.VectaPlannerRules?.pickupReview?.(j,firstWebsiteConfirmation||acceptingWebsiteRequest);
+  if(pickup===false)return false;
+  if(!pickup&&j.status!=='quote'&&j.status!=='completed'&&!isVehicleTaxJob(j)&&shouldAutoAllocateJobSlot(existingJob,j)){
     var nextSlot=findNextMechanicSlot(j,j.id);
     if(nextSlot&&(String(nextSlot.booking_date)!==String(j.booking_date)||normaliseClock(nextSlot.drop_time)!==normaliseClock(j.drop_time))){
       j.booking_date=nextSlot.booking_date;j.drop_time=nextSlot.drop_time;j.updated_at=new Date().toISOString();
@@ -16304,9 +16298,6 @@ async function saveJob(id){
     syncTaskFromMiniJob(j);
     var ix=app.jobs.findIndex(function(x){return String(x.id)===String(id)||String(x.id)===String(originalJobId)||String(x.id)===String(j.id)});
     if(ix>=0)app.jobs[ix]=j;else app.jobs.push(j);
-    /* The screen folds retired/unknown technician names into the visible Other
-       lane. Compact that exact visible lane before rendering so legacy names,
-       concurrent device inserts and same-time bookings can never cover a card. */
     var overlapShifted=j.status==='quote'||j.status==='completed'||isVehicleTaxJob(j)?[]:plannerCompactLane(j.booking_date,plannerTechnicianLane(j.technician));
     if(window.__vectaMotCompletionDecision)delete window.__vectaMotCompletionDecision[String(id)];
     ensureContractorSavedFromJob(j);
@@ -16332,6 +16323,7 @@ async function saveJob(id){
       }catch(packError){showPlannerAvailabilityNotice('Job saved as complete. '+packError.message)}
     }
     if(acceptingWebsiteRequest&&await onConfirmed(j)===false)return false;
+    if(savedResult===true&&pickup)window.VectaPlannerRules.pickupCommit(pickup);
     if(savedResult===true&&(firstWebsiteConfirmation||acceptingWebsiteRequest)&&String(j.customer_email||'').trim())window.VectaPortalWorkshop?.prepareConfirmation?.(j);
     if(overlapShifted.length)persistPlannerJobsInBackground(overlapShifted.filter(function(x){return String(x.id)!==String(j.id)}),'New job overlap repair');
 
@@ -16965,7 +16957,7 @@ function printDay(){
   document.getElementById('printSheet').innerHTML='<div class="printPlannerDay">'+head+grid+'<div class="printPlannerFooter"><div><b>Notes</b></div><div><b>Manager sign-off</b></div></div></div>';
   printWhenImagesReady()
 }
-function printJob(j){var sheet=document.getElementById('printSheet');sheet.innerHTML='<div class="printHead"><div><img class="vectaBrandLogo printBrandLogo" src="'+BRAND_LOGO_SRC+'" alt="VECTA Vehicle Servicing and repairs"><div>Job Card</div></div><div class="printTitle">'+esc(jobVehicleLabel(j))+'</div></div><div class="printGrid"><div class="printBox"><h3>Customer</h3>'+esc(j.customer_name||'')+'<br>'+esc(j.customer_phone||'')+'</div><div class="printBox"><h3>Vehicle</h3>'+esc(j.vehicle||'')+'<br>'+esc(j.booking_date||'')+' '+esc(j.drop_time||'')+'</div><div class="printBox" data-print-job-work><h3>Work Required</h3>'+esc(j.work_required||'')+jobPartsRangeWorkHtml(j)+'</div><div class="printBox"><h3>Technician</h3>'+esc(j.technician||'')+' · '+esc(j.ramp||'')+'</div></div><div class="printBox" style="margin-top:10px;min-height:80px"><h3>Technician Notes</h3>'+esc(j.technician_notes||'')+'</div><div class="sign"><div class="signature">Technician signature</div><div class="signature">Customer / authorisation</div></div>';return window.printJobWithOil?.(sheet,j,printWhenImagesReady)??printWhenImagesReady()}
+function printJob(j){var sheet=document.getElementById('printSheet');sheet.innerHTML='<div class="printHead"><div><img class="vectaBrandLogo printBrandLogo" src="'+BRAND_LOGO_SRC+'" alt="VECTA Vehicle Servicing and repairs"><div>Job Card</div></div><div class="printTitle">'+esc(jobVehicleLabel(j))+'</div></div>'+jobPickupDeadlineHtml(j)+'<div class="printGrid"><div class="printBox"><h3>Customer</h3>'+esc(j.customer_name||'')+'<br>'+esc(j.customer_phone||'')+'</div><div class="printBox"><h3>Vehicle</h3>'+esc(j.vehicle||'')+'<br>'+esc(j.booking_date||'')+' '+esc(j.drop_time||'')+'</div><div class="printBox" data-print-job-work><h3>Work Required</h3>'+esc(j.work_required||'')+jobPartsRangeWorkHtml(j)+'</div><div class="printBox"><h3>Technician</h3>'+esc(j.technician||'')+' · '+esc(j.ramp||'')+'</div></div><div class="printBox" style="margin-top:10px;min-height:80px"><h3>Technician Notes</h3>'+esc(j.technician_notes||'')+'</div><div class="sign"><div class="signature">Technician signature</div><div class="signature">Customer / authorisation</div></div>';return window.printJobWithOil?.(sheet,j,printWhenImagesReady)??printWhenImagesReady()}
 function closeServicePreviewPrompt(){if(activeServiceKind==='service'&&!confirm('Has the Service book been stamped?'))return;closeServicePreview()}
 async function closeServicePreview(saved){if(document.querySelector('#printSheet .servicePrint')){if(document.querySelector('#printSheet .servicePrint').getAttribute('data-saving')==='true')return false;if(!saved&&!await persistServiceSheetDraft()){alert('The draft could not be kept on this device. Keep the sheet open and use Save.');return false}}document.body.classList.remove('servicePreviewing');var controls=document.getElementById('servicePreviewControls');if(controls)controls.remove();var sheet=document.getElementById('printSheet');if(sheet){sheet.style.display='';sheet.innerHTML=''}}
 function updateServiceHealthScore(){var groups={};Array.prototype.forEach.call(document.querySelectorAll('.servicePrint .ssRagDot.selected'),function(el){groups[el.getAttribute('data-group')]=Number(el.getAttribute('data-score')||0)});var vals=Object.keys(groups).map(function(k){return groups[k]});var out=document.getElementById('serviceHealthPercent');var panel=document.querySelector('.servicePrint .ssHealth');if(!out)return;var score=vals.length?Math.round(vals.reduce(function(a,b){return a+b},0)/vals.length):null;out.textContent=score===null?'—%':score+'%';if(panel){panel.classList.remove('scorePass','scoreAdvisory','scoreFail');if(score!==null)panel.classList.add(score>=90?'scorePass':score>=60?'scoreAdvisory':'scoreFail')}}
