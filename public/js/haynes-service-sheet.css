@@ -292,3 +292,51 @@
  .servicePrint.ssInterimLayout .ssLower .ssNotesArea{min-height:100px}
  .servicePrint.ssInterimLayout .ssLower .ssMotTable td{height:36px!important;padding:2px 5px!important}
 }
+
+/* Full Service only: one aligned answer column for Road Test and Mini Valet. */
+.servicePrint.ssFullLayout .ssRoadMain{
+ display:flex;min-width:0;flex-direction:column;justify-content:center;gap:3px
+}
+.servicePrint.ssFullLayout .ssFullRoadRow,
+.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{
+ display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;
+ gap:4px;padding:3px 5px;margin:0!important;border:1px solid transparent;box-sizing:border-box
+}
+.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{
+ background:#fff2ce;border-color:#b26b09;border-radius:4px;color:#593404
+}
+.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove b{font-size:1.18em;font-weight:900}
+.servicePrint.ssFullLayout .ssFullRoadOptions,
+.servicePrint.ssFullLayout .ssFullRoadAnswer{display:flex;align-items:center;gap:3px}
+.servicePrint.ssFullLayout .ssFullRoadOptions{gap:9px}
+.servicePrint.ssFullLayout .ssFullRoadRow .ssTickBox,
+.servicePrint.ssFullLayout .ssWashHove .ssTickBox,
+.servicePrint.ssFullLayout .ssMotTable .ssCompleteCol .ssCheck{margin:0!important;vertical-align:middle}
+.servicePrint.ssFullLayout .ssMotTable .ssCompleteCol{text-align:center!important;vertical-align:middle}
+@media print{
+ .servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .servicePrint.ssFullLayout .ssFullRoadRow,.servicePrint.ssFullLayout .ssRoadMain>.ssWashHove{padding-block:2px}
+}
+
+/* The paper is scaled on phones; retain the compact Full inspection columns. */
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid{
+ grid-template-columns:minmax(0,1.4fr) minmax(0,.86fr) minmax(0,1fr)
+}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid>.ssRightStack{
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto
+}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid>*{min-width:0}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssTyreMeasure{table-layout:fixed;width:100%}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssTyreMeasure tr>*:nth-child(1){width:32%!important}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssTyreMeasure tr>*:nth-child(2){width:18%!important}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssTyreMeasure tr>*:nth-child(3){width:18%!important}
+.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssTyreMeasure tr>*:nth-child(4){width:32%!important}
+.servicePrint.ssFullLayout [data-full-routine-check] .ssHaynesRequiredCheck{cursor:default!important}
+@media print{
+ .servicePrint.ssHaynesCompact.ssFullLayout{zoom:.95}
+ .servicePrint.ssHaynesCompact.ssFullLayout .ssOps td,.servicePrint.ssHaynesCompact.ssFullLayout .ssHealthChecks td{height:16px!important;padding-block:0!important}
+ .servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid th,.servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid td{height:17px!important;padding-block:1px!important}
+ .servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid{grid-template-columns:minmax(0,1.28fr) minmax(0,.83fr) minmax(0,1.3fr)}
+ .servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssBoxNotes{height:48px!important}
+ .servicePrint.ssHaynesCompact.ssFullLayout .ssHaynesLowerGrid .ssBrakeNotes{height:24px!important}
+}

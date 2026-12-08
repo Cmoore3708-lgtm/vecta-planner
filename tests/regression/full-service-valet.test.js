@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+const source=fs.readFileSync('public/js/vecta-ev-service.js','utf8');
+const road='<div class="ssRoad"><div class="ssRoadMain"><b>Road test carried out:</b><span class="ssTickBox selected" onclick="toggleServiceCheck(this)" aria-checked="true"></span> Yes <span class="ssTickBox" onclick="toggleServiceCheck(this)"></span> No<div class="ssWashHove"><b>Pressure wash &amp; Interior clean:</b><span class="ssTickBox selected" onclick="toggleServiceCheck(this)" aria-checked="true"></span></div></div><div class="ssRoadChecks"><b>Service indicator reset:</b><span class="ssTickBox"></span><div><b>Service book stamped:</b><span class="ssTickBox selected"></span></div></div></div>';
+const sheetHtml=(type='service',extra='')=>'<article class="servicePrint" data-sheet-type="'+type+'" '+extra+'><div class="ssDocumentTitle">Service Sheet</div><table class="ssOps"><tr><th>Item</th><th>Completed</th></tr><tr><td>Air filter</td><td class="ssDone"><span class="ssCheck selected" role="checkbox"></span></td></tr></table>'+road+'</article>';
+function fixture(html=sheetHtml()){
+ const {window,document}=parseHTML('<html><body>'+html+'</body></html>');
+ const context={document,window};
+ vm.runInNewContext(source,context);
+ return {...context,sheet:document.querySelector('.servicePrint')};
+}
+const job={job_type:'MOT || Full Service',fuel_type:'Diesel'};
+test('Full Service renames and highlights the original selected valet control and reopens without duplicate checks',()=>{
+ const live=fixture();
+ const wash=live.sheet.querySelector('.ssWashHove .ssTickBox'),yes=live.sheet.querySelector('.ssRoadMain>.ssTickBox'),stamp=live.sheet.querySelector('.ssRoadChecks div .ssTickBox');
+ live.prepareBookedPaperwork(live.sheet,job);
+ assert.equal(live.sheet.classList.contains('ssFullLayout'),true);
+ assert.equal(live.sheet.querySelector('.ssWashHove b').textContent,'Mini Valet');
+ assert.equal(live.sheet.querySelector('.ssWashHove .ssTickBox'),wash);
+ assert.equal(live.sheet.querySelector('.ssFullRoadAnswer .ssTickBox'),yes);
+ assert.equal(live.sheet.querySelector('.ssRoadChecks div .ssTickBox'),stamp);
+ assert.equal(wash.getAttribute('onclick'),'toggleServiceCheck(this)');
+ assert.equal(wash.getAttribute('aria-checked'),'true');
+ assert.equal(live.paperworkFilled(live.sheet),true);
+ stamp.classList.remove('selected');
+ assert.equal(live.paperworkFilled(live.sheet),false,'only the existing stamp still controls its completion');
+ const reopen=fixture(live.sheet.outerHTML);
+ reopen.prepareBookedPaperwork(reopen.sheet,job);
+ assert.equal(reopen.sheet.querySelectorAll('.ssFullRoadRow').length,1);
+ assert.equal(reopen.sheet.querySelectorAll('.ssRoadMain .ssTickBox').length,3);
+ assert.equal(reopen.sheet.querySelector('.ssWashHove .ssTickBox').classList.contains('selected'),true);
+});
+test('Interim stays wash-free, and safety and EV are not relabelled even through an explicit EV switch',()=>{
+ const interim=fixture();
+ interim.prepareBookedPaperwork(interim.sheet,{job_type:'Oil & Filter Change'});
+ assert.equal(interim.sheet.querySelector('.ssWashHove'),null);
+ assert.equal(interim.sheet.classList.contains('ssFullLayout'),false);
+ const safety=fixture(sheetHtml('safety'));
+ safety.prepareBookedPaperwork(safety.sheet,job);
+ assert.match(safety.sheet.querySelector('.ssWashHove b').textContent,/Pressure wash/);
+ assert.equal(safety.sheet.classList.contains('ssFullLayout'),false);
+ const ev=fixture();
+ ev.prepareBookedPaperwork(ev.sheet,job);
+ ev.switchServiceSheet(ev.sheet,job,'ev');
+ ev.prepareBookedPaperwork(ev.sheet,job);
+ assert.match(ev.sheet.querySelector('.ssWashHove b').textContent,/Pressure wash/);
+ assert.equal(ev.sheet.classList.contains('ssFullLayout'),false);
+ assert.equal(ev.sheet.querySelector('.ssFullRoadRow'),null);
+ assert.equal(ev.sheet.querySelector('.ssWashHove .ssTickBox').classList.contains('selected'),true);
+ ev.switchServiceSheet(ev.sheet,job,'standard');
+ ev.prepareBookedPaperwork(ev.sheet,job);
+ assert.equal(ev.sheet.querySelector('.ssWashHove b').textContent,'Mini Valet');
+ assert.equal(ev.sheet.querySelectorAll('.ssRoadMain .ssTickBox').length,3);
+});
