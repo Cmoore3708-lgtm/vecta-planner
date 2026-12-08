@@ -32,7 +32,7 @@ export function card(mechanic,oilTest=false){
   '<div class="jobSectionGrid"><div class="field"><label>Customer</label><input id="job_customer_name" value="chris stoker"></div>'+
   '<div class="field"><label>Account</label><input id="job_customer_account" value="Staff"></div><div class="field"><label>Phone</label><input id="job_customer_phone" value="07700 900123"></div></div></details>'+
   '<details class="jobTypesDisclosure"><summary>Job Types</summary><div class="templateBtns"><button type="button">Full Service</button></div></details>'+
-  '<details class="jobBookingSection jobSectionDisclosure"><summary class="jobFormSectionHead">Booking details</summary><div class="jobSectionGrid"><input id="job_booking_date" value="2026-11-14"></div><input type="hidden" id="job_customer_note" value="[[VECTA_CURRENT_MILEAGE:54321]]"></details>'+
+  '<details class="jobBookingSection jobSectionDisclosure"><summary class="jobFormSectionHead">Booking details</summary><div class="jobSectionGrid"><input id="job_booking_date" value="2026-11-14"></div><input type="hidden" id="job_customer_note" value="'+(oilTest?'':'[[VECTA_CURRENT_MILEAGE:54321]]')+'"></details>'+
   '<div class="jobVehicleHistory"><section class="jobFormSection jobMotAdvisories" aria-label="Previous MOT advisories"><h3>Previous MOT advisories</h3><div data-mot-history-body><ul><li>Front windscreen wiper blade defective</li><li>Nearside rear tyre worn close to legal limit on inner edge</li></ul></div></section></div>'+
   '</div></div></div>'+
   '<script>window.VECTA_MECHANIC_DEPLOYMENT='+mechanic+';window.fetch=()=>{throw Error("Unexpected network lookup")};'+
@@ -41,8 +41,16 @@ export function card(mechanic,oilTest=false){
   (()=>{${renewalsModule};window.VectaHaynesRenewalRules={renewalDecision};})();
   (()=>{${recommendedModule};window.VectaRecommendedWork={mountRecommendedWork};})();
   </script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script><script>
-  window.isRoadGoingServiceJob=()=>true;window.__vectaJobEditorBaseline={job:{id:"oil-visit",job_type:"Full Service",registration:"AB12CDE",fuel_type:"Petrol"}};
-  window.fetch=async url=>({ok:true,json:async()=>url.includes("workshopRecommendations")?{status:"OK",role:"manager"}:url.includes("supabase-config")?{haynesServiceTest:true}:{status:"MATCHED",result:{registration:"AB12CDE",selected:0,oil:[{specification:"SAE 5W-30 · ACEA C3",capacity:"4.5 L"}]}}});
+  window.isRoadGoingServiceJob=()=>true;window.__vectaJobEditorBaseline={job:{id:"oil-visit",job_type:"Full Service",registration:"AB12CDE",fuel_type:"Diesel"}};
+  window.renewalMileageRequests=[];
+  window.fetch=async url=>({ok:true,json:async()=>{
+   const query=new URL(url,document.baseURI).searchParams;
+   if(query.get("haynes")==="service"){
+    const mileage=Number(query.get("mileage"));window.renewalMileageRequests.push(mileage);
+    return {status:"MATCHED",result:{vehicle:{registration:"AB12CDE"},mileage,ageMonths:24,period:"selected",additional:["Replace diesel fuel filter at 55,000 miles","Change brake fluid every 2 years"]}};
+   }
+   return url.includes("workshopRecommendations")?{status:"OK",role:"manager"}:url.includes("supabase-config")?{haynesServiceTest:true}:{status:"MATCHED",result:{registration:"AB12CDE",selected:0,source:"GSF",oil:[{specification:"SAE 5W-30 · ACEA C3",capacity:"4.5 L"}]}};
+  }});
   </script>`:'')+
   '<script>'+helper+'</script><script>VectaHaynesJobTools.remember('+JSON.stringify(match)+',true,{allowExpiredIdentity:true});'+
   'initHaynesJobTools(document.querySelector("#jobModal"));'+
@@ -51,13 +59,16 @@ export function card(mechanic,oilTest=false){
    const renewals=document.querySelector('.jobHaynesRenewals'),recommended=document.querySelector('.jobRecommendedWork');
    const panels=[renewals,recommended],status=renewals.querySelector('[role=status] span'),button=recommended.querySelector(':scope > button'),refresh=button.getBoundingClientRect();
    const recommendationBox=recommended.getBoundingClientRect();
-   parent.postMessage({engineOil:true,width:innerWidth,mechanic:window.VECTA_MECHANIC_DEPLOYMENT,text:oil.innerText,fits:box.left>=0&&box.right<=innerWidth+1,belowMileage:box.top>=miles.bottom-1,
+   const initial={engineOil:true,width:innerWidth,mechanic:window.VECTA_MECHANIC_DEPLOYMENT,text:oil.innerText,fits:box.left>=0&&box.right<=innerWidth+1,belowMileage:box.top>=miles.bottom-1,
     panelsFit:panels.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=innerWidth+1),
     statusWidth:status.getBoundingClientRect().width,
     refreshFits:refresh.width>0&&refresh.right<=recommendationBox.right,
     clearOfEachOther:(renewals.getBoundingClientRect().right<=recommendationBox.left+1||renewals.getBoundingClientRect().bottom<=recommendationBox.top+1),
     usingFullPhoneRow:panels.every(el=>el.getBoundingClientRect().width>=box.width-2),
-    panelText:recommended.innerText},'*');},300);</script>`:
+    panelText:recommended.innerText,initialRenewalText:renewals.innerText};
+   const input=document.querySelector('#job_current_mileage');input.value='57000';input.dispatchEvent(new Event('input',{bubbles:true}));
+   setTimeout(()=>parent.postMessage({...initial,renewalText:renewals.innerText,renewalMileageRequests:window.renewalMileageRequests},'*'),850);
+  },300);</script>`:
   `const rect=selector=>document.querySelector(selector).getBoundingClientRect();
   const caption=document.querySelector(innerWidth<=700?'.jobCardPhoneCustomerName':'.jobCardCustomerCaption'),details=document.querySelector('.haynesJobVehicle strong');
   const body=rect('.jobCardDetailButtons'),matchBox=rect('.haynesJobTools'),mot=rect('#job_mileage'),current=rect('#job_current_mileage'),model=rect('.jobCardHeaderModel');
@@ -133,7 +144,12 @@ test('the reopened job header keeps identity, matching, customer controls and mi
   for(const row of rows){
    if(row.engineOil){
     assert.match(row.text,/5W-30.*ACEA C3.*4.5 L/);
+    assert.doesNotMatch(row.text,/GSF|not confirmed/);
     assert.match(row.panelText,/No recommendations recorded/);
+    assert.match(row.initialRenewalText,/Enter current mileage/);
+    assert.deepEqual(row.renewalMileageRequests,[57000],JSON.stringify(row));
+    assert.match(row.renewalText,/Diesel fuel filter due\?[\s\S]*Yes, by schedule[\s\S]*55,000 miles/,JSON.stringify(row));
+    assert.match(row.renewalText,/Brake fluid change due\?[\s\S]*Yes, by schedule[\s\S]*Every 24 months/,JSON.stringify(row));
     assert.ok(row.fits&&row.belowMileage&&row.panelsFit&&row.refreshFits&&row.clearOfEachOther&&row.statusWidth>60,JSON.stringify(row));
     if(row.width<=700)assert.ok(row.usingFullPhoneRow,JSON.stringify(row));
     continue;
