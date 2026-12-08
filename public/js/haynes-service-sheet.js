@@ -21,14 +21,14 @@ function serviceReply(jobId,query){
  const pending=(async()=>{
   const params=new URLSearchParams(query);
   if(jobId)params.set('job',jobId);
-  const until=Date.now()+95000;
+  const until=Date.now()+(params.get('haynes')==='oil'?290000:95000);
   let reply;
   do{
    reply=await fetch('/api/availability?'+params,{cache:'no-store'}).then(r=>r.json());
    if(reply.status!=='PENDING')break;
    params.delete('retry');
    if(reply.id)params.set('id',reply.id);
-   await new Promise(r=>setTimeout(r,1000));
+   await new Promise(r=>setTimeout(r,reply.source==='GSF'?2500:1000));
   }while(Date.now()<until);
   return reply;
  })();
@@ -64,8 +64,8 @@ function mountOilLookup(host,jobId,reg,onOil){
  }
  function render(data){
   const row=data.oil[data.selected];actions.replaceChildren();host.classList.toggle('oilResolved',!!row);
-  text.textContent=row?oilSummary(row.specification,row.capacity):'Choose the applicable engine oil';
-  if(row)onOil?.(row);
+  text.textContent=row?oilSummary(row.specification,row.capacity)+(data.source==='GSF'?' · GSF':''):'Choose the applicable engine oil';
+  if(row)onOil?.(row,data.source==='GSF'?'GSF':'HaynesPro');
   if(data.oil.length>1&&!row)choose('Choose oil',data.oil.map(r=>[r.applicability,oilSummary(r.specification,r.capacity)].filter(Boolean).join(' · ')),async selected=>{
    const run=++generation;actions.firstChild.disabled=true;
    try{
@@ -106,7 +106,7 @@ function mountOilLookup(host,jobId,reg,onOil){
   }catch(error){
    if(!active(run))return;
    try{const cached=JSON.parse(root.localStorage?.getItem(cacheKey)||'null');if(cached?.registration===reg&&cached.oil?.length){render(cached);text.textContent+=' · Saved result';return;}}catch{}
-   fail(({OFFLINE:'HaynesPro worker offline',LOGIN_REQUIRED:'HaynesPro sign-in required',AMBIGUOUS:'Check the vehicle variant in HaynesPro',OIL_UNAVAILABLE:'HaynesPro returned no engine oil specification'})[error.message]);
+   fail(({OFFLINE:'Automatic oil lookup unavailable. Check HaynesPro or GSF.',LOGIN_REQUIRED:'Check HaynesPro sign-in or confirm the oil in GSF.',AMBIGUOUS:'Check the vehicle variant before choosing engine oil.',OIL_UNAVAILABLE:oilWarning})[error.message]);
   }
  }
  Promise.resolve().then(()=>load());
@@ -162,8 +162,8 @@ async function populatePrintedJobOil(sheet,job){
  if(!work.isConnected)return;
  const row=data?.registration===reg&&Number.isInteger(data.selected)?data.oil?.[data.selected]:null;
  const line=document.createElement('p'),label=document.createElement('strong');
- label.textContent='Engine oil: ';
- line.className='printJobOil';line.append(label,row?.specification?oilSummary(row.specification,row.capacity):'Check specification and refill quantity in HaynesPro.');
+ label.textContent=data?.source==='GSF'?'Engine oil (GSF): ':'Engine oil: ';
+ line.className='printJobOil';line.append(label,row?.specification?oilSummary(row.specification,row.capacity):'Check specification and refill quantity in HaynesPro or GSF.');
  work.appendChild(line);
 }
 root.printJobWithOil=async function(sheet,job,print){
@@ -239,7 +239,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   const [spec,fill]=Array.from(oilFields());
   summary.hidden=electric;
   const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
-  const source=specification&&(spec?.dataset.jobOil===specification||spec?.getAttribute('data-haynes-auto')===specification)?' · HaynesPro':'';
+  const source=specification&&spec?.dataset.jobOil===specification?(spec.dataset.jobOilSource==='GSF'?' · GSF':' · HaynesPro'):specification&&spec?.getAttribute('data-haynes-auto')===specification?' · HaynesPro':'';
   const warning=oilSummary(specification,capacity).includes(oilWarning)?oilWarning:'';
   summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>Grade / specification <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
  };
@@ -251,12 +251,12 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   let oilBox=sheet.querySelector('.ssJobOilLookup');
   if(!oilBox){oilBox=document.createElement('div');oilBox.className='ssJobOilLookup';}
   summary.after(oilBox);
-  mountOilLookup(oilBox,jobId,registration,row=>{
+  mountOilLookup(oilBox,jobId,registration,(row,source)=>{
    const fields=oilFields();
    [row.specification,compactCapacity(row.capacity)].forEach((value,i)=>{
     const field=fields[i];if(!field)return;
     if(!field.textContent.trim()||field.dataset.jobOil===field.textContent||field.getAttribute('data-haynes-auto')===field.textContent){
-     field.removeAttribute('data-haynes-auto');field.textContent=value||'';field.dataset.jobOil=field.textContent;
+     field.removeAttribute('data-haynes-auto');field.textContent=value||'';field.dataset.jobOil=field.textContent;field.dataset.jobOilSource=source;
     }
    });
    updateSummary();
