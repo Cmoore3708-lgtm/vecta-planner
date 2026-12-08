@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import {collectionAlertReady,progressSnapshot} from '../../lib/job-progress.js';
+import {garageReadyForCollection} from '../../lib/customer-garage.js';
 import {parseHTML} from 'linkedom';
 
 test('an interim sheet has required operations, no health report and needs its own completed mechanic record',async()=>{
@@ -39,14 +41,15 @@ test('a safety sheet needs each inspection and condition before it is complete',
 
 test('owner invoicing does not require mechanic sign-off or change an unfinished job before the invoice is confirmed',async()=>{
  const html=fs.readFileSync('index.html','utf8');
- const save=html.slice(html.indexOf('async function saveInvoiceBase'),html.indexOf('async function saveInvoice(id)'));
- const job={id:'service-job',status:'in_progress',archived:false},invoice={id:'invoice',job_id:job.id};
- let writes=0,checks=0,reject=true;
+ const save=html.slice(html.indexOf('async function saveInvoiceBase'),html.indexOf('async function saveInvoice(id)'))+html.match(/function jobCompletionEvidence\(row\)\{[\s\S]*?\n\}/)[0];
+ const now=Date.parse('2026-12-08T12:00:00Z');
+ const job={id:'11111111-1111-4111-8111-111111111111',registration:'DE12MOX',booking_date:'2026-12-08',status:'in_progress',source:'staff',archived:false},invoice={id:'invoice',job_id:job.id,registration:job.registration,status:'saved'};
+ let writes=0,checks=0,fleetUpdates=0,linkedWrites=0,terminalWrites=0, reject=true;
  const ctx={window:{},document:{getElementById:()=>null},app:{invoices:[],jobs:[job],settings:{}},
-  gatherInvoice:()=>invoice,savedInvoiceForJobId:()=>null,nextInvoiceSequence:()=>1,
+  gatherInvoice:()=>invoice,savedInvoiceForJobId:id=>ctx.app.invoices.find(i=>i.job_id===id),nextInvoiceSequence:()=>1,
   paperworkAllowsStatus:async()=>{checks++;return false;},
   vectaSaveInvoiceRowConfirmed:async()=>{writes++;assert.equal(job.status,'in_progress');assert.equal(job.archived,false);if(reject)throw Error('offline');},
-  syncFleetMaintenanceFromJob(){},saveLocal(){},upsertRemote:async()=>true,vectaWriteTerminalJobState:async()=>true,
+  syncFleetMaintenanceFromJob(){fleetUpdates++;},saveLocal(){},upsertRemote:async()=>{linkedWrites++;return true;},vectaWriteTerminalJobState:async()=>{terminalWrites++;return true;},openInvoice(){},
   persistInvoicePaymentMethod:async()=>true,persistMainSettings:async()=>true,closeModals(){},invoiceReturnAfterSave(){},
   alert(){},console:{error(){}},remoteClient:false,
  };
@@ -57,14 +60,41 @@ test('owner invoicing does not require mechanic sign-off or change an unfinished
  assert.equal(await ctx.saveInvoiceBase(invoice.id),false);assert.equal(job.archived,false);assert.equal(ctx.app.invoices.length,0);
  reject=false;
  assert.equal(await ctx.saveInvoiceBase(invoice.id),true);assert.equal(writes,2);
- assert.equal(checks,0);assert.equal(ctx.app.invoices.length,1);
- assert.equal(job.invoice_id,invoice.id);assert.equal(job.status,'completed');
+ assert.equal(checks,0);assert.equal(ctx.app.invoices.length,1);assert.equal(invoice.source,'workshop_early');
+ assert.equal(job.status,'in_progress');assert.equal(job.archived,false);
+ assert.equal(job.completed_at,undefined);
+ assert.deepEqual([fleetUpdates,linkedWrites,terminalWrites],[0,0,0]);
+ assert.equal(await ctx.saveInvoiceBase('duplicate'),false);assert.equal(writes,2);
+ const db=async path=>path.startsWith('invoices?')?[invoice]:[{value:{customer_account:'Staff'}}];
+ job.visit_billing='due'; // mirror the live invoice trigger without changing operational status
+ assert.equal(progressSnapshot(job,{account:'Staff',invoice,now}).stage,'underway');
+ assert.equal(await collectionAlertReady(db,job,now),false);
+ assert.equal(garageReadyForCollection(job),false);
+ const source=(from,to)=>html.slice(html.indexOf(from),html.indexOf(to,html.indexOf(from)));
+ vm.runInNewContext(source('function jobCompletionEvidence','var vectaCompletionDateRepairs')+
+  source('function allJobsForDate','function configuredMechanicNames')+
+  source('function jobsForDate','function workloadValueForJob')+
+  source('function completedJobCanUpdateFleet','function isActualCompletedMotJob'),ctx);
+ Object.assign(ctx,{selectedIso:()=>job.booking_date,todayIso:()=>job.booking_date,
+  isUnallocatedJob:()=>false,isVehicleTaxJob:()=>false,vectaJobIsDeletedForLists:()=>false,byTime:()=>0});
+ ctx.window.VECTA_MECHANIC_DEPLOYMENT=true;
+ assert.equal(ctx.jobsForDate()[0],job,'the mechanic can still open the invoiced job');
+ assert.equal(ctx.completedJobCanUpdateFleet(job),false);
+ job.status='work_complete'; // separate, existing signed mechanic action
+ assert.equal(ctx.jobsForDate().length,0);
+ assert.equal(progressSnapshot(job,{account:'Staff',invoice,now}).stage,'checking');
+ assert.equal(await collectionAlertReady(db,job,now),false);
+ job.status='completed'; // separate, explicit office release
+ assert.equal(progressSnapshot(job,{account:'Staff',invoice,now}).stage,'ready');
+ assert.equal(await collectionAlertReady(db,job,now),true);
+ assert.equal(garageReadyForCollection(job),true);
  assert.equal(job.mechanicSigned,undefined);
 });
 test('owner billing staging is separate from actual completion and the mechanic cannot use it',()=>{
  const html=fs.readFileSync('index.html','utf8');
- assert.match(html,/status.value='ready_to_invoice';var savedOk=await saveJob\(j.id,null,\{billingOnly:true\}\)/);
- assert.match(html,/if\(!\(saveOptions.billingOnly&&j.status==='ready_to_invoice'&&!window.VECTA_MECHANIC_DEPLOYMENT\)&&\['completed','work_complete','ready_to_invoice'\].includes\(j.status\)&&!await paperworkAllowsStatus/);
+ assert.match(html,/await saveJob\(j.id,null,\{requireCloud:true\}\)!==true\)return;openInvoiceForJob/);
+ assert.match(html,/if\(\['completed','work_complete','ready_to_invoice'\]\.includes\(j.status\)&&!await paperworkAllowsStatus/);
+ assert.doesNotMatch(html,/billingOnly/);
 });
 test('the mechanic sees the actual missing check by the controls, not a modal alert',async()=>{
  const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');

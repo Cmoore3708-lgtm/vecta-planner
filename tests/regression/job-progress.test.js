@@ -27,7 +27,7 @@ test('statuses distinguish mechanic completion from readiness; reopening removes
   const stage=status=>progressSnapshot({...job,status},{account:'Staff',now});
   assert.equal(stage('booked').stage,'waiting');assert.equal(stage('in_progress').stage,'underway');
   assert.equal(stage('work_complete').stage,'checking');assert.match(stage('work_complete').description,/Please wait/);
-  assert.equal(stage('ready_to_invoice').stage,'checking');assert.doesNotMatch(stage('completed').title,/payment/);
+  assert.equal(stage('ready_to_invoice').stage,'underway');assert.doesNotMatch(stage('completed').title,/payment/);
   assert.match(progressSnapshot({...job,status:'completed',visit_billing:'due'},{account:'Staff',now}).title,/payment/);
   assert.doesNotMatch(progressSnapshot({...job,status:'completed'},{account:'NMUK',now}).title,/payment/);
   assert.equal(stage('booked').stage,'waiting');
@@ -471,7 +471,7 @@ test('public collection waits for Staff paperwork and uses only non-financial vi
   return data;
  };
  try{
-  rows=[{...job,status:'ready_to_invoice'}];await lookup('checking',/work finished/i);assert.equal(accountQueries.length,0);
+  rows=[{...job,status:'ready_to_invoice'}];await lookup('underway',/in the workshop/i);assert.equal(accountQueries.length,0);
   rows=[{...job,status:'completed',source:'website booking'}];await lookup('checking',/work finished/i);
   rows=[{...job,status:'completed',source:'manual'}];accounts=[{id:'jobcustomer:'+id,account:'Staff'}];await lookup('checking',/work finished/i);
   assert.equal(accountQueries.at(-1),'in.(jobcustomer:'+id+')');

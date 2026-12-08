@@ -84,5 +84,7 @@ test('towbar removal completion displays the requested reminder in both workflow
   assert.match(html,/complete\.onclick=async function\(\)[\s\S]*?status\.value=WORK_COMPLETE[\s\S]*?await saveJob\(id\)[\s\S]*?showTowbarRemovalReminder\(current\)/);
   assert.match(html,/completeButton\.onclick=function\(event,notify\)[\s\S]*?showTowbarRemovalReminder\(draft\)[\s\S]*?completeNmukJobAndNotify\(j\.id,notify===true\)/);
   assert.match(html,/function updateJobQuick\(j\)\{if\(\(j\.status==='completed'\|\|j\.status==='work_complete'\|\|j\.status==='ready_to_invoice'\)&&typeof showTowbarRemovalReminder/);
-  assert.match(html,/readyButton\.onclick=async function\(\)[\s\S]*?savedJob&&savedJob\.status==='ready_to_invoice'[\s\S]*?showTowbarRemovalReminder\(savedJob\)/);
+  const invoiceOpening=html.slice(html.indexOf('var readyButton=document.'),html.indexOf('var createInvoiceButton=document.'));
+  assert.match(invoiceOpening,/openInvoiceForJob/);
+  assert.doesNotMatch(invoiceOpening,/showTowbarRemovalReminder|status.value='ready_to_invoice'/,'office billing alone must not trigger a workshop completion reminder');
 });

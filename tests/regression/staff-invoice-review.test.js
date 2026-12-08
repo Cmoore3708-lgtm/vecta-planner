@@ -29,7 +29,7 @@ function setup(){
     fleetNmukInvoiceChargesDraft:inv=>inv,fleetInvoiceCustomerProfile:()=>({}),invoiceSenderHtml:()=>'',vehicleTaxInvoiceHeading:()=>'',invoiceCustomerAccount:()=> 'STAFF',
     esc:value=>String(value??''),fieldInv:(label,key,value)=>'<input id="inv_'+key+'" value="'+String(value||'')+'">',invoicePlate:reg=>reg,niceDate:value=>value,
     staffInvoiceLineHtml:line=>'<tr><td>'+line.description+'</td></tr>',invoicePaymentMethodOptions:()=>'',bindInvoiceFields(){},calcInvoice(){},invoiceCustomerNotification:()=>({channel:'whatsapp'}),
-    gatherJob:()=>({...job}),vectaCheckInvoiceActionAgainstCloud:async()=>true,
+    gatherJob:()=>({...job}),validatePrivatePricingForFinalStatus:()=>true,vectaCheckInvoiceActionAgainstCloud:async()=>true,
     saveJob:async()=>{events.push(['save-job']);job.status=document.getElementById('job_status').value;return true;},
     saveInvoice:async id=>{events.push(['save-invoice',id]);return true;},saveInvoiceAndNotify:async id=>{events.push(['save-message',id]);return true;},
     closeModals:()=>document.querySelectorAll('.open').forEach(el=>el.classList.remove('open')),
@@ -45,7 +45,7 @@ for(const button of ['markReady','createInvoiceFromJob'])test(button+' opens an 
   assert.equal(document.getElementById('invoiceModal').classList.contains('open'),true);
   assert.ok(document.getElementById('invoiceLines'));
   assert.deepEqual(events,button==='markReady'?[['save-job']]:[]);
-  assert.equal(c.app.invoices.length,0);assert.equal(c.app.settings.nextInvoiceNumber,42);assert.notEqual(job.archived,true);
+  assert.equal(c.app.invoices.length,0);assert.equal(c.app.settings.nextInvoiceNumber,42);assert.notEqual(job.archived,true);assert.equal(job.status,'work_complete');
   await Promise.resolve();assert.ok(document.getElementById('saveInvoice'));
 });
 

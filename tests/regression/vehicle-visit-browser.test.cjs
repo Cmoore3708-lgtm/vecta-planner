@@ -16,7 +16,8 @@ test('morning checks, invoice handover and website colours survive reopening acr
   const paid={...job,id:'11111111-1111-4111-8111-111111111112',registration:'QA12ABD',status:'completed',archived:true,visit_billing:'paid'};
   const backlog={...job,id:'11111111-1111-4111-8111-111111111113',registration:'QA12ABE',technician:'Unallocated',booking_date:''};
   const completed={...backlog,id:'11111111-1111-4111-8111-111111111114',registration:'QA12ABF',booking_date:date,status:'completed'};
-  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed]};
+  const early={...job,id:'11111111-1111-4111-8111-111111111115',registration:'QA12ABG',status:'in_progress',drop_time:'10:00',visit_billing:'paid'};
+  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early]};
   try{
     for(const [device,owner] of [['Desktop Chrome',true],['iPhone 13',true],['iPad (gen 7)',false],['iPhone 13',false]]){
       const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
@@ -38,6 +39,9 @@ test('morning checks, invoice handover and website colours survive reopening acr
         await page.goto(origin+(owner?'/':'/mechanic.html'),{waitUntil:'domcontentloaded'});
         const card=page.locator('[data-job-id="'+job.id+'"]:visible,[data-open-job="'+job.id+'"]:visible').first();
         await card.waitFor({timeout:20000});
+        const earlyCard=page.locator('[data-job-id="'+early.id+'"]:visible,[data-open-job="'+early.id+'"]:visible').first();
+        await earlyCard.waitFor({timeout:20000});
+        if(owner)assert.equal(await earlyCard.locator('.visitSelector').inputValue(),'underway');
         if(!owner){assert.equal(await page.locator('.visitSelector').count(),0);continue;}
         const select=card.locator('.visitSelector');
         await select.waitFor();
