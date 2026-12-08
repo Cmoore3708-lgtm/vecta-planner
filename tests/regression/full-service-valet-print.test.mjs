@@ -109,7 +109,14 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const datesAligned=Math.abs(box('.ssInfoRow[data-field=mileage]').left-box('.ssDueSummary>div:first-child').left)<=2;
     const bands=[...sheet.querySelectorAll('.ssHealthBand')].map(el=>el.getBoundingClientRect());
     const scoreRows=bands.every((rect,i)=>!i||(rect.top>=bands[i-1].bottom-1&&Math.abs(rect.left-bands[0].left)<1));
-    const design=scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
+    const tyreTitle=q('.ssTyreMeasure').previousElementSibling;
+    const headings=tyreTitle.innerText.trim()==='Tyres'&&q('.ssTyreMeasure th:nth-child(2)').textContent==='Tread depth (mm)'
+     &&q('.ssMotTable').previousElementSibling.innerText.trim()==='Previous MOT advisories';
+    const fluids=[...sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')];
+    const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
+    const fluidLayout=oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
+    const design=headings&&fluidLayout&&filter&&scoreRows&&box('.ssGuide').bottom<=box('.ssFullScore').top+1
      &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
      &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
      &&box('.ssDocumentTitle').bottom<=box('.ssInfo').top&&box('.ssOps').left<box('.ssHealthChecks').left;
@@ -130,6 +137,13 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    const spare=loaded.querySelector('.ssTyreMeasure tr:last-child .ssPressure');spare.textContent='';
    saved.replaceWith(loaded);
    await initHaynesServiceSheet(loaded,'WW77 WWW','service');
+   const mot=loaded.querySelector('.ssMotTable'),cells=[...mot.querySelectorAll('td:first-child')];
+   if(mot.classList.contains('ssNoAdvisories'))return false;
+   for(const cell of cells)cell.textContent='';
+   cells[0].dispatchEvent(new Event('input',{bubbles:true}));
+   if(!getComputedStyle(cells[0],'::before').content.includes('No previous MOT advisories'))return false;
+   cells[1].textContent='Tyre worn';cells[1].dispatchEvent(new Event('input',{bubbles:true}));
+   if(mot.classList.contains('ssNoAdvisories'))return false;
    const pressure=loaded.querySelector('.ssPressure'),plus=pressure.querySelector('[data-step="1"]');
    plus.dataset.step='0.1';plus.click();
    if(pressure.querySelector('.ssMeasureValue').textContent!=='36')return false;

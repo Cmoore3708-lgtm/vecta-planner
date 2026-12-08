@@ -223,6 +223,15 @@ function upgradeFullServiceFields(sheet,job){
   cell.lastElementChild.textContent=job?.work_required||'';
   preGrid.prepend(cell);
  }
+ const advisories=sheet.querySelector('.ssMotTable');
+ if(advisories){
+  const updateEmptyState=()=>{
+   const rows=Array.from(advisories.rows).slice(1);
+   advisories.classList.toggle('ssNoAdvisories',rows.every(row=>!row.cells[0].textContent.trim()));
+  };
+  advisories.oninput=updateEmptyState;
+  updateEmptyState();
+ }
  const ops=sheet.querySelector('.ssOps');
  if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
 
@@ -385,7 +394,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    const name=cell.querySelector('b').textContent.trim().toLowerCase();
    const label=cell.querySelector('.ssHaynesFluidChecks label');
    if(label&&name!=='brake fluid'){
-    label.firstChild.textContent=name==='coolant'?'Tested & topped up ':'Refilled ';
+    label.firstChild.textContent=name==='coolant'?'Tested ':'Refilled ';
     label.querySelector('[role=checkbox]')?.setAttribute('aria-label',name+' '+label.firstChild.textContent.trim());
    }
   }
