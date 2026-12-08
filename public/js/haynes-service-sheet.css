@@ -358,8 +358,12 @@
 .servicePrint.ssFullLayout :is(.ssOps,.ssHealthChecks,.ssTyreMeasure,.ssRightStack table,.ssFluidsHorizontal){
  background:linear-gradient(#ffffffe3,#ffffffe3),var(--art) center 65%/auto 68% no-repeat!important;print-color-adjust:exact
 }
+/* Keep the watermark below the opaque heading row, including on the short brake tables. */
+.servicePrint.ssFullLayout :is(.ssTyreMeasure,.ssRightStack table){
+ background-position:center,center 85%!important;
+ background-size:auto,auto 54%!important;
+}
 .servicePrint.ssFullLayout :is(.ssOps,.ssHealthChecks,.ssTyreMeasure,.ssRightStack table) td{background-color:transparent!important}
-.servicePrint.ssFullLayout .ssDocumentTitle{color:#a41530!important;background:white!important;border:0!important;text-align:left;font-size:19px!important}
 .servicePrint.ssFullLayout .ssHeader:has(.ssHaynesVehicle){grid-template-columns:30% 32% 1fr!important;grid-template-rows:auto auto!important;min-height:72px!important;height:auto!important;gap:1px 8px!important}
 .servicePrint.ssFullLayout .ssHeader>.ssBrand{grid-column:1!important;grid-row:1/3!important}
 .servicePrint.ssFullLayout .ssHeader>.ssBrand img{width:100%!important;max-height:76px!important;object-fit:contain}
@@ -443,13 +447,13 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  print-color-adjust:exact;-webkit-print-color-adjust:exact;
 }
 #printSheet>.servicePrint.ssFullLayout .ssHeader{height:105pt!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-bottom:1pt solid #a41530!important;display:grid!important;grid-template-columns:34% 31% 35%!important;grid-template-rows:52% 48%!important;gap:0!important}
- #printSheet>.servicePrint.ssFullLayout .ssHeader>.ssBrand{grid-area:1/1!important;align-self:end!important;padding:0!important;text-align:left}
- #printSheet>.servicePrint.ssFullLayout .ssHeader .ssBrand img{width:157pt!important;max-width:100%!important;height:auto!important;max-height:48pt!important}
+ #printSheet>.servicePrint.ssFullLayout .ssHeader>.ssBrand{grid-area:1/1/3/2!important;align-self:center!important;margin-top:20pt!important;padding:0!important;text-align:left}
+ #printSheet>.servicePrint.ssFullLayout .ssHeader .ssBrand img{width:177pt!important;max-width:100%!important;height:auto!important;max-height:60pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssHeader>.ssPlate{grid-area:2/2!important;align-self:center!important}
  #printSheet>.servicePrint.ssFullLayout .ssHeader>.ssManufacturerLogo{grid-area:1/2!important;height:45pt!important;width:70pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssHeader>.ssHaynesVehicle{grid-area:1/3/3/4!important}
  #printSheet>.servicePrint.ssFullLayout .ssHeader .ssHaynesVehicle img{height:99pt!important;object-position:right center!important}
- #printSheet>.servicePrint.ssFullLayout .ssDocumentTitle{position:absolute;top:63pt;left:23pt;padding:0!important;margin:0!important;text-transform:none!important;letter-spacing:0!important;font:bold 20pt/1 Arial!important;color:#96152e!important}
+ #printSheet>.servicePrint.ssFullLayout .ssDocumentTitle{display:none!important}
  #printSheet>.servicePrint.ssFullLayout .ssInfo{border:0!important;margin:5pt 0 3pt!important;grid-template-columns:32% 22% 22% 24%!important;row-gap:4pt}
  #printSheet>.servicePrint.ssFullLayout .ssInfo .ssInfoRow{display:flex!important;flex-direction:column;align-items:start!important;gap:2pt!important;border:0!important;padding:0!important}
  #printSheet>.servicePrint.ssFullLayout .ssInfoRow b{font:700 6.3pt/1.1 Arial!important;color:#635d60;text-transform:uppercase}
@@ -468,6 +472,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssPre>div{min-height:0!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
  #printSheet>.servicePrint.ssFullLayout .ssPreHead,#printSheet>.servicePrint.ssFullLayout .ssPreBody{margin:0!important;text-align:left!important;border:0!important;padding:2pt!important;font-size:7.4pt!important;background:transparent!important}
  #printSheet>.servicePrint.ssFullLayout .ssPreBody{height:auto!important;min-height:13pt!important}
+ #printSheet>.servicePrint.ssFullLayout .ssFullWorkRequired{font:bold 14pt/1.1 Arial!important}
  #printSheet>.servicePrint.ssFullLayout .ssField,#printSheet>.servicePrint.ssFullLayout .ssWaterContent,#printSheet>.servicePrint.ssFullLayout .ssHaynesFluidChecks label{font:normal 7pt/1.2 Arial!important}
  #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{grid-template-columns:25% 14% 22% 21% 18%!important;border:0!important;border-bottom:.5pt solid #dad5d5!important}
  #printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal .ssFluidInline{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:start!important;min-width:0;border:0!important;padding:3pt 2pt!important;gap:2pt!important}
@@ -567,7 +572,6 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout{padding:0 3pt 0!important;border-top-width:2pt}
  #printSheet>.servicePrint.ssFullLayout .ssFooter{margin-top:2pt!important;padding-block:2pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssHeader{height:88pt!important}
- #printSheet>.servicePrint.ssFullLayout .ssDocumentTitle{top:53pt;left:3pt}
  #printSheet>.servicePrint.ssFullLayout .ssHeader .ssHaynesVehicle img{height:84pt!important}
 }
 
