@@ -665,7 +665,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 
 /* Interim shares the Full Service header, not its health-check or valet layout. */
 #printSheet>.servicePrint.ssInterimLayout .ssOps{width:100%!important}
-#printSheet>.servicePrint.ssInterimLayout .ssOps :is(th,td){font-size:12px!important;line-height:1.2!important}
+#printSheet>.servicePrint.ssInterimLayout .ssOps th,#printSheet>.servicePrint.ssInterimLayout .ssOps td{font-size:12px!important;line-height:1.2!important}
 #printSheet>.servicePrint.ssInterimLayout .ssPre{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 #printSheet>.servicePrint.ssInterimLayout .ssSection:has(>.ssOps){width:100%}
 #printSheet>.servicePrint.ssInterimLayout .ssTopGrid{grid-template-columns:minmax(0,1fr)!important}
@@ -677,5 +677,5 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 .servicePrint.ssInterimLayout .ssFluidsHorizontal:not(.ssInterimOilEditing):has(.ssOilReference):not(:has(.ssFluidInline:not(.ssOilReference))){display:none!important}
 @media print{
  .servicePrint.ssInterimLayout .ssInterimOilEdit{display:none!important}
- #printSheet>.servicePrint.ssInterimLayout .ssOps :is(th,td){font-size:11px!important}
+ #printSheet>.servicePrint.ssInterimLayout .ssOps th,#printSheet>.servicePrint.ssInterimLayout .ssOps td{font-size:11px!important}
 }
