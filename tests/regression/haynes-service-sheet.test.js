@@ -322,3 +322,14 @@ test('GSF fallback is labelled and uses the exact refill on the job card, servic
  assert.equal(calls.at(-1).get('saved_only'),'1');
  assert.ok(calls.every(q=>!q.has('mileage')));
 });
+
+test('manual Open Lubricants uses the full Haynes Repair Data link for that vehicle',async()=>{
+ const {document,window}=setup(async()=>({status:'MATCHED',result:{registration:vehicle.registration,typeId:'t_318011912',workerUpdateRequired:true}}));
+ const job={id:'manual-oil-example',registration:vehicle.registration,job_type:'Full Service'};
+ window.isRoadGoingServiceJob=()=>true;
+ const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><div class="controls"></div>';document.body.appendChild(modal);
+ window.mountJobEngineOil(modal,modal.querySelector('.controls'),job);await settle();
+ const link=modal.querySelector('.jobEngineOil a');
+ assert.equal(link.textContent,'Open Lubricants');
+ assert.equal(link.href,'https://www.workshopdata.com/touch/site/layout/lubricants?typeId=t_318011912&currentSubject=REPAIR_DATA&currentPage=QUICKGUIDES&groupId=QUICKGUIDES');
+});

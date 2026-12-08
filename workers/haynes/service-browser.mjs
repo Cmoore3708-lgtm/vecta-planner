@@ -8,8 +8,51 @@ import { ensureHaynesSession } from './session-recovery.mjs';
 import { readSchedule, readOil, readDirectSchedules, readConditionSchedules, readScheduleDiagnostics, readScheduleSelectors } from './service-dom.mjs';
 import { vehicleResult, HaynesError } from '../../lib/haynes-vehicle.js';
 import { serviceRequest, serviceResult, selectServicePeriod, servicePeriodLinks } from '../../lib/haynes-service.js';
-export const SERVICE_WORKER_VERSION = '2026-10-14.12';
+export const SERVICE_WORKER_VERSION = '2026-12-08.2';
 console.log('VECTA Haynes service worker version '+SERVICE_WORKER_VERSION);
+// The Lubricants shell, engine recommendations and capacity notes can paint
+// separately. Don't take the first visible panel as a completed oil lookup.
+export async function readMatchedVehicleLubricants(page,typeId,{samples=22,intervalMs=300}={}){
+  if(!/^t_\d+$/.test(typeId))throw new HaynesError('MISMATCH');
+  const url=new URL('https://www.workshopdata.com/touch/site/layout/lubricants');
+  url.searchParams.set('typeId',typeId);
+  // These values come from Haynes' visible Repair Data > Lubricants and
+  // Fluids link. In its live preview typeId alone returned 400 Bad Request.
+  url.searchParams.set('currentSubject','REPAIR_DATA');
+  url.searchParams.set('currentPage','QUICKGUIDES');
+  url.searchParams.set('groupId','QUICKGUIDES');
+  async function verifyPage(){
+    const landed=new URL(page.url());
+    if(landed.origin===url.origin&&landed.pathname===url.pathname&&landed.searchParams.get('typeId')===typeId)return;
+    if(landed.origin!==url.origin)throw new HaynesError('MISMATCH');
+    const state=await page.evaluate(readVehicle);
+    throw new HaynesError(state.blocked?'VERIFICATION_REQUIRED':state.login?'LOGIN_REQUIRED':'MISMATCH');
+  }
+  const complete=rows=>rows.length>0&&rows.every(row=>
+    /\b\d{1,2}\s*W\s*[-–/]?\s*\d{2}\b/i.test(row.specification)&&
+    /\d+(?:[.,]\d+)?\s*(?:\(l\)|l\b)/i.test(row.capacity));
+  for(let attempt=0;attempt<2;attempt++){
+    try{await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:10000});}
+    catch(error){if(error.name==='TimeoutError'&&attempt===0)continue;throw error;}
+    let previous='';
+    for(let n=0;n<samples;n++){
+      await verifyPage();
+      const rows=await page.evaluate(readOil);
+      await verifyPage();
+      if(!rows.length){
+        const state=await page.evaluate(readVehicle);
+        if(state.blocked||state.login)throw new HaynesError(state.blocked?'VERIFICATION_REQUIRED':'LOGIN_REQUIRED');
+      }
+      const snapshot=complete(rows)?JSON.stringify(rows):'';
+      if(snapshot&&snapshot===previous)return rows;
+      previous=snapshot;
+      if(n+1<samples)await page.waitForTimeout(intervalMs);
+    }
+  }
+  // Preserve the matched vehicle's direct manual link and let the existing
+  // GSF fallback run. Never send an incomplete or unstable grade/refill pair.
+  return [];
+}
 export function browserServiceLookup(context, { chooseConditions } = {}) {
   const retainDiagnosticPage=createDiagnosticPageRetainer(context);
   return async raw => {
@@ -46,15 +89,11 @@ export function browserServiceLookup(context, { chooseConditions } = {}) {
         const steps=await openResetProcedure(page,vehicle.typeId);
         return serviceResult({kind:'indicator-reset',vehicle,mileage:input.mileage,steps},input);
       }
-      if(raw.purpose==='lubricants'){
+      if(input.purpose==='lubricants'){
         stage='OPEN_VEHICLE_LUBRICANTS';
-        const url=new URL('https://www.workshopdata.com/touch/site/layout/lubricants');
-        url.searchParams.set('typeId',vehicle.typeId);
-        await page.goto(url.href,{waitUntil:'domcontentloaded'});
-        await page.locator('.filter-lubricant-data:visible').first().waitFor({state:'visible'});
-        const landed=new URL(page.url());
-        if(landed.origin!==url.origin||landed.pathname!==url.pathname||landed.searchParams.get('typeId')!==vehicle.typeId)throw new HaynesError('MISMATCH');
-        return {kind:'lubricants',vehicle,mileage:input.mileage,period:'',oil:await page.evaluate(readOil)};
+        const oil=await readMatchedVehicleLubricants(page,vehicle.typeId);
+        console.log('Haynes lubricants '+(oil.length?'complete':'needs manual check')+' - rows '+oil.length+' - version '+SERVICE_WORKER_VERSION);
+        return {kind:'lubricants',vehicle,mileage:input.mileage,period:'',oil};
       }
       let conditions,system,links,schedules=[],guided;
       if(input.menuFlow==='guided') {

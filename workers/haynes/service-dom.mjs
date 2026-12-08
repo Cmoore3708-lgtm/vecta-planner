@@ -16,14 +16,37 @@ export function readSchedule() {
 }
 export function readOil() {
   const clean=v=>String(v||'').replace(/\s+/g,' ').trim();
-  return Array.from(document.querySelectorAll('.filter-lubricant-data')).filter(e=>!e.hidden && getComputedStyle(e).display!=='none').flatMap(e=>{
-    const applicability=clean(e.querySelector('h2')?.textContent);
-    const capacity=Array.from(e.querySelectorAll('li.note')).map(x=>clean(x.textContent)).filter(x=>/sump.*filter/i.test(x)).join('; ');
-    return Array.from(e.querySelectorAll('li')).filter(x=>/^Engine oil(?:$|\s*\((?:Preferred|Alternative) lubricant specification\))/i.test(clean(x.querySelector('p')?.textContent))).map(x=>{
-      const label=clean(x.querySelector('p')?.textContent);
-      return {applicability:label==='Engine oil'?applicability:[applicability,label].filter(Boolean).join(' · '),specification:Array.from(x.querySelectorAll('[class^="lube_value"]')).map(n=>clean(n.textContent)).filter(Boolean).join(' · '),capacity};
+  const visible=node=>{
+    for(let el=node;el;el=el.parentElement){
+      const style=getComputedStyle(el);
+      if(el.hidden||el.getAttribute?.('aria-hidden')==='true'||style.display==='none'||style.visibility==='hidden')return false;
+    }
+    return true;
+  };
+  // Capacity must explicitly describe the engine sump or engine oil refill
+  // including its filter. Never collect bottle size, a dry fill or gearbox oil.
+  const capacityIn=text=>{
+    if(/\b(?:without|excluding|excl\.?|dry fill)\b/i.test(text))return null;
+    const m=text.match(/^((?:Engine,\s*)?Engine sump|Engine oil(?: refill| capacity)?|Engine refill)\s*[,:(–-]*\s*(?:including|incl\.?|with)\s+(?:(?:the|oil)\s+)*filter\)?\s*[:–-]?\s*(\d+(?:[.,]\d+)?)\s*(?:\(l\)|l(?:itres?|iters?)?)\s*$/i);
+    if(!m)return null;
+    const litres=Number(m[2].replace(',','.'));if(!(litres>0&&litres<=30))return null;
+    return {litres,label:'Engine sump, including filter '+m[2]+' (l)'};
+  };
+  const rows=Array.from(document.querySelectorAll('.filter-lubricant-data')).filter(visible).flatMap(block=>{
+    const applicability=clean(block.querySelector('h2')?.textContent);
+    const notes=Array.from(block.querySelectorAll('li.note')).filter(visible);
+    const fills=notes.map(node=>capacityIn(clean(node.textContent))).filter(Boolean);
+    // Different fills in the same panel cannot be safely assigned to a grade.
+    const capacity=fills.length&&fills.every(fill=>fill.litres===fills[0].litres)?fills[0].label:'';
+    return Array.from(block.querySelectorAll('li')).filter(visible).flatMap(row=>{
+      const label=clean(row.querySelector('p,h3,h4')?.textContent);
+      if(!/^Engine oil(?:\s*\((?:Preferred|Alternative) lubricant specification\))?\s*:?$/i.test(label))return [];
+      const values=Array.from(row.querySelectorAll('[class^="lube_value"],[class*=" lube_value"]')).filter(visible);
+      const specification=[...new Set(values.map(node=>clean(node.textContent)).filter(Boolean))].join(' · ');
+      return [{applicability:/^Engine oil:?$/i.test(label)?applicability:[applicability,label].filter(Boolean).join(' · '),specification,capacity}];
     });
   });
+  return Array.from(new Map(rows.map(row=>[JSON.stringify(row),row])).values());
 }
 
 // Some vehicles expose periods directly instead of a conditions selector.
