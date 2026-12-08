@@ -9260,7 +9260,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-message-centre.js"></script>
 <script src="/js/vecta-job-photos.js"></script>
 <link rel="stylesheet" href="/js/vecta-workshop-photos.css">
-<script src="/js/vecta-job-mot-advisories.js"></script>
+<script src="/js/vecta-job-mot-advisories.js?v=20261208-tax"></script>
 <script src="/js/vecta-workshop-photos.js"></script>
 <script src="/js/vecta-review-queue.js" defer></script>
 <script src="/js/vecta-device-notifications.js"></script>
@@ -17154,9 +17154,10 @@ async function printService(id,draft){
   var kind=paperworkKindForJob(j),safety=kind==='safety',internal=kind==='internal',onsite=kind==='onsite',inspection=safety||internal||onsite;
   var interimService=kind==='service'&&/\b(?:interim\s+service|oil\s*(?:&|and)\s*filter\s+change)\b/i.test([j.job_type,j.work_required,j.service_type,j.serviceType].filter(Boolean).join(' '));
   activeServiceRegistration=normReg(j.registration||'');activeServiceKind=kind;activeServiceJobId=String(j.id||'');
-  try{var dvsaData=await vectaWithTimeout(fetchDvsaVehicle(activeServiceRegistration),2500,'Service sheet vehicle lookup');applyDvsaToJob(j,dvsaData)}catch(e){console.warn('DVSA lookup unavailable while opening paperwork',e)}
+  var regForTax=activeServiceRegistration,lookup=fetchDvsaVehicle(regForTax),fillTax=()=>window.VectaJobMotAdvisories?.paperworkTax?.(j.id,regForTax,lookup,()=>serviceSheetDueData(j,kind).taxDue);
+  try{applyDvsaToJob(j,await vectaWithTimeout(lookup,2500,'Service sheet vehicle lookup'))}catch(e){console.warn('DVSA lookup unavailable while opening paperwork',e)}
   if(historicalPaperwork)j.mileage=paperworkMileage||'';
-  if(await openLatestServiceSheet(activeServiceRegistration,j,null,kind))return;
+  if(await openLatestServiceSheet(activeServiceRegistration,j,null,kind)){fillTax();return}
   var ops=inspection?[
     'Engine oil level checked / topped up if required','Brake fluid level checked / topped up if required','Coolant / antifreeze checked / topped up if required','Power steering fluid checked / topped up if required','Screenwash checked / topped up if required','Battery condition checked','Tyre pressures set','Warning lights checked'
   ]:(interimService?['Engine oil and filter change','Brake fluid level checked / topped up','Coolant / antifreeze checked / topped up','Power steering fluid checked / topped up','Screenwash checked / topped up']:['Interim service','Air filter','Pollen filter','Fuel filter','Spark plugs','Brake fluid check','Coolant level / antifreeze','Power steering fluid','Screenwash level','Battery condition','Tyre pressures set']);
@@ -17182,7 +17183,7 @@ async function printService(id,draft){
   +'<div class="ssLower"><div class="ssSection">'+serviceSectionTitle('mot','MOT Advisories')+'<table class="ssMotTable"><tr><th>Advisory</th><th class="center">Complete</th></tr>'+motRows+'</table></div><div class="ssSection">'+serviceSectionTitle('pen','Technician Notes')+'<div class="ssNotesArea editable" contenteditable="true">'+esc(j.technician_notes||'')+'</div></div></div>'
   +'<div class="ssBottom"><div class="ssSection">'+serviceSectionTitle('wheel','Road Test')+'<div class="ssRoad"><div class="ssRoadMain"><b>Road test carried out:</b><span class="ssTickBox" onclick="toggleServiceCheck(this)"></span> Yes <span class="ssTickBox" onclick="toggleServiceCheck(this)"></span> No<div class="ssWashHove"><b>Pressure wash &amp; Interior clean:</b><span class="ssTickBox" onclick="toggleServiceCheck(this)"></span></div></div><div class="ssRoadChecks">'+roadChecks+'</div></div></div><div class="ssGuide"><div class="ssGuideHead">CONDITION GUIDE</div><div class="ssGuideRow pass"><b>PASS</b><span>Requires no attention.</span></div><div class="ssGuideRow advisory"><b>ADVISORY</b><span>We advise it needs replacing.</span></div><div class="ssGuideRow fail"><b>FAIL</b><span>Requires urgent attention.</span></div></div></div>'
   +'<div class="ssFooter"><b>THANK YOU FOR YOUR CUSTOM</b><br>Please drive safely – we look forward to seeing you again.</div></div>' ;
-  document.getElementById('printSheet').innerHTML=html;await openServicePreview(j)
+  document.getElementById('printSheet').innerHTML=html;await openServicePreview(j);fillTax()
 }
 function vehicleTaxInvoiceTitle(inv){
   inv=inv||{};

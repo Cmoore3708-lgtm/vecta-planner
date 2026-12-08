@@ -124,5 +124,42 @@
   noVehicle?.addEventListener('change',()=>refresh());
   refresh();
  }
- root.VectaJobMotAdvisories={mount,accept};
+ const realTaxDate=value=>{
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return '';
+  const d=new Date(value+'T12:00:00Z');
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value?value:'';
+ };
+ // The service sheet already requests the combined DVSA/DVLA data. Use that
+ // same request after the preview opens, without changing the job or vehicle.
+ async function paperworkTax(jobId,registration,lookup,savedDate){
+  const reg=plate(registration),sheet=document.querySelector('#printSheet .servicePrint[data-sheet-type="service"]');
+  if(!jobId||reg.length<2||reg.length>8||!sheet)return false;
+  const control=sheet.querySelector('[data-due-field="tax"]'),input=control?.previousElementSibling;
+  if(!input?.classList.contains('ssDueDateDisplay'))return false;
+  const matches=()=>sheet.isConnected&&document.querySelector('#printSheet .servicePrint')===sheet&&
+   sheet.dataset.jobId===String(jobId)&&plate(sheet.querySelector('.ssPlateReg')?.textContent)===reg&&
+   sheet.contains(control)&&control.previousElementSibling===input;
+  let edited=false;
+  const startedEditing=()=>{edited=true;};
+  const blank=()=>!input.value.trim()&&!control.value.trim();
+  if(!matches()||!blank())return false;
+  input.addEventListener('input',startedEditing);
+  input.addEventListener('change',startedEditing);
+  try{
+   const data=await lookup;
+   if(!matches()||edited||!blank()||plate(data?.registration)!==reg||data?.lookupPartial||
+    data?.taxLookupStatus!=='available'||String(data?.taxStatus||'').toLowerCase()!=='taxed')return false;
+   const date=realTaxDate(savedDate?.())||realTaxDate(data.taxDueDate);
+   if(!date)return false;
+   const [y,m,d]=date.split('-'),display=[d,m,y].join('/');
+   input.value=display;input.setAttribute('value',display);
+   control.value=date;control.setAttribute('value',date);
+   return true;
+  }catch{return false;}
+  finally{
+   input.removeEventListener('input',startedEditing);
+   input.removeEventListener('change',startedEditing);
+  }
+ }
+ root.VectaJobMotAdvisories={mount,accept,paperworkTax};
 })(window);
