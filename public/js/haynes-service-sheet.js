@@ -4,7 +4,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const mileage=sheet=>{const value=String(sheet.querySelector('.ssMileageEntry')?.textContent||'').replace(/[\s,]/g,'');return /^\d+$/.test(value)&&Number(value)>0&&Number(value)<=2000000?Number(value):0;};
 const compactCapacity=value=>{const text=String(value||''),match=text.match(/including filter\s+(\d+(?:[.,]\d+)?)\s*\(l\)/i);return match?match[1]+' L (inc. filter)':text;};
 const oilWarning='Oil specification needs checking';
-function oilCheckMessage(specification,capacity){
+function oilCheckMessage(specification,capacity,{showApprovalWarning=true}={}){
  const spec=String(specification||'').trim();
  const viscosity=/\b(?:SAE\s*)?\d{1,2}W\s*[-–/]?\s*\d{2}\b/ig;
  const grade=(spec.match(viscosity)||[]).join(' / ');
@@ -13,7 +13,7 @@ function oilCheckMessage(specification,capacity){
  const approved=/\b(?:ACEA|API|ILSAC|JASO|dexos|VW|VAG|BMW|Longlife|MB|Mercedes|PSA|Stellantis|Ford|WSS|Renault|RN\s?\d|Fiat|FCA|Chrysler|Volvo|VCC|Porsche|JLR|STJLR|OV\d|GM[- ])\s*[-: ]*[^·]*\d|\b(?:API\s+[SC][A-Z]|ILSAC\s+GF|ACEA\s+[A-F]\d|dexos\s*D)/i.test(quality);
  if(!spec)return oilWarning;
  if(!grade)return 'Oil viscosity grade missing';
- if(!approved)return 'Oil approval or quality standard not confirmed';
+ if(showApprovalWarning&&!approved)return 'Oil approval or quality standard not confirmed';
  return capacity?'':'Refill quantity needs checking';
 }
 function oilSummary(specification,capacity){
@@ -519,7 +519,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   summary.hidden=electric;
   const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
   const source=specification&&spec?.dataset.jobOil===specification?(spec.dataset.jobOilSource==='GSF'?' · GSF':' · HaynesPro'):specification&&spec?.getAttribute('data-haynes-auto')===specification?' · HaynesPro':'';
-  const warning=oilCheckMessage(specification,capacity);
+  const warning=oilCheckMessage(specification,capacity,{showApprovalWarning:false});
   summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>'+(full?'Oil type':'Grade / specification')+' <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
  };
  updateSummary();

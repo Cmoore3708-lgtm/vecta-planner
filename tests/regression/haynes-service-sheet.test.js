@@ -235,11 +235,24 @@ test('oil chosen on an unsaved job is available on its service sheet and after r
  assert.match((await mount()).textContent,/0W-30.*VW 504 00.*5.9 L/);assert.equal(sheet.querySelector('.ssMileageEntry').textContent,'');
 });
 
-test('viscosity alone and missing oil both leave a visible check on the sheet',async()=>{
- for(const oil of [[],[{specification:'SAE 5W-30',capacity:'4 L'}]]){
-  const {window,sheet}=setup(async()=>({status:'MATCHED',result:{...data,oil}}));
-  await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
-  assert.match(sheet.querySelector('.ssEngineOilSummary').textContent,oil.length?/Oil approval or quality standard not confirmed/:/Oil specification needs checking/);
+test('Full and Interim sheets omit the approval note but still show oil details and missing fields',async()=>{
+ for(const full of [false,true]){
+  for(const oil of [[],[{specification:'SAE 5W-30',capacity:'4 L'}],data.oil]){
+   const {window,sheet}=setup(async()=>({status:'MATCHED',result:{...data,oil}}));
+   if(full)sheet.classList.add('ssFullLayout');
+   await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
+   const summary=sheet.querySelector('.ssEngineOilSummary');
+   assert.doesNotMatch(summary.textContent,/Oil approval or quality standard not confirmed/);
+   if(!oil.length)assert.match(summary.textContent,/Oil specification needs checking/);
+   else{
+    assert.ok(summary.textContent.includes(oil[0].specification));
+    assert.match(summary.textContent,oil===data.oil?/5\.9 L/:/4 L/);
+    const quantity=sheet.querySelectorAll('.ssField')[1];quantity.textContent='';
+    quantity.dispatchEvent(new window.Event('input',{bubbles:true}));
+    assert.match(summary.textContent,/Refill quantity needs checking/);
+   }
+   sheet.remove();
+  }
  }
 });
 
