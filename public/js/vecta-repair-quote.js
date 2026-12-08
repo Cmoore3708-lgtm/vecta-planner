@@ -23,6 +23,11 @@
    if(q.previewOnly){message.textContent='TEST REPLAY — captured 26 October 2026. Fitment and catalogue completeness remain unapproved. Save only as a test quote.';var notice=document.createElement('p');notice.className='rqIntro';notice.textContent='Captured supplier evidence, not a fresh live price. '+q.reviewReasons.join(' ');result.prepend(notice);}
    var body=result.querySelector('[data-rq-items]'),apply=result.querySelector('[data-rq-apply]');
    var image=result.querySelector('img');if(image)image.onerror=function(){var label=document.createElement('span');label.textContent='Part photo unavailable';image.replaceWith(label);};
+   const roundQuotePence=gross=>{
+    if(gross===0)return 0;
+    const tens=Math.floor(gross/1000)*1000;
+    return tens+(gross-tens<=500?500:gross-tens<=900?900:1500);
+   };
    function saleFor(cost){return cost+Math.round((Math.min(cost,5000)*50+Math.min(Math.max(cost-5000,0),10000)*20+Math.max(cost-15000,0)*10)/100);}
    function parseInput(value,scale){if(!/^\d+(?:\.\d{1,2})?$/.test(String(value)))return null;var n=Math.round(Number(value)*scale);return Number.isSafeInteger(n)&&n>=0&&n<=10000000?n:null;}
    function totals(){
@@ -39,7 +44,10 @@
     });
     // VAT is calculated once on the combined net amount, matching the invoice.
     var vat=Math.round(net*0.2),gross=net+vat,cumulative=0;items.forEach(function(item,i){var before=Math.round(cumulative*0.2);cumulative+=item.netPence||0;item.grossPence=item.netPence===null?null:item.netPence+Math.round(cumulative*0.2)-before;body.children[i].querySelector('[data-rq-final]').textContent=item.grossPence===null?'—':money(item.grossPence);});additionalDrafts=items.filter(function(item){return !item.source;});
-    var baseNet=net;gross=Math.ceil(gross/500)*500;net=Math.round(gross/1.2);vat=gross-net;var roundingNet=net-baseNet;
+    var baseNet=net;
+    // Reopening an existing quote must preserve the recorded customer price.
+    var keepSaved=restored&&Number.isSafeInteger(q.grossPence)&&q.netPence+q.vatPence===q.grossPence&&q.netPence-q.roundingNetPence===baseNet;
+    gross=keepSaved?q.grossPence:roundQuotePence(gross);net=Math.round(gross/1.2);vat=gross-net;var roundingNet=net-baseNet;
     result.querySelector('[data-rq-total]').textContent=valid?money(gross):'Complete all part details';
     result.querySelector('[data-rq-tax]').textContent=valid?'Net '+money(net)+' + VAT '+money(vat)+(roundingNet?' (includes '+money(roundingNet)+' net rounding adjustment)':''):'';
     apply.disabled=!valid||!quote||Date.parse(q.expiresAt)<=Date.now();

@@ -55,8 +55,8 @@ test('add parts uses sliding markup, rounds extra labour, totals VAT once and pe
  e.document.querySelector('[data-rq-add]').click();const rows=e.document.querySelector('[data-rq-items]');assert.equal(rows.children.length,2);
  const input=(selector,value)=>{const el=rows.children[1].querySelector(selector);el.value=value;el.dispatchEvent(new e.window.Event('input'));};
  input('[data-rq-description]','Drive belt');input('[data-rq-cost]','20');input('[data-rq-hours]','0.1');
- assert.equal(rows.children[1].querySelector('[data-rq-sale]').value,'30.00');assert.equal(rows.children[1].querySelector('[data-rq-labour]').textContent,'£25.00');assert.equal(rows.children[1].querySelector('[data-rq-final]').textContent,'£66.00');assert.equal(e.document.querySelector('[data-rq-total]').textContent,'£320.00');
- e.document.querySelector('[data-rq-apply]').click();const items=e.ctx.gatherPrivatePricingItems();assert.equal(items.length,5);assert.equal(e.document.getElementById('job_amount_quoted').value,'266.67');assert.equal(e.document.getElementById('job_vat_mode').value,'ex_vat');assert.equal(e.document.getElementById('job_estimated_hours').value,'2');assert.equal(items[0].repair_quote.items.length,2);assert.equal(items[0].repair_quote.grossPence,32000);
+ assert.equal(rows.children[1].querySelector('[data-rq-sale]').value,'30.00');assert.equal(rows.children[1].querySelector('[data-rq-labour]').textContent,'£25.00');assert.equal(rows.children[1].querySelector('[data-rq-final]').textContent,'£66.00');assert.equal(e.document.querySelector('[data-rq-total]').textContent,'£319.00');
+ e.document.querySelector('[data-rq-apply]').click();const items=e.ctx.gatherPrivatePricingItems();assert.equal(items.length,5);assert.equal(e.document.getElementById('job_amount_quoted').value,'265.83');assert.equal(e.document.getElementById('job_vat_mode').value,'ex_vat');assert.equal(e.document.getElementById('job_estimated_hours').value,'2');assert.equal(items[0].repair_quote.items.length,2);assert.equal(items[0].repair_quote.grossPence,31900);
  e.document.querySelector('[data-rq-apply]').click();assert.equal(e.ctx.gatherPrivatePricingItems().length,5);
  rows.children[1].querySelector('[data-rq-remove]').click();assert.equal(e.document.querySelector('[data-rq-total]').textContent,'£255.00');e.document.querySelector('[data-rq-apply]').click();assert.equal(e.ctx.gatherPrivatePricingItems().length,3);
 });
@@ -69,7 +69,15 @@ test('blank/invalid additional prices cannot be added; VAT allocation reconciles
 
 test('saved multi-part breakdown reopens with cost, sale, source hours and VAT total intact',async()=>{
  const first=editor();first.document.querySelector('[data-rq-find]').click();await new Promise(r=>setImmediate(r));first.document.querySelector('[data-rq-add]').click();const extra=first.document.querySelector('[data-rq-items]').children[1];for(const [sel,val] of [['[data-rq-description]','Belt'],['[data-rq-cost]','20']]){const input=extra.querySelector(sel);input.value=val;input.dispatchEvent(new first.window.Event('input'));}first.document.querySelector('[data-rq-apply]').click();const note=first.ctx.noteWithPrivatePricing('',first.ctx.gatherPrivatePricingItems());
- const next=editor({status:'quote',customer_note:note});assert.equal(next.document.querySelector('[data-rq-items]').children.length,2);assert.equal(next.document.querySelector('[data-rq-total]').textContent,'£290.00');assert.equal(next.document.querySelector('[data-rq-cost]').value,'100.01');
+ const next=editor({status:'quote',customer_note:note});assert.equal(next.document.querySelector('[data-rq-items]').children.length,2);assert.equal(next.document.querySelector('[data-rq-total]').textContent,'£289.00');assert.equal(next.document.querySelector('[data-rq-cost]').value,'100.01');
+ const old=first.ctx.gatherPrivatePricingItems().map(item=>{
+  if(!item.repair_quote)return item;
+  const original=item.repair_quote;
+  return {...item,repair_quote:{...original,grossPence:29000,netPence:24167,vatPence:4833,roundingNetPence:original.roundingNetPence+(24167-original.netPence)}};
+ });
+ const legacy=editor({status:'quote',customer_note:first.ctx.noteWithPrivatePricing('',old)});
+ assert.equal(legacy.document.querySelector('[data-rq-total]').textContent,'£290.00','saved pre-change price is not recalculated');
+
 });
 test('captured replay is restricted to reviewed test environments and never queries the live queue',async()=>{
  const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'amendment/repair-quote-lookup'};
@@ -93,10 +101,10 @@ test('captured PC test renders, adds a part and retains test identity on save/re
  const link=first.document.querySelector('.rqPart a');assert.equal(link.getAttribute('href'),'https://trade.gsfcarparts.com/enhancedSearch/DREA8828');assert.equal(link.getAttribute('target'),'_blank');assert.equal(link.getAttribute('rel'),'noopener noreferrer');assert.ok(link.querySelector('img'));assert.match(first.document.querySelector('.rqPart').textContent,/Check the selected vehicle/);
  first.document.querySelector('[data-rq-add]').click();const extra=first.document.querySelector('[data-rq-items]').children[1];
  for(const [sel,value] of [['[data-rq-description]','Drive belt'],['[data-rq-cost]','20'],['[data-rq-hours]','0.1']]){const el=extra.querySelector(sel);el.value=value;el.dispatchEvent(new first.window.Event('input'));}
- assert.equal(first.document.querySelector('[data-rq-total]').textContent,'£420.00');
- first.document.querySelector('[data-rq-apply]').click();const items=first.ctx.gatherPrivatePricingItems();assert.match(items[0].description,/^TEST REPLAY/);assert.equal(items[0].repair_quote.previewOnly,true);assert.equal(items[0].repair_quote.evidenceCapturedAt,q.part.checkedAt);assert.equal(first.document.getElementById('job_amount_quoted').value,'350.00');
+ assert.equal(first.document.querySelector('[data-rq-total]').textContent,'£425.00');
+ first.document.querySelector('[data-rq-apply]').click();const items=first.ctx.gatherPrivatePricingItems();assert.match(items[0].description,/^TEST REPLAY/);assert.equal(items[0].repair_quote.previewOnly,true);assert.equal(items[0].repair_quote.evidenceCapturedAt,q.part.checkedAt);assert.equal(first.document.getElementById('job_amount_quoted').value,'354.17');
  const note=first.ctx.noteWithPrivatePricing('',items),next=editor();next.document.getElementById('job_registration').value='FV65JTY';next.document.getElementById('vectaRepairQuote').remove();next.window.VectaRepairQuote.mount({status:'quote',customer_note:note});
- assert.equal(next.document.querySelector('[data-rq-total]').textContent,'£420.00');assert.match(next.document.querySelector('.rqStatus').textContent,/SAVED TEST REPLAY/);
+ assert.equal(next.document.querySelector('[data-rq-total]').textContent,'£425.00');assert.match(next.document.querySelector('.rqStatus').textContent,/SAVED TEST REPLAY/);
  assert.equal(next.document.querySelector('.rqPart a').getAttribute('href'),link.getAttribute('href'));
 });
 test('GSF links only retain observed supplier product/search paths without session parameters',()=>{

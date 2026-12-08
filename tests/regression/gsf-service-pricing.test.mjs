@@ -72,7 +72,7 @@ test('pricing applies markup to parts, preset net labour and VAT exactly once',(
 });
 test('round up the final VAT-inclusive amount and reconcile the VAT breakdown',()=>{
   const price=calculateServicePrice(result(),request,{...policy,roundUpPence:500},now);
-  assert.equal(price.totalPence,15000);assert.equal(price.netPence+price.vatPence,15000);
+  assert.equal(price.totalPence,14900);assert.equal(price.netPence+price.vatPence,14900);
   assert.equal(price.netPence,price.partsNetPence+price.labourNetPence+price.roundingNetPence);
 });
 test('oil charges whole litres using the exact pack fraction before penny rounding and markup',()=>{
@@ -301,7 +301,7 @@ test('actual website shows a matched service price and submits its signed snapsh
   assert.match(document.querySelector('.service-option.selected').textContent,/Estimate including VAT£155.32/);
   assert.equal(document.querySelector('.guide-price-card'),null);
   assert.equal(document.querySelector('.parts-choice [checked]').value,'budget');
-  for(const [tier,pence] of [['oem',20000],['budget',15532],['mid_range',18000]]){
+  for(const [tier,pence] of [['oem',19900],['budget',15532],['mid_range',17900]]){
     document.querySelector('[name="parts_preference"][value="'+tier+'"]').onchange();
     assert.equal(Math.round(vm.runInContext('estimateCost()',root)*100),pence);
     assert.match(document.querySelector('.service-option.selected').textContent,new RegExp('£'+(pence/100)));
@@ -309,7 +309,7 @@ test('actual website shows a matched service price and submits its signed snapsh
   vm.runInContext("state.step=5;state.form.serious_repair_choice='book_later';state.form.customer_name='Test';state.form.phone='Test';state.form.email='test@example.test';state.form.work_required='Full Service';render()",root);
   assert.match(document.querySelector('.review-price .guide-price-card').textContent,/ESTIMATE INCLUDING VAT/);
   await document.querySelector('#send').onclick();assert.ok(writes[0].service_price_token);
-  assert.equal(writes[0].approximate_cost,180);assert.equal(writes[0].service_estimate_version,4);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
+  assert.equal(writes[0].approximate_cost,179);assert.equal(writes[0].service_estimate_version,5);assert.equal(verifyServicePrice(writes[0].service_price_token,request,secret).totalPence,14532);
   assert.ok(document.querySelector('.success'));
 });
 test('failed live lookup restores the existing engine-band guide prices without creating signed quotes',()=>{
@@ -321,10 +321,10 @@ test('failed live lookup restores the existing engine-band guide prices without 
  }
  const band={oil:85,full:155,major:210};
  for(const [service,price] of [['Oil & Filter Change','£95'],['Full Service','£165'],['Major Service','£210']])assert.equal(context.servicePriceLabel(service,band),price);
- for(const [tier,expected] of [['mid_range','£190'],['oem','£215']]){
+ for(const [tier,expected] of [['mid_range','£189'],['oem','£215']]){
   context.state.form.parts_preference=tier;
   assert.equal(context.servicePriceLabel('Full Service',band),expected);
-  assert.equal(context.serviceEstimatePence(10000),tier==='oem'?14000:12500);
+  assert.equal(context.serviceEstimatePence(10000),tier==='oem'?14500:12500);
  }
  context.state.form.parts_preference='budget';
  assert.equal(context.serviceGuideFallback(),true);
@@ -373,7 +373,7 @@ test('observed Pulsar ex-VAT costs reproduce the three manual examples without b
  const evidence=JSON.parse(readFileSync(new URL('../../workers/gsf/nu67vse-observed-evidence.json',import.meta.url),'utf8'));
  assert.equal(evidence.approvedForPublication,false);assert.equal(evidence.oilProductSpecificationVerified,false);assert.equal(evidence.workerQuoteVerified,false);
  const trial=JSON.parse(readFileSync(new URL('../../workers/gsf/pricing-policy.example.json',import.meta.url),'utf8'));
- const expected={'Oil & Filter Change':13500,'Full Service':23000,'Major Service':25500};
+ const expected={'Oil & Filter Change':13500,'Full Service':22900,'Major Service':25500};
  for(const [service,total] of Object.entries(expected)) {
   const input={registration:evidence.registration,service,mileage:null,range:'Mid Range'};
   const kinds=serviceRequiredKinds(service,'petrol');
