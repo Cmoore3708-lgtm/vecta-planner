@@ -199,6 +199,8 @@ function restoreFullServicePresentation(sheet){
   sheet.querySelector('.ssFullPageFormat')?.remove();
   sheet.classList.remove('ssFullLayout');
   sheet.querySelector('.ssFilterNote')?.remove();
+  const steering=sheet.querySelector('.ssPowerSteeringFluid');
+  if(steering)parkStandardItem(steering);
   const guide=sheet.querySelector(':scope > .ssGuide'),bottom=sheet.querySelector('.ssBottom');
   if(guide&&bottom)bottom.appendChild(guide);
   const score=sheet.querySelector('.ssFullScore'),top=sheet.querySelector('.ssTopGrid');
