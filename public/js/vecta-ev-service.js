@@ -14,6 +14,7 @@ function updateServiceBattery(input){
 function applyElectricServiceSheet(sheet,job){
   if(!sheet||sheet.dataset.sheetType!=='service'||!(sheet.dataset.sheetChoice==='ev'||(sheet.dataset.sheetChoice!=='standard'&&(sheet.dataset.electricService||isBatteryElectricService(job)))))return;
   restoreInterimServicePresentation(sheet);
+  restoreFullServicePresentation(sheet);
   sheet.dataset.electricService='true';
   if(!sheet.querySelector('style[data-ev-layout]'))sheet.insertAdjacentHTML('afterbegin',`<style data-ev-layout>
 .servicePrint .ssCharge{display:grid;gap:3px;justify-items:center;padding:4px;font-weight:bold}
@@ -182,13 +183,65 @@ function prepareInterimServicePresentation(sheet,operations){
   }
 }
 
+function restoreFullServicePresentation(sheet){
+  sheet.classList.remove('ssFullLayout');
+  const valet=sheet.querySelector('.ssWashHove b[data-full-original-label]');
+  if(valet){
+    valet.textContent=valet.dataset.fullOriginalLabel;
+    delete valet.dataset.fullOriginalLabel;
+  }
+  // Restore the original controls and text in place when switching to EV.
+  for(const name of ['.ssFullRoadAnswer','.ssFullRoadOptions','.ssFullRoadRow']){
+    for(const node of sheet.querySelectorAll(name))node.replaceWith(...node.childNodes);
+  }
+}
+function prepareFullServicePresentation(sheet){
+  sheet.classList.add('ssFullLayout');
+  const valet=sheet.querySelector('.ssWashHove b');
+  if(valet&&valet.textContent.trim()!=='Mini Valet'){
+    valet.dataset.fullOriginalLabel=valet.textContent;
+    valet.textContent='Mini Valet';
+  }
+  const road=sheet.querySelector('.ssRoadMain');
+  if(!road||road.querySelector('.ssFullRoadRow'))return;
+  const label=Array.from(road.children).find(el=>el.tagName==='B');
+  const ticks=Array.from(road.children).filter(el=>el.classList.contains('ssTickBox'));
+  if(!label||ticks.length!==2)return;
+  const answers=ticks.map(tick=>tick.nextSibling);
+  if(!answers.every((node,i)=>node?.nodeType===3&&node.textContent.trim()===(i?'No':'Yes')))return;
+  const doc=sheet.ownerDocument,row=doc.createElement('div'),options=doc.createElement('div');
+  row.className='ssFullRoadRow';options.className='ssFullRoadOptions';
+  road.insertBefore(row,label);
+  row.append(label,options);
+  ticks.forEach((tick,i)=>{
+    const answer=doc.createElement('span');answer.className='ssFullRoadAnswer';
+    answer.append(tick,answers[i]);options.appendChild(answer);
+  });
+}
+
+const fullRoutineOperation=/^(brake fluid|coolant|power steering(?: fluid)?|screenwash|battery condition|tyre pressures)\b/i;
+function fullRequiredAppearance(label,work){
+  const routine=fullRoutineOperation.exec(label);
+  const core=/^(?:interim service|(?:engine )?oil (?:&|and) filter change|air filter|pollen filter|cabin (?:air )?filter)$/i.test(label);
+  const item=(routine?.[1]||label).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const notes=String(work||'');
+  const requested=notes.split(/[\n;]/).some(line=>new RegExp('^\\s*(?:replace|renew|fit|change)\\s+(?:the\\s+)?'+item+'[.!]?\\s*$','i').test(line))
+    || new RegExp('^Optional service item [—–-] '+item+'\\s*\\r?\\nCustomer requests replacement\\.\\s*$','im').test(notes)
+    || /^spark plugs$/i.test(label)&&/^Spark plugs: Yes please, change them\.\s*$/im.test(notes);
+  return {checked:core||requested,routine:!!routine&&!requested};
+}
+
 function prepareBookedPaperwork(sheet, job) {
   if (!sheet || sheet.dataset.sheetType !== 'service') return;
   const operations = sheet.querySelector('.ssOps');
   const types=[job?.job_type,job?.service_type,job?.serviceType].filter(Boolean).join(' ');
   const interim = !/\b(?:full|major) service\b/i.test(types)&&(sheet.classList.contains('interimServicePrint')||/\b(?:interim service|oil\s*(?:&|and)\s*filter change)\b/i.test(types));
+  const standard = sheet.dataset.electricService!=='true'&&sheet.dataset.sheetChoice!=='ev'&&!isBatteryElectricService(job);
+  const full = !interim&&standard&&(/\bfull service\b/i.test(types)||(!types&&sheet.classList.contains('ssFullLayout')));
+  if(full)prepareFullServicePresentation(sheet);
+  else if(sheet.classList.contains('ssFullLayout'))restoreFullServicePresentation(sheet);
   if (interim) {
-    if(sheet.dataset.electricService!=='true'&&sheet.dataset.sheetChoice!=='ev'&&!isBatteryElectricService(job)){
+    if(standard){
       sheet.classList.add('interimServicePrint');
       prepareInterimServicePresentation(sheet,operations);
     }
@@ -211,9 +264,24 @@ function prepareBookedPaperwork(sheet, job) {
     }
     const tick = row.querySelector('.ssHaynesRequiredCheck');
     if (!tick) continue;
-    tick.classList.toggle('selected',due);
-    tick.setAttribute('aria-checked',String(due));
-    tick.parentElement.dataset.required = String(due);
+    const visual=full?fullRequiredAppearance(label,job?.work_required):{checked:due,routine:false};
+    if(full){
+      row.dataset.fullRequiredBaseline=String(visual.checked);
+      row.toggleAttribute('data-full-routine-check',visual.routine);
+    }else{
+      delete row.dataset.fullRequiredBaseline;
+      row.removeAttribute('data-full-routine-check');
+    }
+    if(visual.routine){
+      delete tick.dataset.manual;
+      tick.removeAttribute('onclick');tick.onkeydown=null;
+      tick.setAttribute('tabindex','-1');tick.setAttribute('aria-disabled','true');
+    }else if(tick.getAttribute('aria-disabled')==='true'){
+      tick.removeAttribute('aria-disabled');tick.removeAttribute('tabindex');
+    }
+    tick.classList.toggle('selected',visual.checked);
+    tick.setAttribute('aria-checked',String(visual.checked));
+    tick.parentElement.dataset.required = String(visual.checked);
   }
 }
 

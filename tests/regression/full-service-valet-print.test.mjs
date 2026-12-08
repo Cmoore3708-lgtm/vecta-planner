@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PDFDocument} from 'pdf-lib';
+import {existsSync,readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>p&&existsSync(p));
+test('Full Service Mini Valet and road/advisory ticks align on screen and on one A4 primary sheet',{skip:!chrome,timeout:30000},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'vecta-full-valet-print-'));
+ const source=readFileSync('index.html','utf8');
+ const head=source.split('</head>')[0];
+ const styles=Array.from(head.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi),m=>m[0]).join('\n');
+ const css=readFileSync('public/js/haynes-service-sheet.css','utf8');
+ const start=source.indexOf('  var ops=inspection?',source.indexOf('async function printService('));
+ const end=source.indexOf("  document.getElementById('printSheet').innerHTML=html;await openServicePreview(j)",start);
+ assert.ok(start>0&&end>start);
+ const render=Function('j','inspection','interimService','kind','esc','dvsaAdvisoryArray','paperworkTitle','serviceSheetSummaryHtml','emailLinkHtml','confirmedJobMileage','serviceSectionTitle',source.slice(start,end)+'return html;');
+ const row={registration:'WW77 WWW',vehicle:'BMW 120d 2.0 M Sport Automatic Diesel Hatchback',id:'example-full',job_type:'MOT || Full Service',customer_name:'Sample customer with a longer name',customer_phone:'07700 900123',customer_email:'longer.name@example.invalid',booking_date:'2026-12-08',technician_notes:'Example of a longer note. Tech found the vehicle needed checks before return. Customer advised. Larger writing space should stay visible and printable.'};
+ const sheet=render(row,false,false,'service',String,()=>Array.from({length:4},(_,i)=>'Advisory '+(i+1)+' — tyre tread or brake component to monitor; check at the next inspection.'),()=>'Service Sheet',()=>'<div class="ssDueSummary"><div><b>MOT due</b><span>02/06/2027</span></div><div><b>Tax due</b><span>DD/MM/YYYY</span></div><div><b>Next service due</b><span>24/11/2027</span></div></div>',value=>value,()=>123456,(_,title)=>'<div class="ssTitle">'+title+'</div>');
+ const page=join(dir,'sheet.html');
+ writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${css}</style>
+ <div id="printSheet" class="printSheet">${sheet}</div><script>${readFileSync('public/js/vecta-ev-service.js','utf8')}</script><script>${readFileSync('public/js/haynes-service-sheet.js','utf8')}</script>`);
+ const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+dir,pathToFileURL(page).href],{stdio:'ignore'});
+ let socket;
+ try{
+  const portFile=join(dir,'DevToolsActivePort');
+  for(let i=0;!existsSync(portFile)&&i<150;i++)await delay(50);
+  const port=readFileSync(portFile,'utf8').split('\n')[0];
+  const pages=await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json());
+  socket=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+  await new Promise((ok,fail)=>{socket.onopen=ok;socket.onerror=fail;});
+  let sequence=0;
+  async function command(method,params){
+   const id=++sequence;
+   const result=new Promise((ok,fail)=>{const listener=e=>{const m=JSON.parse(e.data);if(m.id!==id)return;socket.removeEventListener('message',listener);if(m.error)fail(Error(m.error.message));else ok(m.result);};socket.addEventListener('message',listener);});
+   socket.send(JSON.stringify({id,method,params}));return result;
+  }
+  const js=async expression=>{const {result,exceptionDetails}=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.ok(!exceptionDetails,JSON.stringify(exceptionDetails));return result.value;};
+  assert.equal(await js(`(async()=>{
+   while(typeof initHaynesServiceSheet!=='function')await new Promise(resolve=>setTimeout(resolve,25));
+   const sheet=document.querySelector('.servicePrint');
+   const originalValet=sheet.querySelector('.ssWashHove .ssTickBox'),originalYes=sheet.querySelector('.ssRoadMain>.ssTickBox');
+   originalValet.classList.add('selected');originalValet.setAttribute('aria-checked','true');
+   prepareBookedPaperwork(sheet,${JSON.stringify(row)});
+   if(originalValet!==sheet.querySelector('.ssWashHove .ssTickBox')||originalYes!==sheet.querySelector('.ssFullRoadAnswer .ssTickBox'))return false;
+   window.app={jobs:[${JSON.stringify(row)}]};
+   window.fetch=async url=>({json:async()=>String(url).includes('supabase-config')?{haynesServiceTest:true}:{status:'MATCHED',result:{registration:'WW77 WWW',selected:0,oil:[{specification:'5W-30 BMW Longlife-04',capacity:'5.2 L'}]}}});
+   await initHaynesServiceSheet(sheet,'WW77 WWW','service');
+   const logo=sheet.querySelector('.ssWebsiteLogo');
+   logo.src=${JSON.stringify(pathToFileURL(join(process.cwd(),'public/assets/vecta-service-logo.webp')).href)};
+   const badge=document.createElement('img');badge.className='ssManufacturerLogo';badge.alt='BMW';
+   badge.src=${JSON.stringify(pathToFileURL(join(process.cwd(),'public/assets/manufacturers/bmw.svg')).href)};
+   const car=sheet.querySelector('.ssHaynesVehicle'),image=document.createElement('img');
+   image.src=${JSON.stringify(pathToFileURL(join(process.cwd(),'public/assets/progress/cm14kel-ready.webp')).href)};image.alt='Vehicle artwork';car.before(badge);car.appendChild(image);
+   await Promise.all([logo.decode(),badge.decode(),image.decode(),document.fonts.ready]);
+   document.body.classList.add('servicePreviewing');
+   sizeServicePaper();
+   return sheet.querySelector('.ssWashHove b').textContent==='Mini Valet'&&originalValet.classList.contains('selected')&&sheet.querySelectorAll('.ssFullRoadAnswer').length===2;
+  })()`),true);
+  for(const [width,media] of [[1366,'screen'],[820,'screen'],[375,'screen'],[390,'screen'],[430,'screen'],[794,'print']]){
+   await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});
+   await command('Emulation.setEmulatedMedia',{media});
+   const g=await js(`(()=>{
+    const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect(),sheet=q('.servicePrint');
+    sizeServicePaper();
+    const valet=box('.ssWashHove .ssTickBox'),yes=box('.ssFullRoadAnswer .ssTickBox'),no=box('.ssFullRoadAnswer:nth-child(2) .ssTickBox'),paper=box('#printSheet');
+    const complete=[...document.querySelectorAll('.ssMotTable .ssCompleteCol')].map(cell=>[cell.getBoundingClientRect(),cell.querySelector('.ssCheck').getBoundingClientRect()]);
+    const row=q('.ssWashHove'),label=row.querySelector('b');
+    const banner=getComputedStyle(row).backgroundColor==='rgb(255, 242, 206)'&&parseFloat(getComputedStyle(label).fontSize)>parseFloat(getComputedStyle(q('.ssFullRoadRow>b')).fontSize);
+    const tyre=box('.ssTyreMeasure'),brakes=box('.ssHaynesLowerGrid>.ssRightStack'),position=box('.ssTyreMeasure tr>th:first-child'),last=box('.ssTyreMeasure tr:nth-child(2)>td:last-child');
+    const rag=[...q('.ssTyreMeasure .ssCondition').children].map(dot=>dot.getBoundingClientRect());
+    const compact=tyre.width<paper.width*.5&&position.width<tyre.width*.4&&brakes.left>=tyre.right&&brakes.top<=tyre.top&&rag.every(dot=>dot.left>=last.left-1&&dot.right<=last.right+1);
+    return {banner,align:Math.abs(valet.left-yes.left)<=1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+   })()`);
+   assert.ok(g.banner&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+  }
+  const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
+  const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
+  assert.equal(output.length,1,'four MOT advisories and long sample notes still fit a single sheet');
+  assert.ok(Math.abs(output[0].getWidth()-595)<2&&Math.abs(output[0].getHeight()-842)<2);
+  assert.equal(await js(`(()=>{
+   document.querySelector('.servicePrint').insertAdjacentHTML('beforeend','<section class="ssSection ssHaynesRecommendations"><div class="ssTitle">Manufacturer recommendations</div><ul><li>Sample item for a separate check</li></ul></section>');
+   return document.querySelector('.ssHaynesRecommendations').getBoundingClientRect().height>0;
+  })()`),true,'manufacturer recommendations must stay visible in print');
+  const withRecommendations=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
+  const withReverse=(await PDFDocument.load(Buffer.from(withRecommendations.data,'base64'))).getPages();
+  assert.equal(withReverse.length,2,'a non-empty manufacturer recommendation still prints separately');
+ }finally{socket?.close();proc.kill();await delay(150);rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
+});
