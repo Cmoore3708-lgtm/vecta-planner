@@ -113,7 +113,7 @@
     var compactOwner=!mechanicWork&&compactServiceWork!==null;
     var ordinaryWork=compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||'')));
     var editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+(compactOwner?' data-full-service-editor':'')+' required>'+esc(compactOwner?j.work_required:ordinaryWork)+'</textarea>';
-    if(compactOwner)editor='<textarea data-service-description-summary aria-label="Service summary" rows="6" readonly>'+esc(compactServiceWork)+'</textarea><details data-full-service-description><summary>Edit full description</summary>'+editor+'</details>';
+    if(compactOwner)editor='<textarea data-service-description-summary aria-label="Service summary. Tap to edit the full description." rows="6" readonly>'+esc(compactServiceWork)+'</textarea><details data-full-service-description><summary>Edit full description</summary>'+editor+'</details>';
     return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide">'+editor+'</div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
   }
 
@@ -126,6 +126,20 @@
   // save ID, so only the full description enters pricing and the job save.
   var editorDocument=root.document;
   if(editorDocument?.addEventListener){
+    function openDescriptionFromSummary(event){
+      var preview=event.target?.closest?.('[data-service-description-summary]');
+      if(!preview)return;
+      var details=preview.closest('.field')?.querySelector('[data-full-service-description]');
+      var editor=details?.querySelector('[data-full-service-editor]');
+      if(!editor||editor.readOnly)return;
+      event.preventDefault();
+      details.open=true;
+      editor.focus();
+    }
+    editorDocument.addEventListener('keydown',function(event){
+      if(event.key==='Enter'||event.key===' ')openDescriptionFromSummary(event);
+    });
+    editorDocument.addEventListener('click',openDescriptionFromSummary);
     editorDocument.addEventListener('input',function(event){
       if(event.target?.hasAttribute?.('data-full-service-editor'))refreshServiceDescriptionSummary(event.target,editorDocument.getElementById('job_job_type')?.value);
     });
