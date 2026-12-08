@@ -297,8 +297,10 @@ test('service sheet and printable job card retain the complete grade and manufac
  const job={id:'oil-example',registration:vehicle.registration,job_type:'Full Service'};
  const src=readFileSync('index.html','utf8'),start=src.indexOf('function printJob(j)'),end=src.indexOf('\nfunction ',start);
  let printed;
- const context={window,document,esc:String,BRAND_LOGO_SRC:'fixture',jobVehicleLabel:j=>j.registration,jobPartsRangeWorkHtml:()=>'',printWhenImagesReady:()=>{printed=root.querySelector('.printJobOil')?.textContent;}};
- vm.createContext(context);vm.runInContext(src.slice(start,end),context);await context.printJob(job);
+ const context={window,document,app:{websiteRequests:[]},esc:String,BRAND_LOGO_SRC:'fixture',jobVehicleLabel:j=>j.registration,jobPartsRangeWorkHtml:()=>'',printWhenImagesReady:()=>{printed=root.querySelector('.printJobOil')?.textContent;}};
+ vm.createContext(context);
+ vm.runInContext(readFileSync('public/js/vecta-pickup-deadline.js','utf8'),context);
+ vm.runInContext(src.match(/^function jobPickupDeadlineHtml.*$/m)[0]+'\n'+src.slice(start,end),context);await context.printJob(job);
  assert.ok(printed.includes(specification));
  assert.match(printed,/3.25 L \(inc. filter\)/);
  assert.equal(requests.at(-1).get('saved_only'),'1');
