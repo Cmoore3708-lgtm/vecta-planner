@@ -121,10 +121,12 @@ const interimFluidOperations=[
 ];
 function restoreInterimServicePresentation(sheet){
   sheet.classList.remove('ssInterimLayout');
+  setSectionHeading(sheet,'.ssMotTable','MOT Advisories');
   for(const marker of sheet.querySelectorAll('template[data-interim-parked]'))marker.outerHTML=marker.dataset.interimParked;
 }
 function prepareInterimServicePresentation(sheet,operations){
   sheet.classList.add('ssInterimLayout');
+  setSectionHeading(sheet,'.ssMotTable','Previous MOT advisories');
   const doc=sheet.ownerDocument;
   const park=item=>{
     const marker=doc.createElement('template');

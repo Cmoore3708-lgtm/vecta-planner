@@ -404,7 +404,7 @@ root.openServiceResetProcedure=async function(){
   box.textContent=reason+' Press Reset Guide to retry. Manual route: Maintenance → Service indicator reset → Service indicator reset.';
  }finally{delete box.dataset.loading;}
 };
-function upgradeFullServiceFields(sheet,job){
+function upgradeFullWorkHeading(sheet,job){
  const preGrid=sheet.querySelector('.ssPre');
  if(preGrid&&!Array.from(preGrid.querySelectorAll('.ssPreHead')).some(el=>el.textContent.trim()==='Work Required')){
   const cell=document.createElement('div');
@@ -417,15 +417,24 @@ function upgradeFullServiceFields(sheet,job){
  if(work&&(sheet.dataset.newMeasurements==='true'||!work.textContent.trim()||work.textContent.trim()===job?.work_required?.trim()))work.textContent='Full Service';
  const mileageField=sheet.querySelector('.ssMileageEntry');
  if(mileageField)mileageField.setAttribute('inputmode','numeric');
+}
+function updateServiceMotPlaceholder(sheet,job,interim){
  const advisories=sheet.querySelector('.ssMotTable');
  if(advisories){
+  const hasPreviousTest=Array.isArray(job?.dvsa_mot_tests)&&job.dvsa_mot_tests.length>0;
+  if(interim){
+   const firstCell=advisories.querySelector('td');
+   if(firstCell)firstCell.dataset.motEmptyLabel=hasPreviousTest?'No previous MOT advisories':'Previous MOT advisories not confirmed';
+  }
   const updateEmptyState=()=>{
-   const rows=Array.from(advisories.rows).slice(1);
-   advisories.classList.toggle('ssNoAdvisories',rows.every(row=>!row.cells[0].textContent.trim()));
+   const rows=Array.from(advisories.querySelectorAll('tr')).slice(1);
+   advisories.classList.toggle('ssNoAdvisories',rows.every(row=>!row.querySelector('td')?.textContent.trim()));
   };
   advisories.oninput=updateEmptyState;
   updateEmptyState();
  }
+}
+function upgradeFullServiceFields(sheet){
  const ops=sheet.querySelector('.ssOps');
  if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
 
@@ -433,8 +442,6 @@ function upgradeFullServiceFields(sheet,job){
  if(fluids&&!fluids.querySelector('.ssPowerSteeringFluid')){
   fluids.insertAdjacentHTML('beforeend','<div class="ssFluidInline ssPowerSteeringFluid"><b>Power steering</b><div class="ssHaynesFluidChecks"><label>Topped up <button type="button" class="ssTickBox ssHaynesTopUp" role="checkbox" aria-label="Power steering topped up" aria-checked="false" onclick="toggleServiceCheck(this)"></button></label></div></div>');
  }
- const technician=sheet.querySelector('.ssTechnicianValue');
- if(technician&&!technician.textContent.trim())technician.textContent=job?.technician||'';
  const brake=Array.from(sheet.querySelectorAll('.ssFluidInline')).find(cell=>cell.querySelector('b')?.textContent.trim()==='Brake Fluid');
  if(brake&&!brake.querySelector('.ssWaterContent'))brake.insertAdjacentHTML('beforeend','<label class="ssWaterContent">Water content <input type="number" min="0" max="100" step="0.1" aria-label="Brake fluid water content (%)"> %</label>');
  // An empty saved reading stays empty on the printed record. Show the stepper's
@@ -480,7 +487,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  const serviceJob=(root.app?.jobs||[]).find(j=>String(j.id)===sheet.getAttribute('data-job-id'));
  const electric=sheet.dataset.sheetChoice==='standard'?false:sheet.dataset.electricService==='true'||/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||'');
  const full=sheet.classList.contains('ssFullLayout')&&!electric;
- if(full){
+ const interim=sheet.classList.contains('ssInterimLayout')&&!electric;
+ const sharedHeader=full||interim;
+ if(sharedHeader){
   const info=sheet.querySelector('.ssInfo');
   const oldInfo=sheet.querySelector('.ssHaynesHeaderInfo');
   if(oldInfo&&info){oldInfo.classList.remove('ssHaynesHeaderInfo');info.appendChild(oldInfo);}
@@ -494,7 +503,20 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   }
   const due=sheet.querySelector('.ssDueSummary');
   if(info&&due)info.after(due);
-  upgradeFullServiceFields(sheet,serviceJob);
+  const technician=sheet.querySelector('.ssTechnicianValue');
+  if(technician&&!technician.textContent.trim())technician.textContent=serviceJob?.technician||'';
+  if(full)upgradeFullWorkHeading(sheet,serviceJob);
+  else{
+   const title=sheet.querySelector('.ssDocumentTitle');
+   if(title)title.textContent='Interim service sheet';
+   for(const cell of sheet.querySelectorAll('.ssPre>div')){
+    if(cell.querySelector('.ssPreHead')?.textContent.trim()==='Work Required')cell.remove();
+   }
+   const mileageField=sheet.querySelector('.ssMileageEntry');
+   if(mileageField)mileageField.setAttribute('inputmode','numeric');
+  }
+  updateServiceMotPlaceholder(sheet,serviceJob,interim);
+  if(full)upgradeFullServiceFields(sheet);
  }
  const brand=sheet.querySelector('.ssBrand');
  if(brand&&brand.querySelector('.ssWebsiteLogo')?.getAttribute('src')!=='/assets/vecta-service-logo.webp'){
@@ -514,6 +536,20 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  fluids?.before(summary);
  const summaryText=document.createElement('span');
  summary.replaceChildren(engineOilIcon(),summaryText);
+ if(interim&&fluids?.querySelector('.ssOilReference')){
+  const edit=document.createElement('button');
+  edit.type='button';edit.className='ssInterimOilEdit';edit.textContent='Edit oil details';
+  edit.setAttribute('aria-expanded','false');
+  fluids.classList.remove('ssInterimOilEditing');
+  edit.onclick=()=>{
+   const opened=fluids.classList.toggle('ssInterimOilEditing');
+   edit.setAttribute('aria-expanded',String(opened));
+   edit.textContent=opened?'Hide oil fields':'Edit oil details';
+   if(opened)oilFields()[0]?.focus();
+  };
+  summary.appendChild(edit);
+ }
+
  const updateSummary=()=>{
   const [spec,fill]=Array.from(oilFields());
   summary.hidden=electric;
@@ -621,9 +657,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   if(tyres)compact.appendChild(tyres);if(brakes)compact.appendChild(brakes);compact.appendChild(lower);
  }
  const info=sheet.querySelector('.ssInfo');
- if(info&&!full){const columns=Array.from(info.children);if(columns.length===3)columns[2].remove();}
+ if(info&&!sharedHeader){const columns=Array.from(info.children);if(columns.length===3)columns[2].remove();}
  const pre=sheet.querySelector('.ssPre');
- if(pre&&!full){for(const cell of Array.from(pre.children)){if(cell.querySelector('.ssPreHead')?.textContent.trim()==='Work Required')cell.remove();}}
+ if(pre&&!sharedHeader){for(const cell of Array.from(pre.children)){if(cell.querySelector('.ssPreHead')?.textContent.trim()==='Work Required')cell.remove();}}
  const fluidCells=Array.from(sheet.querySelectorAll('.ssFluidsHorizontal .ssFluidInline')).filter(cell=>/^(?:Brake Fluid|Coolant|Screenwash)$/i.test(cell.querySelector('b')?.textContent.trim()||''));
  for(const cell of fluidCells){
   if(cell.querySelector('.ssHaynesTopUp'))continue;
@@ -656,7 +692,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   }
  }
  let headerInfo=sheet.querySelector('.ssHaynesHeaderInfo');
- if(!full&&!headerInfo&&info&&info.children.length===2){headerInfo=info.children[1];headerInfo.classList.add('ssHaynesHeaderInfo');sheet.querySelector('.ssHeader')?.appendChild(headerInfo);}
+ if(!sharedHeader&&!headerInfo&&info&&info.children.length===2){headerInfo=info.children[1];headerInfo.classList.add('ssHaynesHeaderInfo');sheet.querySelector('.ssHeader')?.appendChild(headerInfo);}
  let panel=sheet.querySelector('.ssHaynes');
  const archived=!!panel?.querySelector('.ssHaynesColumns');
  for(const row of panel?.querySelectorAll('.ssHaynesConfirm')||[])row.remove();
