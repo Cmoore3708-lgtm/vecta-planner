@@ -16,7 +16,7 @@ for(const account of ['Staff','NMUK','CONTRACTOR'])test(`mechanic ${account} car
  const t=setup({account});assert.equal(t.c.app,undefined);assert.equal(t.c.saveJob,undefined);assert.equal(t.document.getElementById('markReady'),null);assert.equal(t.document.getElementById('markComplete'),null);assert.equal(t.document.getElementById('deleteJob'),null);const button=t.document.getElementById('v280MechanicWorkComplete');assert.equal(button.textContent,'Complete');await button.onclick();assert.deepEqual(t.saves,[['j','work_complete']]);
 });
 test('Main retains completion handlers and Staff readiness',()=>{
- const t=setup({mechanic:false});assert.equal(t.document.getElementById('markComplete').textContent,'Mark complete');assert.equal(t.document.getElementById('markReady').textContent,'Ready to invoice');assert.equal(t.document.getElementById('v280MechanicWorkComplete'),null);
+ const t=setup({mechanic:false});assert.equal(t.document.getElementById('markComplete').style.display,'');assert.equal(t.document.getElementById('markComplete').staffInvoiceCheck,true);assert.equal(t.document.getElementById('markComplete').textContent,'Mark complete');assert.equal(t.document.getElementById('markReady').textContent,'Ready to invoice');assert.equal(t.document.getElementById('v280MechanicWorkComplete'),null);
 });
 test('mechanic action refuses missing mileage and restores status on rejected save',async()=>{
  const missing=setup({mileage:false});await missing.document.getElementById('v280MechanicWorkComplete').onclick();assert.equal(missing.saves.length,0);assert.equal(missing.document.getElementById('job_status').value,'booked');
