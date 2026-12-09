@@ -23,7 +23,7 @@ function setup({existing=false,account='NMUK',towbar=false,combinedMot=false,sta
     function gatherJob(id){if(id!==job.id)throw Error('Wrong draft id');return {...draft};}
     function confirmServiceBookStampedBeforeComplete(){return ${stamped};}
     function fleetPlannerJobCategories(){return {service:${combinedMot},mot:${combinedMot}};}
-    async function completeNmukJobAndNotify(id,notify){capture(id,notify,document.getElementById('job_status').value);return true;}
+    async function completeNmukJobAndNotify(id,notify,opts){capture(id,notify,document.getElementById('job_status').value,...(opts?[opts.requireCloud]:[]));return true;}
     function openJobModal(id,preset){const j=id?app.jobs.find(row=>row.id===id):preset;${bindings}}
     window.openJobModal=function(id,preset){return openJobModal(id,preset);};
   })();`,context);
@@ -61,4 +61,17 @@ test('service-book cancellation stops completion and combined MOT retains its an
   const mot=setup({combinedMot:true});await mot.elements.markComplete.onclick();
   assert.equal(mot.context.__vectaMotCompletionDecision[mot.job.id],false);
   assert.equal(mot.calls.length,1);
+});
+
+test('the office Staff button verifies the cloud invoice before completing without reopening it',async()=>{
+ const t=setup({existing:true,account:'Staff'});
+ const button=t.elements.markComplete;
+ Object.assign(button,{staffInvoiceCheck:true,isConnected:true});
+ const reads=[];
+ t.context.vectaCheckInvoiceActionAgainstCloud=async (...args)=>{reads.push(args);return false};
+ await button.onclick();assert.equal(t.calls.length,0);
+ t.context.vectaCheckInvoiceActionAgainstCloud=async (...args)=>{reads.push(args);return true};
+ await button.onclick();
+ assert.deepEqual(reads,[[t.job.id,true],[t.job.id,true]]);
+ assert.deepEqual(t.calls,[[t.job.id,false,'completed',true]]);
 });

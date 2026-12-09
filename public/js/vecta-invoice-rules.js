@@ -34,5 +34,27 @@
   }
   return '<div class="nmukChartLegend">'+legend+'</div><svg class="nmukLineChart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="NMUK monthly revenue by year">'+grid+labels+lines+fuelLine+'</svg>'+caption}
   function nmukPerformanceHtml(d,chart,money){var status=d.pct>=100?'on':d.pct>=95?'near':'off',statusText=status==='on'?'ON TARGET':status==='near'?'CLOSE TO TARGET':'BEHIND TARGET',max=Math.max(d.current,d.prevMonth,d.lastYear,d.target,1);function bar(label,val,cls){return '<div class="nmukCompareRow"><span>'+label+'</span><div><i class="'+cls+'" style="width:'+Math.max(2,val/max*100)+'%"></i></div><b>'+money(val)+'</b></div>'}return '<section class="nmukPerformance"><div class="nmukPerfHead"><div><small>NMUK PERFORMANCE</small><h3>'+new Date(d.year,d.month-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</h3><p>Month-to-date compared with the same number of days last month and last year.</p></div><div class="nmukTargetStatus '+status+'"><strong>'+statusText+'</strong><span>'+money(Math.abs(d.diff))+' '+(d.diff>=0?'ahead':'behind')+' the 10% target</span></div></div><div class="nmukKpis"><div><small>This month</small><strong>'+money(d.current)+'</strong></div><div><small>Same time last month</small><strong>'+money(d.prevMonth)+'</strong></div><div><small>Same time last year</small><strong>'+money(d.lastYear)+'</strong></div><div class="target"><small>10% growth target</small><strong>'+money(d.target)+'</strong></div></div><div class="nmukPerfGrid"><div class="nmukCompare"><h4>Current month progress</h4>'+bar('This month',d.current,'current')+bar('Last month',d.prevMonth,'previous')+bar('Last year',d.lastYear,'previous')+bar('10% target',d.target,'target')+'</div><div class="nmukFy"><h4>Financial year to date</h4><strong>'+money(d.fyCurrent)+'</strong><p>Same point last year: '+money(d.fyLast)+'</p><p>10% target: '+money(d.fyTarget)+'</p><span class="'+(d.fyCurrent>=d.fyTarget?'good':'bad')+'">'+money(Math.abs(d.fyCurrent-d.fyTarget))+' '+(d.fyCurrent>=d.fyTarget?'ahead':'behind')+'</span></div></div><div class="nmukTrend"><h4>Monthly NMUK revenue: 2023–2026</h4>'+chart+'</div><div class="invoiceFinanceNote">Historical graphs currently cover NMUK work only. The uploaded trackers contain complete NMUK figures for 2023–2025; 2026 uses the live imported NMUK records.</div></section>'}
-  root.VectaInvoiceRules={nmukPerformanceHtml:nmukPerformanceHtml,nmukLineChartSvg:nmukLineChartSvg,nmukBreakdownRows:nmukBreakdownRows,bulkFuelAdjustment:bulkFuelAdjustment,RESTORE_DAYS:RESTORE_DAYS,isVoid:isVoid,isActive:isActive,voidAgeDays:voidAgeDays,canRestore:canRestore};
+  async function checkJobInvoiceAction(id,completing,deps){
+    var {remoteClient,app,jobCompletionEvidence,fromRemote,vectaAdoptRemoteJob,vectaInvoiceIsActive,saveLocal,closeModals,openInvoice,render,vectaJobIsDeletedForLists}=deps;
+  if(!id)return !completing;
+  if(!remoteClient||!navigator.onLine){alert('Connect to the workshop server before changing this job’s invoice status.');return false}
+  try{
+    var result=await remoteClient.from('jobs').select('*').eq('id',id).limit(1);
+    if(result.error)throw result.error;
+    var remote=result.data&&result.data[0];
+    if(!remote)throw new Error('The job could not be found on the workshop server.');
+    if(jobCompletionEvidence(remote))vectaAdoptRemoteJob(fromRemote(remote),'invoice action found completed cloud job');
+    var invoices=await remoteClient.from('invoices').select('*').eq('job_id',id);
+    if(invoices.error)throw invoices.error;
+    var existing=(invoices.data||[]).find(function(inv){return vectaInvoiceIsActive(inv)&&String(inv.status||'saved').toLowerCase()!=='draft'});
+    if(completing&&jobCompletionEvidence(remote)){closeModals();render();return false}
+    if(completing&&(vectaJobIsDeletedForLists(remote)||!['booked','arrived','in_progress','ready_to_invoice','work_complete'].includes(String(remote.status||'').toLowerCase()))){alert('This job is no longer open for completion. Reopen the job card.');return false}
+    if(completing&&!existing){alert('No saved invoice for this job. Use Ready to invoice first.');return false}
+    if(existing){app.invoices=app.invoices||[];var index=app.invoices.findIndex(function(inv){return String(inv.id)===String(existing.id)});if(index>=0)app.invoices[index]=existing;else app.invoices.push(existing);saveLocal();if(completing)return true;closeModals();alert('Opening existing invoice '+(existing.invoice_number||'')+'.');openInvoice(existing.id)}
+    else if(!jobCompletionEvidence(remote))return true;
+    else{closeModals();alert('This job is already completed on the workshop server. Refresh the job list to see its current status.');render()}
+    return false;
+  }catch(error){console.warn('Could not verify invoice action against cloud',error);alert('Could not confirm this job’s current status with the workshop server. Please try again when the connection is available.');return false}
+}
+  root.VectaInvoiceRules={checkJobInvoiceAction:checkJobInvoiceAction,nmukPerformanceHtml:nmukPerformanceHtml,nmukLineChartSvg:nmukLineChartSvg,nmukBreakdownRows:nmukBreakdownRows,bulkFuelAdjustment:bulkFuelAdjustment,RESTORE_DAYS:RESTORE_DAYS,isVoid:isVoid,isActive:isActive,voidAgeDays:voidAgeDays,canRestore:canRestore};
 })(typeof window!=='undefined'?window:globalThis);

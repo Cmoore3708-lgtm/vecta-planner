@@ -9,7 +9,8 @@ function setup(result) {
   const alerts = [];
   const context = {navigator:{onLine:true}, console:{warn(){}}, alert:m=>alerts.push(m),jobCompletionEvidence:()=>false,
     remoteClient:{from(){reads++;return {select(){return {eq(){return {limit:async()=>result}}}}}}}};
-  vm.createContext(context);vm.runInContext(source, context);
+  Object.assign(context,{app:{},fromRemote(){},vectaAdoptRemoteJob(){},vectaInvoiceIsActive(){},saveLocal(){},closeModals(){},openInvoice(){},render(){},vectaJobIsDeletedForLists:()=>false});
+  context.window=context;vm.createContext(context);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../../public/js/vecta-invoice-rules.js'),'utf8'),context);vm.runInContext(source, context);
   return {context, alerts, reads:()=>reads};
 }
 test('new job readiness uses the existing editor ID rather than its unsaved generated ID', async()=>{
