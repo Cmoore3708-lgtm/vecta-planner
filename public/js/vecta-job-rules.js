@@ -196,7 +196,57 @@
     return !previous&&!root.VECTA_MECHANIC_DEPLOYMENT&&['booked','provisional'].includes(job.status);
   }
 
+  function bindFleetContact(modal,getClient){
+    if(root.VECTA_MECHANIC_DEPLOYMENT)return;
+    var field=key=>modal.querySelector('#job_'+key),account=field('customer_account'),
+        subtype=field('nmuk_vehicle_type'),reg=field('registration'),email=field('customer_email');
+    if(!account||!subtype||!reg||!email||email.disabled)return;
+    var controls=[field('customer_email_link'),field('pool_service_email')].filter(Boolean);
+    var norm=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    var group=()=>norm(account.value)==='NMUK'?{POOL:'Nissan Pool Cars',INTERNAL:'Nissan Internal'}[norm(subtype.value)]:null;
+    var key=()=>group()&&norm(reg.value)?group()+'|'+norm(reg.value):'';
+    var current=null,revision=0,ready=false,manual=false,writing=false,confirmedEmail='';
+    function showConfirmed(force){
+      if(manual||!ready||!force&&email.value===confirmedEmail)return;
+      writing=true;
+      try{
+        email.value=confirmedEmail;
+        // The job card uses input events to regenerate the Email link.
+        email.dispatchEvent(new Event('input',{bubbles:true}));
+      }finally{writing=false;}
+    }
+    function guard(event){
+      if(!key()||manual&&current===key())return;
+      if(ready&&current===key()){showConfirmed();return;}
+      event.preventDefault();event.stopImmediatePropagation();
+      root.alert('The current fleet email hasn’t been confirmed yet. Wait for the contact to load, or enter the verified email address yourself.');
+    }
+    controls.forEach(el=>el.addEventListener('click',guard,true));
+    email.addEventListener('input',()=>{if(!writing)manual=true;});
+    // Do not reload the full planner or replace fields the office is editing.
+    async function refresh(){
+      var wanted=key();
+      if(wanted===current){showConfirmed();return;}
+      current=wanted;ready=false;manual=false;
+      var token=++revision,client=getClient();
+      if(!wanted||!client)return;
+      var groupName=group(),plate=norm(reg.value);
+      try{
+        var response=await client.from('workshop_settings').select('vehicles:value->vehicles')
+          .eq('id','fleet_state_v77').abortSignal(AbortSignal.timeout(9000)).maybeSingle();
+        if(token!==revision||wanted!==key()||!email.isConnected||response.error)return;
+        var matches=(response.data?.vehicles||[]).filter(v=>v.fleetGroup===groupName&&norm(v.registration)===plate);
+        if(matches.length!==1)return;
+        ready=true;confirmedEmail=String(matches[0].contactEmail||'').trim();
+        showConfirmed(true);
+      }catch(_error){/* Keep the card usable; don't open mail from an unverified cache. */}
+    }
+    [account,subtype,reg].forEach(el=>el.addEventListener('change',()=>root.queueMicrotask(refresh)));
+    refresh();
+  }
+
   root.VectaJobRules=Object.freeze({
+    bindFleetContact,
     bindMotTechnician,showSavedBookingDate,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
