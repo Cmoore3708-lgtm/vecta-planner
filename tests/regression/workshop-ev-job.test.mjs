@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 
 test('confirmed BEV changes Workshop Pro service description and never starts GSF pricing; late petrol still prices',()=>{
- const {window,document}=parseHTML('<html><body><div class="jobModalCard"><div class="templateBtns"></div><input id="job_registration" value="EV12ABC"><input id="job_fuel_type" value="Electric"><input id="job_job_type" value="Full Service"><div id="jobPartsEditor"></div><div id="privatePricingRows"></div></div></body></html>');
+ const {window,document}=parseHTML('<html><body><div class="jobModalCard"><div class="templateBtns"></div><input id="job_registration" value="EV12ABC"><input id="job_fuel_type" value="Electric"><input id="job_job_type" value="Full Service"><textarea id="job_work_required"></textarea><div id="jobPartsEditor"></div><div id="privatePricingRows"></div></div></body></html>');
  const reg=document.querySelector('#job_registration');reg.defaultValue='EV12ABC';
  const fuel=document.querySelector('#job_fuel_type');
  let calls=0,signal;
@@ -35,8 +35,13 @@ test('confirmed BEV changes Workshop Pro service description and never starts GS
  fuel.value='Petrol Hybrid';
  fuel.dispatchEvent(new window.Event('change',{bubbles:true}));
  assert.equal(calls,1,'hybrid retains engine oil and filter pricing');
+ const work=document.querySelector('#job_work_required');
+ work.value='MOT test\nFull Service\nEngine oil\nOil Filter\nAir Filter\nCabin Filter\nKeep this customer note';
  fuel.value='Electric';
- fuel.dispatchEvent(new window.Event('change',{bubbles:true}));
+ const privateTemplateBlock=(name,fuel)=>rules.serviceCardDescription(preset,name,false,fuel);
+ assert.equal(window.jobTemplateWorkBlock,undefined,'the planner template helper stays private');
+ fuel.dispatchEvent(new window.CustomEvent('change',{bubbles:true,detail:privateTemplateBlock}));
+ assert.equal(work.value,'MOT test\nEV Full Service\nCabin Filter\nKeep this customer note');
  assert.equal(signal.aborted,true,'late confirmed electric identity cancels a pending supplier quote');
  assert.equal(refresh.closest('.job-live-pricing').hidden,true);
  assert.equal(calls,1);

@@ -153,7 +153,9 @@
       // Convert only the exact generated block, not manually entered notes.
       for(const name of String(types||'').split(/\s*\|\|\s*/)){
         if(!/^(?:Full|Interim) Service$/i.test(name))continue;
-        const old=root.jobTemplateWorkBlock?.(name,''),next=root.jobTemplateWorkBlock?.(name,root.jobEditorFuel());
+        const workBlock=event.detail;
+        if(typeof workBlock!=='function')continue;
+        const old=workBlock(name,''),next=workBlock(name,root.jobEditorFuel());
         if(old&&next&&old!==next)field.value=field.value.split('\n'+old+'\n').join('\n'+next+'\n');
         if(old&&next&&field.value===old)field.value=next;
         else if(old&&next&&field.value.endsWith('\n'+old))field.value=field.value.slice(0,-old.length)+next;
