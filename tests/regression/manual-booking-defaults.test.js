@@ -60,7 +60,7 @@ test('successful new bookings use their final date; quotes, undated jobs, and no
  assert.equal(rules.showSavedBookingDate({...job,source:'website booking'},job),true);
  const save=html.slice(html.indexOf('async function saveJob(id)'),html.indexOf('function prepareLinkedCustomerVehicleLocal'));
  assert.ok(save.indexOf('syncMotTechnician?.()')<save.indexOf('gatherJob(id)'));
- assert.match(save,/if\(window\.VectaJobRules\.showSavedBookingDate\?\.\(j,existingJob\)\)\{selectedDate=new Date\(j\.booking_date\+'T12:00:00'\);view='planner';plannerShowFullDay=false;\}/);
+ assert.match(save,/if\(window\.VectaJobRules\?\.showSavedBookingDate\?\.\(j,existingJob\)\)\{selectedDate=new Date\(j\.booking_date\+'T12:00:00'\);view='planner';plannerShowFullDay=false;\}/);
  assert.ok(save.indexOf("if(savedResult===false)")<save.indexOf('showSavedBookingDate'));
  assert.ok(save.indexOf('showSavedBookingDate')<save.indexOf('closeModals()'));
 });

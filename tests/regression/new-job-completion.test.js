@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import '../../public/js/vecta-planner-rules.js';
+import '../../public/js/vecta-job-rules.js';
 
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const saveSource=html.slice(html.indexOf('async function saveJob(id)'),html.indexOf('function prepareLinkedCustomerVehicleLocal(j)'));
@@ -10,7 +11,7 @@ function setup({existing=false,priceValid=true,cloudResult=true,account='Staff',
  const draft={id:'completed-entry',status,registration:'TEST1',customer_account:account,nmuk_vehicle_type:account==='NMUK'?'Internal':'',work_required:'Replace battery',amount_quoted:60,booking_date:new Date().toISOString().slice(0,10),created_at:new Date().toISOString(),customer_note:''};
  const app={jobs:existing?[{...draft,status:'booked',archived:false}]:[],invoices:[],serviceRecords:[],customers:[],vehicles:[]};
  const calls={saved:[],invoices:[],closed:0,rendered:0,compacted:0,gaps:0};
- const context={paperworkAllowsStatus:async()=>true,app,window:{VectaPlannerRules:globalThis.VectaPlannerRules},document:{getElementById:()=>null},localStorage:{setItem(){}},console,alert(){},confirm:()=>true,
+ const context={paperworkAllowsStatus:async()=>true,app,window:{VectaPlannerRules:globalThis.VectaPlannerRules,VectaJobRules:globalThis.VectaJobRules},document:{getElementById:()=>null},localStorage:{setItem(){}},console,alert(){},confirm:()=>true,
  gatherJob:()=>({...draft}),privatePricingItemsFromNote:()=>[],vectaConfirmDuplicateBooking:async()=>true,newBookingPartsStatusForTypes:()=> 'Not required',partsStatusNote:note=>note,
  isUuid:()=>true,isWebsiteBookingJob:()=>false,isUnresolvedWebsiteService:()=>false,validatePrivatePricingForFinalStatus:()=>priceValid,
  vectaRecordWorkCompleted:j=>{j.customer_note+='[[VECTA_WORK_COMPLETED:'+j.completed_at+']]'},vectaAlignActualCompletion(){},prepareLinkedCustomerVehicleLocal:()=>null,
@@ -61,5 +62,21 @@ test('only a successful save for a new or changed registration starts the shared
   const requests=[];context.window.VectaHaynesJobTools={lookup:async(reg,make,options)=>requests.push([reg,options.background])};
   await context.saveJob(draft.id);
   assert.deepEqual(requests,['new','changed'].includes(scenario)?[[draft.registration,false]]:[],scenario);
+ }
+});
+
+test('saving a new booking opens the final scheduled day; a rejected save or edit does not',async()=>{
+ for(const scenario of ['new','rejected','edit']){
+  const {context,draft,calls}=setup({existing:scenario==='edit',status:'booked',cloudResult:scenario!=='rejected'});
+  Object.assign(context,{view:'jobs',selectedDate:new Date('2026-12-09T12:00:00'),plannerShowFullDay:true});
+  const finalDate='2026-12-17';
+  Object.assign(draft,{technician:'Chris',job_type:'MOT',work_required:'MOT test',drop_time:'08:00'});
+  context.findNextMechanicSlot=()=>({booking_date:finalDate,drop_time:'10:00'});
+  assert.equal(await context.saveJob(draft.id),scenario!=='rejected');
+  if(scenario==='new'){
+   assert.equal(calls.saved[0].booking_date,finalDate);
+   assert.equal(context.view,'planner');assert.equal(context.selectedDate.getDate(),17);
+   assert.equal(context.plannerShowFullDay,false);
+  }else{assert.equal(context.view,'jobs');assert.equal(context.selectedDate.getDate(),9);}
  }
 });
