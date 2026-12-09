@@ -458,3 +458,19 @@ test('recommendations follow the approved job to its service sheet without leaki
  assert.match(group.textContent,/Brake fluid.*Completed/);assert.equal(writes,1);
  assert.equal(group.querySelector('button'),null);
 });
+
+test('a confirmed EV never requests oil on opening the job or printing',async()=>{
+ const calls=[];
+ const {document,window}=setup(async url=>{calls.push(new URL(url,'https://example.test').searchParams);return {status:'NOT_FOUND'};});
+ window.isRoadGoingServiceJob=()=>true;
+ window.isBatteryElectricFuel=fuel=>fuel==='Battery Electric';
+ window.isBatteryElectricService=job=>window.isBatteryElectricFuel(job?.fuel_type);
+ const job={id:'ev-job-example',registration:vehicle.registration,job_type:'MOT || Full Service',fuel_type:'Battery Electric'};
+ const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="'+vehicle.registration+'"><input id="job_fuel_type" value="Battery Electric"><div class="controls"></div>';document.body.appendChild(modal);
+ window.mountJobEngineOil(modal,modal.querySelector('.controls'),job);
+ await settle();
+ assert.equal(modal.querySelector('.jobEngineOil').hidden,true);
+ assert.ok(modal.querySelector('.jobRenewalBox')||modal.textContent.includes('Brake fluid'));
+ await window.printJobWithOil(modal,job,()=>{});
+ assert.equal(calls.some(q=>q.get('haynes')==='oil'),false);
+});

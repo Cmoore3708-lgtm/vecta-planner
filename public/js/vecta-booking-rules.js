@@ -59,11 +59,13 @@
     var service=labels.find(function(label){return /^(?:Interim Service|Full Service|Oil & Filter Change)$/i.test(label)});
     if(!service)return null;
     service=/^Full/i.test(service)?'Full Service':'Interim Service';
+    var ev=root.isBatteryElectricFuel?.(fuel)??/^(?:electric|electricity|bev)$/i.test(String(fuel||'').trim());
     var work=String(raw||''),fullPreset='Full Service - annual comprehensive service including Engine oil, oil filter, cabin filter. Full health check and detailed report. Service book stamped';
     var interimPreset='Interim Service - engine oil & filter change with basic fluid checks / top-ups. Recommended every 6 months or 6,000 miles.';
     var blocks=bookingWorkDescription(work).split(/\r?\n[ \t]*\r?\n/);
     var hasQuote=blocks.some(function(block){return /^Service (?:guide price|price agreed): £/i.test(block)});
-    if(!hasQuote&&!work.split(/\r?\n/).some(function(line){return line===fullPreset||line===interimPreset})&&!blocks.some(function(block){return /^Booking guide total: £/i.test(block)}))return null;
+    const oldList=ev&&work.split(/\r?\n/).some(line=>/^(?:Engine oil|Oil filter)$/i.test(line.trim()));
+    if(!oldList&&!hasQuote&&!work.split(/\r?\n/).some(function(line){return line===fullPreset||line===interimPreset})&&!blocks.some(function(block){return /^Booking guide total: £/i.test(block)}))return null;
     var result=[],hasService=false;
     for(var block of blocks){
       var quote=/^Service (?:guide price|price agreed): £/i.test(block);
@@ -104,7 +106,8 @@
       var missing=standard.filter(function(filter){return !result.some(function(line){return line.toLowerCase().startsWith(filter.toLowerCase())})});
       result.splice(result.indexOf(service)+1,0,...missing);
     }
-    if(!/^(?:electric|electricity|bev|battery electric)$/i.test(String(fuel||'').trim())&&!result.some(function(line){return /^Engine oil(?:\b|:)/i.test(line.trim())}))result.splice(result.indexOf(service)+1,0,'Engine oil');
+    if(ev)return result.filter(line=>!/^(?:engine oil(?:: .+)?|oil filter|air filter|required [\d.]+l)$/i.test(line.trim())).map(line=>line===service?'EV '+service:line).join('\n');
+    if(!result.some(function(line){return /^Engine oil(?:\b|:)/i.test(line.trim())}))result.splice(result.indexOf(service)+1,0,'Engine oil');
     return mechanic?mechanicWorkLines(result.join('\n')):result.join('\n');
   }
 
@@ -142,6 +145,25 @@
     editorDocument.addEventListener('click',openDescriptionFromSummary);
     editorDocument.addEventListener('input',function(event){
       if(event.target?.hasAttribute?.('data-full-service-editor'))refreshServiceDescriptionSummary(event.target,editorDocument.getElementById('job_job_type')?.value);
+    });
+    editorDocument.addEventListener('change',function(event){
+      if(event.target?.id!=='job_fuel_type'||!root.isBatteryElectricFuel?.(root.jobEditorFuel?.()))return;
+      var field=editorDocument.getElementById('job_work_required'),types=editorDocument.getElementById('job_job_type')?.value;
+      if(!field||field.readOnly)return;
+      // Convert only the exact generated block, not manually entered notes.
+      for(const name of String(types||'').split(/\s*\|\|\s*/)){
+        if(!/^(?:Full|Interim) Service$/i.test(name))continue;
+        const old=root.jobTemplateWorkBlock?.(name,''),next=root.jobTemplateWorkBlock?.(name,root.jobEditorFuel());
+        if(old&&next&&old!==next)field.value=field.value.split('\n'+old+'\n').join('\n'+next+'\n');
+        if(old&&next&&field.value===old)field.value=next;
+        else if(old&&next&&field.value.endsWith('\n'+old))field.value=field.value.slice(0,-old.length)+next;
+        else if(old&&next&&field.value.startsWith(old+'\n'))field.value=next+field.value.slice(old.length);
+      }
+      for(const row of editorDocument.querySelectorAll('#jobPartsEditor [data-preset-part]')){
+        const part=row.querySelector('[data-part-description]'),cost=row.querySelector('[data-part-cost-price]');
+        if(/^(?:Engine oil|Oil filter|Air filter)$/i.test(row.dataset.presetPart)&&part?.value===row.dataset.partDisplayDescription&&!cost?.value&&!row.querySelector('[data-part-ordered-edit]')?.checked&&!row.querySelector('[data-part-arrived-edit]')?.checked)row.remove();
+      }
+      refreshServiceDescriptionSummary(field,types);
     });
     editorDocument.addEventListener('vecta-service-type',function(event){
       var field=editorDocument.getElementById('job_work_required');

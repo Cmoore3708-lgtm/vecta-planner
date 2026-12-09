@@ -46,7 +46,7 @@ function jobPartRowHtml(p,uid){
 }
  function types(){return editor.api.jobTypeValues(value('job_job_type'));}
  function registration(){return value('job_registration').toUpperCase().replace(/\s/g,'');}
- function input(){const service=types().find(t=>/^(Interim|Full) Service$/i.test(t));return service?{registration:registration(),service,mileage:null,range:editor.api.jobPartsRangeDisplay(editor?.job)||'Mid Range'}:null;}
+ function input(){if(root.isBatteryElectricFuel?.(root.jobEditorFuel?.()))return null;const service=types().find(t=>/^(Interim|Full) Service$/i.test(t));return service?{registration:registration(),service,mileage:null,range:editor.api.jobPartsRangeDisplay(editor?.job)||'Mid Range'}:null;}
  function fingerprint(){return JSON.stringify([editor.api.gatherJobPartsEditor().filter(serviceScope),editor.api.gatherPrivatePricingItems().filter(p=>/^(Interim|Full) Service\b/i.test(p.description)),value('job_vat_mode')]);}
  function styles(){for(const name of ['vecta-tyre-booking','vecta-tyre-positions','vecta-job-pricing']){if(document.querySelector('link[data-job-pricing="'+name+'"]'))continue;const link=document.createElement('link');link.rel='stylesheet';link.href='/js/'+name+'.css';link.dataset.jobPricing=name;document.head.appendChild(link);}}
  function showActivity(busy){document.querySelectorAll('.templateBtns [data-template]').forEach(b=>{if(/^(Interim|Full) Service$/i.test(b.dataset.template))b.setAttribute('aria-busy',String(busy&&b.classList.contains('selected')));});}
@@ -94,12 +94,15 @@ function jobPartRowHtml(p,uid){
   row.querySelector('.privatePriceAmount').value=(pence/(value('job_vat_mode')==='ex_vat'?120:100)).toFixed(2);
   editor.api.bindPrivatePricing();editor.api.syncPrivatePricingTotal(true);renderAdvisor();
  }
+ function isWaitingForFuel(active){return typeof root.jobEditorFuel==='function'&&!root.jobEditorFuel()&&(active.isNewJob||registration()!==String(active.job?.registration||'').toUpperCase().replace(/\s/g,''));}
  function serviceLookup(){
   clearTimeout(debounce);abort?.abort();const current=++generation,active=editor;if(!active?.node.isConnected)return;
   const request=input();
   active.apply.hidden=true;active.pending=null;active.notice='';active.busy=false;active.lookupKey=request&&JSON.stringify(request);
   active.panel.hidden=!request;if(!request){status('Select a service to look up prices.');renderAdvisor();return;}
   if(!/^[A-Z0-9]{5,8}$/.test(request.registration)){status('Enter a registration to look up oil and filter prices.');renderAdvisor();return;}
+  if(isWaitingForFuel(active)){active.waitingForFuel=true;status('Waiting for the vehicle fuel type.');renderAdvisor();return;}
+  active.waitingForFuel=false;
   const key=JSON.stringify(request),before=fingerprint();abort=new AbortController();const signal=abort.signal;
   const valid=()=>current===generation&&editor===active&&active.node.isConnected&&JSON.stringify(input())===key;
   const finish=()=>{showActivity(false);active.busy=false;active.retry.disabled=false;active.retry.textContent='Refresh service prices';active.panel.classList.remove('is-checking');active.panel.setAttribute('aria-busy','false');};
@@ -219,7 +222,7 @@ function jobPartRowHtml(p,uid){
   const panel=document.createElement('div');panel.className='jobFormSection job-live-pricing';
   panel.innerHTML='<div class="job-live-heading"><span class="job-price-spinner" aria-hidden="true"></span><b>Service parts &amp; price</b></div><p role="status" aria-live="polite">Select Refresh service prices to check GSF.</p><button type="button" class="btn" data-service>Refresh service prices</button> <button type="button" class="btn" data-apply hidden>Use service price</button>';
   const choices=document.querySelector('.jobModalCard .templateBtns');if(choices)choices.after(panel);else el('jobPartsEditor').closest('section').before(panel);
-  editor={node,job,api,panel,status:panel.querySelector('p'),retry:panel.querySelector('[data-service]'),apply:panel.querySelector('[data-apply]'),busy:false};
+  editor={node,job,api,panel,isNewJob,status:panel.querySelector('p'),retry:panel.querySelector('[data-service]'),apply:panel.querySelector('[data-apply]'),busy:false};
   panel.hidden=!input();editor.retry.onclick=serviceLookup;if(renderAdvisor())status('Saved service price and parts are shown below.');
   const active=editor;
   installRetailLabour(active);
@@ -233,6 +236,12 @@ function jobPartRowHtml(p,uid){
    // Restoring a saved card must never initiate pricing. A deliberate service
    // selection or refresh can still wait for the user to finish entering a plate.
    if((isNewJob||active.lookupKey)&&input())debounce=setTimeout(serviceLookup,600);
+  });
+  el('job_fuel_type')?.addEventListener('change',()=>{
+   if(editor!==active||!node.isConnected)return;
+   if(root.isBatteryElectricFuel?.(root.jobEditorFuel?.())){
+    generation++;abort?.abort();clearTimeout(debounce);active.pending=null;active.busy=false;active.lookupKey=null;active.apply.hidden=true;panel.hidden=true;status('');renderAdvisor();
+   }else if(active.waitingForFuel)serviceLookup();
   });
   el('privatePricingRows')?.addEventListener('input',()=>renderAdvisor());
   el('job_vat_mode')?.addEventListener('change',()=>renderAdvisor());
