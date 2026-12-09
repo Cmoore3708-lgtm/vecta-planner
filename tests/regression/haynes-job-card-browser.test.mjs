@@ -56,18 +56,9 @@ export function card(mechanic,oilTest=false){
   'initHaynesJobTools(document.querySelector("#jobModal"));'+
   (oilTest?`setTimeout(()=>{
    const oil=document.querySelector('.jobEngineOil'),box=oil.getBoundingClientRect(),miles=document.querySelector('#job_current_mileage').getBoundingClientRect();
-   const renewals=document.querySelector('.jobHaynesRenewals'),recommended=document.querySelector('.jobRecommendedWork');
-   const panels=[renewals,recommended],status=renewals.querySelector('[role=status] span'),button=recommended.querySelector(':scope > button'),refresh=button.getBoundingClientRect();
-   const recommendationBox=recommended.getBoundingClientRect();
-   const initial={engineOil:true,width:innerWidth,mechanic:window.VECTA_MECHANIC_DEPLOYMENT,text:oil.innerText,fits:box.left>=0&&box.right<=innerWidth+1,belowMileage:box.top>=miles.bottom-1,
-    panelsFit:panels.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=innerWidth+1),
-    statusWidth:status.getBoundingClientRect().width,
-    refreshFits:refresh.width>0&&refresh.right<=recommendationBox.right,
-    clearOfEachOther:(renewals.getBoundingClientRect().right<=recommendationBox.left+1||renewals.getBoundingClientRect().bottom<=recommendationBox.top+1),
-    usingFullPhoneRow:panels.every(el=>el.getBoundingClientRect().width>=box.width-2),
-    panelText:recommended.innerText,initialRenewalText:renewals.innerText};
+   const initial={engineOil:true,width:innerWidth,mechanic:window.VECTA_MECHANIC_DEPLOYMENT,text:oil.innerText,fits:box.left>=0&&box.right<=innerWidth+1,belowMileage:box.top>=miles.bottom-1};
    const input=document.querySelector('#job_current_mileage');input.value='57000';input.dispatchEvent(new Event('input',{bubbles:true}));
-   setTimeout(()=>parent.postMessage({...initial,renewalText:renewals.innerText,renewalMileageRequests:window.renewalMileageRequests},'*'),850);
+   setTimeout(()=>parent.postMessage({...initial,hasPanels:!!document.querySelector('.jobHaynesRenewals, .jobRecommendedWork'),renewalMileageRequests:window.renewalMileageRequests},'*'),850);
   },300);</script>`:
   `const rect=selector=>document.querySelector(selector).getBoundingClientRect();
   const caption=document.querySelector(innerWidth<=700?'.jobCardPhoneCustomerName':'.jobCardCustomerCaption'),details=document.querySelector('.haynesJobVehicle strong');
@@ -145,13 +136,9 @@ test('the reopened job header keeps identity, matching, customer controls and mi
    if(row.engineOil){
     assert.match(row.text,/5W-30.*ACEA C3.*4.5 L/);
     assert.doesNotMatch(row.text,/GSF|not confirmed/);
-    assert.match(row.panelText,/No recommendations recorded/);
-    assert.match(row.initialRenewalText,/Enter current mileage/);
-    assert.deepEqual(row.renewalMileageRequests,[57000],JSON.stringify(row));
-    assert.match(row.renewalText,/Diesel fuel filter due\?[\s\S]*Yes, by schedule[\s\S]*55,000 miles/,JSON.stringify(row));
-    assert.match(row.renewalText,/Brake fluid change due\?[\s\S]*Yes, by schedule[\s\S]*Every 24 months/,JSON.stringify(row));
-    assert.ok(row.fits&&row.belowMileage&&row.panelsFit&&row.refreshFits&&row.clearOfEachOther&&row.statusWidth>60,JSON.stringify(row));
-    if(row.width<=700)assert.ok(row.usingFullPhoneRow,JSON.stringify(row));
+    assert.equal(row.hasPanels,false,JSON.stringify(row));
+    assert.deepEqual(row.renewalMileageRequests,[],JSON.stringify(row));
+    assert.ok(row.fits&&row.belowMileage,JSON.stringify(row));
     continue;
    }
    assert.equal(row.visible,true,JSON.stringify(row));
