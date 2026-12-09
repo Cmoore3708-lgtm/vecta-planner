@@ -1,8 +1,17 @@
+function isBatteryElectricFuel(fuel){
+  return /^(electric(?:ity)?|pure electric|fully electric|battery[- ]electric(?: vehicle)?|electric vehicle|bev|ev)$/i.test(String(fuel||'').trim());
+}
+function jobEditorFuel(scope=document){
+  const plate=scope.querySelector('#job_registration'),fuel=scope.querySelector('#job_fuel_type');
+  const normalise=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!fuel||!plate||normalise(plate.value)!==normalise(fuel.dataset.registration??plate.defaultValue))return '';
+  return fuel.value;
+}
 function isBatteryElectricService(job){
   const reg=String(job?.registration||'').replace(/\s/g,'').toUpperCase();
   const vehicle=reg&&typeof app!=='undefined'&&(app.vehicles||[]).find(v=>String(v.registration||'').replace(/\s/g,'').toUpperCase()===reg);
   const fuel=[job?.fuel_type,job?.fuelType,vehicle?.fuel_type,vehicle?.fuelType].map(v=>String(v||'').trim()).find(v=>v&&!/^(?:unknown|n\/a|other)$/i.test(v));
-  if(fuel)return /^(electric(?:ity)?|pure electric|fully electric|battery[- ]electric(?: vehicle)?|electric vehicle|bev|ev)$/i.test(fuel);
+  if(fuel)return isBatteryElectricFuel(fuel);
   return /\b(?:EV|electric vehicle|battery electric)\s+servic(?:e|ing)\b/i.test([job?.job_type,job?.service_type,job?.work_required].join(' '));
 }
 function updateServiceBattery(input){
@@ -393,3 +402,5 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
    'The mechanic must finish and save the '+title+' for this job before marking it complete.');
   return false;
 }
+
+function servicePricingAdvisorHtml(j){if(isBatteryElectricService(j))return '<div id="servicePricingAdvisor" hidden></div>';var quote=servicePricingQuote(j&&j.engine_size,j&&j.job_type),hasService=!!servicePricingType(j&&j.job_type),cc=servicePricingEngineCc(j&&j.engine_size);if(!hasService)return '<div class="servicePricingPanel" id="servicePricingAdvisor" style="display:none"></div>';if(!cc)return '<div class="servicePricingPanel" id="servicePricingAdvisor"><strong>Service price estimator</strong><div class="servicePricingMeta"><span class="servicePricingPill">Engine size waiting for registration lookup</span></div><div class="servicePricingNote">Once DVSA returns the engine size, Workshop Pro will select the correct service pricing band.</div></div>';if(!quote)return '<div class="servicePricingPanel" id="servicePricingAdvisor"><strong>Service price estimator</strong><div class="servicePricingNote">No pricing rule matched this vehicle.</div></div>';return '<div class="servicePricingPanel" id="servicePricingAdvisor"><div class="servicePricingActions"><div><strong>'+esc(quote.service_label)+' estimate</strong><div class="servicePricingMeta"><span class="servicePricingPill">'+esc(String(quote.engine_cc))+'cc / '+quote.engine_litres.toFixed(1)+'L</span><span class="servicePricingPill">'+esc(quote.band.label)+'</span></div></div><div class="servicePricingPrice">'+(quote.price==null?'Price individually':'£'+quote.price.toFixed(2))+'</div></div>'+(quote.price==null?'':'<button type="button" class="btn dark" id="applyServicePricingEstimate">Use this service price</button>')+'<div class="servicePricingNote">'+(quote.price==null?'Vehicle is over 3.0L. Check oil quantity, specification and filters before quoting.':'Uses your saved Vecta pricing band. Oil capacity/specification can be added later without changing this calculator.')+'</div></div>'}

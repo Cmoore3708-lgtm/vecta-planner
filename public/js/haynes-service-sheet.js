@@ -283,7 +283,7 @@ function mountOilLookup(host,jobId,reg,onOil,{jobCard=false}={}){
    fail(({OFFLINE:'Automatic oil lookup unavailable. Check HaynesPro or GSF.',LOGIN_REQUIRED:'Check HaynesPro sign-in or confirm the oil in GSF.',AMBIGUOUS:'Check the vehicle variant before choosing engine oil.',OIL_UNAVAILABLE:oilWarning})[error.message]);
   }
  }
- Promise.resolve().then(()=>load());
+ Promise.resolve().then(()=>{if(text.isConnected)load();});
 }
 function engineOilIcon(){
  const icon=document.createElement('span');
@@ -305,7 +305,9 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
   const reg=String(field('registration')?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const type=field('job_type');
   const service=root.isRoadGoingServiceJob?.({...job,registration:reg,job_types:null,job_type:type?.value||job.job_type,work_required:type?'':job.work_required});
-  box.hidden=!service||field('no_vehicle')?.checked||/^(?:electric|electricity|bev)$/i.test(field('fuel_type')?.value||job.fuel_type||'');
+  const sameVehicle=reg===String(job.registration||field('registration')?.getAttribute?.('value')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const fuel=root.jobEditorFuel?.(modal)??field('fuel_type')?.value??(sameVehicle?job.fuel_type:'');
+  box.hidden=!service||field('no_vehicle')?.checked||(!sameVehicle&&!fuel)||(root.isBatteryElectricFuel?.(fuel)??/^(?:electric|electricity|bev)$/i.test(fuel||''));
   if(box.hidden){last='';out.replaceChildren();return;}
   if(reg===last&&out.childNodes.length)return;
   last=reg;
@@ -321,7 +323,7 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
 
 const safeImage=value=>/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(value||'')?value:'';
 async function populatePrintedJobOil(sheet,job){
- if(!job?.id||job.no_vehicle||/^(?:electric|electricity|bev)$/i.test(job.fuel_type||'')||!root.isRoadGoingServiceJob?.(job))return;
+ if(!job?.id||job.no_vehicle||(root.isBatteryElectricService?.(job)??/^(?:electric|electricity|bev)$/i.test(job.fuel_type||''))||!root.isRoadGoingServiceJob?.(job))return;
  const reg=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const work=sheet.querySelector('[data-print-job-work]');
  if(!work||!(/^[A-Z0-9]{2,8}$/.test(reg)))return;
@@ -470,7 +472,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;
  sheet.dataset.resetRegistration=registration;
  const serviceJob=(root.app?.jobs||[]).find(j=>String(j.id)===sheet.getAttribute('data-job-id'));
- const electric=sheet.dataset.sheetChoice==='standard'?false:sheet.dataset.electricService==='true'||/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||'');
+ const electric=sheet.dataset.electricService==='true'||(root.isBatteryElectricService?.(serviceJob)??/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||''));
  const full=sheet.classList.contains('ssFullLayout')&&!electric;
  const interim=sheet.classList.contains('ssInterimLayout')&&!electric;
  const sharedHeader=full||interim;
