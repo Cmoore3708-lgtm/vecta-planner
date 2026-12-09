@@ -24,6 +24,27 @@ export function verifyBuiltJobPricing(directory='dist'){
   const paths=[...html.matchAll(/<script[^>]+src="(\/assets\/vecta-inline-[^"]+)"/g)].map(m=>m[1]);
   const source=paths.map(path=>readFileSync(resolve(directory,'.'+path),'utf8')).join('\n');
   verifyJobPricingBridge(source);
+  // Opening a card falls back to the estimate markup before live pricing is
+  // installed. Execute it as shipped: browser globals and private planner
+  // bindings are deliberately separate, just as they are on the deployed page.
+  const advisor=source.match(/function servicePricingAdvisorHtml\(j\)\{[^}]+\}/)?.[0];
+  assert.ok(advisor,entry+' must have the advisor in the job editor scope');
+  assert.ok(source.includes('servicePricingAdvisorHtml(j)'),entry+' must retain the job-card fallback');
+  const sandbox=vm.createContext({});
+  vm.runInContext(readFileSync(resolve(directory,'js/vecta-ev-service.js'),'utf8'),sandbox);
+  const openFallback=vm.runInContext(`(function(){
+    const servicePricingType=()=> 'full';
+    const servicePricingEngineCc=value=>Number(value)||0;
+    const servicePricingQuote=cc=>cc?{service_label:'Full Service',engine_cc:Number(cc),engine_litres:Number(cc)/1000,band:{label:"Fixture"},price:165}:null;
+    const esc=String;
+    ${advisor}
+    return servicePricingAdvisorHtml;
+  })()`,sandbox);
+  assert.equal(sandbox.servicePricingQuote,undefined,'pricing must remain private to the job editor');
+  assert.match(openFallback({job_type:'MOT || Full Service',fuel_type:'Diesel',engine_size:'1600'}),/£165\.00/);
+  assert.match(openFallback({job_type:'Full Service',fuel_type:'Petrol Hybrid',engine_size:'1600'}),/£165\.00/);
+  assert.match(openFallback({job_type:'Full Service'}),/Engine size waiting/);
+  assert.match(openFallback({job_type:'MOT || Full Service',fuel_type:'Electric'}),/id="servicePricingAdvisor" hidden/);
   // Both job editors load the oil panel outside the planner's private scope.
   const oilBridge=source.match(/Object\.assign\(window,\{isRoadGoingServiceJob,openJobServiceSheet,latestSavedServiceSheet,vectaHydratePaperwork\}\)/)?.[0];
   assert.ok(oilBridge,entry+' must expose the oil panel helpers');
