@@ -260,7 +260,7 @@ test('a combined Full Service and MOT card looks up oil immediately with no mile
  let requests=0,schedules=0;
  const {window,document}=setup(async url=>{
   const q=new URL(url,'https://example.test').searchParams;
-  if(q.get('haynes')==='service'){schedules++;assert.equal(q.get('mileage'),'50000');return {status:'OFFLINE'};}
+  if(q.get('haynes')==='service'){schedules++;return {status:'OFFLINE'};}
   requests++;assert.doesNotMatch(url,/mileage=/);return {status:'MATCHED',result:{registration:vehicle.registration,selected:0,oil:data.oil}};
  });
  const job={id:'service-with-mot',registration:vehicle.registration,job_type:'Full Service || MOT',work_required:'Full Service\nMOT test'};
@@ -277,7 +277,7 @@ test('a combined Full Service and MOT card looks up oil immediately with no mile
  assert.match(controls.textContent,/ACEA C3/);assert.equal(requests,1);
  const mileageField=modal.querySelector('#job_current_mileage');mileageField.value='50000';mileageField.dispatchEvent(new window.Event('input'));
  await new Promise(resolve=>setTimeout(resolve,720));
- assert.match(controls.textContent,/ACEA C3/);assert.equal(requests,1);assert.equal(schedules,1);
+ assert.match(controls.textContent,/ACEA C3/);assert.equal(requests,1);assert.equal(schedules,0);
 });
 test('Reset Guide inserts matched instructions once and preserves them in saved sheet HTML',async()=>{
  let calls=0;
@@ -366,28 +366,20 @@ test('manual Open Lubricants uses the full Haynes Repair Data link for that vehi
  assert.equal(link.href,'https://www.workshopdata.com/touch/site/layout/lubricants?typeId=t_318011912&currentSubject=REPAIR_DATA&currentPage=QUICKGUIDES&groupId=QUICKGUIDES');
 });
 
-test('job card checks the correct fuel item from current mileage, not Last MOT mileage',async()=>{
- const queries=[];
- const {document,window}=setup(async url=>{
-  const q=new URL(url,'https://example.test').searchParams;
-  if(q.get('haynes')==='oil')return {status:'OFFLINE'};
-  queries.push(q);
-  return {status:'MATCHED',result:{...data,source:'HaynesPro',mileage:Number(q.get('mileage')),additional:[
-   'Replace diesel fuel filter every 37,500 miles','Renew spark plugs at 50,000 miles','Renew timing belt at 90,000 miles'
-  ]}};
- });
- window.VectaHaynesRenewalRules={renewalDecision};
+test('editing job mileage and fuel does not trigger hidden renewal lookups',async()=>{
+ const requests=[];
+ const {document,window}=setup(async url=>{requests.push(url);return {status:'OFFLINE'};});
+ window.isRoadGoingServiceJob=()=>false;
  const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><input id="job_mileage" value="37500"><input id="job_current_mileage"><input id="job_fuel_type" value="Diesel"><div class="controls"></div>';document.body.appendChild(modal);
  window.mountJobEngineOil(modal,modal.querySelector('.controls'),{id:'fuel-example',registration:vehicle.registration,job_type:'General'});
- await settle();assert.equal(queries.length,0);
- const box=modal.querySelector('.jobHaynesRenewals'),mileageField=modal.querySelector('#job_current_mileage'),fuel=modal.querySelector('#job_fuel_type');
- assert.match(box.textContent,/Diesel fuel filter due\?.*Enter current mileage/);
- mileageField.value='37,500';mileageField.dispatchEvent(new window.Event('change'));await settle();
- assert.equal(queries[0].get('mileage'),'37500');
- assert.match(box.textContent,/Diesel fuel filter due\?.*Yes, by schedule.*37,500 miles/);assert.doesNotMatch(box.textContent,/Spark plugs/);
- fuel.value='Petrol Hybrid';fuel.dispatchEvent(new window.Event('change'));await settle();
- assert.match(box.textContent,/Spark plugs due\?.*No, by mileage.*50,000 miles/);assert.equal(queries.length,1);
- fuel.value='Electric';fuel.dispatchEvent(new window.Event('change'));await settle();assert.equal(box.hidden,false);assert.match(box.textContent,/Brake fluid change due/);assert.doesNotMatch(box.textContent,/Spark plugs|Diesel fuel filter/);
+ await settle();
+ const mileage=modal.querySelector('#job_current_mileage'),fuel=modal.querySelector('#job_fuel_type');
+ mileage.value='37,500';mileage.dispatchEvent(new window.Event('change'));
+ for(const type of ['Petrol Hybrid','Electric']){
+  fuel.value=type;fuel.dispatchEvent(new window.Event('change'));await settle();
+ }
+ assert.equal(modal.querySelector('.jobHaynesRenewals, .jobRecommendedWork'),null);
+ assert.deepEqual(requests,[]);
 });
 test('timing belt interval appears at the bottom of the service sheet and clears when mileage is changed',async()=>{
  const {document,window,sheet}=setup(async url=>{
@@ -407,30 +399,22 @@ test('timing belt interval appears at the bottom of the service sheet and clears
  sheet.remove();
 });
 
-test('job card and printed job sheet show both matched renewals without a new schedule request on print',async()=>{
- const queries=[];
- const {document,window}=setup(async url=>{
-  const q=new URL(url,'https://example.test').searchParams;queries.push(q);
-  return {status:'MATCHED',result:{...data,source:'HaynesPro',mileage:37500,ageMonths:24,additional:[
-   'Renew diesel fuel filter at 37,500 miles','Change brake fluid every 2 years'
-  ]}};
- });
+test('job cards and printed job cards omit renewal and recommendation panels',async()=>{
+ const calls=[];
+ const {document,window}=setup(async url=>{calls.push(url);return {status:'OFFLINE'};});
+ window.isRoadGoingServiceJob=()=>false;
  window.VectaHaynesRenewalRules={renewalDecision};
  const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><input id="job_current_mileage" value="37500"><div class="controls"></div>';document.body.appendChild(modal);
  const job={id:'brake-print-job',registration:vehicle.registration,job_type:'General',fuel_type:'Diesel',customer_note:'[[VECTA_CURRENT_MILEAGE:37500]]'};
  window.mountJobEngineOil(modal,modal.querySelector('.controls'),job);
- await settle();const section=modal.querySelector('.jobHaynesRenewals');
- assert.match(section.textContent,/Diesel fuel filter due\?.*Yes, by schedule.*37,500 miles/);
- assert.match(section.textContent,/Brake fluid change due\?.*Yes, by schedule.*Every 24 months/);
- assert.equal(queries.filter(q=>q.get('haynes')==='service').length,1);
+ await settle();
+ assert.equal(modal.querySelector('.jobHaynesRenewals, .jobRecommendedWork'),null);
  const sheet=document.createElement('div');sheet.innerHTML='<div></div><div data-print-job-work></div>';document.body.appendChild(sheet);
- await window.printJobWithOil(sheet,job,()=>{});
- assert.match(sheet.querySelector('.printJobRenewals').textContent,/Diesel fuel filter due\?.*37,500 miles.*Brake fluid change due\?.*24 months/);
- assert.equal(queries.filter(q=>q.get('haynes')==='service').length,1);
- await window.printJobWithOil(sheet,{...job,customer_note:'[[VECTA_CURRENT_MILEAGE:40000]]'},()=>{});
- assert.match(sheet.querySelector('.printJobRenewals').textContent,/Not checked on this device/);
- assert.doesNotMatch(sheet.querySelector('.printJobRenewals').textContent,/37,500 miles/);
- assert.equal(sheet.querySelectorAll('.printJobRenewals').length,1);
+ let prints=0;
+ await window.printJobWithOil(sheet,job,()=>{prints++;});
+ assert.equal(prints,1);
+ assert.equal(sheet.querySelector('.printJobRenewals, .jobRecommendedWork'),null);
+ assert.equal(calls.length,0);
 });
 
 test('recommendations follow the approved job to its service sheet without leaking staff notes',async()=>{
@@ -470,7 +454,7 @@ test('a confirmed EV never requests oil on opening the job or printing',async()=
  window.mountJobEngineOil(modal,modal.querySelector('.controls'),job);
  await settle();
  assert.equal(modal.querySelector('.jobEngineOil').hidden,true);
- assert.ok(modal.querySelector('.jobRenewalBox')||modal.textContent.includes('Brake fluid'));
+ assert.equal(modal.querySelector('.jobHaynesRenewals, .jobRecommendedWork'),null);
  await window.printJobWithOil(modal,job,()=>{});
  assert.equal(calls.some(q=>q.get('haynes')==='oil'),false);
 });
