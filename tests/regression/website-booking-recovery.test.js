@@ -9,7 +9,7 @@ import {verifyProgressToken,requestProgressSecret,requestProgressJob,claimMatche
 const html=fs.readFileSync(new URL('../../website/booking/index.html',import.meta.url),'utf8');
 const helper=html.slice(html.indexOf('let bookingSubmission = null;'),html.indexOf('async function submit(){'));
 const id='12345678-1234-4123-8123-123456789abc';
-const payload={customer_name:'Booking test',email:'test@example.invalid',phone:'00000000000',registration:'AB12CDE',vehicle:'Test vehicle',job_types:['Brakes'],work_required:'Test only',appointment_date:'2026-12-01'};
+const payload={customer_name:'Booking test',email:'test@example.invalid',phone:'00000000000',registration:'AB12CDE',vehicle:'Test vehicle',job_types:['Brakes'],work_required:'Test only',appointment_date:new Date(Date.now()+86400000).toISOString().slice(0,10)};
 function browser(fetch){let ids=0;const context=vm.createContext({fetch,crypto:{randomUUID:()=>`${id.slice(0,-1)}${++ids}`},AbortSignal:{timeout:()=>undefined},setTimeout:callback=>callback()});vm.runInContext(helper,context);return context;}
 const reply=(status,data)=>({status,ok:status>=200&&status<300,json:async()=>data});
 
