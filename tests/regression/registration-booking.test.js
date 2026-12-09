@@ -6,12 +6,12 @@ import {parseHTML} from 'linkedom';
 const source=readFileSync(new URL('../../public/js/haynes-job-tools.js',import.meta.url),'utf8');
 const module=source.slice(source.indexOf('/* Dashboard registration lookup:'));
 function setup({stored=null,lookup=async()=>null}={}){
- const {window,document}=parseHTML('<html><body><header class="top"><div class="plannerGlobalSearchWrap"></div></header><div id="jobModal"></div></body></html>');let opened;
+ const {window,document}=parseHTML('<html><body><header class="top"><div class="plannerGlobalSearchWrap"></div></header><div id="jobModal"></div></body></html>');let opened,openCount=0;
  window.VectaBookingVehicles={resolve:()=>stored,suggestions:()=>[{value:'RESCUE 2',label:'Nissan Navara · NMUK'}]};
  window.VectaHaynesJobTools={snapshot:()=>null,lookup,remember:v=>v};
- window.openJobModal=(_id,preset)=>{opened=preset;const modal=document.getElementById('jobModal');modal.className='modal open';modal.innerHTML='<div class="jobModalCard"><header class="jobModalHead"><div class="jobModalHeadActions"><button id="printJobCard">Print Job Card</button><button data-close-modal>Close</button></div><div class="jobCardHeaderVehicle"></div><div class="jobCardHeaderDetails"><section class="jobVehicleSection"><div class="haynesJobTools"><span role="status"></span></div><div class="field"><label>Last MOT Mileage</label><input id="job_mileage" value="12345"></div><input id="job_registration"><input id="job_vehicle"><input id="job_make"><input id="job_model"></section><section class="jobContactSection"><input id="job_customer_account"><input id="job_customer_email"></section></div></header><main class="jobModalBody"><textarea id="job_work_required"></textarea><section class="jobBookingSection"><div class="jobSectionGrid"><input id="job_booking_date"></div></section></main><footer><button id="saveJob">Create Job</button></footer></div>';for(const id of ['registration','vehicle','make','model','customer_account','customer_email'])document.getElementById('job_'+id).value=preset[id]||'';};
+ window.openJobModal=(_id,preset)=>{openCount++;opened=preset;const modal=document.getElementById('jobModal');modal.className='modal open';modal.innerHTML='<div class="jobModalCard"><header class="jobModalHead"><div class="jobModalHeadActions"><button id="printJobCard">Print Job Card</button><button data-close-modal>Close</button></div><div class="jobCardHeaderVehicle"></div><div class="jobCardHeaderDetails"><section class="jobVehicleSection"><div class="haynesJobTools"><span role="status"></span></div><div class="field"><label>Last MOT Mileage</label><input id="job_mileage" value="12345"></div><input id="job_registration"><input id="job_vehicle"><input id="job_make"><input id="job_model"></section><section class="jobContactSection"><input id="job_customer_account"><input id="job_customer_email"></section></div></header><main class="jobModalBody"><textarea id="job_work_required"></textarea><section class="jobBookingSection"><div class="jobSectionGrid"><input id="job_booking_date"></div></section></main><footer><button id="saveJob">Create Job</button></footer></div>';for(const id of ['registration','vehicle','make','model','customer_account','customer_email'])document.getElementById('job_'+id).value=preset[id]||'';};
  vm.runInNewContext(module,{window,document,AbortController,URLSearchParams,setTimeout,clearTimeout,Date});
- return {window,document,preset:()=>opened};
+ return {window,document,preset:()=>opened,openCount:()=>openCount};
 }
 test('saved internal and contractor vehicles open the real editor without any lookup',async()=>{
  for(const account of ['NMUK','NDS','Staff']){
@@ -36,11 +36,68 @@ test('phone focus does no fleet work; typing debounces and bounds saved suggesti
  const {window,document}=setup();let calls=0,received;
  window.VectaBookingVehicles.suggestions=(query,limit)=>{calls++;received=[query,limit];return Array.from({length:1000},(_,i)=>({value:'RESCUE '+i,label:'Nissan Navara'}));};
  window.VectaHaynesDashboardLookup.install();const input=document.getElementById('haynesDashboardRegistration');
- input.dispatchEvent(new window.Event('focus'));assert.equal(calls,0);assert.equal(document.querySelectorAll('datalist option').length,0);
+ input.dispatchEvent(new window.Event('focus'));assert.equal(calls,0);assert.equal(document.querySelectorAll('#vectaPlateSuggestions [role=option]').length,0);
  input.setCustomValidity=()=>{};input.value='r';input.oninput({target:input});await new Promise(r=>setTimeout(r,170));assert.equal(calls,0);
  input.value='re';input.oninput({target:input});input.value='res';input.oninput({target:input});assert.equal(calls,0);
- await new Promise(r=>setTimeout(r,170));assert.equal(calls,1);assert.deepEqual(received,['RES',20]);assert.equal(document.querySelectorAll('datalist option').length,20);
- input.value='';input.oninput({target:input});assert.equal(document.querySelectorAll('datalist option').length,0);
+ await new Promise(r=>setTimeout(r,170));assert.equal(calls,1);assert.deepEqual(received,['RES',20]);assert.equal(document.querySelectorAll('#vectaPlateSuggestions [role=option]').length,20);
+ input.value='';input.oninput({target:input});assert.equal(document.querySelectorAll('#vectaPlateSuggestions [role=option]').length,0);
+});
+
+test('Return, mobile form submit and the search button use the same standard job editor',()=>{
+ for(const method of ['Return','form submit']){
+  let lookups=0;
+  const {window,document,preset,openCount}=setup({stored:{registration:'AB12 CDE',vehicle:'Nissan Navara'},lookup:()=>{lookups++;}});
+  window.VectaHaynesDashboardLookup.install();
+  const input=document.getElementById('haynesDashboardRegistration'),form=document.getElementById('haynesDashboardLookup');
+  input.setCustomValidity=()=>{};
+  assert.equal(input.getAttribute('enterkeyhint'),'go');
+  input.value='ab12 cde';
+  if(method==='Return'){
+   const press=extra=>{const event=new window.Event('keydown',{bubbles:true,cancelable:true});Object.assign(event,{key:'Enter',...extra});input.dispatchEvent(event);return event;};
+   assert.equal(press({isComposing:true}).defaultPrevented,false);assert.equal(openCount(),0);
+   assert.equal(press({}).defaultPrevented,true);assert.equal(press({repeat:true}).defaultPrevented,true);
+  }else{
+   const event=new window.Event('submit',{bubbles:true,cancelable:true});form.dispatchEvent(event);assert.equal(event.defaultPrevented,true);
+   assert.equal(form.querySelector('button').type,'submit');
+  }
+  assert.equal(openCount(),1);assert.equal(preset().registration,'AB12 CDE');assert.equal(input.value,'');
+  assert.ok(document.querySelector('#jobModal.open #saveJob'));assert.equal(document.querySelector('#haynesLookupPage'),null);
+  assert.equal(lookups,0);
+ }
+});
+
+test('Return with a new registration opens an unsaved card immediately and looks it up once',async()=>{
+ let count=0;
+ const {window,document,preset,openCount}=setup({lookup:async registration=>{count++;return {registration,make:'Toyota',model:'Hilux'};}});
+ window.VectaHaynesDashboardLookup.install();
+ const input=document.getElementById('haynesDashboardRegistration');
+ input.setCustomValidity=()=>{};input.value='xy12 abc';
+ const enter=new window.Event('keydown',{bubbles:true,cancelable:true});enter.key='Enter';input.dispatchEvent(enter);
+ assert.equal(openCount(),1);assert.equal(preset().registration,'XY12ABC');assert.ok(document.querySelector('#jobModal.open #saveJob'));
+ await new Promise(r=>setTimeout(r,0));
+ assert.equal(count,1);assert.equal(document.querySelector('#job_vehicle').value,'Toyota Hilux');
+});
+
+test('tapping a saved suggestion or choosing it with arrows and Return opens its card once',async()=>{
+ for(const method of ['tap','keyboard']){
+  let lookups=0;
+  const {window,document,preset,openCount}=setup({lookup:()=>{lookups++;}});
+  window.VectaBookingVehicles.resolve=value=>value==='RESCUE 2'?{registration:value,vehicle:'Nissan Navara',customer_account:'NMUK'}:null;
+  window.VectaHaynesDashboardLookup.install();window.VectaHaynesDashboardLookup.install();
+  const input=document.getElementById('haynesDashboardRegistration');
+  input.setCustomValidity=()=>{};input.value='res';input.dispatchEvent(new window.Event('input',{bubbles:true}));
+  await new Promise(r=>setTimeout(r,180));
+  const list=document.getElementById('vectaPlateSuggestions'),option=list.querySelector('[role=option]');
+  assert.equal(openCount(),0);assert.equal(lookups,0);assert.equal(input.getAttribute('aria-expanded'),'true');
+  assert.ok(option.textContent.includes('RESCUE 2'));
+  if(method==='tap')option.querySelector('strong').dispatchEvent(new window.Event('click',{bubbles:true}));
+  else{
+   for(const key of ['ArrowDown','Enter']){const event=new window.Event('keydown',{bubbles:true,cancelable:true});event.key=key;input.dispatchEvent(event);assert.equal(event.defaultPrevented,true);}
+  }
+  assert.equal(openCount(),1);assert.equal(preset().registration,'RESCUE 2');assert.equal(preset().customer_account,'NMUK');
+  assert.equal(input.getAttribute('aria-expanded'),'false');assert.equal(list.hidden,true);
+  assert.ok(document.querySelector('#jobModal.open #saveJob'));assert.equal(lookups,0);
+ }
 });
 
 const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');

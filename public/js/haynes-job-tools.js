@@ -973,15 +973,84 @@ function openBooking(registration){
 }
 function install(){const top=document.querySelector('.top'),search=top?.querySelector('.plannerGlobalSearchWrap');if(!search||document.getElementById('haynesDashboardLookup'))return;const form=document.createElement('form');form.id='haynesDashboardLookup';form.className='haynesDashboardLookup';form.setAttribute('aria-label','Start a booking for a saved or new vehicle');form.innerHTML='<span aria-hidden="true">GB</span><input id="haynesDashboardRegistration" aria-label="Vehicle registration for HaynesPro lookup" autocomplete="off" maxlength="60" list="bookingVehicleSuggestions" required><button type="submit" aria-label="Look up vehicle">⌕</button>';search.before(form);const suggestions=document.createElement('datalist');suggestions.id='bookingVehicleSuggestions';form.appendChild(suggestions);let suggestionTimer;const refreshSuggestions=()=>{const query=form.querySelector('input').value.trim();suggestions.innerHTML=query.length>=2?(root.VectaBookingVehicles?.suggestions(query,20)||[]).slice(0,20).map(v=>'<option value="'+esc(v.value)+'">'+esc(v.label)+'</option>').join(''):'';};form.querySelector('input').addEventListener('blur',()=>clearTimeout(suggestionTimer));form.onsubmit=e=>{e.preventDefault();const input=form.querySelector('input'),value=input.value.trim();if(!value)return;if(!root.VectaBookingVehicles?.resolve(value)&&!/^[A-Z0-9]{2,8}$/.test(normalise(value))){input.setCustomValidity('Select a saved vehicle or enter its registration.');form.reportValidity();return;}input.setCustomValidity('');openBooking(value);};form.querySelector('input').oninput=e=>{e.target.value=e.target.value.toUpperCase();e.target.setCustomValidity('');clearTimeout(suggestionTimer);suggestions.replaceChildren();if(e.target.value.trim().length>=2)suggestionTimer=setTimeout(refreshSuggestions,150);};}
 
-document.addEventListener('keydown',event=>{
- const input=event.target;
- if(input.id!=='haynesDashboardRegistration'||event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
- event.preventDefault();
- if(!event.repeat)input.form.requestSubmit();
-});
+// Bind the booking shortcuts separately from the approved dashboard layout.
+function bindPlateBooking(){
+ install();
+ const form=document.getElementById('haynesDashboardLookup'),input=form?.querySelector('input');
+ if(!input||form.dataset.plateBookingBound)return;
+ form.dataset.plateBookingBound='1';
+ // Native datalist selection can consume Return and doesn't reliably report
+ // when an option was picked. Use explicit actions for both mouse and keyboard.
+ input.removeAttribute('list');
+ form.querySelector('datalist')?.remove();
+ input.setAttribute('role','combobox');
+ input.setAttribute('aria-autocomplete','list');
+ input.setAttribute('aria-expanded','false');
+ input.setAttribute('aria-controls','vectaPlateSuggestions');
+ input.setAttribute('enterkeyhint','go');
+ const list=document.createElement('div');
+ list.id='vectaPlateSuggestions';list.hidden=true;
+ list.setAttribute('role','listbox');list.setAttribute('aria-label','Matching vehicles');
+ document.body.appendChild(list);
+ let timer,options=[],highlight=-1;
+ function close(){
+  clearTimeout(timer);options=[];highlight=-1;list.hidden=true;list.replaceChildren();
+  input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+ }
+ function submit(value){
+  const reg=String(value||'').trim();if(!reg)return;
+  if(!root.VectaBookingVehicles?.resolve(reg)&&!/^[A-Z0-9]{2,8}$/.test(normalise(reg))){
+   input.setCustomValidity('Select a saved vehicle or enter its registration.');form.reportValidity();return;
+  }
+  input.setCustomValidity('');close();
+  openBooking(reg);
+  input.value='';
+ }
+ function place(){
+  if(list.hidden)return;
+  const rect=form.getBoundingClientRect(),viewport=document.documentElement.clientWidth||root.innerWidth||360;
+  list.style.left=Math.max(4,Math.min(rect.left,viewport-104))+'px';
+  list.style.top=rect.bottom+4+'px';
+  list.style.width=Math.max(100,Math.min(Math.max(rect.width,245),viewport-rect.left-8))+'px';
+ }
+ function show(){
+  const query=input.value.trim();if(query.length<2)return;
+  options=(root.VectaBookingVehicles?.suggestions(query,20)||[]).slice(0,20);if(!options.length)return;
+  list.innerHTML=options.map((v,i)=>'<button type="button" role="option" tabindex="-1" aria-selected="false" id="vectaPlateOption'+i+'" data-plate-option="'+i+'"><strong>'+esc(v.value)+'</strong><span>'+esc(v.label)+'</span></button>').join('');
+  list.hidden=false;input.setAttribute('aria-expanded','true');place();
+ }
+ form.onsubmit=event=>{event.preventDefault();submit(options[highlight]?.value||input.value);};
+ input.oninput=event=>{
+  event.target.value=event.target.value.toUpperCase();input.setCustomValidity('');close();
+  if(input.value.trim().length>=2)timer=setTimeout(show,150);
+ };
+ input.addEventListener('keydown',event=>{
+  if(event.isComposing||event.keyCode===229)return;
+  if(event.key==='Enter'){
+   event.preventDefault();if(!event.repeat)submit(options[highlight]?.value||input.value);
+  }else if(event.key==='Escape'&&!list.hidden){event.preventDefault();close();}
+  else if(!list.hidden&&(event.key==='ArrowDown'||event.key==='ArrowUp')){
+   event.preventDefault();
+   const previous=list.children[highlight];previous?.setAttribute('aria-selected','false');
+   highlight=highlight<0?(event.key==='ArrowDown'?0:options.length-1):(highlight+(event.key==='ArrowDown'?1:options.length-1))%options.length;
+   const next=list.children[highlight];next.setAttribute('aria-selected','true');input.setAttribute('aria-activedescendant',next.id);
+   next.scrollIntoView?.({block:'nearest'});
+  }
+ });
+ list.addEventListener('click',event=>{
+  const option=event.target.closest('[data-plate-option]');
+  if(option)submit(options[Number(option.dataset.plateOption)]?.value);
+ });
+ form.addEventListener('focusout',event=>{
+  if(event.relatedTarget&&!form.contains(event.relatedTarget)&&!list.contains(event.relatedTarget))close();
+ });
+ document.addEventListener('pointerdown',event=>{if(!form.contains(event.target)&&!list.contains(event.target))close();});
+ root.addEventListener?.('resize',place,{passive:true});
+ document.addEventListener('scroll',place,{capture:true,passive:true});
+}
 
-root.VectaHaynesDashboardLookup={open:openBooking,openTechnical,install};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
+root.VectaHaynesDashboardLookup={open:openBooking,openTechnical,install:bindPlateBooking};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindPlateBooking);else bindPlateBooking();
 })(window);
 
 
