@@ -583,3 +583,7 @@
 #vectaPlateSuggestions button:hover,#vectaPlateSuggestions [aria-selected=true]{background:#e8effc}
 #vectaPlateSuggestions strong,#vectaPlateSuggestions span{display:block;overflow-wrap:anywhere}
 #vectaPlateSuggestions span{font-size:12px;color:#43566d}
+
+.jobPreviousWorkAll>summary{color:#174991;text-decoration:underline;cursor:pointer;padding:8px 0;font-size:13px;font-weight:850}
+.jobPreviousWorkSection:has(.jobPreviousWorkAll[open]) .jobPreviousWorkLatest{display:none}
+.jobPreviousWorkList>.jobPreviousWorkBody{padding:9px 0;border-top:1px solid #ccd5e1;overflow-wrap:anywhere}

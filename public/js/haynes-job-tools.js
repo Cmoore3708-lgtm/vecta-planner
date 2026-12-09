@@ -1054,3 +1054,36 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })(window);
 
 
+
+(function(root){
+'use strict';
+const plate=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const date=row=>String(row.completed_at||row.booking_date||row.created_at||row.updated_at||'').slice(0,10);
+function rows(reg,currentJobId,jobs,imports,isTax,isDeleted){
+ const key=plate(reg),seen=new Set(),out=[];
+ if(!key||/^(?:UNKNOWN|NOREG|NOTKNOWN|PENDING|RESCUE)\d*$/.test(key))return out;
+ for(const row of [...(jobs||[]),...(imports||[])]){
+  if(!row)continue;
+  const id=String(row.id||'');
+  if(id){if(seen.has(id))continue;seen.add(id);}
+  if(plate(row.registration)!==key||(id&&id===String(currentJobId||'')))continue;
+  const status=String(row.status||'').trim().toLowerCase();
+  if(/^(?:booked|pending|in_progress|provisional|quote|cancelled|canceled|deleted|void)$/.test(status)||isDeleted(row)||isTax(row))continue;
+  if(row.completed_at||row.archived===true||/^(?:complete|completed|work_complete|ready_to_invoice|ready_for_invoice|invoiced|invoice_created)$/.test(status))out.push(row);
+ }
+ return out.sort((a,b)=>date(b).localeCompare(date(a))||String(b.completed_at||b.created_at||'').localeCompare(String(a.completed_at||a.created_at||'')));
+}
+function panel(reg,history,describe,esc){
+ const head='<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span>'+
+  (history.length?'<b>Completed</b>':'')+'</div>';
+ if(!history.length)return head+'<div class="jobPreviousWorkEmpty">'+(reg?'No completed work found for '+esc(reg)+'.':'Enter a registration to view the vehicle’s previous work.')+'</div></section>';
+ const entry=row=>{
+  const {date:formatDate,types,work}=describe(row),day=date(row);
+  return '<div class="jobPreviousWorkBody"><strong>'+(day?esc(formatDate(day)):'Date not recorded')+'</strong>'+
+   (types?'<small>'+esc(types)+'</small>':'')+(work?'<p>'+esc(work)+'</p>':'')+'</div>';
+ };
+ return head+'<div class="jobPreviousWorkLatest">'+entry(history[0])+'</div><details class="jobPreviousWorkAll"><summary>View all previous work ('+
+  history.length+')</summary><div class="jobPreviousWorkList">'+history.map(entry).join('')+'</div></details></section>';
+}
+root.VectaVehicleWorkHistory={rows,panel};
+})(window);
