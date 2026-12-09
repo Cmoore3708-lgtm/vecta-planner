@@ -12,7 +12,7 @@ const functions=new Map();
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
   const ast=parse(match[1],{sourceType:'script'});
   (traverse.default||traverse)(ast,{FunctionDeclaration(path){
-    if(['openInvoiceForJob','openInvoice'].includes(path.node.id.name))functions.set(path.node.id.name,(gen.default||gen)(path.node).code);
+    if(['openInvoiceForJob','canCompleteFromInvoice','openInvoice'].includes(path.node.id.name))functions.set(path.node.id.name,(gen.default||gen)(path.node).code);
   }});
 }
 const readyStart=html.indexOf("var readyButton=document.getElementById('markReady');");
@@ -31,6 +31,8 @@ function setup(){
     staffInvoiceLineHtml:line=>'<tr><td>'+line.description+'</td></tr>',invoicePaymentMethodOptions:()=>'',bindInvoiceFields(){},calcInvoice(){},invoiceCustomerNotification:()=>({channel:'whatsapp'}),
     gatherJob:()=>({...job}),validatePrivatePricingForFinalStatus:()=>true,vectaCheckInvoiceActionAgainstCloud:async()=>true,
     saveJob:async()=>{events.push(['save-job']);job.status=document.getElementById('job_status').value;return true;},
+    jobCompletionEvidence:()=>false,vectaJobIsDeletedForLists:()=>false,isVehicleTaxJob:()=>false,
+    saveInvoiceAndComplete:async id=>{events.push(['save-complete',id]);return true;},
     saveInvoice:async id=>{events.push(['save-invoice',id]);return true;},saveInvoiceAndNotify:async id=>{events.push(['save-message',id]);return true;},
     closeModals:()=>document.querySelectorAll('.open').forEach(el=>el.classList.remove('open')),
     vectaSendReadyInvoice:async()=>events.push(['email']),vectaProgressRequest:async()=>events.push(['progress-request'])
@@ -51,7 +53,9 @@ for(const button of ['markReady','createInvoiceFromJob'])test(button+' opens an 
 
 test('Save only saves; Save & Message is a separate explicit action',async()=>{
   const {c,events,document}=setup();c.openInvoiceForJob('job');
+  assert.equal(document.getElementById('saveInvoice').textContent,'Save invoice only');
   await document.getElementById('saveInvoice').onclick();assert.deepEqual(events,[['save-invoice','invoice']]);
+  events.length=0;await document.getElementById('completeInvoiceJob').onclick();assert.deepEqual(events,[['save-complete','invoice']]);
   events.length=0;await document.getElementById('notifyInvoiceCustomer').onclick();assert.deepEqual(events,[['save-message','invoice']]);
 });
 
