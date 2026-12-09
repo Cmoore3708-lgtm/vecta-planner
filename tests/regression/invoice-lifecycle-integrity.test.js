@@ -54,8 +54,10 @@ test('ordinary invoice finalisation is cloud-confirmed before local state change
   const save = namedFunctionSource('saveInvoiceBase');
   assert.ok(save.indexOf('await vectaSaveInvoiceRowConfirmed') < save.indexOf('app.invoices.push'), 'cloud confirmation must precede local insertion');
   assert.match(save, /same job already has invoice|second invoice cannot be created/i);
-  assert.match(save, /linkedJob\.status='completed';linkedJob\.archived=true/);
-  assert.match(save, /vectaWriteTerminalJobState\(linkedJob,'completed'/);
+  assert.doesNotMatch(save, /linkedJob\.status=|vectaWriteTerminalJobState|upsertRemote\('jobs'/, 'invoice-only must leave the job untouched');
+  const complete = namedFunctionSource('saveInvoiceAndComplete');
+  assert.ok(complete.indexOf('await saveInvoice(id)') < complete.indexOf('await complete.onclick'), 'completion is attempted only after the invoice is confirmed');
+  assert.match(namedFunctionSource('syncSavedJobBundleInBackground'), /vectaWriteTerminalJobState\(j,'completed'/);
   assert.match(namedFunctionSource('vectaSaveInvoiceRowConfirmed'), /sameNumber[\s\S]*?sameJob[\s\S]*?sameTotal/);
 });
 
