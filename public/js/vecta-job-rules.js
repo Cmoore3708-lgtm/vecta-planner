@@ -148,7 +148,56 @@
     apply();
   }
 
+  function motOnly(types, work){
+    var values=Array.isArray(types)?types:String(types||'').split(/\s*(?:\|\||,)\s*/);
+    var mot=/^mot(?: test)?$/i;
+    if(!values.length||!values.every(value=>mot.test(String(value).trim())))return false;
+    var description=String(work||'').trim();
+    return !description||/^mot(?: test)?(?:\s*\/\s*mot preparation)?\.?$/i.test(description);
+  }
+
+  function bindMotTechnician(modal,id,jobs,today,website,isDeleted){
+    // A default belongs only to a fresh office card, not an existing or online booking.
+    modal.syncMotTechnician=null;
+    if(id||website||root.VECTA_MECHANIC_DEPLOYMENT)return;
+    var field=key=>modal.querySelector('#job_'+key),tech=field('technician'),type=field('job_type'),
+        reg=field('registration'),work=field('work_required'),date=field('booking_date');
+    if(!tech||!type||!reg||!work||!date)return;
+    var chris=Array.from(tech.options).find(option=>/^chris$/i.test(option.value))?.value;
+    if(!chris)return;
+    var active=false,manual=false,fallback=tech.value;
+    var plate=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    function refresh(){
+      // Also respect a technician selected programmatically (e.g. booking a planner slot).
+      if(manual||active&&tech.value!==chris)return;
+      var registration=plate(reg.value),now=today();
+      var otherWork=registration&&registration!=='NMUK'&&jobs().some(row=>{
+        var day=String(row.booking_date||''),status=String(row.status||'').toLowerCase();
+        return plate(row.registration)===registration&&day&&(day>=now||day===date.value)&&
+          !row.archived&&!['quote','cancelled','canceled','completed','work_complete','ready_to_invoice','invoiced','void'].includes(status)&&!isDeleted(row)&&
+          !motOnly(row.job_types?.length?row.job_types:row.job_type,row.work_required);
+      });
+      if(motOnly(type.value,work.value)&&!otherWork){
+        if(!active)fallback=tech.value;
+        tech.value=chris;active=true;
+      }else if(active){tech.value=fallback;active=false;}
+    }
+    tech.addEventListener('change',()=>{manual=true;});
+    type.addEventListener('vecta-service-type',()=>root.queueMicrotask(refresh));
+    work.addEventListener('input',refresh);
+    [reg,date].forEach(el=>el.addEventListener('change',refresh));
+    modal.syncMotTechnician=refresh;
+    refresh();
+  }
+
+  function showSavedBookingDate(job,previous){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(job.booking_date||'')))return false;
+    if(String(job.source||'').toLowerCase()==='website booking')return true;
+    return !previous&&!root.VECTA_MECHANIC_DEPLOYMENT&&['booked','provisional'].includes(job.status);
+  }
+
   root.VectaJobRules=Object.freeze({
+    bindMotTechnician,showSavedBookingDate,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,
