@@ -15387,20 +15387,8 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
 }
 
 
-function previousVehicleWork(reg,currentJobId){
-  reg=normReg(reg||'');if(!reg)return null;
-  var rows=(app.jobs||[]).filter(function(x){
-    if(!x||isVehicleTaxJob(x))return false;
-    if(currentJobId&&String(x.id||'')===String(currentJobId))return false;
-    if(normReg(x.registration||'')!==reg)return false;
-    var st=String(x.status||'').toLowerCase();
-    return st!=='cancelled';
-  });
-  function jobDate(x){return String(x.completed_at||x.booking_date||x.updated_at||x.created_at||'').slice(0,10)}
-  var completed=rows.filter(function(x){return x.archived||String(x.status||'').toLowerCase()==='completed'||!!x.completed_at});
-  var source=completed.length?completed:rows;
-  source.sort(function(a,b){return String(jobDate(b)).localeCompare(String(jobDate(a)))||String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||''))});
-  return source[0]||null;
+function previousVehicleWork(reg,id){
+  return window.VectaVehicleWorkHistory.rows(reg,id,app.jobs,window.CONTRACTOR_2026_JOBS,isVehicleTaxJob,vectaJobIsDeletedForLists);
 }
 function previousVehicleWorkSummary(raw,mechanic){
   var lines=String(raw||'').split(/\r?\n/),summary=[],supplierQuote=false;
@@ -15422,16 +15410,14 @@ function previousVehicleWorkSummary(raw,mechanic){
   return summary.join('\n');
 }
 function previousVehicleWorkPanelHtml(reg,currentJobId){
-  var prev=previousVehicleWork(reg,currentJobId),regNorm=normReg(reg||'');
-  if(!regNorm)return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span></div><div class="jobPreviousWorkEmpty">Enter a registration to view the vehicle’s previous work.</div></section>';
-  if(!prev)return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span></div><div class="jobPreviousWorkEmpty">No previous Workshop Pro job found for '+esc(regNorm)+'.</div></section>';
-  var date=String(prev.completed_at||prev.booking_date||prev.updated_at||prev.created_at||'').slice(0,10),
-      mechanic=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true,
-      work=previousVehicleWorkSummary(prev.work_required,mechanic),
-      types=jobTypeLabels(prev).join(' · '),
-      status=(prev.archived||String(prev.status||'').toLowerCase()==='completed'||prev.completed_at)?'Completed':'Previous job';
-  return '<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span><b>'+esc(status)+'</b></div><div class="jobPreviousWorkBody"><strong>'+(date?esc(niceDate(date)):'Date not recorded')+'</strong>'+(types?'<small>'+esc(types)+'</small>':'')+(work?'<p>'+esc(mechanic?mechanicWorkView(Object.assign({},prev,{work_required:work})).board:work)+'</p>':'')+'</div></section>';
+  var key=normReg(reg),mechanic=window.VECTA_MECHANIC_DEPLOYMENT===true;
+  if(!window.VectaVehicleWorkHistory)return '<section id="jobPreviousWorkSection" class="jobPreviousWorkSection">Work history is unavailable.</section>';
+  return window.VectaVehicleWorkHistory.panel(key,previousVehicleWork(key,currentJobId),function(job){
+    var work=previousVehicleWorkSummary(job.work_required,mechanic);
+    return {date:niceDate,types:jobTypeLabels(job).join(' · '),work:mechanic?mechanicWorkView(Object.assign({},job,{work_required:work})).board:work};
+  },esc);
 }
+
 function updatePreviousVehicleWorkPanel(reg,currentJobId){
   var old=document.getElementById('jobPreviousWorkSection');if(!old)return;
   var holder=document.createElement('div');holder.innerHTML=previousVehicleWorkPanelHtml(reg,currentJobId);
