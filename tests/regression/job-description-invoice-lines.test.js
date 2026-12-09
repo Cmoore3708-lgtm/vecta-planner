@@ -105,14 +105,14 @@ for(const [variant,source] of [['Main',main],['mechanics',mechanicVariant(main)]
  });
 }
 
-test('the compact job-card invoice places the labelled price before the description',()=>{
+test('the compact job-card invoice places the labelled price to the right of the description',()=>{
  const {rows,type}=setup(main);
  type('MOT test\nSupply & fit rear tyre\nSupply & fit front right drop link');
  assert.equal(rows().length,3);
  for(const row of rows()){
-  assert.equal(row.children[0].querySelector('input').getAttribute('aria-label'),'Price (£)');
-  assert.ok(row.children[1].querySelector('textarea.privatePriceDescription'));
+  assert.equal(row.children[1].querySelector('input').getAttribute('aria-label'),'Price (£)');
+  assert.ok(row.children[0].querySelector('textarea.privatePriceDescription'));
   assert.ok(row.children[2].matches('button.privatePricingRemove'));
  }
- assert.match(main,/@media\(max-width:700px\)\{\.privatePricingRow\{grid-template-columns:76px minmax\(0,1fr\) 44px/);
+ assert.match(main,/@media\(max-width:700px\)\{\.privatePricingRow\{grid-template-columns:minmax\(0,1fr\) 76px 44px/);
 });

@@ -1946,7 +1946,7 @@ body.servicePreviewing .servicePreviewControls{position:relative!important;z-ind
 .privatePricingSection .jobFormSectionHead h3,.privatePricingSection .jobFormSectionHead p{color:#fff!important}
 .privatePricingLock{font-size:12px;font-weight:850;letter-spacing:.02em;background:#d71920;color:#fff;border-radius:999px;padding:5px 9px;margin-left:auto;white-space:nowrap}
 .privatePricingRows{display:grid;gap:8px;width:100%}
-.privatePricingRow{display:grid;grid-template-columns:120px minmax(0,1fr) 42px;gap:8px;align-items:end}
+.privatePricingRow{display:grid;grid-template-columns:minmax(0,1fr) 120px 42px;gap:8px;align-items:end}
 .privatePricingRow .field{margin:0;min-width:0}
 .privatePricingRow textarea.privatePriceDescription{display:block;box-sizing:border-box;width:100%;min-height:44px;max-height:none;font:inherit;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;resize:none;overflow:hidden}
 .privatePricingRow input[type="number"]{text-align:right;font-weight:800}
@@ -1955,7 +1955,7 @@ body.servicePreviewing .servicePreviewControls{position:relative!important;z-ind
 .privatePricingTotal{margin-left:auto;min-width:220px;border:2px solid #20252b;border-radius:9px;padding:10px 14px;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;font-weight:850}
 .privatePricingTotal strong{font-size:20px}
 .privatePricingHint{font-size:12px;color:#606770;margin:8px 0 0}
-@media(max-width:700px){.privatePricingRow{grid-template-columns:76px minmax(0,1fr) 44px;gap:6px}.privatePricingRow+.privatePricingRow{border-top:1px solid #d7cfe5;padding-top:8px}.privatePricingRemove{height:44px;min-width:44px}.privatePricingLock{margin-left:0}.privatePricingTotal{width:100%;min-width:0}}
+@media(max-width:700px){.privatePricingRow{grid-template-columns:minmax(0,1fr) 76px 44px;gap:6px}.privatePricingRow+.privatePricingRow{border-top:1px solid #d7cfe5;padding-top:8px}.privatePricingRemove{height:44px;min-width:44px}.privatePricingLock{margin-left:0}.privatePricingTotal{width:100%;min-width:0}}
 </style>
 
 
@@ -15076,7 +15076,7 @@ function privatePricingItemsForJob(j){
 }
 function invoiceDescriptionItems(j){j=j||{};var priced=privatePricingItemsForJob(j).map(function(x){return String(x&&x.description||'').trim()}).filter(Boolean);if(priced.length)return priced;var parts=(typeof jobParts==='function'?jobParts(j):[]).map(function(p){return String(p&&p.description||'').trim()}).filter(Boolean);if(parts.length)return parts;var legacy=String(j.work_required||j.summary_of_work||j.description||'').trim();return legacy?[legacy]:[]}
 function invoiceDescriptionText(j){var items=invoiceDescriptionItems(j);return items.length?items.join(' | '):'Workshop work'}
-function privatePricingRowHtml(item,index){item=item||{};var rawPrice=item.price,priceValue=(rawPrice===undefined||rawPrice===null||String(rawPrice).trim()==='')?'':Number(rawPrice);return '<div class="privatePricingRow" data-price-row="'+index+'"'+(item.motPreset?' data-mot-preset="true"':'')+(typeof item.work_description==='string'?' data-work-description="'+esc(item.work_description)+'"':'')+(item.repair_quote?' data-repair-quote="'+esc(JSON.stringify(item.repair_quote))+'"':'')+'><div class="field"><label>Price (£)</label><input class="privatePriceAmount" aria-label="Price (£)" type="number" min="0" step="5" value="'+(priceValue===''?'':esc(priceValue))+'" placeholder="0.00"></div><div class="field privatePricingDescriptionField"><textarea aria-label="Invoice description" class="privatePriceDescription" rows="1" placeholder="e.g. Front brake pads">'+esc(item.description||'')+'</textarea></div><button type="button" class="btn danger privatePricingRemove" title="Remove item" aria-label="Remove item">×</button></div>'}
+function privatePricingRowHtml(item,index){item=item||{};var rawPrice=item.price,priceValue=(rawPrice===undefined||rawPrice===null||String(rawPrice).trim()==='')?'':Number(rawPrice);return '<div class="privatePricingRow" data-price-row="'+index+'"'+(item.motPreset?' data-mot-preset="true"':'')+(typeof item.work_description==='string'?' data-work-description="'+esc(item.work_description)+'"':'')+(item.repair_quote?' data-repair-quote="'+esc(JSON.stringify(item.repair_quote))+'"':'')+'><div class="field privatePricingDescriptionField"><textarea aria-label="Invoice description" class="privatePriceDescription" rows="1" placeholder="e.g. Front brake pads">'+esc(item.description||'')+'</textarea></div><div class="field"><label>Price (£)</label><input class="privatePriceAmount" aria-label="Price (£)" type="number" min="0" step="5" value="'+(priceValue===''?'':esc(priceValue))+'" placeholder="0.00"></div><button type="button" class="btn danger privatePricingRemove" title="Remove item" aria-label="Remove item">×</button></div>'}
 function privatePricingPresetItemsForTypes(values){
   return jobTypeValues(values).filter(function(name){return normaliseJobTypeKey(name)!=='general'}).map(function(name){
     var t=templateDataForType(name),fallback=templates&&templates[name]?templates[name]:{},rawPrice=t.amount_quoted;
