@@ -30,6 +30,7 @@ function setup({write='lost',rowEdit=null,missFirst=false,ledgerFails=false,alre
     if(write==='lost')return {status:0,error:{message:'TypeError: Load failed'}};
     return {data:[row]};
    }}}};}}};
+ vm.runInNewContext(fs.readFileSync('public/js/vecta-job-rules.js','utf8'),ctx);
  vm.runInNewContext(sources,ctx);
  return {effects,ctx,run:(options)=>ctx.syncSavedJobBundleInBackground({...base},null,null,options)};
 }

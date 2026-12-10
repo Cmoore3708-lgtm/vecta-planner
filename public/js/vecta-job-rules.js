@@ -269,9 +269,28 @@
     }
   }
 
+  function matchesSavedJob(row,expected,sameField){
+    return Object.keys(expected).every(function(key){
+      const saved=row[key],wanted=expected[key];
+      if(['updated_at','created_at','completed_at','dvsa_last_checked'].includes(key)){
+        if(!saved||!wanted)return !saved&&!wanted;
+        return Date.parse(saved)===Date.parse(wanted);
+      }
+      if(key==='customer_note')return String(saved||'')===String(wanted||'');
+      return sameField(saved,wanted,key);
+    });
+  }
+
+  function returnToMechanic(live,draft,save){
+    // Returning a job changes its allocation and stage, not its saved paperwork,
+    // description or price. The user can save other edits in the full editor.
+    const note=String(live.customer_note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'');
+    return save(live,{status:'booked',completed_at:null,technician:draft.technician,booking_date:draft.booking_date,drop_time:draft.drop_time,customer_note:note});
+  }
+
   root.VectaJobRules=Object.freeze({
     bindFleetContact,
-    bindMotTechnician,showSavedBookingDate,createQuickJobSaver,
+    bindMotTechnician,showSavedBookingDate,createQuickJobSaver,returnToMechanic,matchesSavedJob,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,

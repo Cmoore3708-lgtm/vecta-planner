@@ -53,3 +53,15 @@ test('quick completion and return keep the old state until confirmed and only ap
  assert.equal(job.status,'work_complete');replies.shift()(true);assert.equal(await returned,true);
  assert.equal(job.status,'booked');assert.deepEqual(events,['task','save','render']);
 });
+
+test('the production return button uses the confirmed workflow and cannot overwrite the price',async()=>{
+ const root={};vm.runInNewContext(readFileSync('public/js/vecta-job-rules.js','utf8'),{window:root});
+ const j={id:'demo',status:'work_complete',amount_quoted:95,customer_note:'Keep this note\n[[VECTA_WORK_COMPLETED:2026-12-10T12:00Z]]'};
+ const draft={technician:'Chris',booking_date:'2026-12-11',drop_time:'10:00',customer_note:'Stale note',amount_quoted:0};
+ let proposed;
+ assert.equal(await root.VectaJobRules.returnToMechanic(j,draft,async(prev,edits)=>{assert.equal(prev,j);proposed=edits;return true}),true);
+ assert.equal(j.status,'work_complete');assert.equal(proposed.status,'booked');assert.equal(proposed.customer_note,'Keep this note');assert.equal(proposed.amount_quoted,undefined);
+ const handler=source.slice(source.indexOf('var returnToMechanicButton'),source.indexOf('var completeButton',source.indexOf('var returnToMechanicButton')));
+ assert.match(handler,/if\(await returnJobToMechanic\(live,draft\)&&returnToMechanicButton\.isConnected\)closeModals/);
+ assert.doesNotMatch(handler,/upsertRemote|live\[k\]=/);
+});
