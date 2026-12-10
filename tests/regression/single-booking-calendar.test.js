@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const source=fs.readFileSync('website/booking/index.html','utf8');
 function fn(name){const start=source.indexOf('function '+name+'('),end=source.indexOf('\nfunction ',start+1);return source.slice(start,end);}
-function setup(types){const {document}=parseHTML('<html><body></body></html>');const context={document,state:{step:3,lookup:'success',mot_calendar_month:'',form:{job_types:types,mot_advisories:['Tyre worn'],inspect_mot_advisories:'',completion_deadline:'',available_slots:[{date:'2026-10-23',time:'08:00',technician:'Alfie'},{date:'2026-11-03',time:'09:00',technician:'Chris'}]}},esc:x=>x,prettyDate:x=>x,isMotBooking:()=>types.includes('MOT')};vm.createContext(context);vm.runInContext(['monthKey','calendarMonthLabel','shiftMonth','motCalendarHtml','hasBookingMotAdvisories','advisoryListHtml','advisoryQuestionHtml','stepHtml','bindV137'].map(fn).join('\n'),context);context.render=()=>{document.body.innerHTML=context.stepHtml();context.bindV137()};context.render();return context;}
+function setup(types){const {document}=parseHTML('<html><body></body></html>');const context={document,state:{step:3,lookup:'success',mot_calendar_month:'',form:{job_types:types,mot_advisories:['Tyre worn'],inspect_mot_advisories:'',completion_deadline:'',available_slots:[{date:'2026-10-23',time:'08:00',technician:'Alfie'},{date:'2026-11-03',time:'09:00',technician:'Chris'}]}},esc:x=>x,prettyDate:x=>x,isMotBooking:()=>types.includes('MOT')};vm.createContext(context);vm.runInContext(['monthKey','calendarMonthLabel','shiftMonth','motCalendarHtml','hasBookingMotAdvisories','advisoryListHtml','advisoryQuestionHtml','collectionTimeOptions','stepHtml','bindV137'].map(fn).join('\n'),context);context.render=()=>{document.body.innerHTML=context.stepHtml();context.bindV137()};context.render();return context;}
 test('every work type uses one calendar and no appointment list or later calendar',()=>{
  for(const types of [['Service'],['Tyres'],['Other'],['MOT'],['MOT','Service']]){
   const c=setup(types),doc=c.document;
@@ -28,4 +28,17 @@ test('empty availability prevents date selection and advisories remain answerabl
  assert.equal(c.document.querySelector('.appointment-advisories>b').textContent,'THESE ADVISORIES WERE RECOMMENDED ON YOUR LAST MOT');
  assert.match(source,/\.advisories\.appointment-advisories>b\{color:#000;font-size:14px/);
  assert.match(source,/\.advisories ul\{font-weight:400\}/);
+});
+
+test('collection requires an explicit choice and retains each quarter-hour through redraws',()=>{
+ const c=setup(['Other']),select=()=>c.document.querySelector('select[data-field="completion_deadline"]');
+ assert.equal(select().querySelector('[selected]').getAttribute('value'),'');
+ const values=[...select().querySelectorAll('option')].slice(1).map(option=>option.value);
+ assert.equal(values.length,17);
+ for(let i=0;i<values.length;i++){
+  const minutes=720+i*15;
+  assert.equal(values[i],Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'));
+  c.state.form.completion_deadline=values[i];c.render();
+  assert.equal(select().querySelector('[selected]').value,values[i]);
+ }
 });
