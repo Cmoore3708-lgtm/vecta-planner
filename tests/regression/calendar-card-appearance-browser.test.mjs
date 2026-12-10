@@ -35,7 +35,8 @@ function fixture(mechanic,dashboard){
   ${calendar}
   installNewJobAvailabilityCalendar(true,'${field}');
   ${dashboard?"document.getElementById('currentDate').onclick({preventDefault(){}});":"document.querySelector('.bookingDateDisclosure').open=true;"}
-  Promise.resolve().then(()=>{
+  const rendered=${dashboard?"Promise.resolve()":"new Promise(resolve=>document.querySelector('.bookingDateDisclosure').addEventListener('toggle',resolve,{once:true}))"};
+  rendered.then(()=>{
    const differences=[],cards=[...document.querySelectorAll('button.v243PlannerJob')];
    const properties=['fontSize','fontFamily','fontWeight','lineHeight','letterSpacing','textAlign','color','backgroundColor','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderLeftWidth','borderTopColor','borderLeftColor','borderRadius','boxShadow','whiteSpace','textOverflow'];
    for(const card of cards){

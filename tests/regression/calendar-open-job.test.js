@@ -10,19 +10,24 @@ const helpers={};vm.runInNewContext(helper,helpers);
 const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const start=html.indexOf('function installNewJobAvailabilityCalendar(');
 const source=html.slice(start,html.indexOf('\n\nfunction previousVehicleWork(',start));
-async function setup({dashboard=false,currentId='editing-1'}={}){
+async function setup({dashboard=false,currentId='editing-1',openDate=true}={}){
   const fieldId=dashboard?'currentDate':'job_booking_date';
   const {document,window}=parseHTML('<html><body><div class="'+(dashboard?'':'jobModalCard')+'"><input id="'+fieldId+'" value="2026-11-18"><textarea id="work">Original work</textarea><input id="part" value="Filter"><input id="ordered" type="checkbox"></div></body></html>');
   const jobs=[{id:'job-1',registration:'TEST01',booking_date:'2026-11-18',technician:'Alfie',status:'booked',work_required:'Full Service',estimated_hours:1}];
-  const opened=[],popups=[],prompts=[];
+  const opened=[],popups=[],prompts=[];let dateScans=0;
   window.VectaCalendarJobPopup={plannerHtml:helpers.calendarPlannerHtml,open:(id)=>{popups.push(id);opened.push(id);}};
-  const ctx={document,window,Event:window.Event,app:{jobs,settings:{mechanics:['Alfie','Chris','Anyone']}},editingJobId:currentId,selectedIso:()=> '2026-11-18',todayIso:()=> '2026-11-16',esc:v=>String(v||'').replaceAll('"','&quot;'),niceDate:v=>v,isVehicleTaxJob:()=>false,vectaJobIsDeletedForLists:j=>!!j.deleted,isUnallocatedJob:()=>false,plannerTechnicianLane:v=>v,mechanicHours:()=>1,byTime:()=>0,jobTitle:()=> 'Work',openJobModal:id=>opened.push(id),confirm:message=>{prompts.push(message);return ctx.allowDiscard;},allowDiscard:false};
+  const ctx={document,window,Event:window.Event,app:{jobs,settings:{mechanics:['Alfie','Chris','Anyone']}},editingJobId:currentId,selectedIso:()=> '2026-11-18',todayIso:()=> '2026-11-16',esc:v=>String(v||'').replaceAll('"','&quot;'),niceDate:v=>v,isVehicleTaxJob:()=>{dateScans++;return false},vectaJobIsDeletedForLists:j=>!!j.deleted,isUnallocatedJob:()=>false,plannerTechnicianLane:v=>v,mechanicHours:()=>1,byTime:()=>0,jobTitle:()=> 'Work',openJobModal:id=>opened.push(id),confirm:message=>{prompts.push(message);return ctx.allowDiscard;},allowDiscard:false};
   vm.runInNewContext("\'use strict\';\n"+source,ctx);ctx.installNewJobAvailabilityCalendar(true,fieldId);
   await Promise.resolve();
-  if(dashboard)document.getElementById(fieldId).onclick({preventDefault(){}});
+  function openChooser(){
+    document.getElementById(fieldId).onclick({preventDefault(){}});
+    const details=document.querySelector('.bookingDateDisclosure');
+    if(details)details.ontoggle();
+  }
+  if(openDate)openChooser();
   const card=()=>document.querySelector('[data-v243-open-job]');
   const click=target=>(target||card()).dispatchEvent(new window.Event('click',{bubbles:true,cancelable:true}));
-  return {ctx,document,window,jobs,opened,popups,prompts,card,click,fieldId};
+  return {ctx,document,window,jobs,opened,popups,prompts,card,click,fieldId,openChooser,get dateScans(){return dateScans}};
 }
 
 for(const dashboard of [false,true])test(`calendar opens the exact job from nested card text (${dashboard?'dashboard':'booking'})`,async()=>{
@@ -62,4 +67,14 @@ test('stale deleted or completed calendar cards cannot open and rerendered cards
 test('a prefilled new booking stays open when another job opens in a popup',async()=>{
   const t=await setup({currentId:null});t.click();assert.deepEqual(t.popups,['job-1']);assert.equal(t.prompts.length,0);
   assert.equal(t.ctx.editingJobId,null);assert.equal(t.document.getElementById('work').value,'Original work');
+});
+
+test('an existing job opens without building its closed date chooser',async()=>{
+  const t=await setup({openDate:false});
+  assert.equal(t.dateScans,0);
+  assert.equal(t.card(),null);
+  assert.equal(t.document.querySelector('.bookingDateDisclosure summary').textContent,'Change booking date');
+  t.openChooser();
+  assert.ok(t.dateScans>0);
+  assert.equal(t.card().dataset.v243OpenJob,'job-1');
 });
