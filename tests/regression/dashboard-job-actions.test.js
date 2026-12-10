@@ -5,9 +5,9 @@ import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 const html=readFileSync('index.html','utf8');
 const helper=html.slice(html.indexOf('function syncOfficeJobActions(account)'),html.indexOf('function openJobModal(id,preset)'));
-function setup({mechanic=true,account='Staff',mileage=true,saved=true}={}){
+function setup({mechanic=true,account='Staff',saved=true}={}){
  const {window,document}=parseHTML('<html><body><div id="jobModal"><input id="job_status" value="booked"><div class="modalFoot"><button id="markComplete">Mark as complete</button><button id="markReady">Ready to invoice</button><button id="deleteJob">Delete</button><button id="saveJob">Save & Close</button></div></div></body></html>');
- window.VECTA_MECHANIC_DEPLOYMENT=mechanic;const saves=[];const c={window,document,editingJobId:'j',isJobInvoiced:()=>false,vectaStartCustomerProgress:()=>{},vectaInstallTrackingLink:()=>{},installWebsiteBookingConfirmationButton:()=>{},requireCurrentJobMileage:()=>mileage,fleetIsContractorIncome:value=>String(value).toUpperCase()==='CONTRACTOR'};vm.createContext(c);
+ window.VECTA_MECHANIC_DEPLOYMENT=mechanic;const saves=[];const c={window,document,editingJobId:'j',isJobInvoiced:()=>false,vectaStartCustomerProgress:()=>{},vectaInstallTrackingLink:()=>{},installWebsiteBookingConfirmationButton:()=>{},fleetIsContractorIncome:value=>String(value).toUpperCase()==='CONTRACTOR'};vm.createContext(c);
  // Match the real app boundary: app and saveJob are private to its closure.
  vm.runInContext(`(function(){const app={jobs:[{id:'j',status:'booked',customer_account:${JSON.stringify(account)}}]};function gatherJob(){return {id:'j'};}async function saveJob(id){capture(id,document.getElementById('job_status').value);return ${saved};}${helper}window.installForTest=installDashboardJobActions;})();`,Object.assign(c,{capture:(...args)=>saves.push(args)}));
  window.installForTest('j');return {window,document,saves,c};
@@ -18,8 +18,10 @@ for(const account of ['Staff','NMUK','CONTRACTOR'])test(`mechanic ${account} car
 test('Main retains completion handlers and Staff readiness',()=>{
  const t=setup({mechanic:false});assert.equal(t.document.getElementById('markComplete').style.display,'');assert.equal(t.document.getElementById('markComplete').staffInvoiceCheck,true);assert.equal(t.document.getElementById('markComplete').textContent,'Mark complete');assert.equal(t.document.getElementById('markReady').textContent,'Ready to invoice');assert.equal(t.document.getElementById('v280MechanicWorkComplete'),null);
 });
-test('mechanic action refuses missing mileage and restores status on rejected save',async()=>{
- const missing=setup({mileage:false});await missing.document.getElementById('v280MechanicWorkComplete').onclick();assert.equal(missing.saves.length,0);assert.equal(missing.document.getElementById('job_status').value,'booked');
+test('mechanic action does not recheck mileage and restores status on rejected save',async()=>{
+ const noMileage=setup();noMileage.c.requireCurrentJobMileage=()=>assert.fail('unexpected mileage recheck');
+ await noMileage.document.getElementById('v280MechanicWorkComplete').onclick();
+ assert.deepEqual(noMileage.saves,[['j','work_complete']]);
  const rejected=setup({saved:false});const button=rejected.document.getElementById('v280MechanicWorkComplete');await button.onclick();assert.equal(rejected.document.getElementById('job_status').value,'booked');assert.equal(button.disabled,false);
 });
 test('editor installs dashboard actions after helper setup for internal and external openings',()=>{
