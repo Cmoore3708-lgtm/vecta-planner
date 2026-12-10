@@ -372,13 +372,13 @@ function vehicleMatches(value, expected={}) {
         img.alt = 'Green Nissan Qashqai CM14 KEL';
         return;
       }
-      if (url === '/assets/vehicles/nissan-leaf-new-turquoise.webp') {
+      if (url === '/assets/vehicles/nissan-leaf-new-turquoise.webp' || url === '/assets/vehicles/nissan-leaf-nmuk.webp') {
         mountTokens.delete(img);
         img.src = url;
         img.dataset.vehicleReady = '1';
         img.dataset.vehicleRender = url;
         delete img.dataset.personalising;
-        img.alt = 'Turquoise new-generation Nissan LEAF';
+        img.alt = url === '/assets/vehicles/nissan-leaf-nmuk.webp' ? 'Turquoise Nissan LEAF with NMUK front plate' : 'Turquoise new-generation Nissan LEAF';
         return;
       }
       if (!match) return;
