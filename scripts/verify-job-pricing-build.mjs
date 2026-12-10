@@ -30,7 +30,7 @@ export function verifyBuiltJobPricing(directory='dist'){
   assert.ok(quickRulePath,entry+' needs a release-pinned quick-save helper');
   const quickBridge=source.match(/window\.VectaJobRules\.createQuickJobSaver\(\{[^}]+\}\)/)?.[0];
   assert.ok(quickBridge,entry+' must pass the private planner dependencies');
-  const quickContext={window:{},app:{jobs:[]},...Object.fromEntries(['vectaRecordWorkCompleted','syncSavedJobBundleInBackground','showPlannerAvailabilityNotice','syncTaskFromMiniJob','syncFleetMaintenanceFromJob','showTowbarRemovalReminder','saveLocal','render'].map(name=>[name,()=>name]))};
+  const quickContext={window:{},app:{jobs:[]},...Object.fromEntries(['vectaRecordWorkCompleted','syncSavedJobBundleInBackground','showPlannerAvailabilityNotice','syncTaskFromMiniJob','syncFleetMaintenanceFromJob','showTowbarRemovalReminder','saveLocal','render','paintQuickEdits'].map(name=>[name,()=>name]))};
   vm.runInNewContext(readFileSync(resolve(directory,'.'+quickRulePath),'utf8'),quickContext);
   const quickSave=vm.runInNewContext('(function(){return '+quickBridge+';})()',quickContext);
   assert.equal(typeof quickSave,'function');
