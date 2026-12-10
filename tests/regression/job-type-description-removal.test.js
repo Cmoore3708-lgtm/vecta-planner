@@ -70,3 +70,17 @@ test('ordered-tyre refusal preserves selection and description',()=>{
   c.window.VectaJobPricing={removeTyres:()=>false,selected(){assert.fail('Refused removal must not change pricing');}};
   c.applyTemplate('Tyres');assert.equal(work.value,'Tyres\n'+presets.MOT.work_required);assert.equal(fields.job_job_type.value,'Tyres || MOT');
 });
+
+test('saved full and interim template prices cannot populate the invoice before the worker returns',()=>{
+  for(const [name,price] of [['Full Service',160],['Interim Service',110]]){
+    const {c,fields}=setup();
+    c.app.settings.jobTemplates={...presets,[name]:{...presets[name],amount_quoted:price}};
+    vm.runInContext(fn('privatePricingPresetItemsForTypes'),c);
+    const rows=c.privatePricingPresetItemsForTypes([name,'MOT']);
+    assert.equal(rows[0].price,'');
+    assert.equal(rows[1].price,65);
+    fields.job_amount_quoted.value='';
+    c.applyTemplate(name);
+    assert.equal(fields.job_amount_quoted.value,'');
+  }
+});

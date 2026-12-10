@@ -59,7 +59,7 @@ function jobPartRowHtml(p,uid){
   if(editor.lookupKey===JSON.stringify(request)&&editor.busy){box.innerHTML='<div class="job-service-loading" role="status"><span class="job-price-spinner" aria-hidden="true"></span><div><strong>Looking up oil and filter prices…</strong><p>'+esc(request.service==='Full Service'?'Engine oil, oil filter, air filter and cabin filter':'Engine oil and oil filter')+'</p></div></div>';box.style.display='';return true;}
   if(editor.lookupKey===JSON.stringify(request)&&editor.pending){
    const pending=editor.pending,vat=value('job_vat_mode'),amount=vat==='ex_vat'?Math.round(pending.totalPence/1.2):pending.totalPence;
-   box.style.display='';box.innerHTML='<div data-service-offer role="status"><div class="servicePricingActions"><div><strong>'+esc(request.service)+' price ready</strong><div class="servicePricingNote">Your edits were kept. Use this price when ready.</div></div><div class="servicePricingPrice">'+money(amount)+'<small class="job-price-vat">'+(vat==='ex_vat'?'ex VAT':vat==='no_vat'?'No VAT':'inc VAT')+'</small></div></div><p class="servicePricingNote">'+esc(pending.label)+'</p><button type="button" class="btn dark" data-use-service-price>Use service price</button></div>';
+   box.style.display='';box.innerHTML='<div data-service-offer role="status"><div class="servicePricingActions"><div><strong>'+esc(request.service)+' price ready</strong><div class="servicePricingNote">The service details changed during lookup. Use this price to replace the service invoice lines.</div></div><div class="servicePricingPrice">'+money(amount)+'<small class="job-price-vat">'+(vat==='ex_vat'?'ex VAT':vat==='no_vat'?'No VAT':'inc VAT')+'</small></div></div><p class="servicePricingNote">'+esc(pending.label)+'</p><button type="button" class="btn dark" data-use-service-price>Use service price</button></div>';
    box.querySelector('[data-use-service-price]').onclick=editor.apply.onclick;return true;
   }
   if(editor.lookupKey===JSON.stringify(request)&&editor.notice){
@@ -143,7 +143,7 @@ function jobPartRowHtml(p,uid){
     const quote=data.quote;
     if(quote.expiresAt<=Date.now()||JSON.stringify(quote.request)!==key)throw Error('Quote expired. Refresh prices to retry.');
     const missing=(data.missingKinds||quote.items?.filter(p=>p.estimated).map(p=>p.kind)||[]).map(k=>partNames[k]||k);
-    const label=quote.guidePrice?'Estimated service price ready. '+(missing.length?'Missing GSF prices: '+missing.join(', ')+'. These costs are clearly marked as estimated.':'Some supplier availability is unconfirmed.'):'Oil and filter prices received. Parts and calculated service price filled in below.';
+    const label=quote.guidePrice?'Estimated service price ready. '+(missing.length?'Missing GSF prices: '+missing.join(', ')+'. These costs are clearly marked as estimated.':'Some supplier availability is unconfirmed.'):'Calculated from the oil and filter prices returned by GSF.';
     offer(label,quote.totalPence,()=>{parts(data.parts,serviceScope);price(request.service+(quote.guidePrice?' — guide price':' — GSF'),quote.totalPence,'service');status(label);},quote.expiresAt);return;
    }
    await fallback('GSF lookup timed out.');
