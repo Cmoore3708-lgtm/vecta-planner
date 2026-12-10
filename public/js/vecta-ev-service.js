@@ -405,6 +405,11 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
     paperworkCompletionNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
     return false;
   }
+  // Only the office can explicitly complete a service visit without mechanic sign-off.
+  // The shared sheet is left unchanged; this is a decision about the job only.
+  if(!mechanic && kind==='service' && status==='completed' && typeof globalThis.window?.confirm==='function'){
+    return globalThis.window.confirm('The Service Sheet is saved but has no mechanic sign-off. Mark this job complete anyway?');
+  }
   paperworkCompletionNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':
     'The '+title+' is filled in, but there is no mechanic sign-off. Ask the mechanic to open and save it from the mechanic’s view.');
   return false;

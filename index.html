@@ -9233,7 +9233,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-workshop-access.js"></script>
 <script src="/js/vecta-cloud-reads.js"></script>
 <script src="/js/vecta-paperwork-cache.js"></script>
-<script src="/js/vecta-ev-service.js?v=20261210-signed-sheet"></script>
+<script src="/js/vecta-ev-service.js?v=20261210-office-override"></script>
 <script src="/js/vecta-paperwork-recovery.js"></script>
 <script src="/js/vecta-invoice-save.js"></script>
 <script src="/js/vecta-job-rules.js"></script>
@@ -16139,7 +16139,11 @@ async function saveJob(id){
   reviewModal?.syncMotTechnician?.();
   var j=gatherJob(id);
   if(window.VectaMonthlyPool&&!window.VectaMonthlyPool.validate(j))return false;
-  if(['completed','work_complete','ready_to_invoice'].includes(j.status)&&!await paperworkAllowsStatus(j,j.status,savedJobBeforeEdit&&savedJobBeforeEdit.status))return false;
+  if(['completed','work_complete','ready_to_invoice'].includes(j.status)&&!await paperworkAllowsStatus(j,j.status,savedJobBeforeEdit&&savedJobBeforeEdit.status)){
+    var rejectedStatus=reviewModal?.querySelector('#job_status');
+    if(rejectedStatus&&rejectedStatus.value===j.status&&savedJobBeforeEdit)rejectedStatus.value=savedJobBeforeEdit.status||'booked';
+    return false;
+  }
   if(acceptingWebsiteRequest){j.website_request_id=reviewModal.dataset.websiteRequestId;j.source='website booking';j.booking_source='Website booking';}
   if(asQuote||String(j.status||'').toLowerCase()==='quote'){j.status='quote';j.technician='Unallocated';j.booking_date=null;j.drop_time=null;j.ramp='';j.archived=false;}
   if(savedJobBeforeEdit){

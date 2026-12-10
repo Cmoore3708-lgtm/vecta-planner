@@ -134,3 +134,37 @@ test('a mechanic can sign with no service book, and office completion trusts tha
   assert.equal(await complete(),false);
   assert.match(alerts.pop(),/No shared Service Sheet/);
 });
+
+
+test('an office sign-off override is explicit, visit-specific and never available to mechanics', async () => {
+  const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');
+  const job={id:'current',registration:'QA12ABC'};
+  const html='<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">50,811</span><table class="ssOps"><tr data-booked-required="true"><td>Engine oil and filter change</td><td class="ssDone"><span class="selected"></span></td></tr></table></div>';
+  let record={job_id:job.id,html},confirmations=[],accept=false,kind='service',unavailable=false;
+  const notices=[];
+  window.VECTA_MECHANIC_DEPLOYMENT=false;
+  window.confirm=message=>{confirmations.push(message);return accept;};
+  const ctx={document,window,alert:message=>notices.push(message),currentJobMileageRequired:()=>true,paperworkKindForJob:()=>kind,paperworkTitle:()=>'Service Sheet',fetchLatestServiceRecordRemote:async()=>{if(unavailable)throw Error('Offline');return record;},serviceRecordJobId:r=>r.job_id,normaliseCurrentJobMileage:value=>String(value||'').replaceAll(',','')};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+  const complete=(status='completed')=>ctx.checkBookedPaperwork(job,status,'booked',ctx);
+  assert.equal(await complete(),false);
+  assert.match(confirmations.pop(),/no mechanic sign-off.*complete anyway/);
+  accept=true;
+  assert.equal(await complete(),true);assert.equal(confirmations.length,1);
+  assert.equal(record.html,html);
+  confirmations=[];
+  window.VECTA_MECHANIC_DEPLOYMENT=true;
+  assert.equal(await complete(),false);
+  assert.match(document.querySelector('[data-paperwork-completion-notice]').textContent,/Save the completed/);
+  window.VECTA_MECHANIC_DEPLOYMENT=false;
+  assert.equal(await complete('ready_to_invoice'),false);
+  record={job_id:'other',html};assert.equal(await complete(),false);
+  record=null;assert.equal(await complete(),false);
+  record={job_id:job.id,html:html.replace('class="selected"','class="ssCheck"')};assert.equal(await complete(),false);
+  record={job_id:job.id,html:html.replace('>50,811<','><')};assert.equal(await complete(),false);
+  kind='safety';record={job_id:job.id,html};assert.equal(await complete(),false);
+  kind='service';
+  unavailable=true;assert.equal(await complete(),false);
+  unavailable=false;record={job_id:job.id,html:html.replace('data-sheet-type="service"','data-sheet-type="service" data-mechanic-signed="true"')};assert.equal(await complete(),true);
+  assert.equal(confirmations.length,0);
+});
