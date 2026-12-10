@@ -405,6 +405,9 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   // The mechanic validated and saved this visit. Do not re-check the answers at completion.
   if(sheet.dataset.mechanicSigned==='true')return true;
+  if(officeComplete&&onSiteService){
+    return globalThis.window.confirm('The '+title+' sheet is saved. Confirm the service was carried out and mark this job complete without mechanic sign-off?');
+  }
   const missing=paperworkMissingCheck(sheet);
   if (missing) {
     paperworkCompletionNotice(mechanic?'On the '+title+', complete '+missing+', then save.':
@@ -417,7 +420,7 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   // Only the office can explicitly complete a service visit without mechanic sign-off.
   // The shared sheet is left unchanged; this is a decision about the job only.
-  if(officeComplete&&(kind==='service'||onSiteService)){
+  if(officeComplete&&kind==='service'){
     return globalThis.window.confirm('The '+title+(onSiteService?' sheet':'')+' is saved but has no mechanic sign-off. Mark this job complete anyway?');
   }
   paperworkCompletionNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':

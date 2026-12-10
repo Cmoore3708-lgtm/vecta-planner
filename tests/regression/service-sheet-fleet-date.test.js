@@ -62,3 +62,20 @@ test('a service-sheet date is passed once to the existing Fleet writer and rejec
   await assert.rejects(ctx.syncServiceSheetDueDateToFleet(sheet,'QA12XYZ'),/did not confirm/);
   assert.deepEqual(writes,[['save',true],['persist',true]]);
 });
+
+test('an early internal service sheet projects twelve months and leaves the plan alone until completion',async()=>{
+  const plan={currentDueDate:'2027-04-01',type:'Internal Service'},vehicle={id:'internal-car'};
+  const job={registration:'TEST',booking_date:'2026-12-10',job_type:'On-Site Service'};
+  const context={app:{vehicles:[]},normalisePaperworkKind:k=>k,normReg:v=>v,
+    fleetVehicleForRegistration:()=>vehicle,fleetPlanMatching:(_,kind)=>kind==='service'?plan:null,
+    jobVehicleDueData:()=>({}),paperworkTitle:()=> 'On-Site Service',fleetDate:p=>p.currentDueDate,
+    isOnSiteService:()=>true,isSixMonthSafetyCheck:()=>false};
+  for(const name of ['fleetAddMonthsFromDue','serviceSheetDueData']){
+    vm.runInNewContext(html.split('\n').find(line=>line.startsWith('function '+name+'(')),context);
+  }
+  const date=context.serviceSheetDueData(job,'internal').nextServiceDue;
+  assert.equal(date,'2027-12-10');
+  vm.runInNewContext(html.slice(html.indexOf('async function syncServiceSheetDueDateToFleet'),html.indexOf('function showServiceSheetFleetWarning')),context);
+  assert.equal(await context.syncServiceSheetDueDateToFleet({getAttribute:()=>'internal',querySelector:()=>({value:date,dataset:{}})},'TEST'),true);
+  assert.equal(plan.currentDueDate,'2027-04-01');
+});

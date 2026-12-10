@@ -189,12 +189,16 @@ test('office can confirm on-site work for this visit without creating paperwork 
   record={job_id:job.id,html};assert.equal(await complete(),true);assert.equal(confirmations,4);
   assert.deepEqual(record,{job_id:job.id,html});
   record={job_id:'previous-visit',html};assert.equal(await complete(),false);
-  record={job_id:job.id,html:html.replace('ssTickBox selected','ssTickBox')};assert.equal(await complete(),false);
+  record={job_id:job.id,html:html.replace('ssTickBox selected','ssTickBox')};
+  accept=false;assert.equal(await complete(),false);
+  accept=true;assert.equal(await complete(),true);
+  window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
+  window.VECTA_MECHANIC_DEPLOYMENT=false;
   record=null;
   assert.equal(await complete('ready_to_invoice'),false);
   safety=true;assert.equal(await complete(),false);safety=false;
   error=true;assert.equal(await complete(),false);error=false;
   online=false;const before=reads;assert.equal(await complete(),false);assert.equal(reads,before);online=true;
   window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
-  assert.equal(confirmations,4);
+  assert.equal(confirmations,6);
 });
