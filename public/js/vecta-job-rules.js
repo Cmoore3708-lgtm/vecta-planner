@@ -245,13 +245,37 @@
     refresh();
   }
 
+  function showPlannerAvailabilityNotice(message){var document=root.document,old=document.getElementById('plannerAvailabilityNotice');if(old)old.remove();var notice=document.createElement('div');notice.id='plannerAvailabilityNotice';notice.setAttribute('role','status');notice.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:90vw;padding:16px 20px;background:#20242b;color:#fff;border-radius:12px;box-shadow:0 8px 32px #0004;z-index:100000;display:flex;align-items:center;gap:16px';var text=document.createElement('span');text.textContent=message;notice.appendChild(text);var close=document.createElement('button');close.type='button';close.textContent='Dismiss';close.className='btn';close.onclick=function(){notice.remove()};notice.appendChild(close);document.body.appendChild(notice);root.setTimeout(function(){notice.remove()},8000)}
+
+  var pendingQuickEditMessage='This job is still saving. Wait for it to finish, then try your change again.';
+  var quickEditKeys=['assignJob','mobileMove','mobileTime','mobileRamp','mobileStatus','quickReturn'];
+  var quickEditSelector='[data-assign-job],[data-mobile-move],[data-mobile-time],[data-mobile-ramp],[data-mobile-status],[data-quick-return]';
+  var quickEditLabels=new WeakMap();
+  function paintQuickJobSaves(scope,pending){
+    scope.querySelectorAll(quickEditSelector).forEach(function(control){
+      var id=quickEditKeys.map(function(key){return control.dataset[key]}).find(Boolean);
+      if(pending(id)){
+        if(!quickEditLabels.has(control))quickEditLabels.set(control,{label:control.textContent,busy:control.getAttribute('aria-busy')});
+        control.setAttribute('aria-busy','true');
+        control.textContent='Saving…';
+      }else if(quickEditLabels.has(control)){
+        var original=quickEditLabels.get(control);
+        control.textContent=original.label;
+        if(original.busy===null)control.removeAttribute('aria-busy');
+        else control.setAttribute('aria-busy',original.busy);
+        quickEditLabels.delete(control);
+      }
+    });
+  }
+
   function createQuickJobSaver(actions){
     var quickJobSaves=new Set();
-    return async function(previous,changes){
+    async function save(previous,changes){
       var id=String(previous.id),previousStatus=previous.status;
-      if(quickJobSaves.has(id))return false;
+      if(save.pending(id)){actions.showPlannerAvailabilityNotice(pendingQuickEditMessage);return false;}
       quickJobSaves.add(id);
       try{
+        actions.paint?.(save.pending);
         var j=Object.assign({},previous,changes,{updated_at:new Date().toISOString()});
         j.archived=j.status==='completed';
         if(j.archived&&!j.completed_at)j.completed_at=j.updated_at;
@@ -265,8 +289,10 @@
           if(j.status!==previousStatus&&['completed','work_complete','ready_to_invoice'].includes(j.status)&&actions.showTowbarRemovalReminder)actions.showTowbarRemovalReminder(current);
         }
         actions.saveLocal();actions.render();return true;
-      }finally{quickJobSaves.delete(id)}
+      }finally{quickJobSaves.delete(id);actions.paint?.(save.pending);}
     }
+    save.pending=id=>quickJobSaves.has(String(id));
+    return save;
   }
 
   function matchesSavedJob(row,expected,sameField){
@@ -290,7 +316,7 @@
 
   root.VectaJobRules=Object.freeze({
     bindFleetContact,
-    bindMotTechnician,showSavedBookingDate,createQuickJobSaver,returnToMechanic,matchesSavedJob,
+    bindMotTechnician,showSavedBookingDate,createQuickJobSaver,paintQuickJobSaves,showPlannerAvailabilityNotice,pendingQuickEditMessage,returnToMechanic,matchesSavedJob,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,

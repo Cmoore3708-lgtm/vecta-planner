@@ -10,8 +10,8 @@ import {trackable} from '../../lib/job-progress.js';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 const traverse=traverseModule.default||traverseModule;
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
-const names=new Set(['statusText','jobTypeInlineStyle','fleetPlannerJobCategories','fleetPlannerJobTypeKeyMatches','fleetPlannerJobsForVehicle','fleetBookedPlannerJob','fleetBookedTick','fleetBookedLink','fleetBookedGroupCell','completedJobCanUpdateFleet','financeValidJob','mechanicBookingIntervals','installProvisionalBookingActions','saveProvisionalBooking','syncSavedJobBundleInBackground','deleteJobCompletely','mobileCycleStatus','installDashboardJobActions','vectaInstallTrackingLink']);
-let source='';
+const names=new Set(['statusText','jobTypeInlineStyle','fleetPlannerJobCategories','fleetPlannerJobTypeKeyMatches','fleetPlannerJobsForVehicle','fleetBookedPlannerJob','fleetBookedTick','fleetBookedLink','fleetBookedGroupCell','completedJobCanUpdateFleet','financeValidJob','mechanicBookingIntervals','installProvisionalBookingActions','saveProvisionalBooking','syncSavedJobBundleInBackground','deleteJobCompletely','mobileCycleStatus','quickEditPending','installDashboardJobActions','vectaInstallTrackingLink']);
+let source='var quickSave;';
 for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
   if(![...names].some(name=>m[1].includes('function '+name+'(')))continue;
   traverse(parse(m[1],{sourceType:'script'}),{FunctionDeclaration(path){if(names.has(path.node.id.name))source+=m[1].slice(path.node.start,path.node.end)+'\n';}});

@@ -415,7 +415,7 @@ test('next available searches the first usable gap while explicitly chosen times
 test('phone assignment preserves fixed time and cancelling is side-effect free',()=>{
  const job=fixedJob('fixed','10:00'),ctx=stackedPlanner([job]);let updates=0;
  Object.assign(ctx,{findNextMechanicSlot:()=>{throw Error('Fixed time must not be auto-allocated')},updateJobQuick:(previous, proposed)=>{updates++;Object.assign(previous,proposed);return true},confirm:()=>false});
- vm.runInNewContext(namedFunctionSource('assignPlannerJob'),ctx);assert.equal(ctx.assignPlannerJob(job,'Chris','2026-11-05'),false);assert.equal(job.technician,'Alfie');assert.equal(updates,0);
+ vm.runInNewContext('var quickSave;'+namedFunctionSource('quickEditPending')+namedFunctionSource('assignPlannerJob'),ctx);assert.equal(ctx.assignPlannerJob(job,'Chris','2026-11-05'),false);assert.equal(job.technician,'Alfie');assert.equal(updates,0);
  ctx.confirm=()=>true;assert.equal(ctx.assignPlannerJob(job,'Chris','2026-11-05'),true);assert.equal(job.drop_time,'10:00');assert.equal(job.technician,'Chris');assert.equal(updates,1);
 });
 

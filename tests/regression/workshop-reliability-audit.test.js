@@ -42,7 +42,7 @@ test('quick completion and return keep the old state until confirmed and only ap
  const update=root.VectaJobRules.createQuickJobSaver(root);
  const first=update(job,{status:'completed'});
  assert.equal(await update(job,{status:'completed'}),false,'double tap must not write twice');
- assert.equal(job.status,'booked');assert.equal(job.customer_note,undefined);assert.equal(replies.length,1);assert.deepEqual(events,[]);
+ assert.equal(job.status,'booked');assert.equal(job.customer_note,undefined);assert.equal(replies.length,1);assert.deepEqual(events,[root.VectaJobRules.pendingQuickEditMessage]);events.length=0;
  replies.shift()(false);assert.equal(await first,false);
  assert.equal(job.status,'booked');assert.deepEqual(events,['Server did not confirm']);events.length=0;
  const second=update(job,{status:'completed'});replies.shift()(true);
@@ -64,4 +64,38 @@ test('the production return button uses the confirmed workflow and cannot overwr
  const handler=source.slice(source.indexOf('var returnToMechanicButton'),source.indexOf('var completeButton',source.indexOf('var returnToMechanicButton')));
  assert.match(handler,/if\(await returnJobToMechanic\(live,draft\)&&returnToMechanicButton\.isConnected\)closeModals/);
  assert.doesNotMatch(handler,/upsertRemote|live\[k\]=/);
+});
+
+test('a pending time change is visible, stops a second prompt and permits a fresh ramp retry',async()=>{
+ const {document}=parseHTML('<button data-mobile-time="a">Change time</button><button data-mobile-ramp="a">Change ramp</button><button data-quick-return="a">Return</button><button data-mobile-ramp="b">Other ramp</button>');
+ const [time,ramp,back,other]=document.querySelectorAll('button');
+ const jobs=[{id:'a',status:'booked',drop_time:'09:00',ramp:'Left'},{id:'b',status:'booked',ramp:'Middle'}];
+ const pending=[],notices=[],answers=['10:00','Left','Right'];
+ const window={};
+ const ctx={window,document,app:{jobs,settings:{}},
+  prompt(){assert.ok(answers.length,'unexpected prompt');return answers.shift();},
+  selectedIso:()=> '2026-12-11',normaliseClock:t=>t,isWebsiteBookingJob:()=>false,plannerBookingTimeNote:n=>n,plannerConfirmTimeMove:()=>true,
+  showPlannerAvailabilityNotice:message=>notices.push(message),
+  vectaRecordWorkCompleted(){},syncTaskFromMiniJob(){},syncFleetMaintenanceFromJob(){},saveLocal(){},render(){},
+  syncSavedJobBundleInBackground(job,link,prior){return new Promise(resolve=>pending.push(ok=>{if(ok)jobs[jobs.indexOf(prior)]=job;resolve(ok);}));}
+ };
+ vm.runInNewContext(readFileSync('public/js/vecta-job-rules.js','utf8'),ctx);
+ vm.runInNewContext(source.slice(source.indexOf('var quickSave;'),source.indexOf('function addMinutes')).split('\n').filter(line=>!line.startsWith('function showPlannerAvailabilityNotice')).join('\n'),ctx);
+ const first=ctx.mobileChangeTime('a');
+ for(const control of [time,ramp,back]){
+  assert.equal(control.textContent,'Saving…');assert.equal(control.getAttribute('aria-busy'),'true');
+ }
+ assert.equal(other.textContent,'Other ramp');
+ assert.equal(ctx.mobileChangeRamp('a'),undefined);
+ assert.deepEqual(answers,['Left','Right']);
+ assert.deepEqual(notices,[window.VectaJobRules.pendingQuickEditMessage]);
+ assert.equal(pending.length,1);
+ const second=ctx.mobileChangeRamp('b');assert.equal(pending.length,2);pending.pop()(true);assert.equal(await second,true);
+ assert.equal(other.textContent,'Other ramp');assert.equal(time.textContent,'Saving…');
+ pending.shift()(true);assert.equal(await first,true);
+ assert.equal(time.textContent,'Change time');assert.equal(ramp.getAttribute('aria-busy'),null);
+ const retry=ctx.mobileChangeRamp('a');pending.shift()(true);assert.equal(await retry,true);
+ assert.equal(jobs[0].drop_time,'10:00');assert.equal(jobs[0].ramp,'Right');
+ const rejection=ctx.updateJobQuick(jobs[0],{ramp:'Middle'});pending.shift()(false);assert.equal(await rejection,false);
+ assert.equal(ramp.textContent,'Change ramp');assert.equal(jobs[0].ramp,'Right');
 });
