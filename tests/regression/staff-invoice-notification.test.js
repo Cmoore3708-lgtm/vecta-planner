@@ -7,12 +7,12 @@ import gen from '@babel/generator';
 import traverse from '@babel/traverse';
 import {parseHTML} from 'linkedom';
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
-const names=['invoiceCustomerNotification','reserveInvoiceMessageWindow','closeInvoiceMessageWindow','promptInvoiceCustomerNotification','saveInvoiceAndNotify'];
+const names=['invoiceCustomerCollectionSentence','openInvoiceCustomerEmail','invoiceCustomerNotification','reserveInvoiceMessageWindow','closeInvoiceMessageWindow','promptInvoiceCustomerNotification','saveInvoiceAndNotify'];
 function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',platform:'Win32',maxTouchPoints:0}){
  const {document}=parseHTML('<html><body><div id="invoiceModal"></div></body></html>');
  const events=[],tab={closed:false,document:{body:{}},location:{replace:url=>events.push(['navigate',url])},close(){this.closed=true;events.push(['close'])}};
- const inv={id:'i',job_id:'j',total:175,customer_phone:'07700123456',customer_email:'customer@example.com'};
- const ctx={navigator,document,console,URL,AbortSignal,render(){},financialSection:'main',view:'planner',app:{jobs:[{id:'j',status:'completed',customer_account:'Staff',customer_note:'Contact preference: Email || Other: detail'}],customers:[],websiteRequests:[],invoices:[]},invoiceNotificationSaves:{},invoiceCustomerAccount:()=> 'STAFF',vehicleTaxInvoiceTitle:()=>'',invoiceEmailRecipient:i=>({email:i.customer_email,name:'Jane Smith'}),fleetInvoiceFormatRegistration:()=> 'AB12 CDE',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),closeModals:()=>document.getElementById('invoiceModal').classList.remove('open'),window:{open:()=>{events.push(['open']);return tab}},gatherInvoice:()=>inv,saveInvoice:async()=>{events.push(['save']);ctx.app.invoices=[inv];return true},createInvoiceCustomerLink:async()=>{events.push(['link']);return 'https://workshop.example/invoice?token=secure'}};
+ const inv={id:'i',job_id:'j',registration:'AB12 CDE',total:175,customer_phone:'07700123456',customer_email:'customer@example.com'};
+ const ctx={navigator,document,console,URL,AbortSignal,render(){},financialSection:'main',view:'planner',app:{jobs:[{id:'j',registration:'AB12CDE',status:'completed',customer_account:'Staff',customer_note:'Contact preference: Email || Other: detail'}],customers:[],websiteRequests:[],invoices:[]},invoiceNotificationSaves:{},invoiceCustomerAccount:()=> 'STAFF',vehicleTaxInvoiceTitle:()=>'',invoiceEmailRecipient:i=>({email:i.customer_email,name:'Jane Smith'}),fleetInvoiceFormatRegistration:()=> 'AB12 CDE',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),closeModals:()=>document.getElementById('invoiceModal').classList.remove('open'),window:{open:()=>{events.push(['open']);return tab}},gatherInvoice:()=>inv,saveInvoice:async()=>{events.push(['save']);ctx.app.invoices=[inv];return true},createInvoiceCustomerLink:async()=>{events.push(['link']);return 'https://workshop.example/invoice?token=secure'}};
  vm.createContext(ctx);
  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-visit-rules.js',import.meta.url),'utf8'),ctx);
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
@@ -23,7 +23,7 @@ function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
 test('Staff Save & Message uses WhatsApp even with an older Email preference; includes gross total and signed link',()=>{
  const {ctx,inv}=setup(),url='https://workshop.example/invoice?token=secure',n=ctx.invoiceCustomerNotification(inv,url);
  assert.equal(n.channel,'whatsapp');assert.equal(n.preferredUrl,n.whatsapp);
- assert.equal(new URL(n.email).searchParams.get('body'),'Hi Jane,\n\nWork is complete and your car is ready to collect. The total price is £175.00.\n\nYou can view your invoice here:\n'+url+'\n\nWe will send a payment link from BeePaid via text message shortly… Thank you for your custom.');
+ assert.equal(new URL(n.email).searchParams.get('body'),'Hi Jane,\n\nYour car is ready to collect. The total price is £175.00.\n\nYou can view your invoice here:\n'+url+'\n\nWe will send a payment link from BeePaid via text message shortly… Thank you for your custom.');
  ctx.app.jobs[0].customer_note='Contact preference: WhatsApp';const w=ctx.invoiceCustomerNotification(inv,url);assert.equal(w.preferredUrl,w.whatsapp);assert.equal(new URL(w.whatsapp).hostname,'web.whatsapp.com');assert.equal(new URL(w.whatsapp).pathname,'/send');assert.equal(new URL(w.whatsapp).searchParams.get('phone'),'447700123456');
 });
 test('reserve on click before asynchronous save; open only with confirmed invoice and PDF link; repeat saves supported',async()=>{
@@ -93,10 +93,31 @@ test('message links go directly to the signed invoice and reject external redire
  }
 });
 
-test('preparing an early-invoice message does not announce collection',()=>{
- const {ctx,inv}=setup();ctx.app.jobs[0].status='in_progress';
+test('the explicit invoice message announces collection even before the job is marked complete',async()=>{
+ const {ctx,inv,events}=setup({userAgent:'iPhone'});const job=ctx.app.jobs[0];job.status='in_progress';
  const notice=ctx.invoiceCustomerNotification(inv,'https://workshop.example/invoice');
- assert.match(notice.body,/Your invoice is ready/);
- assert.doesNotMatch(notice.body,/work is complete|and your car is ready to collect/i);
+ assert.match(notice.body,/Your car is ready to collect.*£175.00/);
+ assert.equal(new URL(notice.email).searchParams.get('body'),notice.body);
  assert.match(new URL(notice.email).searchParams.get('subject'),/invoice$/);
+ assert.equal(await ctx.saveInvoiceAndNotify('i'),true);
+ assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate']);
+ assert.match(new URL(events[3][1]).searchParams.get('text'),/Your car is ready to collect/);
+ assert.equal(job.status,'in_progress','preparing the message does not complete the job or mark it sent');
+});
+test('already collected and unverified vehicle links never claim the car is still waiting for pickup',()=>{
+ const {ctx,inv}=setup();const job=ctx.app.jobs[0];
+ Object.assign(job,{status:'in_progress',booking_date:'2026-12-10',visit_presence:'collected',visit_presence_date:'2026-12-10'});
+ assert.match(ctx.invoiceCustomerNotification(inv).body,/Your car has been collected/);
+ job.visit_presence_date='2026-12-09';
+ assert.match(ctx.invoiceCustomerNotification(inv).body,/Your car is ready to collect/);
+ job.registration='CD34 EFG';
+ assert.doesNotMatch(ctx.invoiceCustomerNotification(inv).body,/ready to collect/);
+ assert.equal(ctx.invoiceCustomerCollectionSentence({...inv,fleet_month:'2026-12'},job),'');
+});
+test('Email to Customer also includes collection without a second message',async()=>{
+ const {ctx,inv}=setup();ctx.window.location={href:''};ctx.app.jobs[0].status='in_progress';
+ assert.equal(await ctx.openInvoiceCustomerEmail(inv),true);
+ assert.match(new URL(ctx.window.location.href).searchParams.get('body'),/Your car is ready to collect/);
+ assert.equal(await ctx.openInvoiceCustomerEmail({...inv,source:'fleet_eom'}),true);
+ assert.doesNotMatch(new URL(ctx.window.location.href).searchParams.get('body'),/ready to collect/);
 });
