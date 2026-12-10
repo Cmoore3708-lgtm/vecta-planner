@@ -17,7 +17,7 @@ function harness(online=true, recovery=async()=>{}, timeout=async p=>p){
     loadLocal(){events.push('local')},vectaRunDataIngressMigrations(){return {}},bindTop(){},
     saveLocal(){},vectaHydratePaperwork:async()=>false,vectaWithTimeout:timeout,vectaRestoreLatestBackupIfNeeded:recovery,vectaCreateDailyBackup:async()=>{},
     loadCloudConfig:async()=>{events.push('config');return true},ensureSupabase(fn){events.push('sdk');fn(true)},connectSupabase:()=>true,
-    vectaPrimeAuthoritativeDashboard:async()=>{await live;events.push('live');c.vectaCloudReachable=true},pullFleetCloudState:async()=>{},
+    vectaPrimeAuthoritativeDashboard:async()=>{await live;events.push('live');c.vectaCloudReachable=true},prefetchFleetCloudRows:()=>{events.push('fleet-requested');return {}},pullFleetCloudState:async()=>{events.push('fleet-applied')},
     importContractor2026Spreadsheet(){},ensureServiceTemplates(){},ensureRecurringWorkshopTasks(){},startCloudSync(){events.push('sync-start')},
     vectaRefreshWebsiteBookingCount(){},flushPendingSync:async()=>events.push('flush'),refreshPlannerCoreFromCloudAndRender:async()=>{events.push('refresh');c.vectaCloudReachable=true;return true},
   };
@@ -100,4 +100,21 @@ test('failed reconnect cannot report online merely because the pending queue is 
  h.c.refreshPlannerCoreFromCloudAndRender=async()=>{h.events.push('refresh');return false};
  await h.emit('online');assert.equal(h.c.vectaCloudReachable,false);
  assert.ok(h.events.lastIndexOf('flush')<h.events.lastIndexOf('refresh'));
+});
+
+test('configuration discovery overlaps local recovery without applying changes early',async()=>{
+ let recover;const local=new Promise(resolve=>recover=resolve);
+ const h=harness(true,()=>local);
+ h.c.loadCloudConfig=async({beforeApply})=>{h.events.push('config-requested');await beforeApply;h.events.push('config-applied');return true};
+ await tick();
+ assert.ok(h.events.includes('config-requested'));
+ assert.ok(!h.events.includes('config-applied'));
+ recover(false);await tick();
+ assert.ok(h.events.includes('config-applied'));
+ assert.ok(h.events.includes('fleet-requested'));
+ assert.ok(!h.events.includes('fleet-applied'));
+ h.ready();await h.c.start;
+ assert.ok(h.events.indexOf('fleet-requested')<h.events.indexOf('live'));
+ assert.ok(h.events.indexOf('live')<h.events.indexOf('fleet-applied'));
+ assert.ok(h.events.indexOf('fleet-applied')<h.events.indexOf('render'));
 });

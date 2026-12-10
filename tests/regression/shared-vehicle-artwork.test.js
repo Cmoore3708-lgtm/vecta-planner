@@ -322,3 +322,20 @@ test('registration-search repeat booking restores a saved drawing despite an ima
  assert.equal(fresh.document.querySelector('.jobCardHeaderVehicle img')?.dataset.vehicleSource,asset);
  assert.equal(requests.length,2);
 });
+
+test('one slow drawing does not hold every other drawing on the planner',async()=>{
+ const planner=fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8');
+ const jobs=[{id:'1',registration:'AB12CDE'},{id:'2',registration:'CD34EFG'}];
+ const frames=[],paints=[];let readyFast,readySlow;
+ const fast=new Promise(resolve=>readyFast=resolve),slow=new Promise(resolve=>readySlow=resolve);
+ const root={requestAnimationFrame:fn=>frames.push(fn),enrichHaynesDashboard:(_,items)=>paints.push(Array.from(items,j=>j.id)),VectaHaynesJobTools:{
+  readBookingDrawing:j=>j.id==='1'?fast:slow,hasAssignedArtwork:()=>false
+ }};
+ const board={isConnected:true,querySelectorAll:()=>jobs.map(j=>({dataset:{jobId:j.id}}))};
+ vm.runInNewContext(planner,{window:root});
+ root.VectaPlannerRules.refreshArtwork(board,jobs,true);
+ readyFast();await settled();frames.shift()();
+ assert.deepEqual(paints,[[],['1']]);
+ readySlow();await settled();frames.shift()();
+ assert.deepEqual(paints,[[],['1'],['2']]);
+});

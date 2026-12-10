@@ -10051,6 +10051,7 @@ async function loadCloudConfig(options){
     catch(e){if(controller)try{controller.abort()}catch(_e){}throw e}
     if(!response.ok) throw new Error('Configuration endpoint returned '+response.status);
     var cfg=await vectaWithTimeout(response.json(),6000,'Cloud configuration response');
+    if(options.beforeApply)await options.beforeApply;
     if(cfg.auditPreview){
       VECTA_AUDIT_PREVIEW=true;remoteClient=null;
       app.settings.supabaseUrl='';app.settings.supabaseAnonKey='';
@@ -10063,6 +10064,7 @@ async function loadCloudConfig(options){
     app.settings.supabaseAnonKey=cfg.supabasePublishableKey;
     return true;
   }catch(e){
+    if(options.beforeApply)await options.beforeApply;
     console.warn('Cloud configuration unavailable; continuing with offline workshop data.',e);
     vectaCloudReachable=false;updateConnectivityUI();
     return !!(app.settings.supabaseUrl&&app.settings.supabaseAnonKey&&window.supabase);
@@ -10950,15 +10952,18 @@ function init(){safe(async function(){
     if(restored&&vectaCloudReachable===false)render();
     return restored;
   }).finally(function(){vectaLocalRecoveryReady=true;saveLocal()});
-  try{await vectaWithTimeout(localRecovery,1500,'Local backup recovery')}catch(e){console.warn('Local backup recovery continuing in background',e)}
-  /* Backups must never block startup. */
-  vectaCreateDailyBackup(false,'startup-local').catch(function(e){console.warn('Startup backup skipped',e)});
+  var boundedRecovery=vectaWithTimeout(localRecovery,1500,'Local backup recovery').catch(function(e){console.warn('Local backup recovery continuing in background',e)});
+  boundedRecovery.then(function(){vectaCreateDailyBackup(false,'startup-local').catch(function(e){console.warn('Startup backup skipped',e)})});
   setInterval(function(){checkForNewWorkshopDay();if(view==='planner')updateCurrentTimeLine()},30000);
   var startupPending=false,startupComplete=false;
   async function connectCloud(){
     startupPending=true;
     try{
-      var configured=await loadCloudConfig({silent:true});
+      // Start discovery while local recovery runs, but don't reconcile against
+      // the cloud until the local recovery window has finished.
+      var configuration=Promise.resolve().then(function(){return loadCloudConfig({silent:true,beforeApply:boundedRecovery})});
+      await boundedRecovery;
+      var configured=await configuration;
       if(!navigator.onLine||!configured){
         vectaCloudReachable=false;
         importContractor2026Spreadsheet();ensureServiceTemplates();ensureRecurringWorkshopTasks();
@@ -10971,10 +10976,11 @@ function init(){safe(async function(){
       /* Do not advertise Online until the authoritative jobs/tasks request has
          completed. navigator.onLine only proves that the device has a network. */
       vectaCloudReachable=null;updateConnectivityUI('syncing');
+      var fleetRows=prefetchFleetCloudRows();
       await vectaPrimeAuthoritativeDashboard();
       /* Fleet is a whole-snapshot record. Hydrate it before any startup import can
          call saveFleet(), otherwise a stale device can overwrite newer manual dates. */
-      await pullFleetCloudState();
+      await pullFleetCloudState(fleetRows);
       var authoritativeIngress=vectaRunDataIngressMigrations({reason:'authoritative-dashboard',parts:true,tax:false});
       if(typeof window.v359RepairFalseServiceCompletions==='function'){
         var falseServiceAudit=window.v359RepairFalseServiceCompletions();
@@ -11830,7 +11836,19 @@ function persistFleetCloudSnapshot(options){
 }
 function applyFleetEmailSentSnapshot(value){if(!value||!value.emailSent||typeof value.emailSent!=='object')return false;fleetEmailSent=Object.assign({},fleetEmailSent||{},value.emailSent);try{localStorage.setItem('vecta:fleet:email-sent:v329',JSON.stringify(fleetEmailSent))}catch(e){}return true}
 function applyFleetCloudSnapshot(value){if(!value||typeof value!=='object')return false;applyFleetEmailSentSnapshot(value);fleetCaptureCurrentMotAuthority();var changed=false;if(value.removedMaintenance&&typeof value.removedMaintenance==='object'){if(!fleetRemovedMaintenance||typeof fleetRemovedMaintenance!=='object')fleetRemovedMaintenance={};Object.keys(value.removedMaintenance).forEach(function(k){var r=value.removedMaintenance[k];if(!fleetRemovedMaintenance[k]||String(r&&r.removed_at||'')>String(fleetRemovedMaintenance[k].removed_at||''))fleetRemovedMaintenance[k]=r});fleetSaveRemovedMaintenance()}if(Array.isArray(value.deletedRegistrations)){value.deletedRegistrations.forEach(function(r){r=normReg(r);if(r&&fleetDeletedRegistrations.indexOf(r)===-1)fleetDeletedRegistrations.push(r)});fleetSaveDeletedRegistrations()}if(Array.isArray(value.vehicles)){fleetVehicles=value.vehicles;changed=true}if(Array.isArray(value.plans)){fleetPlans=value.plans;changed=true}if(Array.isArray(value.completions)){fleetCompletions=value.completions;changed=true}if(value.customers&&typeof value.customers==='object'){fleetCustomerProfiles=value.customers;changed=true}if(fleetApplyDeletionTombstones())changed=true;if(fleetApplyMaintenanceTombstones())changed=true;if(fleetApplyMotAuthority())changed=true;if(changed){try{localStorage.setItem('vecta:fleet:vehicles:v1',JSON.stringify(fleetVehicles));localStorage.setItem('vecta:fleet:plans:v1',JSON.stringify(fleetPlans));localStorage.setItem('vecta:fleet:completions:v1',JSON.stringify(fleetCompletions));localStorage.setItem('vecta:fleet:customers:v1',JSON.stringify(fleetCustomerProfiles));if(value.updated_at)localStorage.setItem('vecta:fleet:cloud-updated:v77',value.updated_at)}catch(e){}}return changed}
-async function pullFleetCloudState(){if(!remoteClient||fleetCloudPending)return false;try{var rows=await remoteClient.from('workshop_settings').select('id,value,updated_at').in('id',[fleetCloudStateId,'fleet_auto_refresh_status_v77',FLEET_MOT_AUTHORITY_CLOUD_ID]);if(rows.error)throw rows.error;var state=null,status=null,authority=null;(rows.data||[]).forEach(function(row){if(row.id===fleetCloudStateId)state=row;if(row.id==='fleet_auto_refresh_status_v77')status=row;if(row.id===FLEET_MOT_AUTHORITY_CLOUD_ID)authority=row});if(status&&status.value)fleetAutoRefreshStatus=status.value;if(authority&&authority.value&&authority.value.records){var remoteRecords=authority.value.records||{};fleetMotAuthorityLastPersisted=vectaSettingsSignature(remoteRecords);Object.keys(remoteRecords).forEach(function(k){var rec=remoteRecords[k]||{},reg=normReg(rec.registration||k),expiry=dvsaIsoDate(rec.expiry),prev=fleetMotAuthority[reg]||{},prevExpiry=dvsaIsoDate(prev.expiry);if(reg&&expiry&&(!prevExpiry||String(rec.checked_at||'')>String(prev.checked_at||'')))fleetMotAuthority[reg]=rec});fleetMotAuthoritySaveLocal()}if(state&&state.value){var incoming=state.value;if(fleetCloudBase)incoming=window.VectaFleetConcurrency.recover(fleetCloudBase,fleetSnapshot(),state.value,localStorage);fleetCloudConflict=false;fleetRememberCloudBase(state.value,state.updated_at);fleetCloudLastPersistedPayload=vectaSettingsSignature(fleetCloudPersistenceValue(state.value));applyFleetCloudSnapshot(Object.assign({},incoming,{updated_at:state.updated_at||state.value.updated_at||''}));if(fleetRepairEmailAssignments()||vectaSettingsSignature(fleetCloudPersistenceValue(fleetSnapshot()))!==fleetCloudLastPersistedPayload){localStorage.setItem('vecta:fleet:vehicles:v1',JSON.stringify(fleetVehicles));localStorage.setItem('vecta:fleet:customers:v1',JSON.stringify(fleetCustomerProfiles));if(!await persistFleetCloudSnapshot())throw new Error('Fleet email repair was not confirmed by cloud storage.')}return true}fleetRememberCloudBase({});fleetApplyMotAuthority();fleetRepairEmailAssignments();await persistFleetCloudSnapshot();return false}catch(e){console.warn('Fleet cloud state pull failed',e);fleetCloudConflict=true;fleetApplyMotAuthority();return false}}
+function fetchFleetCloudRows(){
+  return Promise.resolve().then(function(){
+    return remoteClient.from('workshop_settings').select('id,value,updated_at').in('id',[fleetCloudStateId,'fleet_auto_refresh_status_v77',FLEET_MOT_AUTHORITY_CLOUD_ID]);
+  }).catch(function(error){return {error:error}});
+}
+function prefetchFleetCloudRows(){
+  if(!remoteClient||fleetCloudPending)return null;
+  return {client:remoteClient,revision:fleetCloudBaseRevision,request:fetchFleetCloudRows()};
+}
+async function pullFleetCloudState(prefetched){if(!remoteClient||fleetCloudPending)return false;try{var rows=prefetched?await prefetched.request:null;
+  if(fleetCloudPending)return false;
+  if(!rows||prefetched.client!==remoteClient||prefetched.revision!==fleetCloudBaseRevision)rows=await fetchFleetCloudRows();
+  if(fleetCloudPending)return false;if(rows.error)throw rows.error;var state=null,status=null,authority=null;(rows.data||[]).forEach(function(row){if(row.id===fleetCloudStateId)state=row;if(row.id==='fleet_auto_refresh_status_v77')status=row;if(row.id===FLEET_MOT_AUTHORITY_CLOUD_ID)authority=row});if(status&&status.value)fleetAutoRefreshStatus=status.value;if(authority&&authority.value&&authority.value.records){var remoteRecords=authority.value.records||{};fleetMotAuthorityLastPersisted=vectaSettingsSignature(remoteRecords);Object.keys(remoteRecords).forEach(function(k){var rec=remoteRecords[k]||{},reg=normReg(rec.registration||k),expiry=dvsaIsoDate(rec.expiry),prev=fleetMotAuthority[reg]||{},prevExpiry=dvsaIsoDate(prev.expiry);if(reg&&expiry&&(!prevExpiry||String(rec.checked_at||'')>String(prev.checked_at||'')))fleetMotAuthority[reg]=rec});fleetMotAuthoritySaveLocal()}if(state&&state.value){var incoming=state.value;if(fleetCloudBase)incoming=window.VectaFleetConcurrency.recover(fleetCloudBase,fleetSnapshot(),state.value,localStorage);fleetCloudConflict=false;fleetRememberCloudBase(state.value,state.updated_at);fleetCloudLastPersistedPayload=vectaSettingsSignature(fleetCloudPersistenceValue(state.value));applyFleetCloudSnapshot(Object.assign({},incoming,{updated_at:state.updated_at||state.value.updated_at||''}));if(fleetRepairEmailAssignments()||vectaSettingsSignature(fleetCloudPersistenceValue(fleetSnapshot()))!==fleetCloudLastPersistedPayload){localStorage.setItem('vecta:fleet:vehicles:v1',JSON.stringify(fleetVehicles));localStorage.setItem('vecta:fleet:customers:v1',JSON.stringify(fleetCustomerProfiles));if(!await persistFleetCloudSnapshot())throw new Error('Fleet email repair was not confirmed by cloud storage.')}return true}fleetRememberCloudBase({});fleetApplyMotAuthority();fleetRepairEmailAssignments();await persistFleetCloudSnapshot();return false}catch(e){console.warn('Fleet cloud state pull failed',e);fleetCloudConflict=true;fleetApplyMotAuthority();return false}}
 function fleetWriteLocal(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}
   catch(error){if(!vectaIsQuotaError(error))throw error;vectaLocalStorageLimited=true;console.warn('Fleet browser storage is full; continuing cloud save.',error);return false}
@@ -13243,9 +13261,27 @@ function updatePlannerContent(container,markup){
   if(window.VectaVisitBoard)window.VectaVisitBoard.update(container,selectedIso(),app,{isWebsiteBookingJob,vectaJobIsDeletedForLists,isVehicleTaxJob,fleetIncomeCustomerForJob,openJobModal,openInvoice,openFinancialInvoiceList,showPlannerAvailabilityNotice,saveLocal,scheduleCloudRefresh,render});
   return changed;
 }
+var plannerTotalFrame=0;
+function updatePlannerBookedTotal(el,value){
+  var seq=++plannerTotalFrame;
+  if(view!=='planner'){el.classList.remove('show');el.onclick=null;return}
+  var date=financeDailyReferenceDate();
+  function refresh(){
+    if(seq!==plannerTotalFrame||view!=='planner'||financeDailyReferenceDate()!==date)return;
+    var total=0;
+    try{total=financeSharedReport('today').total}catch(e){console.warn('Dashboard booked-today total unavailable',e)}
+    if(value){value.textContent=Number(total||0).toFixed(2);value.dataset.plannerDate=date;}
+  }
+  el.classList.add('show');el.onclick=function(){openInvoiceFinanceReport('date:'+financeDailyReferenceDate())};
+  if(window.matchMedia('(max-width: 768px)').matches&&window.requestAnimationFrame){
+    if(value&&value.dataset.plannerDate!==date)value.textContent='…';
+    // Let the day and its cards paint before computing the financial rollup.
+    window.requestAnimationFrame(function(){if(seq===plannerTotalFrame)window.requestAnimationFrame(refresh)});
+  }else refresh();
+}
 var renderInProgress=false;function render(){var renderOptions=arguments[0]||{};if(view==='planner'&&((typeof plannerInteractionBusy!=='undefined'&&plannerInteractionBusy)||window.__vectaPlannerPointerHeld)){deferPlannerRender(renderOptions);return;}if(document.body.classList.contains('vectaStartupLoading')||renderInProgress)return;renderInProgress=true;try{safe(function(){vectaRenderInvoiceLookup=vectaCreateInvoiceLookup();var taskList=document.querySelector('.taskList'),taskScroll=taskList?taskList.scrollTop:0;
 var backlog=document.querySelector('.livePriorityBacklog,.mechanicBoardBacklog'),backlogScroll=backlog?backlog.scrollTop:0;
-document.getElementById('currentDate').value=selectedIso();if(view==='dashboard')view='planner';if(view==='customers'||view==='vehicles')view='search';renderNav();var navMatch=navItems().find(function(x){return x[0]===view});if(!navMatch){view='planner';navMatch=navItems()[0];}document.getElementById('viewTitle').textContent=navMatch[1];var dayNameEl=document.getElementById('dashboardDayName');if(dayNameEl){if(view==='planner'){dayNameEl.textContent=plannerHeaderDayLabel(selectedIso());dayNameEl.classList.add('show')}else{dayNameEl.textContent='';dayNameEl.classList.remove('show')}}var bookedTodayEl=document.getElementById('dashboardBookedToday'),bookedTodayValue=document.getElementById('dashboardBookedTodayValue');if(bookedTodayEl){if(view==='planner'){var bookedTodayTotal=0;try{bookedTodayTotal=financeSharedReport('today').total}catch(e){console.warn('Dashboard booked-today total unavailable',e)}if(bookedTodayValue)bookedTodayValue.textContent=Number(bookedTodayTotal||0).toFixed(2);bookedTodayEl.classList.add('show');bookedTodayEl.onclick=function(){openInvoiceFinanceReport('date:'+financeDailyReferenceDate())}}else{bookedTodayEl.classList.remove('show');bookedTodayEl.onclick=null}}if(view==='planner'&&!renderOptions.fromCloud)plannerPackVisibleDay();var c=document.getElementById('content');if(view!=='planner'){delete c.__vectaPlannerMarkup;delete c.__vectaPlannerRoot;}if(view==='dashboard')c.innerHTML=dashboardHtml();if(view==='planner'&&!updatePlannerContent(c,selectedIso()<todayIso()?plannerHistoryHtml(selectedIso()):plannerHtml())){window.VectaPlannerRules.refreshArtwork(c,app.jobs);return;}if(view==='fleet')c.innerHTML=fleetHtml();if(view==='jobs')c.innerHTML=jobsHtml();if(view==='vehicleTax')c.innerHTML=vehicleTaxHtml();if(view==='service')c.innerHTML=serviceHtml();if(view==='search')c.innerHTML=searchHtml();if(view==='invoices')c.innerHTML=invoicesHtml();if(view==='invoiceArchive')c.innerHTML=invoiceArchiveHtml();if(view==='websiteRequests')c.innerHTML=websiteRequestsHtml();if(view==='parts')c.innerHTML=partsOrderingHtml();if(view==='staff')c.innerHTML=staffHtml();if(view==='settings')c.innerHTML=settingsHtml();bindView();if(view==='planner')window.VectaPlannerRules.refreshArtwork(c,app.jobs,true);if(view==='websiteRequests')bindWebsiteRequests();if(view==='parts')bindPartsOrdering();if(view==='vehicleTax')bindVehicleTax();linkifyDisplayedEmails(c);taskList=document.querySelector('.taskList');if(taskList)taskList.scrollTop=taskScroll;
+document.getElementById('currentDate').value=selectedIso();if(view==='dashboard')view='planner';if(view==='customers'||view==='vehicles')view='search';renderNav();var navMatch=navItems().find(function(x){return x[0]===view});if(!navMatch){view='planner';navMatch=navItems()[0];}document.getElementById('viewTitle').textContent=navMatch[1];var dayNameEl=document.getElementById('dashboardDayName');if(dayNameEl){if(view==='planner'){dayNameEl.textContent=plannerHeaderDayLabel(selectedIso());dayNameEl.classList.add('show')}else{dayNameEl.textContent='';dayNameEl.classList.remove('show')}}var bookedTodayEl=document.getElementById('dashboardBookedToday'),bookedTodayValue=document.getElementById('dashboardBookedTodayValue');if(bookedTodayEl)updatePlannerBookedTotal(bookedTodayEl,bookedTodayValue);if(view==='planner'&&!renderOptions.fromCloud)plannerPackVisibleDay();var c=document.getElementById('content');if(view!=='planner'){delete c.__vectaPlannerMarkup;delete c.__vectaPlannerRoot;}if(view==='dashboard')c.innerHTML=dashboardHtml();if(view==='planner'&&!updatePlannerContent(c,selectedIso()<todayIso()?plannerHistoryHtml(selectedIso()):plannerHtml())){window.VectaPlannerRules.refreshArtwork(c,app.jobs);return;}if(view==='fleet')c.innerHTML=fleetHtml();if(view==='jobs')c.innerHTML=jobsHtml();if(view==='vehicleTax')c.innerHTML=vehicleTaxHtml();if(view==='service')c.innerHTML=serviceHtml();if(view==='search')c.innerHTML=searchHtml();if(view==='invoices')c.innerHTML=invoicesHtml();if(view==='invoiceArchive')c.innerHTML=invoiceArchiveHtml();if(view==='websiteRequests')c.innerHTML=websiteRequestsHtml();if(view==='parts')c.innerHTML=partsOrderingHtml();if(view==='staff')c.innerHTML=staffHtml();if(view==='settings')c.innerHTML=settingsHtml();bindView();if(view==='planner')window.VectaPlannerRules.refreshArtwork(c,app.jobs,true);if(view==='websiteRequests')bindWebsiteRequests();if(view==='parts')bindPartsOrdering();if(view==='vehicleTax')bindVehicleTax();linkifyDisplayedEmails(c);taskList=document.querySelector('.taskList');if(taskList)taskList.scrollTop=taskScroll;
 if(backlogScroll){backlog=document.querySelector('.livePriorityBacklog,.mechanicBoardBacklog');if(backlog)backlog.scrollTop=backlogScroll}
 },null)}finally{vectaRenderInvoiceLookup=null;vectaRenderActiveInvoices=null;vectaRenderContractorNames=null;renderInProgress=false}}
 function vectaCreateInvoiceLookup(){
@@ -13893,7 +13929,7 @@ function customerRows(list){if(!list.length)return '<div class="empty">No custom
 function financeStatusKey(j){return window.VectaFinanceRules.statusKey(j)}
 function financeValidJob(j){if(!j||['quote','provisional'].indexOf(String(j.status||'').toLowerCase())>=0||j.finance_deleted||j.card_type==='mini_task'||vectaJobIsDeletedForLists(j))return false;if(isVehicleTaxJob(j)||isVehicleTaxJob(financeBaseJob(j)))return false;return true}
 function financeIsStaffJob(j){return financeLegacyAllocation(j).type==='Staff'}
-function financeIsRecognisedJob(j){if(!financeValidJob(j))return false;var st=financeStatusKey(j);return st==='completed'||(financeIsStaffJob(j)&&(st==='ready_to_invoice'||st==='ready'))}
+function financeIsRecognisedJob(j){if(!financeValidJob(j))return false;var st=financeStatusKey(j);return st==='completed'||((st==='ready_to_invoice'||st==='ready')&&financeIsStaffJob(j))}
 function financeCompletedDate(j){if(!financeIsRecognisedJob(j))return '';var actual=vectaActualWorkCompletionAt(j);if(actual&&(!j.completed_at||vectaCompletionStampIsSynthetic(j.completed_at)))return String(actual).slice(0,10);return String(j.completed_at||j.booking_date||'').slice(0,10)}
 function vectaLinkedCompletionEvidenceDate(j){
   if(!j)return '';

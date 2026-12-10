@@ -67,23 +67,31 @@ function updateContent(container,markup){
     const paint=tools?.paintBookingDrawings||root.enrichHaynesDashboard;
     const view={};
     activeArtworkViews.set(container,view);
-    const seen=new Set(),waiting=new Set(),reads=[];
+    const seen=new Set(),waiting=new Set(),ready=new Set();
+    var framePending=false;
     var signature=JSON.stringify(Array.from(container.querySelectorAll('[data-job-id],[data-open-job],[data-open-unallocated]')).map(function(card){
       var job=byId.get(card.dataset.jobId||card.dataset.openJob||card.dataset.openUnallocated);if(!job)return null;
       if(tools?.readBookingDrawing&&!seen.has(job.id)){
         seen.add(job.id);
         const reading=tools.readBookingDrawing(job);
         if(reading){
-          reads.push(reading);
+          Promise.resolve(reading).then(function(){
+            if(!container.isConnected||activeArtworkViews.get(container)!==view)return;
+            ready.add(job);
+            if(framePending)return;
+            framePending=true;
+            (root.requestAnimationFrame?root.requestAnimationFrame.bind(root):function(fn){return Promise.resolve().then(fn)})(function(){
+              framePending=false;
+              if(container.isConnected&&activeArtworkViews.get(container)===view)paint(container,Array.from(ready));
+              ready.clear();
+            });
+          }).catch(function(){});
           if(!tools.hasAssignedArtwork(job))waiting.add(job.id);
         }
       }
       var drawing=tools&&tools.storedDrawing?tools.storedDrawing(job):null;
       return [job.id,job.registration,job.vehicle,job.make,job.model,drawing&&drawing.imageUrl,tools&&tools.dashboardColour?tools.dashboardColour(job):(job.vehicle_colour||job.colour||job.color||'')];
     }));
-    if(reads.length)Promise.all(reads).then(()=>{
-      if(container.isConnected&&activeArtworkViews.get(container)===view)paint(container,jobs);
-    });
     if(!changed&&container.__vectaPlannerArtwork===signature)return;
     container.__vectaPlannerArtwork=signature;paint(container,waiting.size?jobs.filter(job=>!waiting.has(job.id)):jobs);
   }

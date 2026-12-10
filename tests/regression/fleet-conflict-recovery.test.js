@@ -69,3 +69,14 @@ test('review panel escapes saved text and offers export without blocking startup
  vm.runInNewContext(html.slice(html.indexOf('function fleetConflictReviewHtml('),html.indexOf('function fleetAutoRefreshBanner(')),c);
  const panel=c.fleetConflictReviewHtml();assert.match(panel,/Review saved fleet changes \(1\)/);assert.match(panel,/fleetDownloadSavedChanges/);assert.match(panel,/&lt;script&gt;/);assert.doesNotMatch(panel,/<script>/);
 });
+
+test('a prefetched Fleet snapshot cannot replace a newer confirmed revision',async()=>{
+ const sample=baseline(),p=phone(storage(),sample,sample);
+ let fetches=0;
+ p.c.remoteClient={from(){return {select(){return this;},async in(){fetches++;const value=clone(sample);value.plans[0].currentDueDate=fetches===1?'2027-10-01':'2027-11-01';return {data:[{id:'fleet_state_v77',value,updated_at:'revision-'+fetches}]};}}}};
+ const old=p.c.prefetchFleetCloudRows();await old.request;
+ p.c.fleetCloudBaseRevision='advanced-while-jobs-loaded';
+ await p.c.pullFleetCloudState(old);
+ assert.equal(fetches,2);
+ assert.equal(p.current.plans[0].currentDueDate,'2027-11-01');
+});
