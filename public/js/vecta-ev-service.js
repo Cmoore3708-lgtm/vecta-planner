@@ -369,7 +369,7 @@ function paperworkCompletionNotice(message) {
   notice.textContent=message;
 }
 
-async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage}) {
+async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork}) {
   const finished = ['work_complete','completed','ready_to_invoice'];
   if (!finished.includes(status) || previous===status || previous==='completed') return true;
   if (!currentJobMileageRequired(job) && !isSixMonthSafetyCheck(job) && !jobTypeValues(job).some(type=>/^(?:ev servicing|electric vehicle servicing)$/i.test(type))) return true;
@@ -377,6 +377,12 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   const kind = paperworkKindForJob(job);
   const mechanic=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true;
   const title=paperworkTitle(kind);
+  const onSiteService=(kind==='onsite'||kind==='internal')&&!isSixMonthSafetyCheck?.(job);
+  const officeComplete=!mechanic&&status==='completed'&&typeof globalThis.window?.confirm==='function';
+  if(officeComplete&&onSiteService&&canVerifySharedPaperwork?.()!==true){
+    paperworkCompletionNotice('Reconnect to verify the saved paperwork before marking this job complete.');
+    return false;
+  }
   let record;
   try {
     record = await fetchLatestServiceRecordRemote(job.registration,kind,job.id);
@@ -389,6 +395,10 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   const sheet = wrap.querySelector('.servicePrint');
   const matching=record&&job.id&&serviceRecordJobId(record)===String(job.id)&&sheet;
   if (!matching) {
+    // An office confirmation records work done, not a missing sheet or mechanic signature.
+    if(!record&&officeComplete&&onSiteService&&job.id&&job.registration){
+      return globalThis.window.confirm('No shared '+title+' sheet was found for this visit. Has the service been carried out? Mark this job complete without mechanic sign-off?');
+    }
     paperworkCompletionNotice(mechanic?'Open the '+title+' for this job and save the completed checks.':
       'No shared '+title+' was found for this job. Ask the mechanic to save it from the mechanic’s view.');
     return false;
@@ -407,8 +417,8 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   // Only the office can explicitly complete a service visit without mechanic sign-off.
   // The shared sheet is left unchanged; this is a decision about the job only.
-  if(!mechanic && kind==='service' && status==='completed' && typeof globalThis.window?.confirm==='function'){
-    return globalThis.window.confirm('The Service Sheet is saved but has no mechanic sign-off. Mark this job complete anyway?');
+  if(officeComplete&&(kind==='service'||onSiteService)){
+    return globalThis.window.confirm('The '+title+(onSiteService?' sheet':'')+' is saved but has no mechanic sign-off. Mark this job complete anyway?');
   }
   paperworkCompletionNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':
     'The '+title+' is filled in, but there is no mechanic sign-off. Ask the mechanic to open and save it from the mechanic’s view.');
