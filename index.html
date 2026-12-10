@@ -12863,35 +12863,22 @@ function fleetRemoveMaintenancePlan(planId){
   saveFleet();
   render();
 }
-async function fleetRemoveVehicleCompletely(){
-  var vehicle=(fleetVehicles||[]).find(function(v){return String(v.id)===String(activeFleetVehicleId)});
-  if(!vehicle){alert('This Fleet vehicle could not be found.');return}
-  var reg=normReg(vehicle.registration||''),vehicleId=vehicle.id;
-  if(String(vehicle.status||'').toLowerCase()==='archived'){
-    if(!confirm('Restore '+reg+' to the active Fleet Manager?'))return;
-    vehicle.status='Active';vehicle.updated_at=new Date().toISOString();
-    (fleetPlans||[]).forEach(function(p){if(String(p.vehicleId)===String(vehicleId)&&String(p.status||'').toLowerCase()==='paused by vehicle archive')p.status='Active'});
-    activeFleetVehicleId='';saveFleet();if(typeof persistFleetCloudSnapshot==='function')await persistFleetCloudSnapshot();render();alert(reg+' has been restored to Fleet Manager.');return;
-  }
-  if(!confirm('Archive '+reg+'?\n\nIt will leave active Fleet Manager lists. Customer details, jobs, invoices, service paperwork and maintenance history will all be kept.'))return;
-
-  var button=document.getElementById('fleetRemoveVehicle');
-  if(button){button.disabled=true;button.textContent='Archiving vehicle…'}
-
-  try{
-    vehicle.status='Archived';vehicle.archived_at=new Date().toISOString();vehicle.updated_at=vehicle.archived_at;
-    (fleetPlans||[]).forEach(function(p){if(String(p.vehicleId)===String(vehicleId)&&String(p.status||'Active')==='Active')p.status='Paused by vehicle archive'});
-    activeFleetVehicleId='';
-    saveFleet();
-    if(typeof persistFleetCloudSnapshot==='function')await persistFleetCloudSnapshot();
-    render();
-    alert(reg+' has been archived. All customer, job, invoice and service records have been retained.');
-  }catch(err){
-    console.error('Fleet vehicle archive failed',err);
-    vehicle.status='Active';delete vehicle.archived_at;saveFleet();
-    alert('The vehicle could not be archived. Its records remain unchanged.\n\n'+((err&&err.message)||'Cloud update failed.'));
-    if(button){button.disabled=false;button.textContent='Archive vehicle'}
-  }
+function fleetRemoveVehicleCompletely(){
+  var vehicle=fleetVehicles.find(function(v){return String(v.id)===String(activeFleetVehicleId)});
+  return runFleetVehicleArchive(vehicle,vehicle&&normReg(vehicle.registration),remoteClient&&navigator.onLine,function(restore,reg){
+    fleetCloudPending++;
+    var task=fleetCloudPersistQueue.catch(function(){}).then(async function(){
+      var saved=await saveFleetVehicleArchive(remoteClient,fleetCloudStateId,vehicle.id,reg,restore);
+      applyFleetArchiveSnapshot(saved,fleetVehicles,fleetPlans);
+      fleetCloudLastPersistedPayload='';fleetSaveLocalSnapshot();
+    });
+    fleetCloudPersistQueue=task.catch(function(){});
+    return task.finally(function(){fleetCloudPending--});
+  },function(button){
+    if(button?.isConnected&&button.id==='recordRemoveVehicle')closeModals();
+    if(activeFleetVehicleId===vehicle.id)activeFleetVehicleId='';
+    render({fromCloud:true});
+  });
 }
 
 function fleetBindBase(){var e;
@@ -16590,7 +16577,7 @@ function queueFleetPlanDateSave(vehicle,reg,edits,confirmChanged){
   fleetCloudPending++;
   var task=fleetCloudPersistQueue.catch(function(){}).then(async function(){
     var plans=await saveFleetPlanDates(remoteClient,fleetCloudStateId,vehicle.id,reg,edits,fleetMaintenanceCategory,confirmChanged);
-    if(plans){plans.forEach(function(p){var local=fleetPlanForDate(p.id);if(local)Object.assign(local,p)});fleetCloudLastPersistedPayload='';fleetWriteLocal('vecta:fleet:plans:v1',fleetPlans)}
+    if(plans){plans.forEach(function(p){var local=fleetPlanForDate(p.id);if(local)Object.assign(local,p)});fleetCloudLastPersistedPayload='';fleetWriteLocal('vecta:fleet:plans:v1',fleetPlans);if(view==='fleet')render({fromCloud:true})}
     return plans;
   });
   fleetCloudPersistQueue=task.catch(function(){});

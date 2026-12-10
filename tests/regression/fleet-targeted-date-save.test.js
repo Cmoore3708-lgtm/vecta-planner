@@ -51,3 +51,35 @@ test('removed and MOT plans and archived vehicles never get a date write',async(
   assert.equal(t.writes,0);
  }
 });
+
+async function inFlightFixture(trigger,mutator){
+ const input={value:"2027-01-20",dataset:{unifiedPlanDate:"safety"},previousElementSibling:{value:"20/01/2027"}},field={value:"original note"};
+ const top={textContent:"Save vehicle details",isConnected:true,onclick(){}},row={textContent:"Save date",isConnected:true,dataset:{unifiedSavePlan:"safety"}};
+ const modal={querySelectorAll(s){return s.startsWith("[data-unified-plan-date")?[input]:s.startsWith(".formGrid")?[field]:[row]},querySelector(s){return s.startsWith("#recordSaveVehicle")?top:null}};
+ const bind=vm.runInNewContext(s+";\nthis.bindFleetVehiclePlanDates");let resolve,closes=0;const calls=[];
+ bind(modal,"TT67DJJ",()=>({type:"Safety",currentDueDate:"2027-01-20"}),()=>true,()=>"safety",edits=>{calls.push(edits);return calls.length===1?new Promise(r=>resolve=r):Promise.resolve(edits)},()=>++closes);
+ function type(value,display){input.value=value;input.previousElementSibling.value=display}
+ type("2027-02-12","12/02/2027");const button=trigger==="top"?top:row,pending=button.onclick();
+ mutator({input,field,type});resolve(calls[0]);await pending;
+ const first={closes,display:input.previousElementSibling.value,value:input.value,button:button.textContent};
+ if(first.value==="2027-02-19"&&!first.closes)await button.onclick();
+ return {first,calls,closes};
+}
+for(const trigger of ['top','row']){
+ test('a newer date remains entered during a delayed '+trigger+' save',async()=>{
+  const r=await inFlightFixture(trigger,({type})=>type('2027-02-19','19/02/2027'));
+  assert.equal(r.first.closes,0);
+  assert.equal(r.first.value,'2027-02-19');
+  assert.match(r.first.button,/edits pending/);
+  assert.equal(r.calls[0][0].next,'2027-02-12');
+  assert.equal(r.calls[1][0].before,'2027-02-12');
+  assert.equal(r.calls[1][0].next,'2027-02-19');
+  assert.equal(r.closes,1);
+ });
+ test('partial date typing and vehicle details are not discarded on '+trigger+' acknowledgement',async()=>{
+  const r=await inFlightFixture(trigger,({input,field})=>{input.previousElementSibling.value='19/02/202';field.value='a newer note'});
+  assert.equal(r.first.closes,0);
+  assert.equal(r.first.display,'19/02/202');
+  assert.equal(r.calls.length,1);
+ });
+}
