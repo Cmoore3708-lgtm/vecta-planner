@@ -245,9 +245,31 @@
     refresh();
   }
 
+  var quickJobSaves=new Set();
+  async function updateQuick(previous,changes){
+    var id=String(previous.id),previousStatus=previous.status;
+    if(quickJobSaves.has(id))return false;
+    quickJobSaves.add(id);
+    try{
+      var j=Object.assign({},previous,changes,{updated_at:new Date().toISOString()});
+      j.archived=j.status==='completed';
+      if(j.archived&&!j.completed_at)j.completed_at=j.updated_at;
+      if(j.status!==previousStatus&&['completed','work_complete','ready_to_invoice'].includes(j.status))root.vectaRecordWorkCompleted(j);
+      var saved=await root.syncSavedJobBundleInBackground(j,null,previous,{requireCloud:true,quickPlannerEdit:true});
+      if(saved!==true){root.showPlannerAvailabilityNotice(root.__vectaLastJobSaveFailure||'The workshop server did not confirm this change.');return false;}
+      var current=root.app.jobs.find(function(row){return String(row.id)===id});
+      if(current){
+        root.syncTaskFromMiniJob(current);
+        if(j.status!==previousStatus&&['completed','ready_to_invoice'].includes(j.status))root.syncFleetMaintenanceFromJob(current);
+        if(j.status!==previousStatus&&['completed','work_complete','ready_to_invoice'].includes(j.status)&&typeof root.showTowbarRemovalReminder==='function')root.showTowbarRemovalReminder(current);
+      }
+      root.saveLocal();root.render();return true;
+    }finally{quickJobSaves.delete(id)}
+  }
+
   root.VectaJobRules=Object.freeze({
     bindFleetContact,
-    bindMotTechnician,showSavedBookingDate,
+    bindMotTechnician,showSavedBookingDate,updateQuick,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,

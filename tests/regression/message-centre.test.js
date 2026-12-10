@@ -44,6 +44,7 @@ test('history API requires manager auth and same-origin writes; retries are immu
     assert.equal((await run('POST',record,{cookie,host:'workshop.example',origin:'https://evil.example','content-type':'application/json'})).status,403);
     const body={...record,occurred_at:new Date().toISOString(),status:'sent'};
     assert.equal((await run('POST',body)).status,200);assert.equal((await run('POST',{...body,body:'changed'})).status,200);
+    assert.equal(calls.filter(call=>call.options.method==='POST').length,1);
     assert.equal(rows.size,1);assert.equal(rows.get(id).body,body.body);assert.equal(rows.get(id).status,undefined);
     const page=await run('GET');assert.equal(page.data.messages.length,50);assert.ok(page.data.next_cursor);
     assert.equal(JSON.parse(Buffer.from(page.data.next_cursor,'base64url')).time,'2026-10-22T14:30:00.123456+00:00');
@@ -56,8 +57,8 @@ function browser(){
     getItem:{value:key=>storage[key]??null},setItem:{value:(key,value)=>{storage[key]=value}},removeItem:{value:key=>{delete storage[key]}}
   });
   let offline=true;
-  const context={document,console,URL,URLSearchParams,Date,Set,AbortSignal,crypto,localStorage:storage,setTimeout(){},window:{location:{origin:'https://workshop.example'},addEventListener(){},alert(){throw Error('Unexpected alert')}},fetch:async(url,options)=>{
-    calls.push({url,body:options?.body&&JSON.parse(options.body)});if(offline)throw Error('Offline');return {ok:true,json:async()=>({recorded:true})};
+  const context={document,console,URL,URLSearchParams,Date,Set,AbortSignal,crypto,localStorage:storage,setTimeout(){return 1},clearTimeout(){},window:{location:{origin:'https://workshop.example'},addEventListener(){},alert(){throw Error('Unexpected alert')}},fetch:async(url,options)=>{
+    calls.push({url,body:options?.body&&JSON.parse(options.body)});if(offline)throw Error('Offline');return {ok:true,json:async()=>({recorded:true,id:JSON.parse(options.body).id})};
   }};
   vm.createContext(context);vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-message-centre.js',import.meta.url),'utf8'),context);
   return {api:context.window.vectaMessages,storage,calls,online(){offline=false}};
@@ -88,4 +89,30 @@ test('new records added during an in-flight flush all save, without changing pre
   b.api.fromUrl('mailto:john%40example.com?subject=Booking&body=Second',{registration:'XY34 ZAB',kind:'booking_confirmation'});
   await b.api.flush();assert.equal(Object.keys(b.storage).length,0);assert.equal(b.calls.length,2);
   assert.equal(b.calls[0].body.body,'First');assert.equal(b.calls[1].body.body,'Second');assert.notEqual(b.calls[0].body.id,b.calls[1].body.id);
+});
+
+test('unconfirmed responses retain the exact draft with just one increasing retry timer',async()=>{
+  const timers=new Map(),calls=[];
+  let seq=0,mode='wrong-id';
+  const storage={};
+  Object.defineProperties(storage,{getItem:{value:key=>storage[key]??null},setItem:{value:(k,v)=>storage[k]=v},removeItem:{value:k=>delete storage[k]}});
+  const ctx={window:{addEventListener(){}},document:{getElementById(){}},localStorage:storage,crypto,AbortSignal,URL,
+    setTimeout(fn,delay){timers.set(++seq,{fn,delay});return seq;},
+    clearTimeout(id){timers.delete(id);},
+    fetch:async(url,options)=>{
+      const row=JSON.parse(options.body);calls.push(row.id);
+      return {ok:true,json:async()=>({recorded:true,id:mode==='wrong-id'?'some-other-record':row.id})};
+    }};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-message-centre.js','utf8'),ctx);
+  timers.clear();
+  const api=ctx.window.vectaMessages;
+  const first=api.record({method:'email',recipient:'qa@example.invalid',body:'First'});
+  assert.equal(await api.flush(),false);assert.equal(Object.keys(storage).length,1);
+  assert.deepEqual([...timers.values()].map(x=>x.delay),[60000]);
+  const second=api.record({method:'email',recipient:'qa@example.invalid',body:'Second'});
+  assert.deepEqual(calls,[first],'new draft does not restart a failing queue');
+  assert.equal(await api.flush(),false);
+  assert.deepEqual([...timers.values()].map(x=>x.delay),[120000]);
+  mode='confirmed';assert.equal(await api.flush(),true);
+  assert.deepEqual(calls,[first,first,first,second]);assert.equal(timers.size,0);assert.equal(Object.keys(storage).length,0);
 });

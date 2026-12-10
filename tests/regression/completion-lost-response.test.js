@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
-const sources=['vectaSameRemoteJobField','vectaCompletionResponseLost','vectaReadBackCompletedJob','upsertRemote','syncSavedJobBundleInBackground'].map(name=>{
+const sources=['vectaSameRemoteJobField','vectaCompletionResponseLost','vectaReadBackSavedJob','upsertRemote','syncSavedJobBundleInBackground'].map(name=>{
  const begin=html.indexOf('function '+name+'('),start=html.slice(begin-6,begin)==='async '?begin-6:begin;
  return html.slice(start,html.indexOf('\n}',begin)+2);
 }).join('\n');
@@ -25,7 +25,7 @@ function setup({write='lost',rowEdit=null,missFirst=false,ledgerFails=false,alre
     effects.push('write');
     if(write==='reject')return {status:400,error:{code:'23514',message:'Rejected by server'}};
     if(write==='noCommit')return {status:0,error:{message:'TypeError: Load failed'}};
-    row={...data,job_number:45398,completed_at:data.completed_at.replace('Z','+00:00'),updated_at:data.updated_at.replace('Z','+00:00'),created_at:data.created_at.replace('Z','+00:00'),drop_time:'08:00:00',...rowEdit};
+    row={...data,job_number:45398,completed_at:data.completed_at?.replace('Z','+00:00'),updated_at:data.updated_at.replace('Z','+00:00'),created_at:data.created_at.replace('Z','+00:00'),drop_time:'08:00:00',...rowEdit};
     if(write==='throw')throw new TypeError('Load failed');
     if(write==='lost')return {status:0,error:{message:'TypeError: Load failed'}};
     return {data:[row]};
@@ -59,4 +59,19 @@ test('a server rejection or duplicate create does not get treated as a lost resp
 test('a secondary failure cannot change the confirmed job outcome or skip its backup attempt',async()=>{
  const {effects,run}=setup({write:'ok',ledgerFails:true});
  assert.equal(await run(),true);assert.deepEqual(effects,['write','ledger','backup']);
+});
+
+test('an ordinary booking save verifies a lost response without publishing completion',async()=>{
+ const {effects,ctx}=setup();
+ const edit={...base,status:'booked',archived:false,completed_at:null};
+ ctx.vectaJobHasFinancialValue=()=>false;
+ assert.equal(await ctx.syncSavedJobBundleInBackground(edit,null,null),true);
+ assert.deepEqual(effects,['write','verify']);
+});
+
+test('a confirmed booking is not reported as unsaved when a secondary snapshot fails',async()=>{
+ const {ctx,effects}=setup({write:'ok'});
+ ctx.vectaProtectJobSnapshot=async()=>{effects.push('backup');throw Error('Backup unavailable');};
+ assert.equal(await ctx.syncSavedJobBundleInBackground({...base,status:'booked',archived:false,completed_at:null},null,null),true);
+ assert.deepEqual(effects,['write','backup']);
 });

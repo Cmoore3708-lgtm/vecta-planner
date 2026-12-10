@@ -83,7 +83,9 @@ test('towbar removal completion displays the requested reminder in both workflow
   assert.match(html,/alert\('Have you wrote the name on the towbar\?'\)/);
   assert.match(html,/complete\.onclick=async function\(\)[\s\S]*?status\.value=WORK_COMPLETE[\s\S]*?await saveJob\(id\)[\s\S]*?showTowbarRemovalReminder\(current\)/);
   assert.match(html,/completeButton\.onclick=function\(event,notify\)[\s\S]*?showTowbarRemovalReminder\(draft\)[\s\S]*?completeNmukJobAndNotify\(j\.id,notify===true\)/);
-  assert.match(html,/function updateJobQuick\(j\)\{if\(\(j\.status==='completed'\|\|j\.status==='work_complete'\|\|j\.status==='ready_to_invoice'\)&&typeof showTowbarRemovalReminder/);
+  assert.match(html,/function updateJobQuick\(previous,changes\).*VectaJobRules\.updateQuick/);
+  const quick=fs.readFileSync(new URL('../../public/js/vecta-job-rules.js',import.meta.url),'utf8');
+  assert.match(quick,/await root\.syncSavedJobBundleInBackground[\s\S]*?if\(saved!==true\)[\s\S]*?return false;[\s\S]*?j\.status!==previousStatus&&\['completed','work_complete','ready_to_invoice'\]\.includes\(j\.status\)[\s\S]*?root\.showTowbarRemovalReminder\(current\)/);
   const invoiceOpening=html.slice(html.indexOf('var readyButton=document.'),html.indexOf('var createInvoiceButton=document.'));
   assert.match(invoiceOpening,/openInvoiceForJob/);
   assert.doesNotMatch(invoiceOpening,/showTowbarRemovalReminder|status.value='ready_to_invoice'/,'office billing alone must not trigger a workshop completion reminder');

@@ -73,6 +73,26 @@ export function historyQuery(query={}) {
   }
   return params;
 }
+// Old tabs can replay immutable preparation IDs. Reuse a confirmed write or
+// one in progress within this runtime. Postgres still deduplicates cold starts.
+const preparationWrites=new Map();
+const preparationTtlMs=15*60*1000;
+const maxPreparationWrites=512;
+function savePreparation(row){
+  const {url}=databaseEnvironment({requireService:true});
+  const key=url+':'+row.id.toLowerCase(),now=Date.now();
+  const existing=preparationWrites.get(key);
+  if(existing&&existing.until>now)return existing.result;
+  const entry={until:now+preparationTtlMs,result:null};
+  entry.result=database('workshop_messages?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(row)}).catch(error=>{
+    if(preparationWrites.get(key)===entry)preparationWrites.delete(key);
+    throw error;
+  });
+  preparationWrites.delete(key);
+  preparationWrites.set(key,entry);
+  if(preparationWrites.size>maxPreparationWrites)preparationWrites.delete(preparationWrites.keys().next().value);
+  return entry.result;
+}
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return res.status(405).json({error:'Method not allowed'});}
@@ -83,7 +103,7 @@ export default async function handler(req,res) {
       const row=preparedRecord(req.body);
       // Preserve the preparation snapshot even if a job has since been corrected
       // or removed while this record waited offline. Only managers can write here.
-      await database('workshop_messages?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(row)});
+      await savePreparation(row);
       return res.status(200).json({recorded:true,id:row.id});
     }
     if(req.query?.connection==='whatsapp'){

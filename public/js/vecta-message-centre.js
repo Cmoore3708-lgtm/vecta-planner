@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var endpoint='/api/message-centre',queueKey='vecta:prepared-message:v1:',flushing=null;
+  var endpoint='/api/message-centre',queueKey='vecta:prepared-message:v1:',flushing=null,retryTimer=null,retryMs=60000,rejected=new Set();
   var labels={email:'Email',whatsapp:'WhatsApp',sms:'SMS',system:'System',prepared:'Prepared',sent:'Sent',received:'Received',failed:'Failed',unconfirmed:'Unconfirmed',recorded:'Recorded'};
   var types={customer_approval:'Customer approval request',invoice:'Invoice message',booking_confirmation:'Booking confirmation',service_reminder:'Service reminder',booking_reminder:'Booking reminder',collection:'Ready to collect',booking:'Booking record created',message:'Message'};
   function escape(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
@@ -10,7 +10,7 @@
   }
   async function request(url,options){
     var response=await fetch(url,Object.assign({credentials:'same-origin',cache:'no-store'},options));
-    var result=await response.json();if(!response.ok)throw Error(result.error||'Message history is unavailable.');return result;
+    var result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'Message history is unavailable.'),{status:response.status});return result;
   }
   function notice(){
     var host=document.getElementById('vectaMessageQueueStatus');if(!host)return;
@@ -19,24 +19,32 @@
   }
   function flush(){
     if(flushing)return flushing;
+    if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}
     flushing=(async function(){
       var attempted=new Set(),ok=true,row;
-      while((row=queue().find(function(item){return !attempted.has(item.id)}))){
+      while(attempted.size<12&&(row=queue().find(function(item){return !rejected.has(item.id)&&!attempted.has(item.id)}))){
         attempted.add(row.id);
         try{
-          await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row),keepalive:true,signal:AbortSignal.timeout(15000)});
+          var saved=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row),keepalive:true,signal:AbortSignal.timeout(15000)});
+          if(saved.recorded!==true||saved.id!==row.id)throw Error('The message record was not confirmed.');
           localStorage.removeItem(queueKey+row.id);
-        }catch(e){ok=false;}
+        }catch(e){if(e.status===400||e.status===422){rejected.add(row.id);continue;}ok=false;break;}
       }
       notice();return ok;
-    })().finally(function(){flushing=null;if(queue().length)setTimeout(flush,60000);});
+    })().then(function(ok){
+      if(queue().some(function(item){return !rejected.has(item.id)})){
+        retryTimer=setTimeout(function(){retryTimer=null;flush();},ok?1000:retryMs);
+        retryMs=ok?60000:Math.min(900000,retryMs*2);
+      }else retryMs=60000;
+      return ok;
+    }).finally(function(){flushing=null;});
     return flushing;
   }
   function record(context){
     var row=Object.assign({id:crypto.randomUUID(),occurred_at:new Date().toISOString(),kind:'message',registration:'',job_id:'',invoice_id:'',subject:'',recipient:''},context);
     row.registration=String(row.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     if(!row.body||!row.recipient)return;
-    try{localStorage.setItem(queueKey+row.id,JSON.stringify(row));notice();flush();}
+    try{localStorage.setItem(queueKey+row.id,JSON.stringify(row));notice();if(retryTimer===null)flush();}
     catch(e){
       // Still try the server when browser storage is unavailable. Never claim success.
       request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row),keepalive:true}).catch(function(){
@@ -156,7 +164,7 @@
   }
   window.vectaMessages={record:record,fromUrl:fromUrl,mount:mount,flush:flush};
   window.addEventListener('online',flush);
-  window.addEventListener('storage',function(e){if(e.key&&e.key.indexOf(queueKey)===0&&e.newValue)flush()});
+  window.addEventListener('storage',function(e){if(e.key&&e.key.indexOf(queueKey)===0&&e.newValue&&retryTimer===null)flush()});
   setTimeout(flush,0);
   // Preparation attempts are logged here; no customer messages are sent by this module.
 })();
