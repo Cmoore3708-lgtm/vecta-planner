@@ -62,3 +62,25 @@ test('an impossible request is flagged, a later explicit move is rejected, and a
  assert.equal(root.VectaPlannerRules.pickupReview({...job,completion_deadline:'end of shift'},true),false);
  assert.match(text.pop(),/does not give one clear clock time/);
 });
+
+test('dashboard cards show the original collection request from the same booking',()=>{
+ const job={id:'case-1',registration:'AA12AAA',technician:'Alfie',source:'website booking',
+  customer_note:'Completion deadline: 14:00 || unrelated note',drop_time:'08:00'};
+ const earlier={job_id:'not-this-job',registration:job.registration,completion_deadline:'16:00'};
+ const request={job_id:job.id,completion_deadline:'Before end of shift 3:18'};
+ const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const ctx=newRules({app:{websiteRequests:[earlier,request]},esc:escape,mobileMotAppointmentHtml:()=>'',jobTypeLabels:()=>[],
+  dashboardJobTitle:()=> 'Replace brake pads',plannerTechnicianLane:x=>x,isWebsiteBookingJob:()=>true,jobTypeInlineStyle:()=>'',plannerPlate:()=>'',listPlate:()=>'',mobileJobCategoryLabel:()=>'',plannerVehicleLabel:()=>'',carryOverBadgeHtml:()=>'',partsStatusDot:()=>'',mechanicWorkView:()=>({board:'Replace brake pads',labels:[]})});
+ ctx.window=ctx;
+ const html=fs.readFileSync('index.html','utf8');
+ for(const name of ['mobileJobCardHtml','mechanicJobCardHtml']){
+  const start=html.indexOf('function '+name+'(');
+  vm.runInContext(html.slice(start,html.indexOf('\n}',start)+2),ctx);
+  assert.match(ctx[name](job),/Collection<\/strong><span>Before end of shift 3:18/);
+  assert.doesNotMatch(ctx[name](job),/14:00|16:00|08:00/);
+ }
+ assert.match(ctx.VectaPickupDeadline.dashboardBadgeHtml(job,[earlier],escape),/14:00/);
+ assert.equal(ctx.VectaPickupDeadline.dashboardBadgeHtml(job,[{...request,completion_deadline:''}],escape),'');
+ assert.equal(ctx.VectaPickupDeadline.dashboardBadgeHtml({...job,card_type:'mini_task'},[request],escape),'');
+ assert.match(ctx.VectaPickupDeadline.dashboardBadgeHtml(job,[{...request,completion_deadline:'After <3pm>'}],escape),/After &lt;3pm&gt;/);
+});

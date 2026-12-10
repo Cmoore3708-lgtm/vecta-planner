@@ -587,3 +587,12 @@
 .jobPreviousWorkAll>summary{color:#174991;text-decoration:underline;cursor:pointer;padding:8px 0;font-size:13px;font-weight:850}
 .jobPreviousWorkSection:has(.jobPreviousWorkAll[open]) .jobPreviousWorkLatest{display:none}
 .jobPreviousWorkList>.jobPreviousWorkBody{padding:9px 0;border-top:1px solid #ccd5e1;overflow-wrap:anywhere}
+
+/* Show the customer's request, not their drop-off time or a guessed deadline. */
+#content .mobileJob .dashboardPickupBadge{display:grid;width:fit-content;box-sizing:border-box;max-width:100%;min-width:0;gap:1px;padding:3px 6px;border:1px solid #a12424;border-radius:5px;background:#fff4f4;color:#721616;font:700 11px/1.2 system-ui;overflow-wrap:anywhere}
+#content .mechanicQueueCard .dashboardPickupBadge{margin:3px 0 6px}
+@media screen and (max-width:768px){
+ #content .mobilePlanner .mobileJob>.dashboardPickupBadge{grid-column:1/-1;justify-self:start}
+ #content .mobilePlanner .mobileJob.hasHaynesDashboardImage>.dashboardPickupBadge{grid-column:2;grid-row:1;justify-self:end;align-self:start;margin-top:98px}
+ #content .mobilePlanner .mobileJob:has(>.dashboardPickupBadge):has(>.visitSelector):not(:has(>b)){padding-bottom:28px!important}
+}

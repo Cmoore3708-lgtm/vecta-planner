@@ -30,5 +30,11 @@
     return '<div data-job-pickup-by="" style="box-sizing:border-box;margin:0 0 10px;padding:9px 12px;border:2px solid #991b1b;border-left-width:6px;border-radius:6px;background:#fff5f5;color:#681818;overflow-wrap:anywhere;break-inside:avoid"><strong style="font-size:1.1em">Requested pickup by:</strong> <strong style="font-size:1.15em">'+esc(deadline)+'</strong></div>';
   }
 
-  root.VectaPickupDeadline={read:requestedPickupDeadline,requestedPickupBannerHtml:requestedPickupBannerHtml};
+  function dashboardBadgeHtml(job,requests,esc){
+    var deadline=requestedPickupDeadline(job,requests).replace(/\s+/g,' ');
+    if(!deadline||job.card_type==='mini_task')return '';
+    return '<span class="dashboardPickupBadge"><strong>Collection</strong><span>'+esc(deadline)+'</span></span>';
+  }
+
+  root.VectaPickupDeadline={read:requestedPickupDeadline,dashboardBadgeHtml,requestedPickupBannerHtml:requestedPickupBannerHtml};
 })(typeof window!=='undefined'?window:globalThis);
