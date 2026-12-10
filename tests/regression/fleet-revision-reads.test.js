@@ -40,7 +40,9 @@ test('confirmed fleet baseline and database revision are stored together atomica
  c.localStorage.setItem=()=>{throw Error('quota');};assert.doesNotThrow(()=>c.fleetRememberCloudBase(baseline(),'next-revision'));assert.equal(c.fleetCloudBaseRevision,'next-revision');
 });
 test('offline startup restores a matched baseline/revision pair and falls back safely to old baselines',()=>{
- const html=fs.readFileSync('index.html','utf8'),start=html.indexOf("var fleetCloudLastPersistedPayload="),end=html.indexOf('function persistFleetCloudSnapshot()',start),code=html.slice(start,end);
+ const html=fs.readFileSync('index.html','utf8'),start=html.indexOf("var fleetCloudLastPersistedPayload="),end=html.indexOf('function persistFleetCloudSnapshot(',start);
+ assert.ok(start>=0&&end>start,'Fleet startup baseline block must be present');
+ const code=html.slice(start,end);
  for(const [v2,revision] of [[JSON.stringify({value:baseline(),revision:'paired-revision'}),'paired-revision'],['corrupt JSON',null],[JSON.stringify({value:[]}),null],[null,null]]){
   const c={window:globalThis,localStorage:{getItem:key=>key.endsWith(':v2')?v2:JSON.stringify(baseline())}};vm.runInNewContext(code,c);assert.deepEqual(JSON.parse(JSON.stringify(c.fleetCloudBase)),baseline());assert.equal(c.fleetCloudBaseRevision,revision);
  }
