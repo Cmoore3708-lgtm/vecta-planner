@@ -15346,11 +15346,11 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
   function calendarDayJobs(date){
     return (app.jobs||[]).filter(function(j){
       var st=String(j&&j.status||'').toLowerCase();
-      return !isVehicleTaxJob(j)&&
+      return j&&String(j.booking_date||'')===date&&
+        !isVehicleTaxJob(j)&&
         !vectaJobIsDeletedForLists(j)&&
         !j.archived&&
         !['completed','cancelled','ready_to_invoice'].includes(st)&&
-        String(j.booking_date||'')===date&&
         !isUnallocatedJob(j);
     });
   }
@@ -15415,7 +15415,13 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
     var renderPreview=function(){
       var existing=preview.querySelector('.bookingDateDisclosure'),savedJob=typeof editingJobId!=='undefined'&&!!editingJobId;
       var expanded=existing?existing.hasAttribute('open'):!savedJob;
-      preview.innerHTML='<details class="bookingDateDisclosure"'+(expanded?' open':'')+'><summary>'+(savedJob?'Change booking date':'Choose booking date')+'</summary><div class="bookingDateBody"><div class="bookingMonthPreview">'+calendarHtml(true)+'</div><div class="bookingInlinePlanner" aria-label="Allocated work for selected booking date">'+plannerHtml(chosen,true)+'</div></div></details>';
+      preview.innerHTML='<details class="bookingDateDisclosure"'+(expanded?' open':'')+'><summary>'+(savedJob?'Change booking date':'Choose booking date')+'</summary><div class="bookingDateBody"></div></details>';
+      var details=preview.firstElementChild;
+      function fill(){
+        if(details.hasAttribute('open')&&!details.lastElementChild.firstElementChild)
+          details.lastElementChild.innerHTML='<div class="bookingMonthPreview">'+calendarHtml(true)+'</div><div class="bookingInlinePlanner" aria-label="Allocated work for selected booking date">'+plannerHtml(chosen,true)+'</div>';
+      }
+      details.ontoggle=fill;fill();
     };
     preview.onclick=function(ev){
       ev.stopPropagation();
