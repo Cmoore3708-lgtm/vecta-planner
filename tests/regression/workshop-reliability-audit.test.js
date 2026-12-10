@@ -30,8 +30,8 @@ test('planner arrows, both date inputs and Today only display the chosen date',(
 test('quick completion and return keep the old state until confirmed and only apply side effects once',async()=>{
  const job={id:'test-job',status:'booked',archived:false},events=[];
  const replies=[];
- const root={app:{jobs:[job]},vectaRecordWorkCompleted(j){j.customer_note='completed-marker';},
-  __vectaLastJobSaveFailure:'Server did not confirm',showPlannerAvailabilityNotice(text){events.push(text);},
+ const root={jobs:()=>[job],vectaRecordWorkCompleted(j){j.customer_note='completed-marker';},
+  failure:()=> 'Server did not confirm',showPlannerAvailabilityNotice(text){events.push(text);},
   syncSavedJobBundleInBackground(j,linked,prior,options){
    assert.equal(options.requireCloud,true);assert.equal(linked,null);assert.equal(prior,job);
    return new Promise(resolve=>replies.push(ok=>{if(ok)Object.assign(job,j);resolve(ok);}));
@@ -39,7 +39,7 @@ test('quick completion and return keep the old state until confirmed and only ap
   syncTaskFromMiniJob(){events.push('task')},syncFleetMaintenanceFromJob(){events.push('fleet')},
   showTowbarRemovalReminder(){events.push('towbar')},saveLocal(){events.push('save')},render(){events.push('render')}};
  vm.runInNewContext(readFileSync('public/js/vecta-job-rules.js','utf8'),{window:root});
- const update=root.VectaJobRules.updateQuick;
+ const update=root.VectaJobRules.createQuickJobSaver(root);
  const first=update(job,{status:'completed'});
  assert.equal(await update(job,{status:'completed'}),false,'double tap must not write twice');
  assert.equal(job.status,'booked');assert.equal(job.customer_note,undefined);assert.equal(replies.length,1);assert.deepEqual(events,[]);

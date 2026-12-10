@@ -24,6 +24,18 @@ export function verifyBuiltJobPricing(directory='dist'){
   const paths=[...html.matchAll(/<script[^>]+src="(\/assets\/vecta-inline-[^"]+)"/g)].map(m=>m[1]);
   const source=paths.map(path=>readFileSync(resolve(directory,'.'+path),'utf8')).join('\n');
   verifyJobPricingBridge(source);
+  // Planner internals are private in both production entry points. An external
+  // quick-save helper cannot read app or render off window, even if source runs unbundled.
+  const quickRulePath=html.match(/src="(\/assets\/vecta-job-rules-[a-f0-9]{10}\.js)"/)?.[1];
+  assert.ok(quickRulePath,entry+' needs a release-pinned quick-save helper');
+  const quickBridge=source.match(/var updateJobQuick=window\.VectaJobRules\.createQuickJobSaver\(\{[^}]+\}\)/)?.[0];
+  assert.ok(quickBridge,entry+' must pass the private planner dependencies');
+  const quickContext={window:{},app:{jobs:[]},...Object.fromEntries(['vectaRecordWorkCompleted','syncSavedJobBundleInBackground','showPlannerAvailabilityNotice','syncTaskFromMiniJob','syncFleetMaintenanceFromJob','showTowbarRemovalReminder','saveLocal','render'].map(name=>[name,()=>name]))};
+  vm.runInNewContext(readFileSync(resolve(directory,'.'+quickRulePath),'utf8'),quickContext);
+  const quickSave=vm.runInNewContext('(function(){'+quickBridge+';return updateJobQuick;})()',quickContext);
+  assert.equal(typeof quickSave,'function');
+  assert.equal(quickContext.window.app,undefined);
+
   // Opening a card falls back to the estimate markup before live pricing is
   // installed. Execute it as shipped: browser globals and private planner
   // bindings are deliberately separate, just as they are on the deployed page.
