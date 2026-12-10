@@ -14,6 +14,7 @@ function fixture(value='2027-07-16',disabled=false){
   const display=document.querySelector('.ssDueDateDisplay'),input=document.querySelector('.ssDueDateInput');
   display.setCustomValidity=message=>{display.error=message};
   display.reportValidity=()=>{display.reported=true};display.focus=()=>{};
+  c.bindMaintenanceDateInputs(document);
   return {c,document,display,input};
 }
 test('maintenance dates display day first and keep ISO values for saving',()=>{
@@ -21,7 +22,7 @@ test('maintenance dates display day first and keep ISO values for saving',()=>{
     const {c,display,input}=fixture(iso);
     assert.equal(display.type,'text');assert.equal(display.value,uk);assert.equal(input.value,iso);
     display.value='03/04/2027';assert.equal(c.validateMaintenanceDate(input),true);assert.equal(input.value,'2027-04-03');
-    input.value='2028-02-29';c.syncMaintenanceDateDisplay(input);assert.equal(display.value,'29/02/2028');
+    input.value='2028-02-29';input.oninput();assert.equal(display.value,'29/02/2028');
   }
 });
 test('invalid typed dates never overwrite a saved date; blank clears it',()=>{
@@ -55,4 +56,17 @@ test('row and full-record save reject invalid dates before changing any plan',()
     display.value='03/04/2027';listener({target:button});
     assert.equal(plan.currentDueDate,'2027-04-03');assert.equal(plan.targetMonth,4);assert.equal(plan.manualDueDate,true);
   }
+});
+
+test('vehicle record date events do not depend on window globals and preserve a new calendar date on save',()=>{
+ const {c,input,display}=fixture();
+ assert.equal(input.hasAttribute('oninput'),false);
+ assert.equal(display.hasAttribute('oninput'),false);
+ input.value='2027-12-23';input.onchange();
+ assert.equal(display.value,'23/12/2027');
+ assert.equal(c.validateMaintenanceDate(input),true);
+ assert.equal(input.value,'2027-12-23');
+ display.value='20/11/2027';display.onchange();
+ assert.equal(input.value,'2027-11-20');
+ assert.match(html,/modal\.setAttribute\('aria-hidden','false'\);bindMaintenanceDateInputs\(modal\)/);
 });
