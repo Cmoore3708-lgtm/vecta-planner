@@ -3,7 +3,8 @@
 const reg=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function lookupRegistration(value){const r=reg(value);return /^[A-Z0-9]{2,8}$/.test(r)&&/[A-Z]/.test(r)&&/\d/.test(r)&&! /^(?:UNKNOWN|NOREG|NOTKNOWN|PENDING|RESCUE)\d*$/.test(r);}
 const make=v=>{const key=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return {VW:'VOLKSWAGEN',MERCEDES:'MERCEDESBENZ'}[key]||key;};
-const image=v=>/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(v||'')?v:'';
+const newLeafRender="/assets/vehicles/nissan-leaf-new-turquoise.webp";
+const image=v=>v===newLeafRender?v:/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/.test(v||'')?v:'';
 const words=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
 // Model spacing varies between internal fleet names and Haynes (NV 200 / NV200).
 const modelWords=(v,manufacturer)=>{let text=words(v);const prefix=words(manufacturer);if(prefix&&text.startsWith(prefix+' '))text=text.slice(prefix.length+1);return text.replace(/\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X)$/,'').replace(/([A-Z])\s+(?=\d)/g,'$1').replace(/(\d)\s+([A-Z])(?=\s|$)/g,'$1$2');};
