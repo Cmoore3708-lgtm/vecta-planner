@@ -202,3 +202,15 @@ test('office can confirm on-site work for this visit without creating paperwork 
   window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
   assert.equal(confirmations,6);
 });
+
+test('reopening inspection paperwork preserves saved fluid checks',()=>{
+  for(const current of [true,false]){
+    const {document,window}=parseHTML('<div class="ssFluidsHorizontal'+(current?' ssInspectionFluids':'')+'"><div class="ssFluidInline"><b>Coolant / Top Up</b><span class="ssTickBox selected" aria-checked="true"></span></div></div>');
+    const ctx={document,window};
+    vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+    const wrap=document.querySelector('.ssFluidsHorizontal');
+    ctx.upgradeInspectionFluidChecks(wrap);
+    assert.equal(wrap.querySelectorAll('.ssTickBox.selected').length,1);
+    assert.equal(wrap.querySelector('.ssTickBox.selected').previousElementSibling.textContent,'Coolant / Top Up');
+  }
+});

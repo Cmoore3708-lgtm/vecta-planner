@@ -369,6 +369,18 @@ function paperworkCompletionNotice(message) {
   notice.textContent=message;
 }
 
+function upgradeInspectionFluidChecks(wrap){
+  if(!wrap||wrap.classList.contains('ssInspectionFluids'))return;
+  const labels=['Engine Oil Level / Top Up','Brake Fluid / Top Up','Coolant / Top Up','Power Steering / Top Up','Screenwash / Top Up','Battery Condition Checked'];
+  // Preserve any saved legacy ticks when converting the older checklist layout.
+  const checked=new Set(Array.from(wrap.querySelectorAll('.ssFluidInline')).filter(row=>
+    row.querySelector('.selected,[aria-checked="true"]')).map(row=>row.querySelector('b')?.textContent.trim()));
+  wrap.classList.add('ssInspectionFluids');
+  wrap.innerHTML=labels.map(label=>{
+    const selected=checked.has(label);
+    return '<div class="ssFluidInline"><b>'+label+'</b><span class="ssTickBox'+(selected?' selected':'')+'" role="checkbox" aria-checked="'+selected+'" onclick="toggleServiceCheck(this)"></span></div>';
+  }).join('');
+}
 async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork}) {
   const finished = ['work_complete','completed','ready_to_invoice'];
   if (!finished.includes(status) || previous===status || previous==='completed') return true;
