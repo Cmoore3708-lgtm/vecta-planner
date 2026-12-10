@@ -346,7 +346,7 @@ function paperworkMissingCheck(sheet) {
   const diagnostic = sheet.querySelector('.ssDiagnostic button');
   if (diagnostic && diagnostic.getAttribute('aria-checked')!=='true') return 'diagnostic scan check';
   const stamp = sheet.querySelector('.ssRoadChecks div .ssTickBox');
-  if (sheet.dataset.sheetType==='service'&&!stamp?.classList.contains('selected')) return 'service book stamp check';
+  if (sheet.dataset.sheetType==='service'&&!stamp?.classList.contains('selected')) return '“Service book stamped”';
   return '';
 }
 function paperworkFilled(sheet) {return !paperworkMissingCheck(sheet);}
@@ -390,17 +390,27 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   wrap.innerHTML = record?.html || '';
   const sheet = wrap.querySelector('.servicePrint');
   const matching=record&&job.id&&serviceRecordJobId(record)===String(job.id)&&sheet;
-  const missing=matching?paperworkMissingCheck(sheet):'';
-  if (matching && sheet.dataset.mechanicSigned==='true' && !missing) {
-    if(kind==='service'&&!normaliseCurrentJobMileage(sheet.querySelector('.ssMileageEntry')?.textContent)){
-      paperworkCompletionNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
-      return false;
-    }
-    return true;
+  if (!matching) {
+    paperworkCompletionNotice(mechanic?'Open the '+title+' for this job and save the completed checks.':
+      'No shared '+title+' was found for this job. Ask the mechanic to save it from the mechanic’s view.');
+    return false;
   }
-  paperworkCompletionNotice(mechanic?(missing?'On the '+title+', complete '+missing+', then save.':'Open the '+title+' and save the completed checks first.'):
-   'The mechanic must finish and save the '+title+' for this job before marking it complete.');
-  return false;
+  const missing=paperworkMissingCheck(sheet);
+  if (missing) {
+    paperworkCompletionNotice(mechanic?'On the '+title+', complete '+missing+', then save.':
+      'The '+title+' is saved, but '+missing+' still needs checking. Ask the mechanic to confirm it and save the sheet.');
+    return false;
+  }
+  if(kind==='service'&&!normaliseCurrentJobMileage(sheet.querySelector('.ssMileageEntry')?.textContent)){
+    paperworkCompletionNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
+    return false;
+  }
+  if(sheet.dataset.mechanicSigned!=='true'){
+    paperworkCompletionNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':
+      'The '+title+' is filled in, but there is no mechanic sign-off. Ask the mechanic to open and save it from the mechanic’s view.');
+    return false;
+  }
+  return true;
 }
 
 function vectaServicePricingAdvisorMarkup(ev,quote,hasService,cc,esc){if(ev)return '<div id="servicePricingAdvisor" hidden></div>';if(!hasService)return '<div class="servicePricingPanel" id="servicePricingAdvisor" style="display:none"></div>';if(!cc)return '<div class="servicePricingPanel" id="servicePricingAdvisor"><strong>Service price estimator</strong><div class="servicePricingMeta"><span class="servicePricingPill">Engine size waiting for registration lookup</span></div><div class="servicePricingNote">Once DVSA returns the engine size, Workshop Pro will select the correct service pricing band.</div></div>';if(!quote)return '<div class="servicePricingPanel" id="servicePricingAdvisor"><strong>Service price estimator</strong><div class="servicePricingNote">No pricing rule matched this vehicle.</div></div>';return '<div class="servicePricingPanel" id="servicePricingAdvisor"><div class="servicePricingActions"><div><strong>'+esc(quote.service_label)+' estimate</strong><div class="servicePricingMeta"><span class="servicePricingPill">'+esc(String(quote.engine_cc))+'cc / '+quote.engine_litres.toFixed(1)+'L</span><span class="servicePricingPill">'+esc(quote.band.label)+'</span></div></div><div class="servicePricingPrice">'+(quote.price==null?'Price individually':'£'+quote.price.toFixed(2))+'</div></div>'+(quote.price==null?'':'<button type="button" class="btn dark" id="applyServicePricingEstimate">Use this service price</button>')+'<div class="servicePricingNote">'+(quote.price==null?'Vehicle is over 3.0L. Check oil quantity, specification and filters before quoting.':'Uses your saved Vecta pricing band. Oil capacity/specification can be added later without changing this calculator.')+'</div></div>'}

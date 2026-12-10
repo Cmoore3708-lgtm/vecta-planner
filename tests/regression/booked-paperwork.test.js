@@ -114,3 +114,29 @@ test('the mechanic sees the actual missing check by the controls, not a modal al
  assert.equal(await ctx.checkBookedPaperwork({id:'job',registration:'TEST'},'work_complete','in_progress',deps),true);
  assert.equal(document.querySelector('[data-paperwork-completion-notice]'),null);
 });
+
+
+test('office completion names the missing stamp check instead of saying the saved sheet is absent', async () => {
+  const {document}=parseHTML('<html><body></body></html>'), alerts=[];
+  const job={id:'job',registration:'QA12ABC'};
+  const sheet='<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">50,811</span><table class="ssOps"><tr data-booked-required="true"><td>Oil &amp; filter change</td><td class="ssDone"><span class="selected"></span></td></tr></table><div class="ssRoadChecks"><div><b>Service book stamped:</b><span class="ssTickBox"></span></div></div></div>';
+  let saved={job_id:job.id,html:sheet};
+  const ctx={document,window:{VECTA_MECHANIC_DEPLOYMENT:false},alert:message=>alerts.push(message),currentJobMileageRequired:()=>true,paperworkKindForJob:()=>'service',paperworkTitle:()=>'Service Sheet',fetchLatestServiceRecordRemote:async()=>saved,serviceRecordJobId:record=>record.job_id,normaliseCurrentJobMileage:value=>String(value||'').replaceAll(',','')};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+  const complete=()=>ctx.checkBookedPaperwork(job,'completed','booked',ctx);
+  assert.equal(await complete(),false);
+  assert.match(alerts.pop(),/is saved.*Service book stamped/);
+  saved.html=sheet.replace('class="ssTickBox"','class="ssTickBox selected"');
+  assert.equal(await complete(),false);
+  assert.match(alerts.pop(),/filled in.*no mechanic sign-off/);
+  const signed=saved.html.replace('data-sheet-type="service"','data-sheet-type="service" data-mechanic-signed="true"');
+  saved.html=signed.replace('>50,811<','><');
+  assert.equal(await complete(),false);
+  assert.match(alerts.pop(),/Enter the current mileage/);
+  saved.html=signed;
+  assert.equal(await complete(),true);
+  assert.equal(alerts.length,0);
+  saved.job_id='another-visit';
+  assert.equal(await complete(),false);
+  assert.match(alerts.pop(),/No shared Service Sheet/);
+});
