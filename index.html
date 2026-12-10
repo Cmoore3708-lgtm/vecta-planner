@@ -16291,7 +16291,7 @@ async function saveJob(id){
     var savedResult=await syncSavedJobBundleInBackground(Object.assign({},j),linked,savedJobBeforeEdit,completionOptions);
     if(savedResult===false||(completingNow&&savedResult!==true)){
       if(button){button.disabled=false;button.textContent=j.status==='quote'?'Save Quote':'Save & Close';}
-      alert('Workshop Pro could not confirm this save.\n\n'+String(window.__vectaLastJobSaveFailure||'Keep this card open and check the connection.'));
+      alert((completingNow?'Workshop Pro could not confirm this save.':'This job has NOT been confirmed by the workshop server.')+'\n\n'+String(window.__vectaLastJobSaveFailure||'Keep this card open and check the connection.'));
       return false;
     }
     if(savedResult===true&&completingNow){
