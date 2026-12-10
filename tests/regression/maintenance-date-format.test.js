@@ -39,22 +39,22 @@ test('government-controlled dates remain disabled and cannot be typed over',()=>
   display.value='03/04/2027';assert.equal(c.validateMaintenanceDate(input),true);
   assert.equal(input.value,'2027-07-16');assert.equal(display.value,'16/07/2027');
 });
-test('row and full-record save reject invalid dates before changing any plan',()=>{
-  const start=html.indexOf('/* Record manual due-date intent');
-  const source=html.slice(start,html.indexOf('/* End-of-month month selector repair.',start));
+test('row and full-record save validate and submit only the explicitly edited date',async()=>{
+  const source=fs.readFileSync('public/js/vecta-fleet-concurrency.js','utf8');
   for(const bulk of [false,true]){
     const {c,document,display}=fixture();
     const button=document.createElement('button');
     if(bulk)button.id='recordSaveVehicle';else button.setAttribute('data-unified-save-plan','service');
     document.body.appendChild(button);
-    const plan={id:'service',currentDueDate:'2027-07-16'};
-    Object.assign(c,{document,window:{},fleetPlans:[plan]});
-    let listener;document.addEventListener=(event,handler)=>{listener=handler};
-    vm.runInContext(source,c);display.value='31/02/2027';
-    let stopped=false;listener({target:button,preventDefault(){},stopImmediatePropagation(){stopped=true}});
-    assert.equal(stopped,true);assert.equal(plan.currentDueDate,'2027-07-16');assert.equal(plan.manualDueDate,undefined);
-    display.value='03/04/2027';listener({target:button});
-    assert.equal(plan.currentDueDate,'2027-04-03');assert.equal(plan.targetMonth,4);assert.equal(plan.manualDueDate,true);
+    const plan={id:'service',type:'Annual Service',currentDueDate:'2027-07-16'};
+    const writes=[];
+    vm.runInContext(source,c);
+    c.bindFleetVehiclePlanDates(document,'T3 TEST',()=>plan,c.validateMaintenanceDate,()=> 'service',async edits=>{writes.push(...edits);return []},()=>{});
+    display.value='31/02/2027';await button.onclick();
+    assert.equal(plan.currentDueDate,'2027-07-16');assert.equal(writes.length,0);
+    display.value='03/04/2027';await button.onclick();
+    assert.deepEqual(JSON.parse(JSON.stringify(writes)),[{id:'service',kind:'service',before:'2027-07-16',next:'2027-04-03'}]);
+    assert.equal(plan.currentDueDate,'2027-07-16','only a confirmed writer may update the local date');
   }
 });
 

@@ -145,7 +145,7 @@ async function saveFleetContactFields(client, stateId, original, changes){
 function fleetContactFormSaver(modal,fv,save){
   var contactKeys={recordVehicleEmail:'contactEmail',recordInternalcontactName:'contactName',recordInternaldepartment:'department',recordInternalcostCentre:'costCentre'};
   var originalFleet=fv&&Object.assign({},fv);
-  var vehicleControls=Array.from(modal.querySelectorAll('.formGrid input,.formGrid select,[data-unified-plan-date]')).map(function(input){return {input:input,value:input.value}});
+  var vehicleControls=Array.from(modal.querySelectorAll('.formGrid input,.formGrid select')).map(function(input){return {input:input,value:input.value}});
   return async function(){
     var edited=vehicleControls.filter(function(field){return field.input.value!==field.value});
     if(!edited.length||!edited.every(function(field){return contactKeys[field.input.id]}))return false;
@@ -155,4 +155,104 @@ function fleetContactFormSaver(modal,fv,save){
     await save(originalFleet,changes);
     return true;
   };
+}
+
+// Edit only the chosen plans on the latest shared revision. A stale vehicle
+// record or an unrelated unsynced change must not replay the entire Fleet.
+async function saveFleetPlanDates(client,stateId,vehicleId,registration,edits,category,confirmConflict){
+ const read=async()=>{
+  const result=await client.from('workshop_settings').select('id,value,updated_at').eq('id',stateId).single();
+  if(result.error)throw result.error;
+  const row=result.data;
+  if(!row?.value)throw Error('Fleet Manager could not load the shared record. Your date is still entered below.');
+  return row;
+ };
+ const agreed=new Map();
+ const stamp=new Date().toISOString();
+ function targets(row){
+  const fleet=row.value;
+  const vehicle=fleet.vehicles.find(v=>String(v.id)===String(vehicleId));
+  const regKey=value=>String(value||'').replace(/\s/g,'').toUpperCase();
+  if(!vehicle||String(vehicle.status||'').toLowerCase()==='archived'||regKey(vehicle.registration)!==regKey(registration)||fleet.deletedRegistrations?.some(reg=>regKey(reg)===regKey(registration)))
+   throw Error('This vehicle has changed in Fleet Manager. No dates were changed.');
+  return edits.map(edit=>{
+   const plan=fleet.plans.find(p=>String(p.id)===edit.id&&String(p.vehicleId)===String(vehicleId)&&String(p.status||'Active')==='Active');
+   if(!plan||category(plan.type)!==edit.kind||edit.kind==='mot'||fleet.removedMaintenance?.[String(vehicleId)+'|'+(edit.kind||String(plan.type||'').toLowerCase())])
+    throw Error('This maintenance plan was removed or is read-only. No dates were changed.');
+   return plan;
+  });
+ }
+ for(let attempt=0;attempt<3;attempt++){
+  const row=await read(),plans=targets(row);
+  for(let i=0;i<edits.length;i++){
+   const {id,before,next}=edits[i],plan=plans[i],current=String(plan.currentDueDate||'').slice(0,10);
+   // before captures the plan's stored date; the visible date can be a
+   // projected legacy anchor. Compare with what the editor actually opened.
+   if(current!==before&&current!==next&&agreed.get(id)!==current){
+    if(!confirmConflict(plan.type,current,next))return null;
+    agreed.set(id,current);
+   }
+   Object.assign(plan,{currentDueDate:next,targetMonth:next?Number(next.slice(5,7)):null,manualDueDate:true,manualDueDateUpdatedAt:stamp,notes:'Due date manually set in Vehicle Record.'});
+  }
+  row.value.updated_at=stamp;
+  try{
+   let update=client.from('workshop_settings').update({value:row.value,updated_at:stamp}).eq('id',stateId);
+   update=row.updated_at==null?update.is('updated_at',null):update.eq('updated_at',row.updated_at);
+   const result=await update.select('id');
+   if(result.error)throw result.error;
+   if(result.data?.length)return plans;
+  }catch(error){
+   // A lost acknowledgement is not a failed save when the exact write can
+   // be read back. Never retry a write whose outcome cannot be established.
+   const confirmed=targets(await read());
+   if(confirmed.every((p,i)=>p.manualDueDateUpdatedAt===stamp&&p.currentDueDate===edits[i].next))return confirmed;
+   throw error;
+  }
+ }
+ throw Error('Fleet Manager changed while saving. Keep this record open and press Save again.');
+}
+
+function bindFleetVehiclePlanDates(modal,reg,planFor,validDate,category,save,reopen){
+ const inputs=[...modal.querySelectorAll('[data-unified-plan-date]')].filter(input=>!input.disabled);
+ const initial=inputs.map(input=>({input,shown:input.value,before:String(planFor(input.dataset.unifiedPlanDate)?.currentDueDate||'').slice(0,10)}));
+ const fields=[...modal.querySelectorAll('.formGrid input,.formGrid select')].map(input=>[input,input.value]);
+ const top=modal.querySelector('#recordSaveVehicle'),saveDetails=top?.onclick;
+ let saving=false;
+ function registrationChanged(){
+  return (modal.querySelector('#recordVehicleRegistration')?.value||reg).replace(/\s/g,'').toUpperCase()!==reg.replace(/\s/g,'').toUpperCase();
+ }
+ async function handle(button,items,details){
+  if(saving||items.some(({input})=>!validDate(input)))return;
+  if(registrationChanged()){alert('Save the new registration separately before changing maintenance dates.');return;}
+  saving=true;const label=button.textContent;button.disabled=true;button.textContent='Saving…';
+  try {
+   const edited=items.map(({input,before})=>({id:input.dataset.unifiedPlanDate,before,next:input.value,kind:category(planFor(input.dataset.unifiedPlanDate)?.type)}));
+   const result=await save(edited,(type,current,next)=>{
+    const label=date=>date?date.split('-').reverse().join('/'):'no date';
+    return confirm(type+' is currently '+label(current)+' in Fleet Manager. Replace it with '+label(next)+'?');
+   });
+   if(!result)return;
+   items.forEach(field=>{field.before=field.shown=field.input.value});
+   if(!button.isConnected)return;
+   if(details){if(await saveDetails.call(top)===false)top.textContent='Date saved; retry vehicle details';}
+   else if(button===top||!fields.some(([input,value])=>input.value!==value)&&!initial.some(({input,shown})=>input.value!==shown))reopen(reg);
+   else button.textContent='Date saved';
+  }catch(error){alert('Maintenance date not confirmed. Your entry is still on this screen.\n\n'+(error?.message||'Fleet Manager could not confirm the write.'))}
+  finally{saving=false;button.disabled=false;if(button.textContent==='Saving…')button.textContent=label;}
+ }
+ if(top)top.onclick=function(){
+  if(saving||initial.some(({input})=>!validDate(input)))return;
+  const changed=initial.filter(({input,shown})=>input.value!==shown);
+  if(!changed.length)return saveDetails.call(top);
+  const other=fields.some(([input,value])=>input.value!==value);
+  return handle(top,changed,other);
+ };
+ modal.querySelectorAll('[data-unified-save-plan]').forEach(button=>{
+  const item=initial.find(({input})=>input.dataset.unifiedPlanDate===button.dataset.unifiedSavePlan);
+  button.onclick=()=>item&&category(planFor(item.input.dataset.unifiedPlanDate)?.type)!=='mot'&&handle(button,[item],false);
+ });
+}
+
+function keepManualFleetSafetyDate(plan,serviceDate){
+  return plan&&plan.manualDueDate===true&&String(plan.manualDueDateUpdatedAt||'9999').slice(0,10)>=serviceDate;
 }

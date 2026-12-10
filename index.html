@@ -12290,7 +12290,9 @@ function syncFleetServiceScheduleFromJob(j){
   if(vehicle.fleetGroup!=='Nissan Internal'&&!fleetIsMaintenanceRemoved(vehicle.id,'safety')){
     var safetyPlans=(fleetPlans||[]).filter(function(p){return p&&String(p.vehicleId)===String(vehicle.id)&&String(p.status||'Active')==='Active'&&fleetMaintenanceCategory(p.type)==='safety'});
     var safetyPlan=safetyPlans[0]||null;
-    if(safetyPlan){
+    if(keepManualFleetSafetyDate(safetyPlan,completed))safetyDue=fleetDate(safetyPlan);
+    else if(safetyPlan){
+      safetyPlan.manualDueDate=false;delete safetyPlan.manualDueDateUpdatedAt;
       safetyPlan.type='Six-month Safety Check';safetyPlan.intervalMonths=6;safetyPlan.currentDueDate=safetyDue;safetyPlan.targetMonth=null;safetyPlan.status='Active';
       safetyPlan.notes='Due 6 months after the most recent completed service.';
     }else{
@@ -16582,6 +16584,18 @@ function validateMaintenanceDate(input){
   if(updateServiceSheetDate(display))return true;
   display.reportValidity();display.focus();return false;
 }
+function fleetPlanForDate(id){return fleetPlans.find(function(p){return String(p.id)===String(id)})}
+function queueFleetPlanDateSave(vehicle,reg,edits,confirmChanged){
+  if(!remoteClient||!navigator.onLine)throw Error('Reconnect to Fleet Manager before saving.');
+  fleetCloudPending++;
+  var task=fleetCloudPersistQueue.catch(function(){}).then(async function(){
+    var plans=await saveFleetPlanDates(remoteClient,fleetCloudStateId,vehicle.id,reg,edits,fleetMaintenanceCategory,confirmChanged);
+    if(plans){plans.forEach(function(p){var local=fleetPlanForDate(p.id);if(local)Object.assign(local,p)});fleetCloudLastPersistedPayload='';fleetWriteLocal('vecta:fleet:plans:v1',fleetPlans)}
+    return plans;
+  });
+  fleetCloudPersistQueue=task.catch(function(){});
+  return task.finally(function(){fleetCloudPending--});
+}
 function queueFleetContactSave(original,changes){
   fleetCloudPending++;
   var task=fleetCloudPersistQueue.catch(function(){}).then(async function(){
@@ -16643,18 +16657,11 @@ function openVehicleRecordBase(idOrReg){
       if(saveContact&&normReg(newRegistration)===reg&&await saveContact()){
         openVehicleRecord(reg);
         document.getElementById('recordSaveVehicle').textContent='Vehicle details saved';
-        return;
+        return true;
       }
       reg=await renameVehicleRegistrationEverywhere(reg,newRegistration,v,fv);
       if(!v.id){v={id:uid(),registration:reg,vehicle:model,customer_id:null};app.vehicles.push(v)}
       v.vehicle=model;v.mileage=mileageRaw?Number(mileageRaw):null;v.vin=(document.getElementById('recordVehicleVin')||{}).value||'';v.year=yearRaw?Number(yearRaw):null;v.colour=(document.getElementById('recordVehicleColour')||{}).value||'';
-      /* "Save vehicle details" saves the complete screen, including any edited
-         maintenance dates. Previously only the small per-row button saved them. */
-      modal.querySelectorAll('[data-unified-plan-date]').forEach(function(input){
-        var p=fleetPlans.find(function(x){return String(x.id)===String(input.dataset.unifiedPlanDate)});if(!p)return;
-        var next=String(input.value||'').slice(0,10),previous=String(p.currentDueDate||'').slice(0,10);p.currentDueDate=next;p.targetMonth=next?Number(next.slice(5,7)):null;
-        if(next!==previous){p.manualDueDate=true;p.manualDueDateUpdatedAt=new Date().toISOString();p.notes='Due date manually set in Vehicle Record.'}
-      });
       email=email.trim();cname=cname.trim();
       if(!fv&&(email!==String(customer.email||'')||cname!==String(customer.name||''))){
         var contact=Object.assign({},customer,{id:customer.id||uid(),name:cname,surname:cname.split(/\s+/).pop()||'',email:email});
@@ -16674,14 +16681,14 @@ function openVehicleRecordBase(idOrReg){
       await upsertRemote('vehicles',v);
       openVehicleRecord(reg);
       var savedButton=document.getElementById('recordSaveVehicle');
-      if(savedButton)savedButton.textContent='Vehicle details saved';
+      if(savedButton)savedButton.textContent='Vehicle details saved';return true;
     }catch(err){
       console.error('Vehicle details save failed',err);
       alert('Vehicle details were not saved.\n\n'+(err&&err.message?err.message:'Registration update failed.'));
-      button.disabled=false;button.textContent='Save vehicle details';
+      button.disabled=false;button.textContent='Save vehicle details';return false;
     }
   };
-  modal.querySelectorAll('[data-unified-save-plan]').forEach(function(b){b.onclick=function(){var p=fleetPlans.find(function(x){return x.id===b.dataset.unifiedSavePlan}),input=modal.querySelector('[data-unified-plan-date="'+b.dataset.unifiedSavePlan+'"]');if(p&&input){p.currentDueDate=input.value||'';p.targetMonth=input.value?Number(input.value.slice(5,7)):null;p.manualDueDate=true;p.manualDueDateUpdatedAt=new Date().toISOString();p.notes='Due date manually set in Vehicle Record.';saveFleet();openVehicleRecord(reg)}}});
+  if(fv)bindFleetVehiclePlanDates(modal,reg,fleetPlanForDate,validateMaintenanceDate,fleetMaintenanceCategory,function(edits,confirmChanged){return queueFleetPlanDateSave(fv,reg,edits,confirmChanged)},openVehicleRecord);
   modal.querySelectorAll('[data-unified-new-job]').forEach(function(b){b.onclick=function(){var p=fleetPlans.find(function(x){return x.id===b.dataset.unifiedNewJob});if(!p)return;var type=String(p.type||'Maintenance'),kind=fleetMaintenanceKind(p),jobType=kind==='mot'?'MOT':kind==='safety'?'6 Month Safety Check':kind==='tax'?'Vehicle Tax':(type==='Internal Service'?'On-Site Service':(serviceTypeFromValue(type)||'Other')),work=kind==='mot'?'MOT':kind==='safety'?'6 Month Safety Check':kind==='tax'?'Vehicle Tax':(type==='Internal Service'?'On-Site Service':type);closeModals();openJobModal(null,{registration:reg,vehicle:vehicle,customer_account:fv?fleetIncomeCustomerFromVehicle(reg):'',customer_name:customer.name||fleetCustomer||'',customer_phone:customer.phone||'',customer_email:customer.email||(fv&&fv.contactEmail)||'',nmuk_vehicle_type:fv?fleetNmukTypeFromVehicle(reg):'',job_type:jobType,work_required:work,booking_date:fleetDate(p)||todayIso()})}});
   modal.querySelectorAll('[data-unified-complete-plan]').forEach(function(b){b.onclick=function(){var p=fleetPlans.find(function(x){return x.id===b.dataset.unifiedCompletePlan});if(!p)return;if(!confirm('Mark '+String(p.type||'maintenance')+' complete? This will not complete any other maintenance item.'))return;fleetCompletePlanNow(p.id);openVehicleRecord(reg)}});
   modal.querySelectorAll('[data-unified-remove-plan]').forEach(function(b){b.onclick=function(){
@@ -17597,13 +17604,13 @@ function fleetBind(){
    closure-scoped Fleet state was unavailable, so the guard silently did none
    of its job. The existing button handlers still perform the actual save. */
 document.addEventListener('click',function(ev){
-  var button=ev.target&&ev.target.closest?ev.target.closest('[data-fleet-save-due],[data-unified-save-plan],[data-search-save-plan],#recordSaveVehicle,#saveFleetSearchVehicle'):null;
+  var button=ev.target&&ev.target.closest?ev.target.closest('[data-fleet-save-due],[data-search-save-plan],#saveFleetSearchVehicle'):null;
   if(!button)return;
-  if(button.id==='recordSaveVehicle'||button.id==='saveFleetSearchVehicle'){
-    var dateInputs=document.querySelectorAll('[data-unified-plan-date],[data-search-plan-date]');
+  if(button.id==='saveFleetSearchVehicle'){
+    var dateInputs=document.querySelectorAll('[data-search-plan-date]');
     for(var i=0;i<dateInputs.length;i++){if(!validateMaintenanceDate(dateInputs[i])){ev.preventDefault();ev.stopImmediatePropagation();return}}
-    document.querySelectorAll('[data-unified-plan-date],[data-search-plan-date]').forEach(function(input){
-      var planId=input.getAttribute('data-unified-plan-date')||input.getAttribute('data-search-plan-date');
+    document.querySelectorAll('[data-search-plan-date]').forEach(function(input){
+      var planId=input.getAttribute('data-search-plan-date');
       var visiblePlan=(fleetPlans||[]).find(function(p){return p&&String(p.id)===String(planId)});if(!visiblePlan)return;
       var visibleNext=String(input.value||'').slice(0,10),visiblePrevious=String(visiblePlan.currentDueDate||'').slice(0,10);
       visiblePlan.currentDueDate=visibleNext;visiblePlan.targetMonth=visibleNext?Number(visibleNext.slice(5,7)):null;
@@ -17611,10 +17618,10 @@ document.addEventListener('click',function(ev){
     });
     return;
   }
-  var id=button.getAttribute('data-fleet-save-due')||button.getAttribute('data-unified-save-plan')||button.getAttribute('data-search-save-plan');
+  var id=button.getAttribute('data-fleet-save-due')||button.getAttribute('data-search-save-plan');
   var plan=(fleetPlans||[]).find(function(p){return p&&String(p.id)===String(id)});if(!plan)return;
   var escapedId=(window.CSS&&typeof CSS.escape==='function')?CSS.escape(String(id)):String(id).replace(/["\\]/g,'\\$&');
-  var input=document.querySelector('[data-fleet-due-input="'+escapedId+'"],[data-unified-plan-date="'+escapedId+'"],[data-search-plan-date="'+escapedId+'"]');
+  var input=document.querySelector('[data-fleet-due-input="'+escapedId+'"],[data-search-plan-date="'+escapedId+'"]');
   if(!input)return;
   if(!validateMaintenanceDate(input)){ev.preventDefault();ev.stopImmediatePropagation();return}
   var next=String(input.value||'').slice(0,10);
@@ -17891,7 +17898,9 @@ init();
          six-month plan merely because a service was completed. If a safety plan already
          exists, however, its date is still corrected to the service anchor. */
       if(!plan&&vehicle.fleetGroup==='Nissan Internal')return null;
+      if(keepManualFleetSafetyDate(plan,serviceDate))return plan;
       if(plan){
+        plan.manualDueDate=false;delete plan.manualDueDateUpdatedAt;
         plan.type='Six-month Safety Check';plan.intervalMonths=6;plan.currentDueDate=due;plan.targetMonth=null;plan.status='Active';
         plan.notes='Due 6 months after the most recent completed service ('+serviceDate+'). Safety-check completion does not move this date.';
       }else{
