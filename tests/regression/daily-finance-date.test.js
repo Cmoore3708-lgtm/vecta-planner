@@ -45,3 +45,21 @@ test('newly entered historical completions use the selected historical booking d
   assert.match(html, /historicalEntry=!wasCompleted&&bookingDate&&bookingDate<todayDate&&createdDate===todayDate/);
   assert.match(html, /j\.completed_at=historicalEntry\?bookingDate\+'T17:00:00\.000Z':nowIso/);
 });
+
+test('mobile day changes paint first and never show the previous day’s total',()=>{
+ const a=html.indexOf('var plannerTotalFrame=0'),b=html.indexOf('var renderInProgress=',a);
+ const frames=[],seen=[],el={classList:{add(){},remove(){}}},out={dataset:{},textContent:''};
+ const c={view:'planner',date:'2026-12-10',window:{matchMedia:()=>({matches:true}),requestAnimationFrame:fn=>frames.push(fn)},financeDailyReferenceDate:()=>c.date,financeSharedReport:()=>{seen.push(c.date);return {total:185}}};
+ vm.runInNewContext(html.slice(a,b),c);
+ c.updatePlannerBookedTotal(el,out);
+ frames.shift()();
+ assert.deepEqual(seen,[]);
+ c.date='2026-12-11';c.updatePlannerBookedTotal(el,out);
+ assert.equal(out.textContent,'…');
+ frames.shift()(); // Old day’s second frame is ignored.
+ frames.shift()();
+ assert.deepEqual(seen,[]);
+ frames.shift()();
+ assert.deepEqual(seen,['2026-12-11']);
+ assert.equal(out.textContent,'185.00');
+});

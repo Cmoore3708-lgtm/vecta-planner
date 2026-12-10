@@ -110,7 +110,7 @@ test('startup cloud hydration happens before every startup Fleet-writing import'
   const dashboard = html.indexOf('await vectaPrimeAuthoritativeDashboard();');
   const initEnd = html.indexOf('\n})();', dashboard);
   const connectedStartup = html.slice(dashboard, initEnd);
-  const fleetPull = connectedStartup.indexOf('await pullFleetCloudState();');
+  const fleetPull = connectedStartup.indexOf('await pullFleetCloudState(fleetRows);');
   assert.ok(fleetPull >= 0);
   for (const call of ['importContractor2026Spreadsheet();', 'fleetImportHistoricalSeed();']) {
     const at = connectedStartup.indexOf(call);
