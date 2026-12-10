@@ -263,3 +263,71 @@ function bindFleetVehiclePlanDates(modal,reg,planFor,validDate,category,save,reo
 function keepManualFleetSafetyDate(plan,serviceDate){
   return plan&&plan.manualDueDate===true&&String(plan.manualDueDateUpdatedAt||'9999').slice(0,10)>=serviceDate;
 }
+
+// Archive and restore are deliberate, recoverable changes to one shared vehicle.
+// Advance no due dates and modify only plans paused by (or active during) archive.
+async function saveFleetVehicleArchive(client,stateId,vehicleId,registration,restore){
+ const key=value=>String(value||'').replace(/[^a-z0-9]/gi,'').toUpperCase();
+ const paused='Paused by vehicle archive',from=restore?paused:'Active',to=restore?'Active':paused;
+ const status=restore?'Active':'Archived',stamp=new Date().toISOString();
+ async function read(){
+  const result=await client.from('workshop_settings').select('id,value,updated_at').eq('id',stateId).single();
+  if(result.error)throw result.error;
+  const row=result.data,fleet=row?.value;
+  const vehicle=fleet?.vehicles?.find(v=>String(v.id)===String(vehicleId)&&key(v.registration)===key(registration));
+  if(!vehicle||fleet.deletedRegistrations?.some(reg=>key(reg)===key(registration)))throw Error('The shared vehicle has changed. Reopen its record to review it.');
+  const plans=(fleet.plans||[]).filter(p=>String(p.vehicleId)===String(vehicleId));
+  return {row,vehicle,plans};
+ }
+ for(let attempt=0;attempt<3;attempt++){
+  const {row,vehicle,plans}=await read();
+  if(vehicle.status===status&&!plans.some(p=>(p.status||'Active')===from))return {vehicle,plans};
+  if(!['Active','Archived'].includes(vehicle.status||'Active'))throw Error('This vehicle is not active or archived. Review its saved status first.');
+  vehicle.status=status;vehicle.updated_at=stamp;
+  if(restore)delete vehicle.archived_at;else vehicle.archived_at=stamp;
+  plans.forEach(p=>{if((p.status||'Active')===from)p.status=to});
+  row.value.updated_at=stamp;
+  try{
+   let write=client.from('workshop_settings').update({value:row.value,updated_at:stamp}).eq('id',stateId);
+   write=row.updated_at==null?write.is('updated_at',null):write.eq('updated_at',row.updated_at);
+   const result=await write.select('id');
+   if(result.error)throw result.error;
+   if(result.data?.length)return {vehicle,plans};
+  }catch(error){
+   const saved=await read();
+   if(saved.vehicle.status===status&&saved.vehicle.updated_at===stamp&&!saved.plans.some(p=>(p.status||'Active')===from))return saved;
+   throw error;
+  }
+ }
+ throw Error('Another Fleet update was saved first. Try again from this record.');
+}
+
+function applyFleetArchiveSnapshot(saved,vehicles,plans){
+ const current=vehicles.find(v=>String(v.id)===String(saved.vehicle.id));
+ if(current){
+  current.status=saved.vehicle.status;current.updated_at=saved.vehicle.updated_at;
+  if(saved.vehicle.archived_at)current.archived_at=saved.vehicle.archived_at;else delete current.archived_at;
+ }
+ const byId=new Map(saved.plans.map(plan=>[String(plan.id),plan.status]));
+ plans.forEach(p=>{if(byId.has(String(p.id)))p.status=byId.get(String(p.id));});
+}
+async function runFleetVehicleArchive(vehicle,reg,connected,save,finish){
+ if(!vehicle){alert('This Fleet vehicle could not be found.');return false;}
+ if(!connected){alert('Connect to Fleet Manager before archiving or restoring a vehicle.');return false;}
+ const restore=String(vehicle.status||'').toLowerCase()==='archived';
+ const button=document.getElementById('fleetRemoveVehicle')||document.getElementById('recordRemoveVehicle');
+ if(button?.disabled||!confirm(restore?'Restore '+reg+' to the active Fleet Manager?':'Archive '+reg+'? Its jobs, invoices and maintenance history will be kept.'))return false;
+ const label=button?.textContent;
+ if(button){button.disabled=true;button.textContent=restore?'Restoring…':'Archiving…';}
+ try{
+  await save(restore,reg);
+ }catch(e){
+  alert(reg+' was not confirmed '+(restore?'restored':'archived')+' by Fleet Manager. '+(e.message||'Try again when connected.'));
+  return false;
+ }finally{
+  if(button){button.disabled=false;button.textContent=label;}
+ }
+ finish(button);
+ alert(reg+(restore?' has been restored to Fleet Manager.':' has been archived. Its records have been kept.'));
+ return true;
+}
