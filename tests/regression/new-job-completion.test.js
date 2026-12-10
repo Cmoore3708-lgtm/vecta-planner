@@ -80,3 +80,20 @@ test('saving a new booking opens the final scheduled day; a rejected save or edi
   }else{assert.equal(context.view,'jobs');assert.equal(context.selectedDate.getDate(),9);}
  }
 });
+
+test('unconfirmed completion keeps an existing job on the planner and does not trigger Fleet, invoice or email', async()=>{
+ for(const cloudResult of [false,'queued']){
+  const {context,draft,calls}=setup({existing:true,cloudResult});
+  const original=context.app.jobs[0];let fleet=0,email=0;
+  context.syncFleetMaintenanceFromJob=()=>fleet++;
+  context.syncSavedJobBundleInBackground=async(job,linked,previous,options)=>{
+   assert.equal(options.requireCloud,true);
+   assert.equal(context.app.jobs[0].status,'booked');
+   return cloudResult;
+  };
+  assert.equal(await context.saveJob(draft.id,()=>email++),false);
+  assert.equal(context.app.jobs[0],original);
+  assert.equal(context.app.jobs[0].status,'booked');
+  assert.deepEqual([fleet,email,calls.invoices.length,calls.closed,calls.gaps],[0,0,0,0,0]);
+ }
+});
