@@ -6,8 +6,8 @@ import {readFileSync} from 'node:fs';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 const main=readFileSync('index.html','utf8'),mechanic=mechanicVariant(main);
 const nav=mechanic.match(/function navItems\(\)\{[^\n]+/)[0];
-test('restored mechanics entry has only its original Dashboard and Completed Jobs navigation',()=>{
- const c={};vm.runInNewContext(nav,c);assert.deepEqual(JSON.parse(JSON.stringify(c.navItems())),[['planner','Dashboard'],['completedJobs','Completed Jobs']]);
+test('restored mechanics entry keeps Dashboard and Completed Jobs and moves holidays to Staff',()=>{
+ const c={};vm.runInNewContext(nav,c);assert.deepEqual(JSON.parse(JSON.stringify(c.navItems())),[['planner','Dashboard'],['completedJobs','Completed Jobs'],['staff','Staff']]);
  assert.match(main,/\['invoices','Financial'\]/);assert.doesNotMatch(mechanic,/id="dashboardBookedToday"/);assert.match(main,/id="dashboardBookedToday"/);
  assert.match(mechanic,/name="vecta-mechanic-build" content="current-workshop-layout-mechanic"/);
 });
@@ -16,6 +16,23 @@ test('management navigation attempts render the mechanics planner without calcul
  const c={app:{jobs:[]},plannerPackVisibleDay:()=>{packed++},vectaCreateInvoiceLookup:()=>({ids:new Set(),jobs:new Set()}),view:'invoices',window:{addEventListener(){},matchMedia:()=>({matches:false})},document:{createElement:tag=>document.createElement(tag),body:{classList:{contains:()=>false}},querySelector:()=>null,getElementById:id=>({content,viewTitle:title,currentDate:date}[id]||null)},safe:fn=>fn(),todayIso:()=> '2026-10-19',selectedIso:()=> '2026-10-19',renderNav(){},plannerHtml:()=> 'MECHANICS PLANNER',bindView(){},linkifyDisplayedEmails(){},invoicesHtml:()=>{throw Error('Finance screen reached');},invoiceFinancialSummary:()=>{throw Error('Finance calculation reached');}};
  vm.runInNewContext(readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8'),{window:c.window});
  vm.runInNewContext(nav+'\n'+mechanic.slice(mechanic.indexOf('function updatePlannerContent('),mechanic.indexOf('function vectaCreateInvoiceLookup(')),c);c.render();assert.equal(c.view,'planner');assert.equal(content.innerHTML,'MECHANICS PLANNER');assert.equal(packed,1);
+});
+test('Staff opens the existing holiday manager without a dashboard shortcut',()=>{
+ for(const entry of [main,mechanic]){
+  const {document}=parseHTML('<html><body><div id="content"></div><input id="currentDate"><h1 id="viewTitle"></h1></body></html>');
+  let opened=0;
+  const context={document,view:'staff',app:{jobs:[]},window:{addEventListener(){}},safe:fn=>fn(),vectaCreateInvoiceLookup:()=>({}),renderNav(){},todayIso:()=> '2026-12-10',selectedIso:()=> '2026-12-10',linkifyDisplayedEmails(){},
+   vectaPendingWebsiteBookingCount:()=>0,openMechanicTimeOff:()=>opened++};
+  const bindHoliday=entry.match(/^  var manageTimeOff=.*$/m)[0];
+  vm.runInNewContext(entry.match(/^function staffHtml\(\).*$/m)[0]+'\n'+entry.match(/^function navItems\(\).*$/m)[0]+'\nfunction bindView(){'+bindHoliday+'}\n'+entry.slice(entry.indexOf('function updatePlannerContent('),entry.indexOf('function vectaCreateInvoiceLookup(')),context);
+  context.render();
+  assert.equal(context.view,'staff');
+  const button=document.getElementById('manageTimeOff');
+  assert.ok(button);
+  button.onclick();
+  assert.equal(opened,1);
+  assert.doesNotMatch(entry.slice(entry.indexOf('function mechanicPlannerHtml('),entry.indexOf('function mobileMotAppointmentHtml(')),/id="manageTimeOff"/);
+ }
 });
 test('refresh preserves the single sidebar scroll position',()=>{
  for(const entry of [main,mechanic]){
