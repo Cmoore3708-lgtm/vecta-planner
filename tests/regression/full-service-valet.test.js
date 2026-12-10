@@ -26,7 +26,7 @@ test('Full Service renames the original selected valet control and reopens witho
  assert.equal(wash.getAttribute('aria-checked'),'true');
  assert.equal(live.paperworkFilled(live.sheet),true);
  stamp.classList.remove('selected');
- assert.equal(live.paperworkFilled(live.sheet),false,'only the existing stamp still controls its completion');
+ assert.equal(live.paperworkFilled(live.sheet),true,'the optional book stamp does not control signing');
  const reopen=fixture(live.sheet.outerHTML);
  reopen.prepareBookedPaperwork(reopen.sheet,job);
  assert.equal(reopen.sheet.querySelectorAll('.ssFullRoadRow').length,1);
