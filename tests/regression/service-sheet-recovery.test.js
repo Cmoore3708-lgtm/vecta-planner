@@ -6,7 +6,7 @@ import {parse} from '@babel/parser';
 import {parseHTML} from 'linkedom';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 const main=fs.readFileSync('index.html','utf8');
-const names=new Set(['serviceSheetDraftKey','serviceSheetDraftIdentity','serviceSheetSnapshot','serviceSheetSaveStatus','persistServiceSheetDraft','restoreServiceSheetDraft','watchServiceSheetDraft','serviceRemoteKey','serviceRecordTime','normalisePaperworkKind','vectaSafeApplyAppUpdate','saveServiceSheet','saveServiceRecordRemote']);
+const names=new Set(['serviceSheetDraftKey','serviceSheetDraftIdentity','serviceSheetSnapshot','serviceSheetSaveStatus','persistServiceSheetDraft','restoreServiceSheetDraft','watchServiceSheetDraft','serviceRemoteKey','serviceRecordTime','normalisePaperworkKind','vectaSafeApplyAppUpdate','saveServiceSheet','saveServiceSheetAndClose','showServiceSheetFleetWarning','saveServiceRecordRemote']);
 const markup='<html><body><div id="servicePreviewControls"><button class="savePreview">Save</button><div id="serviceSheetSaveStatus"></div></div><div id="printSheet"><div class="servicePrint" data-job-id="visit-1" data-service-date="2026-11-10"><span class="ssMileageEntry" contenteditable="true">19320</span><span class="ssCheck selected" aria-checked="true"></span><div class="ssNotesArea" contenteditable="true">Front pads checked</div><textarea>old</textarea><input type="range" value="0"><input class="ssDueDateDisplay" value="10/11/2027"><div data-optional-tool="service">Loading</div></div></div></body></html>';
 for(const [variant,html] of [['Main',main],['mechanics',mechanicVariant(main)]]){
  const functions=[];
@@ -43,8 +43,33 @@ for(const [variant,html] of [['Main',main],['mechanics',mechanicVariant(main)]])
   assert.equal(s.reloads.length,0);assert.equal(s.c.vectaAppUpdateWaiting,'next');
   assert.equal(s.c.vectaSafeApplyAppUpdate('next'),false);
  });
- test(variant+': a failed Fleet save cannot prevent the completed paperwork reaching its own storage',async()=>{
-  const s=setup();s.c.syncServiceSheetDueDateToFleet=async()=>{throw Error('Fleet unavailable')};assert.equal(await s.c.saveServiceSheet(),false);assert.equal(s.writes.length,1);assert.match(s.writes[0].html,/Front pads checked/);assert.match(s.alerts[0],/paperwork was saved/);assert.equal(s.storage.size,1);assert.equal(s.document.querySelector('.savePreview').disabled,false);assert.equal(s.document.querySelector('.servicePrint').hasAttribute('inert'),false);assert.match(s.document.getElementById('serviceSheetSaveStatus').textContent,/retry/);
+ test(variant+': Save & Close finishes with Fleet still pending and warns separately if rejected',async()=>{
+  const s=setup(),events=[];
+  let rejectFleet;
+  s.c.remoteClient={};s.c.saveServiceRecordRemote=async record=>{events.push('paperwork');return record;};
+  s.c.syncServiceSheetMileageToJob=async()=>events.push('mileage');
+  s.c.syncServiceSheetDueDateToFleet=()=>{events.push('fleet');return new Promise((_,reject)=>rejectFleet=reject);};
+  s.c.app={jobs:[{id:'visit-1'}]};
+  s.c.closeServicePreview=async saved=>{assert.equal(saved,true);s.document.getElementById('printSheet').replaceChildren();events.push('close');};
+  s.c.openJobModal=id=>events.push('reopen '+id);
+  const result=await Promise.race([s.c.saveServiceSheetAndClose(),new Promise(resolve=>setImmediate(()=>resolve('blocked')))]);
+  assert.equal(result,true);
+  assert.deepEqual(events,['paperwork','mileage','fleet','close','reopen visit-1']);
+  assert.match(s.writes.at(-1).html,/Front pads checked/);
+  assert.equal(s.storage.size,0);assert.equal(s.alerts.length,0);
+  assert.equal(s.document.getElementById('serviceSheetFleetWarning'),null);
+  rejectFleet(Error('Fleet unavailable'));await Promise.resolve();
+  const warning=s.document.getElementById('serviceSheetFleetWarning');
+  assert.match(warning.textContent,/Service sheet saved for NK25XYS.*update wasn’t confirmed/);
+  assert.equal(s.alerts.length,0);
+  warning.querySelector('button').onclick();
+  assert.equal(s.document.getElementById('serviceSheetFleetWarning'),null);
+ });
+ test(variant+': remote paperwork failure does not sync Fleet or clear the draft',async()=>{
+  const s=setup();s.c.remoteClient={};s.c.saveServiceRecordRemote=async()=>{throw Error('No acknowledgement')};
+  let fleet=0;s.c.syncServiceSheetDueDateToFleet=async()=>{fleet++;};
+  assert.equal(await s.c.saveServiceSheet(),false);assert.equal(fleet,0);assert.equal(s.storage.size,1);
+  assert.match(s.alerts[0],/shared paperwork save failed/);
  });
  test(variant+': exceptions are visible, prevent closing, and preserve the draft for retry',async()=>{
   const s=setup();s.c.storeServiceRecordLocal=()=>{throw Error('Device storage unavailable')};assert.equal(await s.c.saveServiceSheet(),false);assert.match(s.alerts[0],/Device storage unavailable/);assert.equal(await setup(s.storage).c.restoreServiceSheetDraft(),true);

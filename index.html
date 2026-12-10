@@ -11768,7 +11768,7 @@ function fleetCloudPersistenceValue(snap){return {version:snap.version,vehicles:
 function fleetRememberCloudBase(value,revision){fleetCloudBase=window.VectaFleetConcurrency.clone(value);fleetCloudBaseRevision=revision||null;try{localStorage.setItem('vecta:fleet:confirmed-base:v2',JSON.stringify({value:fleetCloudBase,revision:fleetCloudBaseRevision}))}catch(e){}}
 try{var confirmedFleetBase=JSON.parse(localStorage.getItem('vecta:fleet:confirmed-base:v2')||'null');if(confirmedFleetBase&&confirmedFleetBase.value&&typeof confirmedFleetBase.value==='object'&&!Array.isArray(confirmedFleetBase.value)){fleetCloudBase=confirmedFleetBase.value;fleetCloudBaseRevision=typeof confirmedFleetBase.revision==='string'?confirmedFleetBase.revision:null}}catch(e){}
 if(!fleetCloudBase)try{fleetCloudBase=JSON.parse(localStorage.getItem('vecta:fleet:confirmed-base:v1')||'null')}catch(e){}
-function persistFleetCloudSnapshot(){
+function persistFleetCloudSnapshot(options){
   if(!remoteClient)return Promise.resolve(false);
   var snap=window.VectaFleetConcurrency.clone(fleetSnapshot()),sig=vectaSettingsSignature(fleetCloudPersistenceValue(snap));
   if(sig===fleetCloudLastPersistedPayload)return Promise.resolve(true);
@@ -11783,7 +11783,7 @@ function persistFleetCloudSnapshot(){
          onto the acknowledged result; conflicting fields remain local. */
       try{var current=fleetSnapshot(),merged=window.VectaFleetConcurrency.merge(snap,current,row.value);applyFleetCloudSnapshot(merged)}catch(e){console.warn('Newer local Fleet edit kept',e)}
       return true;
-    }catch(e){console.warn('Fleet cloud snapshot save failed',e);if(!fleetCloudConflict){fleetCloudConflict=true;alert(e.message||'Fleet changes have not synced. Keep this page open and retry.')}return false}
+    }catch(e){console.warn('Fleet cloud snapshot save failed',e);if(!fleetCloudConflict){fleetCloudConflict=true;if(!options||!options.quiet)alert(e.message||'Fleet changes have not synced. Keep this page open and retry.')}return false}
   });
   fleetCloudPersistQueue=task;
   fleetCloudQueuedSignatures[sig]=task.finally(function(){fleetCloudPending--;delete fleetCloudQueuedSignatures[sig]});return fleetCloudQueuedSignatures[sig];
@@ -11802,7 +11802,7 @@ function fleetSaveLocalSnapshot(){
   });
   return saved;
 }
-function saveFleet(){fleetApplyMaintenanceTombstones();fleetEnsureServicePlanTypes();fleetAlignServiceDatesToMot();fleetAssignPoolEmail();fleetRepairEmailAssignments();fleetApplyDeletionTombstones();fleetApplyMaintenanceTombstones();fleetApplyMotAuthority();var localSaved=fleetSaveLocalSnapshot();if(remoteClient){persistFleetMotAuthority();return persistFleetCloudSnapshot()}return Promise.resolve(localSaved)}
+function saveFleet(options){fleetApplyMaintenanceTombstones();fleetEnsureServicePlanTypes();fleetAlignServiceDatesToMot();fleetAssignPoolEmail();fleetRepairEmailAssignments();fleetApplyDeletionTombstones();fleetApplyMaintenanceTombstones();fleetApplyMotAuthority();var localSaved=fleetSaveLocalSnapshot();if(remoteClient){persistFleetMotAuthority();return persistFleetCloudSnapshot(options)}return Promise.resolve(localSaved)}
 function fleetConflictReviewHtml(){return window.VectaFleetConcurrency.renderReview(fleetCloudConflict,localStorage,esc)}
 function fleetAutoRefreshBanner(){
   var st=fleetAutoRefreshStatus||{},when=st.finishedAt||st.startedAt||'',checked=Number(st.checked||0),updated=Number(st.updated||0),errors=Number(st.errors||0),taxConfigured=st.taxConfigured===true,hasReport=!!window.lastFleetManualMotReport;
@@ -17034,7 +17034,19 @@ function latestServiceMileage(regValue){
 }
 function storeServiceRecordLocal(record){if(!record||!record.html)return null;var reg=normReg(record.registration||''),kind=serviceRecordKind(record),jobId=String(record.job_id||'');if(!reg)return null;record=Object.assign({},record,{id:record.id||serviceRemoteKey(reg,kind,jobId),registration:reg,sheet_type:kind,job_id:jobId});app.serviceRecords=(app.serviceRecords||[]).filter(function(r){return String(r.id||'')!==String(record.id)});app.serviceRecords.push(record);try{localStorage.setItem(serviceStorageKey(reg,kind,jobId),JSON.stringify(record))}catch(e){console.warn('Local paperwork cache failed',e)}saveLocal();return record}
 function requireServiceSheetMileage(sheet){var field=sheet&&sheet.querySelector('.ssMileageEntry'),raw=field?String((field.value!==undefined?field.value:field.textContent)||'').trim():'',digits=raw.replace(/[\s,]/g,'');if(!/^\d+$/.test(digits)||Number(digits)<=0||Number(digits)>2000000){alert('Enter the vehicle mileage before saving this paperwork.');if(field){field.classList.add('requiredMissing');field.setAttribute('aria-invalid','true');try{field.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}try{field.focus()}catch(e){}if(field.select)try{field.select()}catch(e){}}return ''}field.classList.remove('requiredMissing');field.removeAttribute('aria-invalid');field.textContent=digits;return digits}
-async function syncServiceSheetDueDateToFleet(sheet,reg){var input=sheet&&sheet.querySelector('.ssDueDateInput[data-due-field="service"]'),next=input?String(input.value||'').slice(0,10):'';if(!next||!/^\d{4}-\d{2}-\d{2}$/.test(next))return true;var vehicle=fleetVehicleForRegistration(reg);if(!vehicle)return true;var plan=fleetPlanMatching(vehicle.id,'service');if(!plan)return true;var previous=String(plan.currentDueDate||'').slice(0,10);if(previous===next){if(remoteClient&&!await persistFleetCloudSnapshot())throw new Error('Fleet Manager did not confirm the amended service date.');return true}plan.currentDueDate=next;plan.targetMonth=Number(next.slice(5,7));plan.manualDueDate=true;plan.manualDueDateUpdatedAt=new Date().toISOString();plan.notes='Due date manually set from Service Sheet.';saveFleet();if(remoteClient){var confirmed=await persistFleetCloudSnapshot();if(!confirmed)throw new Error('Fleet Manager did not confirm the amended service date.')}return true}
+async function syncServiceSheetDueDateToFleet(sheet,reg){var input=sheet&&sheet.querySelector('.ssDueDateInput[data-due-field="service"]'),next=input?String(input.value||'').slice(0,10):'';if(!next||!/^\d{4}-\d{2}-\d{2}$/.test(next))return true;var vehicle=fleetVehicleForRegistration(reg);if(!vehicle)return true;var plan=fleetPlanMatching(vehicle.id,'service');if(!plan)return true;var previous=String(plan.currentDueDate||'').slice(0,10);if(previous!==next){plan.currentDueDate=next;plan.targetMonth=Number(next.slice(5,7));plan.manualDueDate=true;plan.manualDueDateUpdatedAt=new Date().toISOString();plan.notes='Due date manually set from Service Sheet.'}var confirmed=await (previous===next?persistFleetCloudSnapshot({quiet:true}):saveFleet({quiet:true}));if(!confirmed)throw new Error('Fleet Manager did not confirm the amended service date.');return true}
+function showServiceSheetFleetWarning(reg,error){
+  console.warn('Service sheet saved; next service date not confirmed by Fleet Manager',error);
+  var existing=document.getElementById('serviceSheetFleetWarning');
+  if(existing)existing.remove();
+  var notice=document.createElement('div');
+  notice.id='serviceSheetFleetWarning';
+  notice.style.cssText='position:fixed;z-index:10000;bottom:16px;left:12px;right:12px;margin:auto;max-width:530px;display:flex;align-items:center;gap:12px;padding:12px;background:#fff7e4;color:#512c02;border:2px solid #98620e;border-radius:10px;box-shadow:0 3px 12px #0003';
+  var message=document.createElement('span');message.setAttribute('role','status');
+  message.textContent='Service sheet saved for '+reg+'. Check the next service date in Fleet Manager: the update wasn’t confirmed.';
+  var close=document.createElement('button');close.type='button';close.className='btn';close.textContent='Dismiss';close.onclick=function(){notice.remove()};
+  notice.append(message,close);document.body.appendChild(notice);
+}
 async function syncServiceSheetMileageToJob(record){
   var jobId=String(record.job_id||''),mileage=normaliseCurrentJobMileage(record.mileage);
   if(!jobId||!mileage)return;
@@ -17078,11 +17090,12 @@ async function saveServiceSheet(){
   }else{
     try{var confirmed=await saveServiceRecordRemote(record);storeServiceRecordLocal(confirmed||record)}catch(e){alert('The shared paperwork save failed: '+(e&&e.message?e.message:'Unknown error')+'. Please check the connection and save again.');return false}
   }
-  try{await syncServiceSheetDueDateToFleet(sheet,reg)}catch(fleetError){alert('The paperwork was saved. The service date was NOT saved to Fleet Manager. Keep the sheet open and retry.\n\n'+(fleetError&&fleetError.message?fleetError.message:'Fleet Manager cloud save failed.'));return false}
   try{await syncServiceSheetMileageToJob(record)}catch(e){alert('The paperwork was saved, but its job-card mileage could not be saved. Keep the sheet open and retry.\n\n'+(e&&e.message?e.message:'Job save failed.'));return false}
   if(!remoteClient){alert('The paperwork is saved on this device only. Reconnect and press Save again to share it with the workshop.');return false}
   completed=true;
   await window.VectaServiceSheetRecovery.clearDraft(localStorage,serviceSheetDraftKey());
+  // The shared sheet and job mileage are already saved. Fleet sync is separate.
+  syncServiceSheetDueDateToFleet(sheet,reg).catch(function(error){showServiceSheetFleetWarning(reg,error)});
   return true;
   }catch(error){console.error('Paperwork save failed',error);alert('The paperwork save could not finish. Your entries are still open. Please retry.\n\n'+(error&&error.message?error.message:'Unknown error'));return false}
   finally{await window.VectaServiceSheetRecovery.finishSave(sheet,document,completed,persistServiceSheetDraft,serviceSheetSaveStatus)}

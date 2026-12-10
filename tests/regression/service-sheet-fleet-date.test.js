@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const html = fs.readFileSync('index.html', 'utf8');
 
@@ -16,18 +17,11 @@ test('service-sheet date edits update the canonical Fleet service plan', () => {
   assert.match(implementation, /plan\.manualDueDate=true/);
 });
 
-test('service-sheet save waits for Fleet cloud confirmation and fails closed', () => {
-  assert.match(html, /await syncServiceSheetDueDateToFleet\(sheet,reg\)/);
-  assert.match(html, /await persistFleetCloudSnapshot\(\)/);
-  assert.match(html, /Fleet Manager did not confirm the amended service date/);
-  assert.match(html, /The service date was NOT saved/);
-});
-
 test('whole-Fleet cloud saves are serialised so an older snapshot cannot win', () => {
   assert.match(html, /fleetCloudPersistQueue=Promise\.resolve\(\)/);
   assert.match(html, /fleetCloudPersistQueue\.catch\(function\(\)\{return false\}\)\.then\(async function\(\)/);
   assert.match(html, /fleetCloudQueuedSignatures\[sig\]/);
-  assert.match(html, /function saveFleet\(\)[\s\S]*?return persistFleetCloudSnapshot\(\)/);
+  assert.match(html, /function saveFleet\(options\)[\s\S]*?return persistFleetCloudSnapshot\(options\)/);
 });
 
 test('a manually saved Fleet service date wins when paperwork is rebuilt', () => {
@@ -44,4 +38,27 @@ test('startup hydrates the Fleet snapshot before imports can save stale local da
   const contractorImport = html.indexOf('importContractor2026Spreadsheet();', dashboard);
   assert.ok(dashboard >= 0 && fleetPull > dashboard, 'Fleet cloud pull must follow the authoritative dashboard pull');
   assert.ok(contractorImport > fleetPull, 'Fleet cloud pull must finish before the first startup contractor import');
+});
+
+
+test('a service-sheet date is passed once to the existing Fleet writer and rejection is observable', async () => {
+  const start = html.indexOf('async function syncServiceSheetDueDateToFleet');
+  const end = html.indexOf('function showServiceSheetFleetWarning',start);
+  const plan={currentDueDate:'2027-07-01'},writes=[];
+  const ctx=vm.createContext({
+    fleetVehicleForRegistration:reg=>reg==='QA12XYZ'?{id:'test-vehicle'}:null,
+    fleetPlanMatching:(id,kind)=>id==='test-vehicle'&&kind==='service'?plan:null,
+    saveFleet:async options=>{writes.push(['save',options.quiet]);return true;},
+    persistFleetCloudSnapshot:async options=>{writes.push(['persist',options.quiet]);return false;},
+  });
+  vm.runInContext(html.slice(start,end),ctx);
+  const sheet={querySelector:()=>({value:'2027-12-10'})};
+  assert.equal(await ctx.syncServiceSheetDueDateToFleet(sheet,'OTHER'),true);
+  assert.equal(writes.length,0);
+  assert.equal(await ctx.syncServiceSheetDueDateToFleet(sheet,'QA12XYZ'),true);
+  assert.equal(plan.currentDueDate,'2027-12-10');
+  assert.equal(plan.manualDueDate,true);
+  assert.equal(plan.targetMonth,12);
+  await assert.rejects(ctx.syncServiceSheetDueDateToFleet(sheet,'QA12XYZ'),/did not confirm/);
+  assert.deepEqual(writes,[['save',true],['persist',true]]);
 });
