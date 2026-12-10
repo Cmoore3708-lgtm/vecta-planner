@@ -322,25 +322,26 @@ test('service sheet and printable job card retain the complete grade and manufac
  await context.printJob({...job,job_type:'MOT'});assert.equal(root.querySelector('.printJobOil'),null);
 });
 
-test('GSF fallback shows only grade and quantity on the job card and keeps source on paperwork',async()=>{
- const calls=[];
+test('GSF fallback keeps the full oil description on all surfaces and source on the service heading',async()=>{
+ const calls=[],specification='5W30 Stellantis FPW9.55535/03';
  const {document,window,sheet}=setup(async url=>{
   const query=new URL(url,'https://example.test').searchParams;calls.push(query);
-  return {status:'MATCHED',result:{registration:vehicle.registration,selected:0,source:'GSF',oil:[{specification:'5W-30',capacity:'4.25 L'}]}};
+  return {status:'MATCHED',result:{registration:vehicle.registration,selected:0,source:'GSF',oil:[{specification,capacity:'4.25 L'}]}};
  });
  window.isRoadGoingServiceJob=j=>/service/i.test(j.job_type);
  const job={id:'gsf-oil-example',registration:vehicle.registration,job_type:'Full Service'};
  const modal=document.createElement('div');modal.innerHTML='<input id="job_registration" value="FX69XWU"><div class="controls"></div>';document.body.appendChild(modal);
  const controls=modal.querySelector('.controls');window.mountJobEngineOil(modal,controls,job);await settle();
- assert.equal(controls.querySelector('.jobEngineOilDetails').textContent,'5W-30 · 4.25 L');
+ assert.equal(controls.querySelector('.jobEngineOilDetails').textContent,specification+' · 4.25 L');
  sheet.dataset.jobId=job.id;sheet.querySelector('.ssMileageEntry').textContent='';
  await window.initHaynesServiceSheet(sheet,vehicle.registration,'service');await settle();
  const summary=sheet.querySelector('.ssEngineOilSummary');
- assert.match(summary.textContent,/Engine oil · GSF.*5W-30.*4\.25 L/);
- assert.doesNotMatch(summary.textContent,/HaynesPro/);
+ assert.match(summary.textContent,/Engine oil · GSF.*5W30 Stellantis.*4\.25 L/);
+ assert.doesNotMatch(summary.textContent,/HaynesPro|not confirmed/);
+ assert.equal(sheet.querySelector('.ssJobOilLookup').textContent,specification+' · 4.25 L');
  const root=document.createElement('div');root.innerHTML='<div></div><div data-print-job-work></div>';document.body.appendChild(root);
  await window.printJobWithOil(root,job,()=>{});
- assert.match(root.querySelector('.printJobOil').textContent,/Engine oil \(GSF\): 5W-30.*4\.25 L/);
+ assert.match(root.querySelector('.printJobOil').textContent,/Engine oil: 5W30 Stellantis.*4\.25 L/);
  assert.equal(calls.at(-1).get('saved_only'),'1');
  assert.ok(calls.every(q=>!q.has('mileage')));
 });

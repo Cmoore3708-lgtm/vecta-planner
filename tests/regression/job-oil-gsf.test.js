@@ -24,12 +24,22 @@ test('GSF accepts only the exact verified car and actual engine refill, not the 
  for(const capacity of ['', 'five litres', '4.25 L excluding filter','4.25 L; 4.5 L','40 L'])assert.equal(completeJobOil({specification:'5W30',capacity}),false);
 });
 
+test('GSF forwards exact oil wording without confusing pack size and refill',()=>{
+ const raw=verified(),[oil,filter]=raw.items;
+ raw.items=[{...oil,description:'Engine Oil 5W30 Stellantis FPW9.55535/03 · Fully Synthetic - 5L'},filter];
+ const expected={specification:'5W30 Stellantis FPW9.55535/03 · Fully Synthetic',capacity:'4.25 L',applicability:''};
+ assert.deepEqual(gsfOilResult(raw,request),expected);
+ assert.deepEqual(gsfOilResult({...raw,oilSpecification:'SAE 5W-30'},request),expected);
+ assert.equal(gsfOilResult({...raw,oilSpecification:'5W-30 ACEA C3'},request)?.specification,'5W-30 ACEA C3');
+});
+
 test('wait for Haynes, then try one shared GSF fallback when a result has no matched grade and refill',async t=>{
  const env={VERCEL_ENV:'preview',VECTA_TEST_SUPABASE_SERVICE_ROLE_KEY:'fixture',VECTA_MAIN_USER:'test',VECTA_MAIN_PASSWORD:'fixture',HAYNES_RELAY_SITE_TOKEN:'a'.repeat(64)};
  const before=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));Object.assign(process.env,env);
  t.after(()=>{for(const [k,v] of Object.entries(before))v===undefined?delete process.env[k]:process.env[k]=v;});
  const rows=new Map(),calls=[];
  let haynes='pending',gsf='PENDING';
+ const fullGsfOil='5W30 Stellantis FPW9.55535/03';
  const pendingId='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
  t.mock.method(globalThis,'fetch',async(url,options)=>{
   const body=options.body&&JSON.parse(options.body);
@@ -44,7 +54,8 @@ test('wait for Haynes, then try one shared GSF fallback when a result has no mat
   }
   if(url.endsWith('/rpc/gsf_service_queue')){
    calls.push('gsf');assert.deepEqual(body.p_payload.request,request);assert.equal(body.p_action,'enqueue');assert.match(body.p_payload.actor,/^[a-f0-9]{64}$/);
-   return Response.json(gsf==='MATCHED'?{status:'MATCHED',result:verified()}:{status:gsf});
+   const result=verified();result.items[0].description='Engine Oil '+fullGsfOil+' - 5L';
+   return Response.json(gsf==='MATCHED'?{status:'MATCHED',result}:{status:gsf});
   }
   assert.match(url,/workshop_settings/);
   const query=new URL(url).searchParams,key=body?.id||query.get('id').slice(3),row=rows.get(key);
@@ -65,7 +76,7 @@ test('wait for Haynes, then try one shared GSF fallback when a result has no mat
  haynes='missing-capacity';assert.deepEqual(await call(),{status:'PENDING',source:'GSF'});
  assert.equal((await call('visit',{saved_only:'1'})).status,'NOT_FOUND');
  gsf='MATCHED';const final=await call();
- assert.equal(final.result.source,'GSF');assert.equal(final.result.selected,0);assert.equal(final.result.oil[0].capacity,'4.25 L');
+ assert.equal(final.result.source,'GSF');assert.equal(final.result.selected,0);assert.equal(final.result.oil[0].capacity,'4.25 L');assert.equal(final.result.oil[0].specification,fullGsfOil);
  assert.equal(final.result.typeId,'t_42');assert.deepEqual(calls,['haynes:enqueue','haynes:poll','haynes:poll','gsf','gsf']);
  assert.deepEqual(await call('visit',{saved_only:'1'}),final);assert.deepEqual(await call('visit',{retry:'1'}),final);
  haynes='complete';const direct=await call('second');assert.equal(direct.result.source,'HaynesPro');assert.equal(calls.at(-1),'haynes:enqueue');
