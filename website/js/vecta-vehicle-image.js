@@ -372,6 +372,15 @@ function vehicleMatches(value, expected={}) {
         img.alt = 'Green Nissan Qashqai CM14 KEL';
         return;
       }
+      if (url === '/assets/vehicles/nissan-leaf-new-turquoise.webp') {
+        mountTokens.delete(img);
+        img.src = url;
+        img.dataset.vehicleReady = '1';
+        img.dataset.vehicleRender = url;
+        delete img.dataset.personalising;
+        img.alt = 'Turquoise new-generation Nissan LEAF';
+        return;
+      }
       if (!match) return;
       const tight=img.dataset.vehicleCrop==='tight';
       const baseKey = match[1]+'|glossy-cutout-gb-v5|'+registration+'|'+colourHex(colour)+(tight?'|tight-v6-painted':''),brand=img.dataset.vehicleLogo==='separate'?'':manufacturer(img.dataset.vehicleMake||img.dataset.vehicleName);
