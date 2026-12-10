@@ -19,8 +19,14 @@ test('current mileage must be positive whole miles and never inferred from MOT o
  const {c}=setup();for(const v of ['',null,'-1','0','1.5','Infinity','2000001','abc'])assert.equal(c.normaliseCurrentJobMileage(v),'');assert.equal(c.normaliseCurrentJobMileage(' 54,321 '),'54321');assert.equal(c.confirmedJobMileage({mileage:50000}),'');
  const note=c.noteWithCurrentJobMileage('Customer note\n[[PARTS_STATUS:Parts here]]','54,321');assert.equal(c.confirmedJobMileage({customer_note:note}),'54321');assert.match(note,/PARTS_STATUS/);assert.equal((c.noteWithCurrentJobMileage(note,'56000').match(/VECTA_CURRENT_MILEAGE/g)||[]).length,1);
 });
-test('real save pipeline refuses completion before mutating the job when current mileage is missing or invalid',async()=>{
- for(const value of ['','abc','1.2','-20']){const {c,document,alerts}=setup(value);const pending=c.saveJob('j');assert.ok(document.querySelector('#jobMileagePrompt'));document.querySelector('[data-mileage-enter]').click();assert.equal(await pending,false);assert.equal(c.app.jobs[0].status,'booked');assert.equal(c.app.jobs[0].mileage,50000);assert.equal(document.getElementById('job_current_mileage').getAttribute('aria-invalid'),'true');assert.equal(alerts.length,0);}
+test('job completion still stops for an unsigned sheet, without re-prompting for mileage',async()=>{
+ for(const value of ['','abc','1.2','-20']){
+  const {c,document}=setup(value);let invoked=0;
+  c.paperworkAllowsStatus=async()=>{invoked++;return false};
+  assert.equal(await c.saveJob('j'),false);
+  assert.equal(invoked,1);assert.equal(c.app.jobs[0].status,'booked');assert.equal(c.app.jobs[0].mileage,50000);
+  assert.equal(document.querySelector('#jobMileagePrompt'),null);
+ }
 });
 test('valid current mileage clears validation and no-vehicle tasks do not demand an odometer',async()=>{
  const {c,document}=setup('54,321');assert.equal(await c.requireCurrentJobMileage({job_type:'Full Service'}),true);assert.equal(document.getElementById('job_current_mileage').value,'54321');document.getElementById('job_current_mileage').value='';assert.equal(await c.requireCurrentJobMileage({no_vehicle:true}),true);assert.equal(await c.requireCurrentJobMileage({card_type:'mini_task'}),true);
@@ -60,14 +66,12 @@ test('Mileage unknown explicitly accepts the prompt and records an override with
  assert.equal(document.querySelector('#jobMileagePrompt'),null);assert.equal(await c.requireCurrentJobMileage(job),true);
  assert.equal(c.noteWithCurrentJobMileage(job.customer_note,'54321',true),'Customer instructions\n[[VECTA_CURRENT_MILEAGE:54321]]');
 });
-test('completion resumes after unknown without changing the saved baseline early',async()=>{
- const {c,document}=setup();let saved;
- c.app.jobs[0].job_type='Full Service';
- // Stop after mileage validation: duplicate check is the next independent save guard.
- c.privatePricingItemsFromNote=()=>[];c.v310DuplicateFor=()=>{saved=true;throw Error('after mileage guard')};
- const pending=c.saveJob('j');document.querySelector('[data-mileage-unknown]').click();
- await assert.rejects(pending,/after mileage guard/);assert.equal(saved,true);assert.equal(c.app.jobs[0].status,'booked');
- assert.equal(c.app.jobs[0].customer_note,undefined);
+test('signed sheet passes the mileage stage without altering the live job before its save',async()=>{
+ const {c,document}=setup();let passed=false;
+ c.privatePricingItemsFromNote=()=>[];c.v310DuplicateFor=()=>{passed=true;throw Error('after sign-off guard')};
+ await assert.rejects(c.saveJob('j'),/after sign-off guard/);
+ assert.equal(passed,true);assert.equal(c.app.jobs[0].status,'booked');
+ assert.equal(document.querySelector('#jobMileagePrompt'),null);
 });
 test('new invoices preserve explicit unknown instead of reusing a previous MOT reading',()=>{
  const {c}=setup();let invoice;c.app.jobs=[{id:'j',registration:'ABC123',mileage:50000,customer_note:'[[VECTA_CURRENT_MILEAGE_UNKNOWN]]',amount_quoted:120}];

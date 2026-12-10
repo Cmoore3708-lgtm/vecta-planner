@@ -7,7 +7,7 @@ const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const guardrails=html.match(/<script id="v318-workshop-guardrails">([\s\S]*?)<\/script>/)[1];
 const bindings=html.slice(html.indexOf("var completeButton=document.getElementById('markComplete');"),html.indexOf("var readyButton=document.getElementById('markReady');"));
 
-function setup({existing=false,account='NMUK',towbar=false,combinedMot=false,stamped=true}={}){
+function setup({existing=false,account='NMUK',towbar=false,combinedMot=false}={}){
   const job={id:'completion-test',registration:'UPUK2',customer_account:account,status:'booked',job_type:'Diagnostics',work_required:'Reset all tyre pressures, carry out DPF Regen. Reset all fault codes'};
   const draft={...job};
   if(towbar)draft.work_required='Remove towbar';
@@ -21,7 +21,6 @@ function setup({existing=false,account='NMUK',towbar=false,combinedMot=false,sta
   vm.runInContext(`(function(){
     const app={jobs:${existing?'[job]':'[]'}};
     function gatherJob(id){if(id!==job.id)throw Error('Wrong draft id');return {...draft};}
-    function confirmServiceBookStampedBeforeComplete(){return ${stamped};}
     function fleetPlannerJobCategories(){return {service:${combinedMot},mot:${combinedMot}};}
     async function completeNmukJobAndNotify(id,notify,opts){capture(id,notify,document.getElementById('job_status').value,...(opts?[opts.requireCloud]:[]));return true;}
     function openJobModal(id,preset){const j=id?app.jobs.find(row=>row.id===id):preset;${bindings}}
@@ -55,9 +54,10 @@ test('towbar reminder reads the current unsaved description exactly once',async(
   assert.equal(t.calls.length,1);
 });
 
-test('service-book cancellation stops completion and combined MOT retains its answer',async()=>{
-  const cancelled=setup({stamped:false});await cancelled.elements.markComplete.onclick();
-  assert.equal(cancelled.calls.length,0);assert.equal(cancelled.elements.job_status.value,'booked');
+test('no service-book confirmation blocks completion, and a combined MOT retains its separate answer',async()=>{
+  const service=setup();service.context.confirm=()=>assert.fail('unexpected service-book prompt');
+  await service.elements.markComplete.onclick();
+  assert.deepEqual(service.calls,[[service.job.id,false,'completed']]);
   const mot=setup({combinedMot:true});await mot.elements.markComplete.onclick();
   assert.equal(mot.context.__vectaMotCompletionDecision[mot.job.id],false);
   assert.equal(mot.calls.length,1);
