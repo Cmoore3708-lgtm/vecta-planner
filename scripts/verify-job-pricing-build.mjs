@@ -28,11 +28,11 @@ export function verifyBuiltJobPricing(directory='dist'){
   // quick-save helper cannot read app or render off window, even if source runs unbundled.
   const quickRulePath=html.match(/src="(\/assets\/vecta-job-rules-[a-f0-9]{10}\.js)"/)?.[1];
   assert.ok(quickRulePath,entry+' needs a release-pinned quick-save helper');
-  const quickBridge=source.match(/var updateJobQuick=window\.VectaJobRules\.createQuickJobSaver\(\{[^}]+\}\)/)?.[0];
+  const quickBridge=source.match(/window\.VectaJobRules\.createQuickJobSaver\(\{[^}]+\}\)/)?.[0];
   assert.ok(quickBridge,entry+' must pass the private planner dependencies');
   const quickContext={window:{},app:{jobs:[]},...Object.fromEntries(['vectaRecordWorkCompleted','syncSavedJobBundleInBackground','showPlannerAvailabilityNotice','syncTaskFromMiniJob','syncFleetMaintenanceFromJob','showTowbarRemovalReminder','saveLocal','render'].map(name=>[name,()=>name]))};
   vm.runInNewContext(readFileSync(resolve(directory,'.'+quickRulePath),'utf8'),quickContext);
-  const quickSave=vm.runInNewContext('(function(){'+quickBridge+';return updateJobQuick;})()',quickContext);
+  const quickSave=vm.runInNewContext('(function(){return '+quickBridge+';})()',quickContext);
   assert.equal(typeof quickSave,'function');
   assert.equal(quickContext.window.app,undefined);
 
