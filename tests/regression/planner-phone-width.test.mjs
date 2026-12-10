@@ -24,7 +24,7 @@ function fixture(entry,mechanic,viewport){
  header.querySelector('#nav').innerHTML=(mechanic?['Dashboard','Staff']:['Dashboard','Fleet Manager','Jobs','Financial','Invoices','Website Bookings','Reports','Staff','Settings']).map(label=>'<button>'+label+'</button>').join('');
  header.querySelector('.plannerGlobalSearchWrap')?.insertAdjacentHTML('beforebegin','<form class="haynesDashboardLookup" id="haynesDashboardLookup">'+lookup+'</form>');
  const planner='<div class="gridMetrics plannerMetrics">'+['Alfie','Chris','Anyone','Total'].map(label=>'<div class="metric techDualMetric"><small>'+label+'</small><strong>69%</strong></div>').join('')+'</div>'+
-  '<div class="mobilePlanner"><section class="mobileGroup"><div class="mobileGroupHead">Alfie</div><div class="mobileJob">Sample vehicle</div></section><section class="provisionalBookingsPanel">Provisional bookings</section></div>';
+  '<div class="mobilePlanner"><section class="mobileGroup"><div class="mobileGroupHead">Alfie</div><div class="mobileJob hasHaynesDashboardImage" data-open-job="test-job" data-visit-state="waiting"><div class="mobileJobTop">Sample vehicle</div><span class="dashboardPickupBadge"><strong>Collection</strong><span>Before end of shift 3:18</span></span><img class="haynesDashboardImage" alt="Vehicle" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22150%22 height=%2296%22/%3E"><b>Replace front and rear brake pads please</b><select class="visitSelector"><option>Waiting</option></select></div></section><section class="provisionalBookingsPanel">Provisional bookings</section></div>';
  return '<!doctype html><meta name="viewport" content="width=device-width">'+styles+'<div class="app"><main class="main">'+header.outerHTML+
   '<section class="content" id="content">'+planner+'</section></main></div><script>('+check.toString()+')('+mechanic+','+viewport+')</script>';
 }
@@ -48,6 +48,12 @@ function check(mechanic,viewport){
    verify(r(lookup).right<bounds.right-18&&r(search).right<bounds.right-18,'both fields are shorter than the header');
    const button=lookup.querySelector('button');verify(r(button).width>=32&&r(button).right<=r(lookup).right,'registration button is reachable');
    if(!mechanic)verify(nav.scrollWidth>nav.clientWidth,'long nav scrolls independently');
+  }
+  if(!mechanic&&viewport<=600){
+   const card=document.querySelector('.mobileJob'),badge=r(card.querySelector('.dashboardPickupBadge')),car=r(card.querySelector('img')),work=r(card.querySelector('b')),status=r(card.querySelector('select'));
+   verify(badge.top>=car.bottom&&badge.left>=car.left-1&&badge.right<=car.right+1,'pickup badge under the car');
+   verify(badge.bottom<=work.top&&badge.bottom<status.top,'pickup badge clears work and visit status');
+   verify(card.querySelector('.dashboardPickupBadge').scrollWidth<=Math.ceil(badge.width),'long pickup note wraps');
   }
   if(viewport>=1251&&lookup)verify(Math.abs(r(lookup).width-260)<1,'desktop registration unchanged');
   measurements.push([document.documentElement.scrollWidth,Math.round(r(header).width),Math.round(lookup?r(lookup).width:0),Math.round(search?r(search).width:0)].join('/'));
