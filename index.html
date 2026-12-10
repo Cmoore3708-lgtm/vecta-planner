@@ -9268,7 +9268,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-device-notifications.js"></script>
 <script src="/js/vecta-message-summary.js" defer></script><script src="/js/vecta-portal-workshop.js" defer></script>
 <link rel="stylesheet" href="/js/vecta-portal-workshop.css">
-<script src="/js/vecta-visit-rules.js?v=early-billing"></script>
+<script src="/js/vecta-visit-rules.js?v=20261210-invoice-collection"></script>
 <script src="/js/vecta-visit-board.js" defer></script>
 <link rel="stylesheet" href="/js/vecta-visit-board.css">
 <link rel="stylesheet" href="/js/vecta-parts-reminder.css">
@@ -16679,9 +16679,22 @@ function invoiceEmailRecipient(inv){
   if(!email){var customer=(app.customers||[]).find(function(c){return String(c.id||'')===String((linked&&linked.customer_id)||inv.customer_id||'')||(String(c.name||'').trim().toUpperCase()===String(inv.customer_name||'').trim().toUpperCase()&&String(c.email||'').trim())});if(customer)email=String(customer.email||'').trim();}
   return {email:email,name:String(inv.customer_name||(linked&&linked.customer_name)||'Customer').trim()||'Customer'};
 }
+// Sending a job invoice is an explicit handover decision, not a planner-status test.
+function invoiceCustomerCollectionSentence(inv,job){
+  if(!inv||!inv.job_id||inv.fleet_customer||inv.fleet_month||inv.eom_month||
+     ['fleet_eom','vehicle_tax_eom'].includes(inv.source)||(typeof vehicleTaxInvoiceTitle==='function'&&vehicleTaxInvoiceTitle(inv)))return '';
+  if(!job)job=(app.jobs||[]).find(function(j){return String(j.id)===String(inv.job_id)});
+  var plate=function(value){return String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'')},registration=plate(inv.registration);
+  if(!job||String(job.id)!==String(inv.job_id)||!registration||registration!==plate(job.registration)||
+     /^(?:void|cancelled|canceled|deleted|refunded)$/i.test(inv.status)||/^(?:cancelled|canceled|deleted)$/i.test(job.status))return '';
+  if(job.booking_date&&job.visit_presence==='collected'&&job.visit_presence_date===job.booking_date)return 'Your car has been collected.';
+  return 'Your car is ready to collect.';
+}
 async function openInvoiceCustomerEmail(inv){
   var recipient=invoiceEmailRecipient(inv);if(!recipient.email){alert('No customer email address is saved for this invoice. Add it to the customer or job record, then try again.');return false;}
-  var details=[String(inv.vehicle||'').trim(),fleetInvoiceFormatRegistration(inv.registration||'')].filter(Boolean).join(' · ')||'your vehicle',subject='Invoice for '+details,body='Dear '+recipient.name+',\n\nPlease find the invoice for '+details+' below.\n\nWe will send a payment link to your phone shortly.';
+  var details=[String(inv.vehicle||'').trim(),fleetInvoiceFormatRegistration(inv.registration||'')].filter(Boolean).join(' · ')||'your vehicle',subject='Invoice for '+details,body='Dear '+recipient.name+',\n\nPlease find the invoice for '+details+' below.',collection=invoiceCustomerCollectionSentence(inv);
+  if(collection)body+='\n\n'+collection;
+  body+='\n\nWe will send a payment link to your phone shortly.';
   try{body+='\n\nView or download your invoice PDF: '+await createInvoiceCustomerLink(inv)}catch(error){alert('Your invoice is saved, but its PDF link could not be created. Please retry Email to Customer.\n\n'+String(error&&error.message||error));return false;}
   if(typeof appendVectaEmailSignature==='function')body=appendVectaEmailSignature(body);
   if(window.vectaMessages)window.vectaMessages.record({registration:inv.registration,job_id:String(inv.job_id||''),invoice_id:String(inv.id||''),method:'email',kind:'invoice',recipient:recipient.email,subject:subject,body:body});
@@ -16696,12 +16709,10 @@ function invoiceCustomerNotification(inv,invoiceUrl){
   var phone=String(inv.customer_phone||(job&&job.customer_phone)||(customer&&customer.phone)||'').replace(/[^0-9]/g,'');
   if(phone.indexOf('0044')===0)phone=phone.slice(2);else if(phone.indexOf('0')===0)phone='44'+phone.slice(1);
   var mobile=/^447\d{9}$/.test(phone),reg=fleetInvoiceFormatRegistration(inv.registration||(job&&job.registration)||'');
-  var body=account==='STAFF'?'Hi '+(recipient.name.trim().split(/\s+/)[0]||'Customer')+',\n\nWe have completed the work on your car. The total price is £'+Number(inv.total||0).toFixed(2)+'.\n\nYou can view your invoice here:\n'+(invoiceUrl||'')+'\n\nWe will send a payment link from BeePaid via text message shortly… Thank you for your custom.':'Hi '+(recipient.name.split(/\s+/)[0]||'Customer')+'. The work on your car ('+reg+') is complete. It is ready to collect from our workshop.'+(invoiceUrl?'\n\nView or download your invoice PDF: '+invoiceUrl:'');
+  var collection=invoiceCustomerCollectionSentence(inv,job);
+  var body=account==='STAFF'?'Hi '+(recipient.name.trim().split(/\s+/)[0]||'Customer')+',\n\n'+(collection||'Your invoice is ready.')+' The total price is £'+Number(inv.total||0).toFixed(2)+'.\n\nYou can view your invoice here:\n'+(invoiceUrl||'')+'\n\nWe will send a payment link from BeePaid via text message shortly… Thank you for your custom.':'Hi '+(recipient.name.split(/\s+/)[0]||'Customer')+'. '+(collection||'Please find the invoice below.')+(invoiceUrl?'\n\nView or download your invoice PDF: '+invoiceUrl:'');
   var finished=!job||/^(completed|invoiced|invoice_created)$/.test(job.status);
-  if(account==='STAFF'){
-    if(!finished)body=body.replace('We have completed the work on your car.','Your invoice is ready. We’ll let you know when your car is ready to collect.');
-    if(globalThis.VectaVisitRules)body=globalThis.VectaVisitRules.invoiceMessage(body,inv,job);
-  }else if(!finished)body='Please find the invoice below.\n\n'+(invoiceUrl||'');
+  if(account==='STAFF'&&globalThis.VectaVisitRules)body=globalThis.VectaVisitRules.invoiceMessage(body,inv,job);
   var emailBody=account==='STAFF'?body:(typeof appendVectaEmailSignature==='function'?appendVectaEmailSignature(body):body);
   var device=typeof navigator==='undefined'?{}:navigator,useWhatsAppApp=/Android|iPhone|iPad|iPod/i.test(device.userAgent||'')||(device.platform==='MacIntel'&&device.maxTouchPoints>1);
   var whatsappBase=useWhatsAppApp?'https://wa.me/'+phone+'?text=':'https://web.whatsapp.com/send?phone='+phone+'&text=';
