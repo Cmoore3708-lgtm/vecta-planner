@@ -44,7 +44,8 @@ test('date and advisory requirements disappear as each is completed',()=>{
  assert.match(c.refresh(),/MOT advisories/);assert.match(c.refresh(),/appointment date/);
  Object.assign(c.state.form,{appointment_date:'2026-11-20',appointment_time:'09:00',technician:'Alfie'});
  assert.match(c.refresh(),/MOT advisories/);assert.doesNotMatch(c.refresh(),/appointment date/);
- c.state.form.inspect_mot_advisories='no';assert.equal(c.refresh(),'');
+ c.state.form.inspect_mot_advisories='no';assert.match(c.refresh(),/Select your collection time/);
+ c.state.form.completion_deadline='15:15';assert.equal(c.refresh(),'');
 });
 test('loading and empty calendars describe the next possible action',()=>{
  const c=setup(3);c.state.availability_loading=true;assert.match(c.refresh(),/Wait for the available dates/);
