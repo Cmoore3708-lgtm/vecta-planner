@@ -214,7 +214,9 @@ async function saveFleetPlanDates(client,stateId,vehicleId,registration,edits,ca
 
 function bindFleetVehiclePlanDates(modal,reg,planFor,validDate,category,save,reopen){
  const inputs=[...modal.querySelectorAll('[data-unified-plan-date]')].filter(input=>!input.disabled);
- const initial=inputs.map(input=>({input,shown:input.value,before:String(planFor(input.dataset.unifiedPlanDate)?.currentDueDate||'').slice(0,10)}));
+ const dateText=input=>input.previousElementSibling?.value??input.value;
+ const initial=inputs.map(input=>({input,shown:input.value,text:dateText(input),before:String(planFor(input.dataset.unifiedPlanDate)?.currentDueDate||'').slice(0,10)}));
+ const datesDirty=()=>initial.some(({input,shown,text})=>input.value!==shown||dateText(input)!==text);
  const fields=[...modal.querySelectorAll('.formGrid input,.formGrid select')].map(input=>[input,input.value]);
  const top=modal.querySelector('#recordSaveVehicle'),saveDetails=top?.onclick;
  let saving=false;
@@ -227,15 +229,20 @@ function bindFleetVehiclePlanDates(modal,reg,planFor,validDate,category,save,reo
   saving=true;const label=button.textContent;button.disabled=true;button.textContent='Saving…';
   try {
    const edited=items.map(({input,before})=>({id:input.dataset.unifiedPlanDate,before,next:input.value,kind:category(planFor(input.dataset.unifiedPlanDate)?.type)}));
+   const sentText=items.map(({input})=>dateText(input));
+   const pendingFields=fields.map(([input])=>[input,input.value]);
    const result=await save(edited,(type,current,next)=>{
     const label=date=>date?date.split('-').reverse().join('/'):'no date';
     return confirm(type+' is currently '+label(current)+' in Fleet Manager. Replace it with '+label(next)+'?');
    });
    if(!result)return;
-   items.forEach(field=>{field.before=field.shown=field.input.value});
+   items.forEach((field,i)=>{field.before=field.shown=edited[i].next;field.text=sentText[i];});
    if(!button.isConnected)return;
+   if(datesDirty()||registrationChanged()||pendingFields.some(([input,value])=>input.value!==value)){
+    button.textContent='Date saved; edits pending';return;
+   }
    if(details){if(await saveDetails.call(top)===false)top.textContent='Date saved; retry vehicle details';}
-   else if(button===top||!fields.some(([input,value])=>input.value!==value)&&!initial.some(({input,shown})=>input.value!==shown))reopen(reg);
+   else if(!fields.some(([input,value])=>input.value!==value))reopen(reg);
    else button.textContent='Date saved';
   }catch(error){alert('Maintenance date not confirmed. Your entry is still on this screen.\n\n'+(error?.message||'Fleet Manager could not confirm the write.'))}
   finally{saving=false;button.disabled=false;if(button.textContent==='Saving…')button.textContent=label;}
