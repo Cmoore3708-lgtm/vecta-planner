@@ -10630,7 +10630,7 @@ async function upsertRemote(table,row,options){
     var write=table==='jobs'&&options.jobWriteIntent!=='create'?remoteClient.from(table).update(data).eq('id',data.id):remoteClient.from(table).upsert(data,{onConflict:'id'});
     res=await write.select(table==='jobs'&&options.confirmJobSave?'*':'id');
     if(!res.error&&table==='jobs'&&(!res.data||!res.data.length))throw new Error('The job no longer exists or cannot be updated. Nothing has been recreated.');
-    if(!res.error){if(table==='jobs'&&(jobCompletionEvidence(row)||vectaJobHasFinancialValue(row)))vectaProtectJobSnapshot(row,jobCompletionEvidence(row)?'completed-or-terminal-save':'financial-save').catch(function(e){console.warn('Protected snapshot follow-up failed',e)});return res.data;}
+    if(!res.error){if(table==='jobs'&&!options.confirmJobSave&&(jobCompletionEvidence(row)||vectaJobHasFinancialValue(row)))vectaProtectJobSnapshot(row,jobCompletionEvidence(row)?'completed-or-terminal-save':'financial-save').catch(function(e){console.warn('Protected snapshot follow-up failed',e)});return res.data;}
     var missing=schemaColumnFromError(res.error.message,table);
     if(missing&&Object.prototype.hasOwnProperty.call(data,missing)){
       removed.push(missing);vectaRememberMissingColumn(table,missing);delete data[missing];
@@ -10890,6 +10890,9 @@ function init(){safe(async function(){
   var vectaStartupWatchdog=setTimeout(function(){
     try{if(vectaCloudReachable!==true)vectaCloudReachable=false;vectaSetStartupLoading(false);render();updateConnectivityUI();}catch(e){}
   },12000);
+  // Loading the SDK needs no workshop data. Its loader shares an in-flight
+  // request and the normal connection step retries a failed download.
+  var earlySdk=navigator.onLine&&!VECTA_AUDIT_PREVIEW?new Promise(ensureSupabase):null;
   loadLocal();
   if(VECTA_AUDIT_PREVIEW){vectaSavePendingSync([]);vectaCloudReachable=false;}
   vectaRunDataIngressMigrations({reason:'local-startup',legacyStartup:true,parts:true,tax:true});
@@ -10926,7 +10929,8 @@ function init(){safe(async function(){
         if(typeof window.v359RepairFalseServiceCompletions==='function')window.v359RepairFalseServiceCompletions();
         clearTimeout(vectaStartupWatchdog);vectaSetStartupLoading(false);render();updateConnectivityUI();return;
       }
-      if(!(await new Promise(ensureSupabase))||!connectSupabase())throw new Error('Cloud client unavailable.');
+      var sdkReady=earlySdk&&await earlySdk;earlySdk=null;
+      if((!sdkReady&&!(await new Promise(ensureSupabase)))||!connectSupabase())throw new Error('Cloud client unavailable.');
       if(window.VectaWorkshopAccess)await window.VectaWorkshopAccess.token();
       /* Do not advertise Online until the authoritative jobs/tasks request has
          completed. navigator.onLine only proves that the device has a network. */
@@ -16352,7 +16356,7 @@ async function syncSavedJobBundleInBackground(j,linked,previous,options){
           if(!existingVehicle)throw vehicleError;
         }
       }
-      if(existingVehicle){
+      if(existingVehicle&&String(existingVehicle.id)!==String(linked.vehicle.id)){
         var discardedId=linked.vehicle.id;
         linked.vehicle.id=existingVehicle.id;
         j.vehicle_id=existingVehicle.id;
@@ -16401,14 +16405,16 @@ async function syncSavedJobBundleInBackground(j,linked,previous,options){
     if(mismatched.length)throw new Error('The workshop server saved different '+mismatched.join(', ')+' details. Refresh this card before retrying.');
     /* Publish terminal authority only after the job row is confirmed. A failed
        write must never make a booked job look completed on another device. */
+    var followups=[];
     if(String(j.status||'').toLowerCase()==='completed'){
       await vectaWriteTerminalJobState(j,'completed',{completed_at:j.completed_at||null,booking_date:j.booking_date||null});
-      await vectaProtectJobSnapshot(j,'job-completed');
-    }else if(vectaJobHasFinancialValue(j))await vectaProtectJobSnapshot(j,'job-financial-save');
+      followups.push(vectaProtectJobSnapshot(j,'job-completed'));
+    }else if(vectaJobHasFinancialValue(j))followups.push(vectaProtectJobSnapshot(j,'job-financial-save'));
     var localSavedJob=(app.jobs||[]).find(function(x){return String(x.id)===String(j.id)});
     if(localSavedJob){Object.assign(localSavedJob,j);saveLocal()}
-    if(String(j.status||'').toLowerCase()!=='quote')await rememberJobCustomer(j);
-    try{await persistMainSettings()}catch(e){console.warn('Background settings sync failed',e)}
+    if(String(j.status||'').toLowerCase()!=='quote')followups.push(rememberJobCustomer(j));
+    followups.push(Promise.resolve().then(function(){return persistMainSettings()}).catch(function(e){console.warn('Background settings sync failed',e)}));
+    await Promise.all(followups);
     vectaCloudReachable=true;updateConnectivityUI();
     window.__vectaJobSaveFenceUntil=0;
     setTimeout(function(){try{scheduleCloudRefresh()}catch(e){}},300);
