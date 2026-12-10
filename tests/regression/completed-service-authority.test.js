@@ -34,7 +34,7 @@ function loadRepair(state) {
     saveFleet() { context.saved = (context.saved || 0) + 1; }
   };
   context.window = context;
-  vm.runInNewContext(match[1], context);
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-fleet-concurrency.js','utf8')+'\n'+match[1], context);
   return context;
 }
 
@@ -143,10 +143,17 @@ test('a stale blank safety date is rebuilt from durable completed-service eviden
     saveFleet() {}
   };
   context.window = context;
-  vm.runInNewContext(match[1], context);
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-fleet-concurrency.js','utf8')+'\n'+match[1], context);
   context.v212AnchorSafetyToLatestService(context.fleetVehicles[0], false);
   assert.equal(context.fleetPlans[0].currentDueDate, '2026-09-11');
   assert.equal(context.fleetPlans[0].targetMonth, null);
+  Object.assign(context.fleetPlans[0],{manualDueDate:true,manualDueDateUpdatedAt:'2026-08-26T11:00:00Z',currentDueDate:'2026-10-10'});
+  context.v212AnchorSafetyToLatestService(context.fleetVehicles[0], false);
+  assert.equal(context.fleetPlans[0].currentDueDate,'2026-10-10','old service evidence cannot undo an intentional date');
+  context.fleetCompletions[0].completedDate='2026-09-10';
+  context.v212AnchorSafetyToLatestService(context.fleetVehicles[0], false);
+  assert.equal(context.fleetPlans[0].currentDueDate,'2027-03-10','a later actual service starts the next cycle');
+  assert.equal(context.fleetPlans[0].manualDueDate,false);
 });
 
 test('embedded service history repairs EYC before live jobs finish loading', () => {
@@ -168,7 +175,7 @@ test('embedded service history repairs EYC before live jobs finish loading', () 
   };
   context.window=context;
   context.NMUK_2026_JOBS=[{id:'nmuk-2026-march-10',registration:'KX18 EYC',job_type:'Full Service',work_required:'POOL CAR SERVICE',status:'completed',archived:true,completed_at:'2026-03-11T17:00:00.000Z'}];
-  vm.runInNewContext(match[1],context);
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-fleet-concurrency.js','utf8')+'\n'+match[1],context);
   assert.equal(context.v212RepairSafetyServiceAnchors(),1);
   assert.equal(context.fleetPlans[0].currentDueDate,'2026-09-11');
 });
