@@ -245,9 +245,52 @@
     refresh();
   }
 
+  function createQuickJobSaver(actions){
+    var quickJobSaves=new Set();
+    return async function(previous,changes){
+      var id=String(previous.id),previousStatus=previous.status;
+      if(quickJobSaves.has(id))return false;
+      quickJobSaves.add(id);
+      try{
+        var j=Object.assign({},previous,changes,{updated_at:new Date().toISOString()});
+        j.archived=j.status==='completed';
+        if(j.archived&&!j.completed_at)j.completed_at=j.updated_at;
+        if(j.status!==previousStatus&&['completed','work_complete','ready_to_invoice'].includes(j.status))actions.vectaRecordWorkCompleted(j);
+        var saved=await actions.syncSavedJobBundleInBackground(j,null,previous,{requireCloud:true,quickPlannerEdit:true});
+        if(saved!==true){actions.showPlannerAvailabilityNotice(actions.failure()||'The workshop server did not confirm this change.');return false;}
+        var current=actions.jobs().find(function(row){return String(row.id)===id});
+        if(current){
+          actions.syncTaskFromMiniJob(current);
+          if(j.status!==previousStatus&&['completed','ready_to_invoice'].includes(j.status))actions.syncFleetMaintenanceFromJob(current);
+          if(j.status!==previousStatus&&['completed','work_complete','ready_to_invoice'].includes(j.status)&&actions.showTowbarRemovalReminder)actions.showTowbarRemovalReminder(current);
+        }
+        actions.saveLocal();actions.render();return true;
+      }finally{quickJobSaves.delete(id)}
+    }
+  }
+
+  function matchesSavedJob(row,expected,sameField){
+    return Object.keys(expected).every(function(key){
+      const saved=row[key],wanted=expected[key];
+      if(['updated_at','created_at','completed_at','dvsa_last_checked'].includes(key)){
+        if(!saved||!wanted)return !saved&&!wanted;
+        return Date.parse(saved)===Date.parse(wanted);
+      }
+      if(key==='customer_note')return String(saved||'')===String(wanted||'');
+      return sameField(saved,wanted,key);
+    });
+  }
+
+  function returnToMechanic(live,draft,save){
+    // Returning a job changes its allocation and stage, not its saved paperwork,
+    // description or price. The user can save other edits in the full editor.
+    const note=String(live.customer_note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'');
+    return save(live,{status:'booked',completed_at:null,technician:draft.technician,booking_date:draft.booking_date,drop_time:draft.drop_time,customer_note:note});
+  }
+
   root.VectaJobRules=Object.freeze({
     bindFleetContact,
-    bindMotTechnician,showSavedBookingDate,
+    bindMotTechnician,showSavedBookingDate,createQuickJobSaver,returnToMechanic,matchesSavedJob,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,
