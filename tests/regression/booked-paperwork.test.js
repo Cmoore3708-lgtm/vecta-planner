@@ -189,12 +189,28 @@ test('office can confirm on-site work for this visit without creating paperwork 
   record={job_id:job.id,html};assert.equal(await complete(),true);assert.equal(confirmations,4);
   assert.deepEqual(record,{job_id:job.id,html});
   record={job_id:'previous-visit',html};assert.equal(await complete(),false);
-  record={job_id:job.id,html:html.replace('ssTickBox selected','ssTickBox')};assert.equal(await complete(),false);
+  record={job_id:job.id,html:html.replace('ssTickBox selected','ssTickBox')};
+  accept=false;assert.equal(await complete(),false);
+  accept=true;assert.equal(await complete(),true);
+  window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
+  window.VECTA_MECHANIC_DEPLOYMENT=false;
   record=null;
   assert.equal(await complete('ready_to_invoice'),false);
   safety=true;assert.equal(await complete(),false);safety=false;
   error=true;assert.equal(await complete(),false);error=false;
   online=false;const before=reads;assert.equal(await complete(),false);assert.equal(reads,before);online=true;
   window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
-  assert.equal(confirmations,4);
+  assert.equal(confirmations,6);
+});
+
+test('reopening inspection paperwork preserves saved fluid checks',()=>{
+  for(const current of [true,false]){
+    const {document,window}=parseHTML('<div class="ssFluidsHorizontal'+(current?' ssInspectionFluids':'')+'"><div class="ssFluidInline"><b>Coolant / Top Up</b><span class="ssTickBox selected" aria-checked="true"></span></div></div>');
+    const ctx={document,window};
+    vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+    const wrap=document.querySelector('.ssFluidsHorizontal');
+    ctx.upgradeInspectionFluidChecks(wrap);
+    assert.equal(wrap.querySelectorAll('.ssTickBox.selected').length,1);
+    assert.equal(wrap.querySelector('.ssTickBox.selected').previousElementSibling.textContent,'Coolant / Top Up');
+  }
 });

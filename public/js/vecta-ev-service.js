@@ -369,6 +369,21 @@ function paperworkCompletionNotice(message) {
   notice.textContent=message;
 }
 
+function inspectionFluidRows(checked=new Set()){
+  const labels=['Engine Oil Level / Top Up','Brake Fluid / Top Up','Coolant / Top Up','Power Steering / Top Up','Screenwash / Top Up','Battery Condition Checked'];
+  return labels.map(label=>{
+    const selected=checked.has(label);
+    return '<div class="ssFluidInline"><b>'+label+'</b><span class="ssTickBox'+(selected?' selected':'')+'" role="checkbox" aria-checked="'+selected+'" onclick="toggleServiceCheck(this)"></span></div>';
+  }).join('');
+}
+function upgradeInspectionFluidChecks(wrap){
+  if(!wrap||wrap.classList.contains('ssInspectionFluids'))return;
+  // Preserve any saved legacy ticks when converting the older checklist layout.
+  const checked=new Set(Array.from(wrap.querySelectorAll('.ssFluidInline')).filter(row=>
+    row.querySelector('.selected,[aria-checked="true"]')).map(row=>row.querySelector('b')?.textContent.trim()));
+  wrap.classList.add('ssInspectionFluids');
+  wrap.innerHTML=inspectionFluidRows(checked);
+}
 async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork}) {
   const finished = ['work_complete','completed','ready_to_invoice'];
   if (!finished.includes(status) || previous===status || previous==='completed') return true;
@@ -405,6 +420,9 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   // The mechanic validated and saved this visit. Do not re-check the answers at completion.
   if(sheet.dataset.mechanicSigned==='true')return true;
+  if(officeComplete&&onSiteService){
+    return globalThis.window.confirm('The '+title+' sheet is saved. Confirm the service was carried out and mark this job complete without mechanic sign-off?');
+  }
   const missing=paperworkMissingCheck(sheet);
   if (missing) {
     paperworkCompletionNotice(mechanic?'On the '+title+', complete '+missing+', then save.':
@@ -417,7 +435,7 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   // Only the office can explicitly complete a service visit without mechanic sign-off.
   // The shared sheet is left unchanged; this is a decision about the job only.
-  if(officeComplete&&(kind==='service'||onSiteService)){
+  if(officeComplete&&kind==='service'){
     return globalThis.window.confirm('The '+title+(onSiteService?' sheet':'')+' is saved but has no mechanic sign-off. Mark this job complete anyway?');
   }
   paperworkCompletionNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':

@@ -97,3 +97,12 @@ test('explicit completed-job reconciliation includes Internal On-Site Services',
     assert.equal(plan.currentDueDate, '2027-10-30');
   }
 });
+
+test('an internal service due on the projected date still records this visit exactly once',()=>{
+  const {ctx,plan,job}=setup({date:'2026-12-10',due:'2027-12-10'});
+  ctx.syncFleetMaintenanceFromJob(job);
+  ctx.syncFleetMaintenanceFromJob(job);
+  assert.equal(plan.currentDueDate,'2027-12-10');
+  assert.equal(ctx.fleetCompletions.length,1);
+  assert.equal(ctx.fleetCompletions[0].completedDate,'2026-12-10');
+});
