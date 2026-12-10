@@ -63,7 +63,7 @@ test('an impossible request is flagged, a later explicit move is rejected, and a
  assert.match(text.pop(),/does not give one clear clock time/);
 });
 
-test('dashboard cards show the original collection request from the same booking',()=>{
+test('dashboard cards show just Collection and the time from the same booking',()=>{
  const job={id:'case-1',registration:'AA12AAA',technician:'Alfie',source:'website booking',
   customer_note:'Completion deadline: 14:00 || unrelated note',drop_time:'08:00'};
  const earlier={job_id:'not-this-job',registration:job.registration,completion_deadline:'16:00'};
@@ -76,11 +76,27 @@ test('dashboard cards show the original collection request from the same booking
  for(const name of ['mobileJobCardHtml','mechanicJobCardHtml']){
   const start=html.indexOf('function '+name+'(');
   vm.runInContext(html.slice(start,html.indexOf('\n}',start)+2),ctx);
-  assert.match(ctx[name](job),/Collection<\/strong><span>Before end of shift 3:18/);
+  assert.match(ctx[name](job),/title="Before end of shift 3:18">Collection 3:18<\/span>/);
   assert.doesNotMatch(ctx[name](job),/14:00|16:00|08:00/);
  }
  assert.match(ctx.VectaPickupDeadline.dashboardBadgeHtml(job,[earlier],escape),/14:00/);
  assert.equal(ctx.VectaPickupDeadline.dashboardBadgeHtml(job,[{...request,completion_deadline:''}],escape),'');
  assert.equal(ctx.VectaPickupDeadline.dashboardBadgeHtml({...job,card_type:'mini_task'},[request],escape),'');
  assert.match(ctx.VectaPickupDeadline.dashboardBadgeHtml(job,[{...request,completion_deadline:'After <3pm>'}],escape),/After &lt;3pm&gt;/);
+});
+
+test('compact collection labels never pick a time from a range or change an ambiguous request',()=>{
+ const badge=newRules().VectaPickupDeadline.dashboardBadgeHtml;
+ const esc=s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;');
+ for(const [raw,label] of [
+  ['Before end of shift 3:18','Collection 3:18'],['by 15:18','Collection 15:18'],
+  ['by 3:18 pm','Collection 3:18 pm'],['by noon','Collection noon'],
+  ['between 2pm and 4pm','Collection'],['after 3pm','Collection'],['end of shift','Collection'],
+  ['25:00','Collection'],['13:00 tomorrow','Collection'],['by 15:00; coming in at 9am','Collection'],
+  ['<tag title="x">','Collection']
+ ]){
+  const html=badge({completion_deadline:raw},[],esc);
+  assert.equal(html.match(/>([^<]*)<\/span>/)[1],label,raw);
+  assert.ok(!html.includes('<tag')&&!html.includes('title="x"'));
+ }
 });

@@ -33,7 +33,11 @@
   function dashboardBadgeHtml(job,requests,esc){
     var deadline=requestedPickupDeadline(job,requests).replace(/\s+/g,' ');
     if(!deadline||job.card_type==='mini_task')return '';
-    return '<span class="dashboardPickupBadge"><strong>Collection</strong><span>'+esc(deadline)+'</span></span>';
+    // Compact display only. Keep the original request on the job and don't
+    // turn a range, a different day or an "after" request into a deadline.
+    var times=Array.from(deadline.matchAll(/(?<![\w:])(?:(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*[ap]\.?m\.?|(?:[01]?\d|2[0-3]):[0-5]\d|noon|midday|midnight)(?![\w:]|\s*[ap]\.?m\b)/gi));
+    var time=times.length===1&&!/\b(?:after|from|between|tomorrow|next|or|ish)\b/i.test(deadline)?times[0][0]:'';
+    return '<span class="dashboardPickupBadge" title="'+esc(deadline).replace(/"/g,'&quot;')+'">Collection'+(time?' '+esc(time):'')+'</span>';
   }
 
   root.VectaPickupDeadline={read:requestedPickupDeadline,dashboardBadgeHtml,requestedPickupBannerHtml:requestedPickupBannerHtml};
