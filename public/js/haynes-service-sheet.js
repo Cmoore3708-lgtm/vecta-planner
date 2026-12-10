@@ -4,20 +4,14 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const mileage=sheet=>{const value=String(sheet.querySelector('.ssMileageEntry')?.textContent||'').replace(/[\s,]/g,'');return /^\d+$/.test(value)&&Number(value)>0&&Number(value)<=2000000?Number(value):0;};
 const compactCapacity=value=>{const text=String(value||''),match=text.match(/including filter\s+(\d+(?:[.,]\d+)?)\s*\(l\)/i);return match?match[1]+' L (inc. filter)':text;};
 const oilWarning='Oil specification needs checking';
-function oilCheckMessage(specification,capacity,{showApprovalWarning=true}={}){
+function oilCheckMessage(specification,capacity){
  const spec=String(specification||'').trim();
- const viscosity=/\b(?:SAE\s*)?\d{1,2}W\s*[-–/]?\s*\d{2}\b/ig;
- const grade=(spec.match(viscosity)||[]).join(' / ');
- const quality=spec.replace(viscosity,'').replace(/^[\s·,;:/-]+|[\s·,;:/-]+$/g,'').trim();
- // Only treat identifiable lubricant standards as a quality specification.
- const approved=/\b(?:ACEA|API|ILSAC|JASO|dexos|VW|VAG|BMW|Longlife|MB|Mercedes|PSA|Stellantis|Ford|WSS|Renault|RN\s?\d|Fiat|FCA|Chrysler|Volvo|VCC|Porsche|JLR|STJLR|OV\d|GM[- ])\s*[-: ]*[^·]*\d|\b(?:API\s+[SC][A-Z]|ILSAC\s+GF|ACEA\s+[A-F]\d|dexos\s*D)/i.test(quality);
  if(!spec)return oilWarning;
- if(!grade)return 'Oil viscosity grade missing';
- if(showApprovalWarning&&!approved)return 'Oil approval or quality standard not confirmed';
+ if(!/\b(?:SAE\s*)?\d{1,2}\s*W\s*[-–/]?\s*\d{2}\b/i.test(spec))return 'Oil viscosity grade missing';
  return capacity?'':'Refill quantity needs checking';
 }
-function oilSummary(specification,capacity,options){
- return [specification,compactCapacity(capacity),oilCheckMessage(specification,capacity,options)].filter(Boolean).join(' · ');
+function oilSummary(specification,capacity){
+ return [specification,compactCapacity(capacity),oilCheckMessage(specification,capacity)].filter(Boolean).join(' · ');
 }
 const serviceRequests=new Map();
 function serviceReply(jobId,query){
@@ -85,8 +79,8 @@ function jobOilReply(query){
  if(!oilRequests.has(key))oilRequests.set(key,serviceReply(null,query).finally(()=>oilRequests.delete(key)));
  return oilRequests.get(key);
 }
-function mountOilLookup(host,jobId,reg,onOil,{jobCard=false}={}){
- const summary=row=>oilSummary(row.specification,row.capacity,{showApprovalWarning:!jobCard});
+function mountOilLookup(host,jobId,reg,onOil){
+ const summary=row=>oilSummary(row.specification,row.capacity);
  const url=new URLSearchParams({haynes:'oil',job:String(jobId),reg});
  let generation=0;
  const text=document.createElement('span'),actions=document.createElement('span');
@@ -101,7 +95,7 @@ function mountOilLookup(host,jobId,reg,onOil,{jobCard=false}={}){
  }
  function render(data){
   const row=data.oil[data.selected];actions.replaceChildren();host.classList.toggle('oilResolved',!!row);
-  text.textContent=row?summary(row)+(!jobCard&&data.source==='GSF'?' · GSF':''):'Choose the applicable engine oil';
+  text.textContent=row?summary(row):'Choose the applicable engine oil';
   if(row)onOil?.(row,data.source==='GSF'?'GSF':'HaynesPro');
   if(data.oil.length>1&&!row)choose('Choose oil',data.oil.map(r=>[r.applicability,summary(r)].filter(Boolean).join(' · ')),async selected=>{
    const run=++generation;actions.firstChild.disabled=true;
@@ -174,7 +168,7 @@ root.mountJobEngineOil=function(modal,controls,job=root.__vectaJobEditorBaseline
   if(reg===last&&out.childNodes.length)return;
   last=reg;
   if(!/^[A-Z0-9]{2,8}$/.test(reg)){out.textContent='Enter the registration for the oil lookup.';return;}
-  mountOilLookup(out,job.id,reg,undefined,{jobCard:true});
+  mountOilLookup(out,job.id,reg);
  }
  (modal.querySelector('.jobModalCard')||modal).addEventListener('click',e=>{if(e.target.closest?.('[data-template]'))refresh();});
  for(const name of ['job_type','no_vehicle','registration','fuel_type'])field(name)?.addEventListener('change',refresh);
@@ -201,7 +195,7 @@ async function populatePrintedJobOil(sheet,job){
  if(!work.isConnected)return;
  const row=data?.registration===reg&&Number.isInteger(data.selected)?data.oil?.[data.selected]:null;
  const line=document.createElement('p'),label=document.createElement('strong');
- label.textContent=data?.source==='GSF'?'Engine oil (GSF): ':'Engine oil: ';
+ label.textContent='Engine oil: ';
  line.className='printJobOil';line.append(label,row?.specification?oilSummary(row.specification,row.capacity):'Check specification and refill quantity in HaynesPro or GSF.');
  work.appendChild(line);
 }
@@ -387,7 +381,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   summary.hidden=electric;
   const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
   const source=specification&&spec?.dataset.jobOil===specification?(spec.dataset.jobOilSource==='GSF'?' · GSF':' · HaynesPro'):specification&&spec?.getAttribute('data-haynes-auto')===specification?' · HaynesPro':'';
-  const warning=oilCheckMessage(specification,capacity,{showApprovalWarning:false});
+  const warning=oilCheckMessage(specification,capacity);
   summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>'+(full?'Oil type':'Grade / specification')+' <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');
  };
  updateSummary();
