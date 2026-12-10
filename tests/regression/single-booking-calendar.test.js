@@ -34,11 +34,14 @@ test('collection requires an explicit choice and retains each quarter-hour throu
  const c=setup(['Other']),select=()=>c.document.querySelector('select[data-field="completion_deadline"]');
  assert.equal(select().querySelector('[selected]').getAttribute('value'),'');
  const values=[...select().querySelectorAll('option')].slice(1).map(option=>option.value);
- assert.equal(values.length,17);
+ assert.equal(values.length,25);
  for(let i=0;i<values.length;i++){
   const minutes=720+i*15;
   assert.equal(values[i],Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'));
   c.state.form.completion_deadline=values[i];c.render();
-  assert.equal(select().querySelector('[selected]').value,values[i]);
+  const chosen=select().querySelector('[selected]');
+  assert.equal(chosen.value,values[i]);
+  assert.equal(chosen.classList.contains('late-collection'),minutes>16*60);
+  assert.equal(chosen.textContent.includes('We will leave the keys in your car.'),minutes>16*60);
  }
 });
