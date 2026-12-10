@@ -9233,7 +9233,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-workshop-access.js"></script>
 <script src="/js/vecta-cloud-reads.js"></script>
 <script src="/js/vecta-paperwork-cache.js"></script>
-<script src="/js/vecta-ev-service.js?v=20261210-office-override"></script>
+<script src="/js/vecta-ev-service.js?v=20261210-onsite-override"></script>
 <script src="/js/vecta-paperwork-recovery.js"></script>
 <script src="/js/vecta-invoice-save.js"></script>
 <script src="/js/vecta-job-rules.js"></script>
@@ -15751,7 +15751,7 @@ function normaliseCurrentJobMileage(value){var raw=String(value===null||value===
 function confirmedJobMileage(job){var match=String(job&&job.customer_note||'').match(/\[\[VECTA_CURRENT_MILEAGE:(\d+)\]\]/);return match?normaliseCurrentJobMileage(match[1]):''}
 function currentJobMileageUnknown(job){return /\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/.test(String(job&&job.customer_note||''))}
 function noteWithCurrentJobMileage(note,value,unknown){var clean=String(note||'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE:[^\]]*\]\]/g,'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/g,'').trim(),mileage=normaliseCurrentJobMileage(value);return clean+(mileage?'\n[[VECTA_CURRENT_MILEAGE:'+mileage+']]':unknown?'\n[[VECTA_CURRENT_MILEAGE_UNKNOWN]]':'')}
-function paperworkAllowsStatus(job,status,previous){return checkBookedPaperwork(job,status,previous,{currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage})}
+function paperworkAllowsStatus(job,status,previous){return checkBookedPaperwork(job,status,previous,{currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork:()=>!!remoteClient&&navigator.onLine})}
 function currentJobMileageRequired(job){
   if(job&&(job.no_vehicle||job.card_type==='mini_task'))return false;
   return jobTypeValues(job).some(function(type){
@@ -16245,7 +16245,6 @@ async function saveJob(id){
     var overlapShifted=j.status==='quote'||j.status==='completed'||isVehicleTaxJob(j)?[]:plannerCompactLane(j.booking_date,plannerTechnicianLane(j.technician));
     if(window.__vectaMotCompletionDecision)delete window.__vectaMotCompletionDecision[String(id)];
     ensureContractorSavedFromJob(j);
-    if(j.status==='completed')syncFleetMaintenanceFromJob(j);
     invalidateFinanceDashboardCache();
     saveLocal();
     try{
@@ -16257,6 +16256,8 @@ async function saveJob(id){
       alert('This job has NOT been confirmed by the workshop server.\n\n'+String(window.__vectaLastJobSaveFailure||'Please refresh the cloud connection and retry.'));
       return false;
     }
+    // Only the confirmed completion starts the replacement vehicle’s next service cycle.
+    if(savedResult===true&&j.status==='completed')syncFleetMaintenanceFromJob(j);
     if(acceptingWebsiteRequest&&savedResult==='queued'){alert('This booking is queued on this device and has not been accepted by the server. Reconnect and retry.');return false;}
     if(savedResult===true&&isWebsiteBookingJob(j)&&savedJobBeforeEdit&&savedJobBeforeEdit.status==='provisional')reconcileWebsiteProvisionalInbox(j);
     if(savedResult==='queued')alert('Saved on this device only. The workshop server has not confirmed this change yet; it is queued for sync.');

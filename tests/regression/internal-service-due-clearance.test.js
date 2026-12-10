@@ -55,3 +55,32 @@ test('completing an internal On-Site Service advances its Fleet plan by 12 month
   assert.equal(plan.manualDueDate, false);
   assert.equal(record.completedDate, '2026-09-24');
 });
+
+test('job-card service for a replacement starts a new cycle only after cloud confirmation', () => {
+  const saveBlock=html.slice(html.indexOf('var savedResult=await syncSavedJobBundleInBackground'),html.indexOf("if(acceptingWebsiteRequest&&savedResult==='queued')"));
+  const gate=saveBlock.match(/if\(savedResult===true&&j.status==='completed'\)syncFleetMaintenanceFromJob\(j\);/);
+  assert.ok(gate,'Fleet runs only after server confirmation');
+  const stage=html.slice(html.indexOf('ensureContractorSavedFromJob(j);\n    invalidateFinanceDashboardCache()'),html.indexOf('var savedResult=await syncSavedJobBundleInBackground'));
+  assert.ok(stage.includes('saveLocal()'));
+  assert.doesNotMatch(stage,/syncFleetMaintenanceFromJob/);
+  const vh={id:'test-fleet',fleetGroup:'Nissan Internal'};
+  const plan={id:'test-plan',vehicleId:vh.id,type:'Internal Service',status:'Active',currentDueDate:'2027-11-04'};
+  const job={id:'visit',registration:'TEST',status:'completed',job_type:'On-Site Service',booking_date:'2026-12-08',completed_at:'2026-12-10T14:01:00Z'};
+  const ctx={j:job,fleetPlans:[plan],fleetCompletions:[],savedResult:'queued',
+    isSixMonthSafetyCheck:()=>false,isOnSiteService:()=>true,fleetPlannerJobCategories:()=>({service:true}),
+    fleetVehicleForRegistration:()=>vh,fleetIsMaintenanceRemoved:()=>false,fleetDate:p=>p.currentDueDate,
+    fleetMaintenanceCategory:()=> 'service',serviceSheetDate:x=>x,saveFleet(){}};
+  for(const name of ['completedJobDateForFleet','completedJobCanUpdateFleet','fleetAddMonthsFromDue','syncFleetServiceScheduleFromJob']){
+    const fn=html.match(new RegExp('function '+name+'\\(.*?\\)\\{[^\\n]*(?:\\n[\\s\\S]*?\\n\\})'));
+    assert.ok(fn,name); vm.runInNewContext(fn[0],ctx);
+  }
+  ctx.syncFleetMaintenanceFromJob=ctx.syncFleetServiceScheduleFromJob;
+  for(const failed of ['queued',false]){
+    ctx.savedResult=failed;vm.runInNewContext(gate[0],ctx);
+    assert.equal(plan.currentDueDate,'2027-11-04');
+    assert.equal(ctx.fleetCompletions.length,0);
+  }
+  ctx.savedResult=true;vm.runInNewContext(gate[0],ctx);
+  assert.equal(plan.currentDueDate,'2027-12-10');
+  assert.equal(ctx.fleetCompletions[0].completedDate,'2026-12-10');
+});

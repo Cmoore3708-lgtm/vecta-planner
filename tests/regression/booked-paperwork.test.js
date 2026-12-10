@@ -168,3 +168,33 @@ test('an office sign-off override is explicit, visit-specific and never availabl
   unavailable=false;record={job_id:job.id,html:html.replace('data-sheet-type="service"','data-sheet-type="service" data-mechanic-signed="true"')};assert.equal(await complete(),true);
   assert.equal(confirmations.length,0);
 });
+
+test('office can confirm on-site work for this visit without creating paperwork or sign-off', async () => {
+  const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');
+  const job={id:'new-visit',registration:'SERVENG'};
+  const html='<div class="servicePrint" data-sheet-type="internal"><div class="ssInspectionFluids"><span class="ssTickBox selected"></span></div><span class="ssRagDot selected" data-group="brakes"></span></div>';
+  let kind='internal',record=null,accept=false,online=true,error=false,safety=false;
+  let confirmations=0,reads=0;
+  window.VECTA_MECHANIC_DEPLOYMENT=false;
+  window.confirm=message=>{assert.match(message,/On-Site Service.*mechanic sign-off/);confirmations++;return accept;};
+  const ctx={document,window,alert(){},currentJobMileageRequired:()=>true,isSixMonthSafetyCheck:()=>safety,
+    paperworkKindForJob:()=>kind,paperworkTitle:()=> 'On-Site Service',canVerifySharedPaperwork:()=>online,
+    fetchLatestServiceRecordRemote:async(reg,type,id)=>{reads++;assert.equal(reg,job.registration);assert.equal(type,kind);assert.equal(id,job.id);if(error)throw Error('Cloud unavailable');return record;},
+    serviceRecordJobId:r=>r.job_id};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+  const complete=(status='completed')=>ctx.checkBookedPaperwork(job,status,'booked',ctx);
+  assert.equal(await complete(),false);assert.equal(confirmations,1);
+  accept=true;assert.equal(await complete(),true);assert.equal(confirmations,2);
+  kind='onsite';assert.equal(await complete(),true);assert.equal(confirmations,3);
+  record={job_id:job.id,html};assert.equal(await complete(),true);assert.equal(confirmations,4);
+  assert.deepEqual(record,{job_id:job.id,html});
+  record={job_id:'previous-visit',html};assert.equal(await complete(),false);
+  record={job_id:job.id,html:html.replace('ssTickBox selected','ssTickBox')};assert.equal(await complete(),false);
+  record=null;
+  assert.equal(await complete('ready_to_invoice'),false);
+  safety=true;assert.equal(await complete(),false);safety=false;
+  error=true;assert.equal(await complete(),false);error=false;
+  online=false;const before=reads;assert.equal(await complete(),false);assert.equal(reads,before);online=true;
+  window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
+  assert.equal(confirmations,4);
+});
