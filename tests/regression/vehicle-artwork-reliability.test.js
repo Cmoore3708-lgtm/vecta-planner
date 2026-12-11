@@ -126,3 +126,17 @@ test('a saved numeric-model drawing survives repeated makes in a legacy booking 
   assert.equal((await request(rows,{reg:vehicle.registration,...expected,saved:'1'})).body.status,'NOT_FOUND');
  }
 });
+
+test('the same-plate Nissan Cabstar reuses the saved NT400 Cabstar drawing',async()=>{
+ const drawing={...vehicle,make:'NISSAN',model:'NT400 Cabstar (F24)',imageUrl:asset.replace('123','319011515')};
+ const rows=[{id:'vehicle_artwork:AB12CDE',value:drawing}];
+ for(const model of ['CABSTAR','NISSAN CABSTAR','Cabstar NT400','NISSAN NT400 Cabstar']){
+  const r=await request(rows,{reg:vehicle.registration,make:'NISSAN',model,saved:'1'});
+  assert.equal(r.body.status,'ARTWORK',model);
+  assert.equal(r.body.vehicle.model,drawing.model,'keep original saved name');
+  assert.equal(r.body.vehicle.imageUrl,drawing.imageUrl);
+ }
+ for(const expected of [{make:'NISSAN',model:'NT500'},{make:'NISSAN',model:'NV400'},{make:'RENAULT',model:'CABSTAR'}]){
+  assert.equal((await request(rows,{reg:vehicle.registration,...expected,saved:'1'})).body.status,'NOT_FOUND');
+ }
+});

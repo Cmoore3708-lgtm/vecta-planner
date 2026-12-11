@@ -362,3 +362,32 @@ test('a repeated make does not re-query a permanently saved numeric-model image 
  assert.equal(tools.artworkSnapshot(saved.registration,'','POLESTAR POLESTAR 3 PLUS EV FWD'),null);
  assert.equal(tools.artworkSnapshot(saved.registration,'VOLVO',job.vehicle),null);
 });
+
+test('the Cabstar returns from permanent storage on a fresh planner and stays available offline',async()=>{
+ const {createArtworkHandler}=await import('../../lib/vehicle-artwork.js');
+ const saved={registration:'AB12CDE',make:'NISSAN',model:'NT400 Cabstar (F24)',imageUrl:'https://www.haynespro-assets.com/workshop/images/319011515.svgz'};
+ const job={id:'1',registration:saved.registration,make:'NISSAN',model:'CABSTAR'};
+ const planner=fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8');
+ const db=database(),d=device(db),calls=[];
+ const serve=createArtworkHandler({environment:()=>({url:'https://db.example',serviceKey:'test'}),fetcher:async(url)=>{
+  assert.match(url,/id=in\.\(vehicle_artwork:AB12CDE,/);
+  return {ok:true,json:async()=>[{id:'vehicle_artwork:AB12CDE',value:saved}]};
+ }});
+ d.root.fetch=async url=>{
+  calls.push(url);assert.match(url,/^\/api\/vehicle-artwork\?.*&saved=1$/);
+  let body;await serve({method:'GET',query:Object.fromEntries(new URL(url,'https://workshop.example').searchParams)},{setHeader(){},status(){return this;},json(result){body=result;}});
+  return {ok:true,json:async()=>body};
+ };
+ vm.runInNewContext(planner,{window:d.root});
+ d.root.VectaPlannerRules.refreshArtwork(d.document,[job],true);await settled();
+ assert.equal(d.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+ assert.equal(calls.length,1);
+ for(const online of [true,false]){
+  const later=device(db,d.storage);later.root.navigator.onLine=online;vm.runInNewContext(planner,{window:later.root});
+  later.root.VectaPlannerRules.refreshArtwork(later.document,[job],true);await settled();
+  assert.equal(later.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+  assert.equal(later.lookups(),0);
+ }
+ assert.equal(db.reads(),0);
+ assert.equal(db.writes(),0);
+});
