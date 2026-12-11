@@ -60,9 +60,22 @@ function updateContent(container,markup){
   return true;
 }
 
-  const activeArtworkViews=new WeakMap();
+  const activeArtworkViews=new WeakMap(),earlyArtworkViews=new WeakMap();
   function refreshArtwork(container,jobs,changed){
-    if(!root.enrichHaynesDashboard)return;
+    if(!root.enrichHaynesDashboard){
+      // Offline startup can paint the board before the deferred artwork helper
+      // loads. Replay the latest planner request once, without a full redraw.
+      if(!container?.ownerDocument)return;
+      const waiting=earlyArtworkViews.get(container);
+      if(waiting){waiting.jobs=jobs;waiting.changed=waiting.changed||changed;return;}
+      const pending={jobs,changed};
+      earlyArtworkViews.set(container,pending);
+      container.ownerDocument.addEventListener('vecta-artwork-ready',()=>{
+        earlyArtworkViews.delete(container);
+        if(container.isConnected&&container.__vectaPlannerRoot&&container.__vectaPlannerRoot===container.firstChild)refreshArtwork(container,pending.jobs,pending.changed);
+      },{once:true});
+      return;
+    }
     var byId=new Map((jobs||[]).map(function(job){return [String(job.id),job]})),tools=root.VectaHaynesJobTools;
     const paint=tools?.paintBookingDrawings||root.enrichHaynesDashboard;
     const view={};

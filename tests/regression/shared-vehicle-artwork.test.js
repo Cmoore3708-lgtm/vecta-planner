@@ -11,7 +11,7 @@ function database(rows=new Map()){
  let reads=0,writes=0;const batches=[];
  const client={from(table){assert.equal(table,'workshop_settings');return {
   select(){return {like(_key,pattern){assert.equal(pattern,'vehicle_artwork:%');return {limit:async()=>{reads++;return {data:[...rows].map(([id,value])=>({id,value})),error:null};}};}};},
-  upsert:async batch=>{writes++;batches.push(batch);for(const r of batch)rows.set(r.id,JSON.parse(JSON.stringify(r.value)));return {error:null};}
+  upsert:async (batch,options={})=>{writes++;batches.push(batch);for(const r of batch)if(!options.ignoreDuplicates||!rows.has(r.id))rows.set(r.id,JSON.parse(JSON.stringify(r.value)));return {error:null};}
  };}};
  return {client,rows,batches,reads:()=>reads,writes:()=>writes};
 }
@@ -83,7 +83,7 @@ test('MTC2 rejects a stale Qashqai identity and cloud record, retaining its loca
  const db=database(new Map([['vehicle_artwork:MTC2',wrong]])),d=device(db,storage);
  d.root.enrichHaynesDashboard(d.document,[job]);await settled();await d.root.VectaHaynesJobTools.flushSharedArtwork();
  assert.equal(d.document.querySelector('img').dataset.haynesSource,asset);
- assert.equal(db.rows.get('vehicle_artwork:MTC2').model,van.model);
+ assert.equal(db.rows.get('vehicle_artwork:MTC2').model,wrong.model,'do not overwrite a shared drawing from an automatic model guess');
  const offline=device(db,storage);offline.root.navigator.onLine=false;offline.root.enrichHaynesDashboard(offline.document,[job]);
  assert.equal(offline.document.querySelector('img').dataset.haynesSource,asset);assert.equal(d.lookups(),0);assert.equal(offline.lookups(),0);
 });
@@ -390,4 +390,50 @@ test('the Cabstar returns from permanent storage on a fresh planner and stays av
  }
  assert.equal(db.reads(),0);
  assert.equal(db.writes(),0);
+});
+
+test('offline planner startup replays its latest cached artwork after the deferred helper loads',()=>{
+ const {window}=parseHTML('<html><body><main><div></div></main><aside><div></div></aside></body></html>');
+ const {document}=window,board=document.querySelector('main'),old=document.querySelector('aside');
+ const planner=fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8');
+ const root={document};vm.runInNewContext(planner,{window:root});
+ board.__vectaPlannerRoot=board.firstChild;old.__vectaPlannerRoot=old.firstChild;
+ root.VectaPlannerRules.refreshArtwork(board,[{id:'previous'}],true);
+ const latest=[{id:'current'}];root.VectaPlannerRules.refreshArtwork(board,latest);
+ root.VectaPlannerRules.refreshArtwork(old,[{id:'departed'}],true);delete old.__vectaPlannerRoot;
+ const paints=[];root.enrichHaynesDashboard=(container,jobs)=>paints.push({container,jobs});
+ document.dispatchEvent(new window.Event('vecta-artwork-ready'));
+ document.dispatchEvent(new window.Event('vecta-artwork-ready'));
+ assert.equal(paints.length,1);
+ assert.equal(paints[0].container,board);
+ assert.equal(paints[0].jobs,latest);
+});
+
+test('saved drawing stays fixed through booking-description edits and technical retries',async()=>{
+ const planner=fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8');
+ const saved={registration:'AB12CDE',make:'NISSAN',model:'NT400 Cabstar (F24)',imageUrl:'https://www.haynespro-assets.com/workshop/images/319011515.svgz'};
+ const job={id:'1',registration:saved.registration,make:'FORD',model:'TRANSIT'};
+ const db=database(),d=device(db),calls=[];
+ d.root.fetch=async url=>{calls.push(url);return {ok:true,json:async()=>({status:'ARTWORK',vehicle:{...saved,assigned:true}})};};
+ vm.runInNewContext(planner,{window:d.root});
+ d.root.VectaPlannerRules.refreshArtwork(d.document,[job],true);await settled();
+ assert.equal(d.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+ const tools=d.root.VectaHaynesJobTools;
+ tools.remember({...saved,make:'FORD',model:'Transit',variant:'2.0',typeId:'t_123',fetchedAt:new Date().toISOString(),imageUrl:asset},true,{replaceArtwork:true});
+ assert.equal(tools.storedDrawing(job)?.imageUrl,saved.imageUrl);
+ d.root.VectaPlannerRules.refreshArtwork(d.document,[{...job,make:'NISSAN',model:'NV400'}],true);
+ assert.equal(d.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+ assert.equal(calls.length,1);assert.equal(db.writes(),0);
+});
+
+test('an automatic backfill cannot overwrite a confirmed choice saved concurrently by another device',async()=>{
+ const db=database(),d=device(db),registration='AB12CDE',id='vehicle_artwork:'+registration;
+ const tools=d.root.VectaHaynesJobTools;
+ await tools.hydrateSharedArtwork();
+ const lookUp={...van,registration,variant:'1.5',typeId:'t_123',fetchedAt:new Date().toISOString()};
+ tools.remember(lookUp);
+ const confirmed={...van,registration,manual:true,imageUrl:asset.replace('319004633','319011515')};
+ db.rows.set(id,confirmed);
+ assert.equal(await tools.flushSharedArtwork(),true);
+ assert.deepEqual(db.rows.get(id),confirmed);
 });
