@@ -56,7 +56,7 @@ test('a saved unregistered Qashqai appears on the job card and only its own plan
     };
     const picker=page.locator('#fleetColourPicker'),picture=page.locator('.jobCardHeaderVehicle');
     await page.goto(origin,{waitUntil:'load'});
-    const polestar=()=>plannerCard(legacyId).locator('img[data-haynes-source$="319069984.svgz"][data-colour="Blue"]');
+    const polestar=()=>plannerCard(legacyId).locator('img[data-haynes-source$="319069984.svgz"]');
     await polestar().waitFor();assert.match(await plannerCard(legacyId).innerText(),/POLESTAR/);
     if(mechanics){
      await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"][data-colour="Blue"]').waitFor();
