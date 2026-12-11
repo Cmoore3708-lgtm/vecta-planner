@@ -11,7 +11,8 @@ function setup(fetchRows,{pageSize=2,maxRows=20}={}){
  const client={from(table){const q={table};return {
   select(columns){assert.equal(columns,'*');return this;},
   order(column,options){assert.equal(column,'id');assert.equal(options.ascending,true);return this;},
-  limit(n){q.limit=n;return this;},gt(column,id){assert.equal(column,'id');q.after=id;return this;},
+  limit(n){q.limit=n;return this;},
+  ilike(column,value){assert.equal(column,'registration');q.registration=value;return this;},gt(column,id){assert.equal(column,'id');q.after=id;return this;},
   abortSignal(signal){calls.push(q);return fetchRows(q,signal);}
  };}};current=client;
  const read=context.VectaCloudReads.createReader({getClient:()=>current,getReadState:()=>state,pageSize,maxRows});
@@ -66,4 +67,12 @@ test('SDK write tracking invalidates reads on success and failure',async()=>{
  assert.equal(root.VectaWorkshopAccess.readState().writing,true);assert.equal(root.VectaWorkshopAccess.readState().version,1);
  gate.resolve();await write;assert.equal(root.VectaWorkshopAccess.readState().writing,false);assert.equal(root.VectaWorkshopAccess.readState().version,2);
  fail=true;await assert.rejects(options.global.fetch('https://example.test/rest/v1/jobs',{method:'POST'}),/offline/);assert.equal(root.VectaWorkshopAccess.readState().version,4);assert.equal(root.VectaWorkshopAccess.readState().writing,false);
+});
+
+test('completion reads only matching registration pages; it never shares with full planner or another plate',async()=>{
+ const gate=deferred();const c=setup(async()=>{await gate.promise;return {data:[]};});
+ const pending=[c.read('jobs',12000,'VO20FYA'),c.read('jobs',12000,'VO20FYA'),c.read('jobs',12000,'XX12YYY'),c.read('jobs',12000)];
+ assert.deepEqual(c.calls.map(q=>q.registration),['%V%O%2%0%F%Y%A%','%X%X%1%2%Y%Y%Y%',undefined]);
+ gate.resolve();await Promise.all(pending);
+ await assert.rejects(c.read('jobs',12000,'%'),/Invalid cloud registration/);
 });

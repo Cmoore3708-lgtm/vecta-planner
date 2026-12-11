@@ -76,3 +76,14 @@ test('a confirmed booking is not reported as unsaved when a secondary snapshot f
  assert.equal(await ctx.syncSavedJobBundleInBackground({...base,status:'booked',archived:false,completed_at:null},null,null),true);
  assert.deepEqual(effects,['write','backup']);
 });
+
+test('completion starts independent follow-ups together after readback, then returns only when they settle',async()=>{
+ const {effects,run,ctx}=setup({write:'ok'});const releases=[];
+ for(const [name,step] of [['vectaWriteTerminalJobState','ledger'],['vectaProtectJobSnapshot','backup'],['rememberJobCustomer','customer'],['persistMainSettings','settings']]){
+  ctx[name]=()=>{effects.push(step);return new Promise(resolve=>releases.push(resolve));};
+ }
+ let finished=false;const completion=run({onConfirmedCompletion:()=>effects.push('confirmed')}).then(result=>{finished=true;return result;});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(effects,['write','confirmed','ledger','backup','customer','settings']);
+ assert.equal(finished,false);releases.forEach(resolve=>resolve(true));assert.equal(await completion,true);
+});
