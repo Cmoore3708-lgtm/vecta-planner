@@ -874,7 +874,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   if(saved||oilJob?.lookup_local_only||(oilJob?.id&&root.isRoadGoingServiceJob?.(oilJob))){
    if(saved)showMatch(saved);
    const description=currentDescription(),requested=current(),run=sequence;
-   if(!active(requested,run)||image(saved?.imageUrl))return;
+   if(!active(requested,run)||hasAssignedArtwork(description)||image(saved?.imageUrl))return;
    const read=readBookingDrawing(description);
    if(read)read.then(found=>{if(found&&active(requested,run))showHeaderVehicle();});
    return;
