@@ -16219,11 +16219,6 @@ async function saveJob(id){
     });
     var lowerTotal=Number(j.amount_quoted||0)<Number(savedJobBeforeEdit.amount_quoted||0)-0.005;
     if(removedPrices.length||lowerTotal){
-      var detail=removedPrices.map(function(item){return String(item.description||'Priced item')+' — £'+Number(item.price||0).toFixed(2)}).join('\n');
-      if(!confirm('This edit removes or reduces priced invoice items.\n\n'+(detail?detail+'\n\n':'')+'Previous total: £'+Number(savedJobBeforeEdit.amount_quoted||0).toFixed(2)+'\nNew total: £'+Number(j.amount_quoted||0).toFixed(2)+'\n\nConfirm this price revision?')){
-        Object.assign(existingJob,savedJobBeforeEdit);
-        return false;
-      }
       j.customer_note=String(j.customer_note||'').replace(/\s*\[\[VECTA_PRICE_REVISED:[^\]]+\]\]/g,'')+'\n[[VECTA_PRICE_REVISED:'+new Date().toISOString()+']]';
     }
   }
