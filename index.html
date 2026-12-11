@@ -15881,6 +15881,7 @@ function gatherJob(id){
     j.customer_note=plannerBookingTimeNote(j.customer_note,fixedTime);
   }
   var noVehicle=document.getElementById('job_no_vehicle');j.no_vehicle=!!(noVehicle&&noVehicle.checked);if(j.no_vehicle){j.registration='';j.vehicle='No Vehicle';j.mileage=null;}
+  globalThis.window?.VectaHaynesJobTools?.captureJobArtwork(document.getElementById('jobModal'),j);
   j.customer_account=fleetNormaliseCustomer(j.customer_account||fleetIncomeCustomerFromVehicle(j.registration)||'');var selectedIncomeValue=j.customer_account,accountKey=String(j.customer_account||'').toUpperCase(),namedContractor=fleetIsContractorIncome(selectedIncomeValue)&&accountKey!=='CONTRACTOR';if(accountKey==='STAFF')j.customer_account='Staff';else if(accountKey==='NMUK')j.customer_account='NMUK';else if(accountKey==='CONTRACTOR')j.customer_account='CONTRACTOR';else if(namedContractor){j.customer_account='CONTRACTOR';j.customer_name=selectedIncomeValue;}
   if(j.customer_account==='Staff'||j.customer_account==='CONTRACTOR')j.customer_name=String(j.customer_name||'').trim();
   else if(j.customer_account==='NMUK'&&String(j.nmuk_vehicle_type||'')==='MVOS')j.customer_name=String(j.customer_name||'').trim();
