@@ -1075,17 +1075,89 @@ function rows(reg,currentJobId,jobs,imports,isTax,isDeleted){
  }
  return out.sort((a,b)=>date(b).localeCompare(date(a))||String(b.completed_at||b.created_at||'').localeCompare(String(a.completed_at||a.created_at||'')));
 }
-function panel(reg,history,describe,esc){
- const head='<section class="jobPreviousWorkSection" id="jobPreviousWorkSection"><div class="jobPreviousWorkHead"><span>Previous work carried out</span>'+
+function summary(raw,mechanic){
+  var lines=String(raw||'').split(/\r?\n/),summary=[],supplierQuote=false;
+  for(var entry of lines){
+    var line=entry.trim();
+    if(!line){supplierQuote=false;continue}
+    if(/^Service (?:guide price|price agreed):\s*£/i.test(line)){
+      supplierQuote=true;
+      if(!mechanic)summary.push(line.replace(/^Service (?:guide price|price agreed):/i,'Service price:'));
+      continue;
+    }
+    if(supplierQuote&&(/^(?:Quote:.*Policy:|Oil specification:)/i.test(line)||/\[[^\]]+\].*(?:Required\s+\d|[×x]\s*\d)/i.test(line)))continue;
+    if(/^(?:NEVOS vehicle:\s*NO|Current mileage unknown\.(?: Check mileage on arrival and carry out the selected (?:VECTA )?service package\. Discuss additional items separately\.)?)$/i.test(line))continue;
+    if(/^Tyre preference:/i.test(line)&&lines.some(function(value){return /^\s*(?:Tyre|Brand):\s*\S/i.test(value)}))continue;
+    line=line.replace(/^Tyre:\s*/i,'Brand: ').replace(/^Tyre quantity:/i,'Quantity:').replace(/^Tyre positions:\s*/i,'').replace(/^Saved guide price:/i,'Guide price:').replace(/\s*Last checked \d{1,2}\/\d{1,2}\/\d{4}\.?(?:\s*Confirm price and availability before ordering\.)?$/i,'').replace(/^Confirm price and availability before ordering\.$/i,'');
+    if(mechanic&&/^Guide price:/i.test(line))continue;
+    if(line)summary.push(line);
+  }
+  return summary.join('\n');
+}
+function panel(reg,history,describe,esc,currentJobId){
+ const head='<section class="jobPreviousWorkSection" id="jobPreviousWorkSection" data-history-reg="'+esc(reg)+'" data-history-exclude="'+esc(currentJobId||'')+'"><div class="jobPreviousWorkHead"><span>Previous work carried out</span>'+
   (history.length?'<b>Completed</b>':'')+'</div>';
  if(!history.length)return head+'<div class="jobPreviousWorkEmpty">'+(reg?'No completed work found for '+esc(reg)+'.':'Enter a registration to view the vehicle’s previous work.')+'</div></section>';
  const entry=row=>{
   const {date:formatDate,types,work}=describe(row),day=date(row);
   return '<div class="jobPreviousWorkBody"><strong>'+(day?esc(formatDate(day)):'Date not recorded')+'</strong>'+
-   (types?'<small>'+esc(types)+'</small>':'')+(work?'<p>'+esc(work)+'</p>':'')+'</div>';
+   (types?'<small>'+esc(types)+'</small>':'')+(work?'<p>'+esc(work)+'</p>':'')+
+   (row.id?'<button type="button" class="jobHistoryLink" data-history-job="'+esc(row.id)+'" aria-label="Open job card · '+esc([day?formatDate(day):'Date not recorded',types].filter(Boolean).join(' · '))+'">Open job card <span aria-hidden="true">›</span></button>':'')+'</div>';
  };
  return head+'<div class="jobPreviousWorkLatest">'+entry(history[0])+'</div><details class="jobPreviousWorkAll"><summary>View all previous work ('+
   history.length+')</summary><div class="jobPreviousWorkList">'+history.map(entry).join('')+'</div></details></section>';
 }
-root.VectaVehicleWorkHistory={rows,panel};
+function details(job,model){
+ const heading='Previous job card'+(job?.job_number?' · #'+job.job_number:'');
+ if(!job||!model)return {heading,groups:[['Job unavailable','This visit is no longer in the saved history. Close this window to return to your job.']]};
+ const {mechanic,types,work,reference,notes,parts,prices,mileage,day,partName,money}=model;
+ const fields=(...values)=>values.filter(([_,v])=>v!=null&&String(v).trim()!=='').map(([label,v])=>label+': '+v).join('\n');
+ const info=value=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(String(value||''))?day(String(value).slice(0,10)):'';
+ const readable=x=>String(x||'').replace(/\[\[[^\n]*?\]\]/g,'').trim();
+ return {heading,groups:[
+  ['Vehicle details',fields(['Registration',job.registration],['Vehicle',job.vehicle||[job.make,job.model].filter(Boolean).join(' ')],['Mileage',mileage],['MOT due',info(job.mot_due)],['Fuel type',job.fuel_type])],
+  ['Work carried out',fields(['Job type',types]),readable(work),readable(reference)].filter(Boolean),
+  ['Workshop notes',readable(notes),readable(job.technician_notes)].filter(Boolean),
+  ['Customer details',fields(['Name',job.customer_name],['Account',job.customer_account],['Phone',mechanic?'':job.customer_phone],['Email',mechanic?'':job.customer_email])],
+  ['Booking details',fields(['Booked',info(job.booking_date)],['Time',job.drop_time&&String(job.drop_time).slice(0,5)],['Completed',info(job.completed_at)],['Technician',job.technician],['Ramp',job.ramp],['Estimated hours',job.estimated_hours],['Booking source',job.booking_source])],
+  ['Parts list',...parts.map(part=>partName(part)+' × '+part.quantity+(mechanic||part.cost_price==null?'':' · '+money(part.cost_price)+' each'))],
+  ...(mechanic?[]:[['Invoice description & pricing',...prices.map(line=>line.description+' · '+money(line.price||0)),fields(['Recorded job amount',job.amount_quoted==null?'':money(job.amount_quoted)])]])
+ ]};
+}
+function openCard(button){
+ const doc=root.document,section=button.closest('#jobPreviousWorkSection');
+ if(!section||!section.closest('#jobModal.open')||doc.querySelector('dialog.jobHistoryDialog[open]'))return;
+ const currentReg=section.closest('#jobModal').querySelector('#job_registration')?.value??section.dataset.historyReg;
+ const job=plate(currentReg)===plate(section.dataset.historyReg)&&root.vectaOpenHistoryJob?.(section.dataset.historyReg,section.dataset.historyExclude,button.dataset.historyJob);
+ const {heading,groups}=details(job,job&&root.vectaHistoryCardFields?.(job));
+ const parent=section.closest('.jobModalBody'),scroll=parent?.scrollTop;
+ const dialog=doc.createElement('dialog');
+ dialog.className='jobHistoryDialog';dialog.setAttribute('aria-labelledby','jobHistoryCardTitle');
+ dialog.innerHTML='<header><div><small>Saved job · read only</small><h2 id="jobHistoryCardTitle"></h2></div><button type="button" class="btn" autofocus>Close</button></header><div class="jobHistoryDetails"></div>';
+ dialog.querySelector('h2').textContent=heading;
+ const content=dialog.querySelector('.jobHistoryDetails');
+ for(const [label,...values] of groups){
+  const text=values.filter(Boolean).join('\n');
+  if(!text)continue;
+  const section=doc.createElement('section'),title=doc.createElement('h3'),description=doc.createElement('p');
+  title.textContent=label;description.textContent=text;section.append(title,description);content.append(section);
+ }
+ const close=()=>dialog.close();
+ const escape=event=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}};
+ dialog.addEventListener('close',()=>{
+  root.removeEventListener('keydown',escape,true);dialog.remove();
+  if(button.isConnected)button.focus({preventScroll:true});
+  if(parent?.isConnected)parent.scrollTop=scroll;
+ },{once:true});
+ dialog.querySelector('button').onclick=close;
+ doc.body.append(dialog);
+ if(typeof dialog.showModal!=='function'){dialog.remove();return;}
+ dialog.showModal();
+ root.addEventListener('keydown',escape,true);
+}
+root.VectaVehicleWorkHistory={rows,panel,summary,details,openCard};
+root.document?.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-history-job]');
+ if(button){event.preventDefault();openCard(button);}
+});
 })(window);
