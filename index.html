@@ -10215,9 +10215,9 @@ async function migrateNk16CyoVehicleTaxJob(){
   return true;
 }
 var vectaCloudTableReader;
-async function vectaFetchAllRemoteRows(table,timeoutMs){
+async function vectaFetchAllRemoteRows(table,timeoutMs,reg){
   if(!vectaCloudTableReader)vectaCloudTableReader=VectaCloudReads.createReader({getClient:function(){return remoteClient},getReadState:function(){return window.VectaWorkshopAccess.readState()}});
-  return vectaCloudTableReader(table,timeoutMs||25000);
+  return vectaCloudTableReader(table,timeoutMs||25000,reg);
 }
 function vectaQueuedJobOperations(){var map={};vectaPendingSync().forEach(function(raw){var item=vectaNormaliseQueuedItem(raw);if(item.table!=='jobs')return;var id=String((item.payload&&item.payload.id)||item.payload||'');if(id)map[id]=item});return map}
 function vectaLikelyNewOfflineJob(item){return !!(item&&item.operation==='upsert'&&item.jobWriteIntent==='create'&&item.payload&&!Array.isArray(item.payload));}
@@ -16126,7 +16126,7 @@ async function vectaConfirmDuplicateBooking(draft,previous){
   if(previous&&previous.status!=='quote'&&reg(previous)===reg(draft)&&String(previous.booking_date||'')===String(draft.booking_date||'')&&String(previous.job_type||'')===String(draft.job_type||'')&&String(previous.work_required||'')===String(draft.work_required||''))return true;
   var rows=app.jobs||[],cloudChecked=false;
   if(remoteClient&&navigator.onLine){
-    try{var cloud=await vectaFetchAllRemoteRows('jobs',12000);var byId={};rows.forEach(function(row){byId[String(row.id)]=row});cloud.forEach(function(row){byId[String(row.id)]=normaliseCompletedJobState(fromRemote(row))});rows=Object.keys(byId).map(function(id){return byId[id]});cloudChecked=true;}
+    try{var cloud=await vectaFetchAllRemoteRows('jobs',12000,draft.status==='completed'?reg(draft):'');var byId={};rows.forEach(function(row){byId[String(row.id)]=row});cloud.forEach(function(row){byId[String(row.id)]=normaliseCompletedJobState(fromRemote(row))});rows=Object.keys(byId).map(function(id){return byId[id]});cloudChecked=true;}
     catch(e){alert('Existing bookings could not be checked on the workshop server. Please retry before creating or rescheduling this booking.');return false;}
   }
   var matches=vectaDuplicateBookingRows(draft,rows);rows.forEach(function(row){if(row&&String(row.status||'').toLowerCase()==='completed'&&!vectaJobIsDeletedForLists(row)&&VectaBillingIntegrity.overlaps(draft,row).length&&matches.indexOf(row)<0)matches.push(row)});if(!matches.length)return true;
@@ -16489,8 +16489,7 @@ async function syncSavedJobBundleInBackground(j,linked,previous,options){
        write must never make a booked job look completed on another device. */
     var followups=[];
     if(String(j.status||'').toLowerCase()==='completed'){
-      try{await vectaWriteTerminalJobState(j,'completed',{completed_at:j.completed_at||null,booking_date:j.booking_date||null});}
-      catch(error){console.warn('Confirmed job: terminal ledger sync failed',j.id,error);}
+      followups.push(vectaWriteTerminalJobState(j,'completed',{completed_at:j.completed_at||null,booking_date:j.booking_date||null}));
       followups.push(vectaProtectJobSnapshot(j,'job-completed'));
     }else if(vectaJobHasFinancialValue(j))followups.push(vectaProtectJobSnapshot(j,'job-financial-save'));
     var localSavedJob=(app.jobs||[]).find(function(x){return String(x.id)===String(j.id)});

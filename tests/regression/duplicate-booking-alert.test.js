@@ -35,3 +35,9 @@ test('MOT duplicated inside a combined booking warns, but MOT and a separate rep
  assert.equal(c.vectaDuplicateBookingRows({...draft,job_type:'MOT || General',work_required:'MOT test and fix rear door'},[mot]).length,1);
  assert.equal(c.vectaDuplicateBookingRows({...draft,job_type:'General',work_required:'Fix rear door'},[mot]).length,0);
 });
+
+test('completion scopes the authoritative read to that vehicle without bypassing duplicate warnings',async()=>{
+ let query;const c=context({app:{jobs:[]},remoteClient:{},vectaFetchAllRemoteRows:async(...args)=>{query=args;return [existing]},confirm:()=>false});
+ assert.equal(await c.vectaConfirmDuplicateBooking({...draft,status:'completed'},null),false);
+ assert.deepEqual(query,['jobs',12000,'VO20FYA']);
+});
