@@ -7,11 +7,11 @@ import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 
 const origin='https://vecta-planner-audit-system-simplification.test';
 const storeKey='vecta_workshop_pro_v41_data';
-const asset='https://www.haynespro-assets.com/workshop/images/319118141.svgz';
+const asset='https://www.haynespro-assets.com/workshop/images/319106279.svgz';
 const jobId='54c12951-734d-4091-b513-d9d56338c701';
 const otherId='54c12951-734d-4091-b513-d9d56338c702';
 
-test('unregistered job image picker uses stored drawings and keeps a saved selection on that job only',{
+test('a saved unregistered Qashqai appears on the job card and only its own planner card',{
  skip:!process.env.GITHUB_ACTIONS&&!process.env.VECTA_CHROME_BIN,timeout:120000
 },async()=>{
  const {chromium,devices}=createRequire(new URL('../../workers/haynes/package.json',import.meta.url))('playwright');
@@ -27,7 +27,7 @@ test('unregistered job image picker uses stored drawings and keeps a saved selec
    try{
     await context.addInitScript(({storeKey,seed})=>{
      if(!localStorage.getItem('seed-unregistered-artwork')){localStorage.setItem(storeKey,JSON.stringify(seed));localStorage.setItem('seed-unregistered-artwork','1');}
-    },{storeKey,seed});
+    },{storeKey,seed:mechanics?{...seed,jobs:[{...job,customer_note:'Keep this note\n[[VECTA_JOB_ARTWORK:'+encodeURIComponent(JSON.stringify({make:'Nissan',model:'Qashqai (J12)',imageUrl:asset,colour:'Blue'}))+']]'},seed.jobs[1]]}:seed});
     const lookups=[];
     await context.route('**/*',async route=>{
      const url=new URL(route.request().url());
@@ -44,38 +44,50 @@ test('unregistered job image picker uses stored drawings and keeps a saved selec
     });
     const page=await context.newPage(),errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    const plannerCard=id=>page.locator('[data-job-id="'+id+'"]:visible,[data-open-job="'+id+'"]:visible').first();
     const open=async id=>{
-     const card=page.locator('[data-job-id="'+id+'"]:visible,[data-open-job="'+id+'"]:visible').first();
+     const card=plannerCard(id);
      await card.waitFor({timeout:10000});
      await page.evaluate(id=>window.openJobModal(id),id);
     };
     const picker=page.locator('#fleetColourPicker'),picture=page.locator('.jobCardHeaderVehicle');
-    await page.goto(origin,{waitUntil:'load'});await open(jobId);
+    await page.goto(origin,{waitUntil:'load'});
+    if(mechanics){
+     await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"][data-colour="Blue"]').waitFor();
+     assert.equal(await plannerCard(otherId).locator('img[data-haynes-source]').count(),0);
+     await open(jobId);await picture.locator('img[data-vehicle-source$="319106279.svgz"]').waitFor();
+     assert.deepEqual(lookups,[],device);assert.deepEqual(errors,[],device);continue;
+    }
+    await open(jobId);
     assert.equal(await picture.getAttribute('aria-label'),'Choose a vehicle image',device);
     assert.equal(await picture.locator('svg').count(),1);
     if(device==='Desktop Chrome'){await picture.focus();await page.keyboard.press('Enter');}else await picture.locator('svg').tap();
-    await picker.getByRole('searchbox').fill('Ford Transit');
-    await picker.getByRole('button',{name:'Ford Transit',exact:true}).click();
+    await picker.getByRole('searchbox').fill('Qashqai (J12)');
+    await picker.getByRole('button',{name:'Nissan Qashqai (J12)',exact:true}).click();
+    await picker.getByRole('button',{name:'Blue',exact:true}).click();
     assert.equal(await picker.getByRole('button',{name:'Use this image'}).isEnabled(),true);
     const box=await picker.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=(await page.evaluate(()=>innerWidth))+1,device);
     await picker.getByRole('button',{name:'Use this image'}).click();
-    await picture.locator('img[data-vehicle-source$="319118141.svgz"]').waitFor();
+    await picture.locator('img[data-vehicle-source$="319106279.svgz"]').waitFor();
     assert.equal(await page.locator('#job_registration').inputValue(),'');
     assert.equal(await page.locator('#job_make').inputValue(),'');
     const draft=await page.evaluate(()=>{const job={registration:'',customer_note:'Keep this note'};window.VectaHaynesJobTools.captureJobArtwork(document.querySelector('#jobModal'),job);return job;});
     assert.match(draft.customer_note,/Keep this note/);
     assert.match(decodeURIComponent(draft.customer_note),new RegExp(asset.replaceAll('.','\\.')));
-    assert.notEqual(await page.locator('.jobCardHeaderModel').textContent(),'Transit');
+    assert.notEqual(await page.locator('.jobCardHeaderModel').textContent(),'Qashqai (J12)');
     assert.deepEqual(lookups,[],device);
     if(!mechanics){
      await page.locator('#saveJob:visible').first().click();
      await page.waitForFunction(({storeKey,jobId})=>JSON.parse(localStorage.getItem(storeKey))?.jobs?.find(j=>j.id===jobId)?.customer_note?.includes('[[VECTA_JOB_ARTWORK:'),{storeKey,jobId});
+     await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"][data-colour="Blue"]').waitFor();
+     assert.match(await plannerCard(jobId).innerText(),/NO REG/i);
+     assert.equal(await plannerCard(otherId).locator('img[data-haynes-source]').count(),0);
      if(device==='iPhone 13')await context.setOffline(true);
-     await page.reload({waitUntil:'load'});await open(jobId);
-     await picture.locator('img[data-vehicle-source$="319118141.svgz"]').waitFor();
+     await page.reload({waitUntil:'load'});await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"]').waitFor();await open(jobId);
+     await picture.locator('img[data-vehicle-source$="319106279.svgz"]').waitFor();
      if(device==='iPhone 13'){
-      await context.setOffline(false);await page.reload({waitUntil:'load'});await open(jobId);
-      await picture.locator('img[data-vehicle-source$="319118141.svgz"]').waitFor();
+      await context.setOffline(false);await page.reload({waitUntil:'load'});await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"]').waitFor();await open(jobId);
+      await picture.locator('img[data-vehicle-source$="319106279.svgz"]').waitFor();
      }
      await open(otherId);
      assert.equal(await picture.locator('svg').count(),1);

@@ -17,6 +17,11 @@ function readJobArtwork(note){
  const matches=[...String(note||'').matchAll(jobArtworkMarker)];
  try{return cleanJobArtwork(JSON.parse(decodeURIComponent(matches.at(-1)?.[1]||'')));}catch{return null;}
 }
+function savedPlannerJobArtwork(job){
+ if(job.no_vehicle||lookupRegistration(job.registration)||!String(job.customer_note||'').includes('[[VECTA_JOB_ARTWORK:'))return null;
+ const choice=readJobArtwork(job.customer_note);
+ return choice?{...choice,manual:true,jobOnly:true}:null;
+}
 function captureJobArtwork(modal,job){
  const picture=modal?.querySelector('.jobCardHeaderVehicle');
  if(!picture||!jobArtworkDrafts.has(picture))return;
@@ -479,11 +484,15 @@ root.enrichHaynesDashboard=function(container,jobs){
  const groups=new Map();
  for(const card of container.querySelectorAll('.job:not(.miniPlannerTask)[data-job-id],.mobileJob[data-open-job],.unallocatedSideJob[data-open-unallocated],.quoteCard[data-open-job],.requestCard[data-request-id]')){
   const j=byId.get(card.dataset.jobId||card.dataset.openJob||card.dataset.openUnallocated||card.dataset.requestId),target=card.matches('.mobileJob,.unallocatedSideJob')?card:card.querySelector(card.matches('.requestCard')?'.requestVehicleArtwork':'.plannerJobHeader');if(!j||!target)continue;
-  const key=reg(j.registration)+'|'+make(j.make)+'|'+words(j.model||j.vehicle)+'|'+words(dashboardColour(j))+'|'+String(j.fleet_vehicle_id||j.vehicle_id||'');if(!groups.has(key))groups.set(key,{job:j,targets:[]});groups.get(key).targets.push({card,target});
+  const selected=savedPlannerJobArtwork(j);
+  // Jobs without plates must never share a manually selected illustration.
+  const key=selected?'job-artwork:'+j.id:reg(j.registration)+'|'+make(j.make)+'|'+words(j.model||j.vehicle)+'|'+words(dashboardColour(j))+'|'+String(j.fleet_vehicle_id||j.vehicle_id||'');
+  if(!groups.has(key))groups.set(key,{job:j,selected,targets:[]});groups.get(key).targets.push({card,target});
  }
-const attach=(v,targets,j)=>{for(const {card,target} of targets){if(!card.isConnected)continue;if(!v){genericDashboardArtwork(card,target,j);continue;}const internal=root.VectaFleetImages?.forJob?.(j),colour=internal?.vehicle?.colour||dashboardColour(j);if(!v.manual&&!internal)rememberArtwork({registration:j.registration,make:v.make,model:v.model,imageUrl:v.imageUrl,colour,...(v.generic?{generic:true}:{})});let img=card.querySelector('.haynesDashboardImage');if(img&&(img.dataset.haynesSource!==v.imageUrl||img.dataset.colour!==colour)){img.remove();img=null;}img=img||thumbnail(v,'haynesDashboardImage',j);if(img){img.dataset.haynesSource=v.imageUrl;img.dataset.colour=colour;img.dataset.vehicleName=[v.make,v.model].join(' ');img.setAttribute('data-vehicle-image','');img.dataset.registration=reg(j.registration);img.dataset.vehicleLogo='separate';img.dataset.vehicleCrop='tight';target.appendChild(img);mobileManufacturerBadge(card,j,v);img.addEventListener('error',()=>genericDashboardArtwork(card,target,j),{once:true});target.classList.add('hasHaynesDashboardImage');trackTimedArtwork(card,img);root.VectaVehicleImage?.mount(target);}}};
+const attach=(v,targets,j)=>{for(const {card,target} of targets){if(!card.isConnected)continue;if(!v){genericDashboardArtwork(card,target,j);continue;}const internal=v.jobOnly?null:root.VectaFleetImages?.forJob?.(j),colour=(v.jobOnly&&v.colour)||internal?.vehicle?.colour||dashboardColour(j);if(!v.manual&&!internal)rememberArtwork({registration:j.registration,make:v.make,model:v.model,imageUrl:v.imageUrl,colour,...(v.generic?{generic:true}:{})});let img=card.querySelector('.haynesDashboardImage');if(img&&(img.dataset.haynesSource!==v.imageUrl||img.dataset.colour!==colour)){img.remove();img=null;}img=img||thumbnail(v,'haynesDashboardImage',j);if(img){img.dataset.haynesSource=v.imageUrl;img.dataset.colour=colour;img.dataset.vehicleName=[v.make,v.model].join(' ');img.setAttribute('data-vehicle-image','');img.dataset.registration=reg(j.registration);img.dataset.vehicleLogo='separate';img.dataset.vehicleCrop='tight';target.appendChild(img);if(v.jobOnly){delete img.dataset.fleetArtworkId;}else mobileManufacturerBadge(card,j,v);img.addEventListener('error',()=>genericDashboardArtwork(card,target,j),{once:true});target.classList.add('hasHaynesDashboardImage');trackTimedArtwork(card,img);root.VectaVehicleImage?.mount(target);}}};
  // Calendar rendering reads stored artwork only; it must never enqueue the PC worker.
  for(const group of groups.values()){
+  if(group.selected){attach(group.selected,group.targets,group.job);continue;}
   const j=group.job,hit=identitySnapshot(j.registration,j.make,j.model||j.vehicle)||snapshot(j.registration,j.make,j.model||j.vehicle),fallback=artworkSnapshot(j.registration,j.make,j.model||j.vehicle)||genericImage(j);
   const internal=root.VectaFleetImages?.forJob?.(j);attach(storedDrawing(j),group.targets,j);
   for(const {card} of group.targets){const img=card.querySelector('.haynesDashboardImage');if(img?.dataset){if(internal){img.dataset.fleetArtworkId=String(internal.vehicle.id);img.title='Click to choose vehicle image and colour';img.style.cursor='pointer';}else{delete img.dataset.fleetArtworkId;img.style.cursor='';}}}
