@@ -250,7 +250,7 @@ assert.match(html, /fleetWorkDueGroupCell\(group\.items\)\+fleetBookingTypeGroup
 assert.doesNotMatch(html, /\(checked\?'Sent':'Not sent'\)/, 'Email sent column must not display Sent / Not sent wording');
 
 {
-  // Removing a priced line must require an explicit decision before the job can save.
+  // The next save validation must receive the reduced price and its revision marker without a prompt.
   const oldNote = '[[VECTA_PRIVATE_PRICING:' + encodeURIComponent(JSON.stringify([
     { description: 'Safety check', price: 90 },
     { description: 'Brake pads', price: 70 },
@@ -262,19 +262,20 @@ assert.doesNotMatch(html, /\(checked\?'Sent':'Not sent'\)/, 'Email sent column m
   ])) + ']]';
   const original = { id: 'price-job', customer_note: oldNote, amount_quoted: 280, status: 'booked' };
   const app = { jobs: [original] };
-  let prompted = 0;
+  let revisedJob;
   const context = contextWith(['privatePricingItemsFromNote', 'saveJob'], {
     app,
     window: {},
     document: { getElementById: () => null },
     gatherJob: () => Object.assign(original, { customer_note: reducedNote, amount_quoted: 160 }),
-    confirm: () => { prompted += 1; return false; },
+    confirm: () => assert.fail("Unexpected price revision prompt"),
+    vectaConfirmDuplicateBooking: async job => { revisedJob = job; return false; },
     alert: () => {}
   });
   assert.equal(await context.saveJob('price-job'), false);
-  assert.equal(prompted, 1);
-  assert.equal(original.amount_quoted, 280);
-  assert.equal(original.customer_note, oldNote);
+  assert.equal(revisedJob.amount_quoted, 160);
+  assert.equal(revisedJob.customer_note.split("\n")[0], reducedNote);
+  assert.match(revisedJob.customer_note, /\n\[\[VECTA_PRICE_REVISED:[^\]]+\]\]$/);
 }
 
 {
