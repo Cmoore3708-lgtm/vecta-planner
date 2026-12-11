@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
+
+const origin='https://vecta-planner-audit-system-simplification.test';
+const storeKey='vecta_workshop_pro_v41_data';
+const asset='https://www.haynespro-assets.com/workshop/images/319118141.svgz';
+const jobId='54c12951-734d-4091-b513-d9d56338c701';
+const otherId='54c12951-734d-4091-b513-d9d56338c702';
+
+test('unregistered job image picker uses stored drawings and keeps a saved selection on that job only',{
+ skip:!process.env.GITHUB_ACTIONS&&!process.env.VECTA_CHROME_BIN,timeout:120000
+},async()=>{
+ const {chromium,devices}=createRequire(new URL('../../workers/haynes/package.json',import.meta.url))('playwright');
+ const browser=await chromium.launch({executablePath:process.env.VECTA_CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox']});
+ const main=fs.readFileSync('index.html','utf8'),mechanic=mechanicVariant(main);
+ const today=new Date().toISOString().slice(0,10);
+ const job={id:jobId,customer_account:'Staff',customer_name:'Synthetic Customer',registration:'',technician:'Alfie',booking_date:today,drop_time:'09:00',
+  status:'booked',estimated_hours:1,job_type:'General',card_type:'job',work_required:'Inspect trim',customer_note:'Keep this note'};
+ const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,{...job,id:otherId,drop_time:'10:00'}]};
+ try{
+  for(const [device,mechanics] of [['Desktop Chrome',false],['iPhone 13',false],['iPad (gen 7)',true]]){
+   const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
+   try{
+    await context.addInitScript(({storeKey,seed})=>{
+     if(!localStorage.getItem('seed-unregistered-artwork')){localStorage.setItem(storeKey,JSON.stringify(seed));localStorage.setItem('seed-unregistered-artwork','1');}
+    },{storeKey,seed});
+    const lookups=[];
+    await context.route('**/*',async route=>{
+     const url=new URL(route.request().url());
+     if(url.origin!==origin)return route.abort();
+     if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:mechanics?mechanic:main});
+     if(url.pathname==='/api/haynes-image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 130"><rect width="210" height="100"/></svg>'});
+     if(url.pathname.startsWith('/api/')){
+      if(/haynes-vehicle|vehicle-artwork/.test(url.pathname))lookups.push(url.pathname);
+      return route.fulfill({json:url.pathname==='/api/supabase-config'?{auditPreview:true}:{}});
+     }
+     const file=path.resolve('public','.'+url.pathname);
+     if(file.startsWith(path.resolve('public')+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
+     return route.fulfill({status:404,body:''});
+    });
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    const open=async id=>{
+     const card=page.locator('[data-job-id="'+id+'"]:visible,[data-open-job="'+id+'"]:visible').first();
+     await card.waitFor({timeout:10000});
+     await page.evaluate(id=>window.openJobModal(id),id);
+    };
+    const picker=page.locator('#fleetColourPicker'),picture=page.locator('.jobCardHeaderVehicle');
+    await page.goto(origin,{waitUntil:'load'});await open(jobId);
+    assert.equal(await picture.getAttribute('aria-label'),'Choose a vehicle image',device);
+    assert.equal(await picture.locator('svg').count(),1);
+    if(device==='Desktop Chrome'){await picture.focus();await page.keyboard.press('Enter');}else await picture.locator('svg').tap();
+    await picker.getByRole('searchbox').fill('Ford Transit');
+    await picker.getByRole('button',{name:'Ford Transit',exact:true}).click();
+    assert.equal(await picker.getByRole('button',{name:'Use this image'}).isEnabled(),true);
+    const box=await picker.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=(await page.evaluate(()=>innerWidth))+1,device);
+    await picker.getByRole('button',{name:'Use this image'}).click();
+    await picture.locator('img[data-vehicle-source$="319118141.svgz"]').waitFor();
+    assert.equal(await page.locator('#job_registration').inputValue(),'');
+    assert.equal(await page.locator('#job_make').inputValue(),'');
+    const draft=await page.evaluate(()=>{const job={registration:'',customer_note:'Keep this note'};window.VectaHaynesJobTools.captureJobArtwork(document.querySelector('#jobModal'),job);return job;});
+    assert.match(draft.customer_note,/Keep this note/);
+    assert.match(decodeURIComponent(draft.customer_note),new RegExp(asset.replaceAll('.','\\.')));
+    assert.notEqual(await page.locator('.jobCardHeaderModel').textContent(),'Transit');
+    assert.deepEqual(lookups,[],device);
+    if(!mechanics){
+     await page.locator('#saveJob:visible').first().click();
+     await page.waitForFunction(({storeKey,jobId})=>JSON.parse(localStorage.getItem(storeKey))?.jobs?.find(j=>j.id===jobId)?.customer_note?.includes('[[VECTA_JOB_ARTWORK:'),{storeKey,jobId});
+     if(device==='iPhone 13')await context.setOffline(true);
+     await page.reload({waitUntil:'load'});await open(jobId);
+     await picture.locator('img[data-vehicle-source$="319118141.svgz"]').waitFor();
+     if(device==='iPhone 13'){
+      await context.setOffline(false);await page.reload({waitUntil:'load'});await open(jobId);
+      await picture.locator('img[data-vehicle-source$="319118141.svgz"]').waitFor();
+     }
+     await open(otherId);
+     assert.equal(await picture.locator('svg').count(),1);
+     assert.doesNotMatch(await page.locator('#job_customer_note').inputValue(),/VECTA_JOB_ARTWORK/);
+    }
+    assert.deepEqual(errors,[],device);
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+});
