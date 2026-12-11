@@ -10,15 +10,25 @@ if(window===window.top && (location.hash || /^\/app\/booking/.test(location.path
  }
  location.replace(target.pathname+target.search+target.hash);
 }
-</script><title>Your customer portal | Vecta Motors</title><link rel="stylesheet" href="/js/vecta-progress.css"><script src="/js/vecta-vehicle-image.js" defer></script><script src="/js/vecta-portal-signin.js" defer></script><script src="/js/vecta-progress.js" defer></script><script src="/js/vecta-message-summary.js" defer></script><script src="/js/vecta-customer-portal.js" defer></script><link rel="stylesheet" href="/js/vecta-customer-portal.css"><script src="/js/vecta-website-visit.js" defer></script>
+</script><title>Your customer portal | Vecta Motors</title><link rel="stylesheet" href="/js/vecta-progress.css"><script src="/js/vecta-vehicle-image.js" defer></script><script src="/js/vecta-portal-signin.js" defer></script><script src="/js/vecta-portal-sms.js" defer></script><script src="/js/vecta-progress.js" defer></script><script src="/js/vecta-message-summary.js" defer></script><script src="/js/vecta-customer-portal.js" defer></script><link rel="stylesheet" href="/js/vecta-customer-portal.css"><script src="/js/vecta-website-visit.js" defer></script>
 <script src="/js/vecta-customer-app-entry.js" defer></script><script src="/js/vecta-install-guide.js" defer></script><link rel="stylesheet" href="/js/vecta-booking-bonus.css"><script src="/js/vecta-booking-bonus.js"></script><link rel="stylesheet" href="/assets/workshop-theme.css" media="screen">
 </head>
 <body><header class="trackerHeader"><a href="/" aria-label="Vecta Motors home"><img class="brandLogo" src="/assets/vecta-header.png" alt="VECTA Vehicle Servicing and repairs" width="1000" height="363"></a><p>For all employees of <strong>NMUK</strong></p></header>
 <section id="portalSignIn" hidden aria-labelledby="portalSignInTitle">
 <h1 id="portalSignInTitle">Open your booking</h1><p>Enter the email address you booked with. We’ll email you a security code.</p>
-<form id="portalEmailForm" hidden><label for="portalEmail">Booking email address</label><input id="portalEmail" type="email" autocomplete="email" maxlength="254" required><button type="submit">Send my security code</button></form>
+<form id="portalEmailForm" hidden><label for="portalEmail">Booking email address</label><input id="portalEmail" type="email" autocomplete="email" maxlength="254" required><button type="submit">Send my security code</button><a class="portalSmsEntry" href="/track?text=1" target="_top" hidden>Use a mobile number instead</a></form>
 <form id="portalCodeForm" hidden><label for="portalCode">Six-digit security code</label><input id="portalCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit">View my booking</button><button type="button" id="portalChangeEmail">Request another code</button></form>
 <p id="portalSignInNotice" role="status" aria-live="polite"></p><button type="button" id="portalSignInRetry" hidden>Try again</button></section>
+<section id="portalSmsPanel" class="portalSmsPanel" hidden aria-labelledby="portalSmsTitle">
+<h1 id="portalSmsTitle">Open your booking by text</h1>
+<p>Enter your registration and the mobile number you gave us when you booked.</p>
+<form id="portalSmsForm" hidden>
+<label for="portalSmsRegistration">Vehicle registration</label><input id="portalSmsRegistration" name="registration" autocapitalize="characters" maxlength="15" required>
+<label for="portalSmsPhone">Booking mobile number</label><input id="portalSmsPhone" name="phone" type="tel" autocomplete="tel" maxlength="35" required>
+<button type="submit">Text my security code</button></form>
+<form id="portalSmsCheck" hidden><label for="portalSmsCode">Six-digit security code</label><input id="portalSmsCode" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button type="submit">View my booking</button><button type="button" id="portalSmsRestart">Request another code</button></form>
+<p id="portalSmsNotice" role="status" aria-live="polite"></p><p><a href="/app/home?account=1">Use email instead</a></p>
+</section>
 <main>
 <p class="installGuideRow"><img src="/app/icon-192.png" width="64" height="64" alt=""><a class="installGuideLink" href="/app/home?setup=1">Install the VECTA App to receive live updates on your phone</a></p>
 <h1 id="portalHeading" hidden>Your booking</h1>
