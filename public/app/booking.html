@@ -25,7 +25,9 @@ if(window===window.top && (location.hash || /^\/app\/booking/.test(location.path
 <form id="portalSmsForm" hidden>
 <label for="portalSmsRegistration">Vehicle registration</label><input id="portalSmsRegistration" name="registration" autocapitalize="characters" maxlength="15" required>
 <label for="portalSmsPhone">Booking mobile number</label><input id="portalSmsPhone" name="phone" type="tel" autocomplete="tel" maxlength="35" required>
-<button type="submit">Text my security code</button></form>
+<div id="portalSmsPilotRow" hidden><label for="portalSmsPilotKey">Staff test access key</label><input id="portalSmsPilotKey" name="pilotKey" type="password" autocomplete="off" disabled></div>
+<p id="portalSmsConsent">By choosing “Text my security code”, you’re asking Vecta Motors to send one sign-in text to this number. This does not sign you up for marketing. <a href="/privacy">Privacy notice</a></p>
+<button type="submit" aria-describedby="portalSmsConsent">Text my security code</button></form>
 <form id="portalSmsCheck" hidden><label for="portalSmsCode">Six-digit security code</label><input id="portalSmsCode" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button type="submit">View my booking</button><button type="button" id="portalSmsRestart">Request another code</button></form>
 <p id="portalSmsNotice" role="status" aria-live="polite"></p><p><a href="/app/home?account=1">Use email instead</a></p>
 </section>

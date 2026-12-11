@@ -1,7 +1,9 @@
 (() => {
   const form=document.getElementById('portalSmsForm'), check=document.getElementById('portalSmsCheck');
   const links=[...document.querySelectorAll('.portalSmsEntry')];
-  const active=!!form&&new URLSearchParams(location.search).get('text')==='1'&&!location.hash;
+  const mode=new URLSearchParams(location.search).get('text');
+  const pilot=mode==='pilot';
+  const active=!!form&&(mode==='1'||pilot)&&!location.hash;
   if(!active&&!links.length)return;
   const notice=document.getElementById('portalSmsNotice');
   const unavailable='Text-message sign-in is not available right now. Use your booking email or call the workshop.';
@@ -15,12 +17,18 @@
     document.getElementById('portalSmsPanel').hidden=false;
     document.body.classList.add('portal-locked');
   }
-  api('portal-sms-config').then(({enabled})=>{
+  if(active&&pilot){
+    form.hidden=false;
+    document.getElementById('portalSmsPilotRow').hidden=false;
+    const key=document.getElementById('portalSmsPilotKey');
+    key.disabled=false;key.required=true;
+  }
+  if(!pilot)api('portal-sms-config').then(({enabled})=>{
     for(const link of links)link.hidden=!enabled;
     if(active){form.hidden=!enabled;if(!enabled)notice.textContent=unavailable;}
   }).catch(()=>{if(active)notice.textContent=unavailable;});
   if(!active)return;
-  let challenge='';
+  let challenge='',pilotKey='';
   const code=document.getElementById('portalSmsCode');
   function onSubmit(node,run){
     node.addEventListener('submit',async event=>{
@@ -35,14 +43,15 @@
     });
   }
   onSubmit(form,async values=>{
-    const result=await api('portal-sms-start',{registration:values.get('registration'),phone:values.get('phone')});
+    pilotKey=pilot?String(values.get('pilotKey')||''):'';
+    const result=await api('portal-sms-start',{registration:values.get('registration'),phone:values.get('phone'),consent:'booking-sms-v1',...(pilot?{pilot:true,pilotKey}:{})});
     challenge=result.challenge;
     form.hidden=true;check.hidden=false;code.value='';
     notice.textContent='If those details match a current booking, we’ll text you a six-digit code.';
     code.focus();
   });
   onSubmit(check,async values=>{
-    const result=await api('portal-sms-check',{challenge,code:values.get('code')});
+    const result=await api('portal-sms-check',{challenge,code:values.get('code'),...(pilot?{pilot:true,pilotKey}:{})});
     location.replace('/app/home?browser=1#'+result.token);
   });
   document.getElementById('portalSmsRestart').addEventListener('click',()=>{
