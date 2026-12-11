@@ -35,6 +35,8 @@ test('job card discloses every completed visit for its exact registration withou
   assert.equal(details.hasAttribute('open'),false);
   assert.equal(details.querySelector('summary').textContent,'View all previous work (3)');
   assert.deepEqual([...details.querySelectorAll('strong')].map(n=>n.textContent),['2026-11-20','2026-10-01','2026-08-01']);
+  assert.deepEqual([...details.querySelectorAll('button[data-history-job]')].map(n=>n.dataset.historyJob),['new','older','import']);
+  assert.equal(panel.querySelector('.jobPreviousWorkLatest button').dataset.historyJob,'new');
   assert.deepEqual([...details.querySelectorAll('p')].map(n=>n.textContent),['Tyre <check>\nService price: £100','older','import']);
   assert.equal(details.querySelector('check'),null);
   assert.equal(document.querySelector('input').value,'unsaved edit');
@@ -48,4 +50,27 @@ test('mechanic history preserves the job-card price redaction',()=>{
   const {ctx}=setup(true);
   assert.match(ctx.previousVehicleWorkPanelHtml('AB12CDE','current'),/Tyre &lt;check&gt;/);
   assert.doesNotMatch(ctx.previousVehicleWorkPanelHtml('AB12CDE','current'),/£100|Service price/);
+});
+
+test('prior job selection is exact, and a missing, deleted or current job is never opened',()=>{
+  const {ctx}=setup();
+  assert.equal(ctx.window.vectaOpenHistoryJob('ab12cde','current','older').id,'older');
+  assert.equal(ctx.window.vectaOpenHistoryJob('ab12cde','current','import').id,'import');
+  for(const id of ['current','other','active','deleted','cancelled','tombstoned','tax','missing'])
+    assert.equal(ctx.window.vectaOpenHistoryJob('ab12cde','current',id),undefined);
+  assert.match(JSON.stringify(ctx.window.VectaVehicleWorkHistory.details(null,null)),/Job unavailable/);
+});
+
+test('read-only details preserve stored work, notes and parts without leaking mechanic pricing or contact info',()=>{
+  const {ctx}=setup();
+  const prior=job('prior','completed',{job_number:7,vehicle:'Sample car',customer_phone:'07700 900123',customer_email:'synthetic@example.invalid',amount_quoted:740});
+  const common={types:'Tyres',work:'Detailed repair complete',notes:'Workshop only',reference:'Saved reference',parts:[{description:'Rear tyre',quantity:2,cost_price:35}],prices:[{description:'Invoice line',price:100}],mileage:'54321',day:x=>x,partName:p=>p.description,money:n=>'£'+n};
+  const detail=model=>JSON.stringify(ctx.window.VectaVehicleWorkHistory.details(prior,{...common,...model}));
+  assert.match(detail({mechanic:false}),/£35 each|£100|£740/);
+  assert.match(detail({mechanic:false}),/synthetic@example.invalid/);
+  const technician=detail({mechanic:true});
+  assert.match(technician,/Detailed repair complete/);
+  assert.match(technician,/Workshop only/);
+  assert.match(technician,/Rear tyre × 2/);
+  assert.doesNotMatch(technician,/£|Invoice|example.invalid|07700/);
 });
