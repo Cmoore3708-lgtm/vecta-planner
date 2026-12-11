@@ -72,8 +72,20 @@ function renewalText(answer){
  if(answer.status==='no')return 'No, by mileage'+threshold+age;
  return answer.historyNeeded?'Check replacement history'+threshold+age:threshold?'Check schedule'+threshold+age:'Not confirmed by Haynes';
 }
-// Share only in-flight reads. A later visit must see a newly selected oil row.
-const oilRequests=new Map();
+// Shared saved-only reads never enqueue Haynes. Share only overlapping reads
+// so a later reopen still sees a correction saved from another device.
+const oilRequests=new Map(),savedJobRequests=new Map();
+function readSharedJobSnapshot(query){
+ const params=new URLSearchParams(query);params.set('saved_only','1');
+ const key=params.toString();
+ if(root.navigator?.onLine===false)return Promise.resolve(null);
+ if(!savedJobRequests.has(key)){
+  const request=fetch('/api/availability?'+key,{cache:'no-store',signal:AbortSignal.timeout(2200)})
+   .then(r=>r.json()).catch(()=>null).finally(()=>savedJobRequests.delete(key));
+  savedJobRequests.set(key,request);
+ }
+ return savedJobRequests.get(key);
+}
 function readJobSnapshot(key){
  try{return JSON.parse(root.localStorage?.getItem(key)||'null');}catch{return null;}
 }
@@ -92,7 +104,7 @@ function jobOilReply(query){
  if(!oilRequests.has(key))oilRequests.set(key,serviceReply(null,query).finally(()=>oilRequests.delete(key)));
  return oilRequests.get(key);
 }
-function mountOilLookup(host,jobId,reg,onOil){
+function mountOilLookup(host,jobId,reg,onOil,savedOnly=false){
  const summary=row=>oilSummary(row.specification,row.capacity);
  const url=new URLSearchParams({haynes:'oil',job:String(jobId),reg});
  let generation=0;
@@ -133,7 +145,14 @@ function mountOilLookup(host,jobId,reg,onOil){
   const cached=readJobSnapshot(cacheKey);
   if(!retry&&cached?.registration===reg&&cached.oil?.length){
    render(cached);
-   if(confirmedJobOil(cached,reg))return;
+  }
+  if(!retry&&(savedOnly||confirmedJobOil(cached,reg))){
+   const shared=await readSharedJobSnapshot(url);
+   if(!active(run))return;
+   if(shared?.status==='MATCHED'&&confirmedJobOil(shared.result,reg)){
+    if(JSON.stringify(shared.result)!==JSON.stringify(cached)){remember(shared.result);render(shared.result);}
+   }else if(!cached?.oil?.length)text.textContent='';
+   return;
   }
   try{
    const query=new URLSearchParams(url);if(retry)query.set('retry','1');
@@ -197,12 +216,11 @@ async function populatePrintedJobOil(sheet,job){
  if(!work||!(/^[A-Z0-9]{2,8}$/.test(reg)))return;
  const cacheKey='vecta:job-oil:'+job.id+':'+reg;
  let data=readJobSnapshot(cacheKey);
- if(!confirmedJobOil(data,reg))try{
-  const query=new URLSearchParams({haynes:'oil',job:String(job.id),reg,saved_only:'1'});
-  const reply=await fetch('/api/availability?'+query,{cache:'no-store',signal:AbortSignal.timeout(2200)}).then(r=>r.json());
-  if(reply.status==='MATCHED'&&reply.result?.registration===reg)data=reply.result;
-  else if(reply.status==='NOT_FOUND')data=null;
- }catch{/* The job's own last selected oil is available offline. */}
+ const query=new URLSearchParams({haynes:'oil',job:String(job.id),reg});
+ const reply=await readSharedJobSnapshot(query);
+ if(reply?.status==='MATCHED'&&confirmedJobOil(reply.result,reg)){
+  data=reply.result;rememberJobSnapshot(cacheKey,data);
+ }
  if(!work.isConnected)return;
  const row=data?.registration===reg&&Number.isInteger(data.selected)?data.oil?.[data.selected]:null;
  const line=document.createElement('p'),label=document.createElement('strong');
@@ -397,7 +415,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  };
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
- const jobId=sheet.getAttribute('data-job-id');
+ const jobId=sheet.getAttribute('data-job-id'),signed=sheet.dataset.mechanicSigned==='true';
  let paperworkRecommendationsRun=0,paperworkSchedule=null;
  function renderPaperworkRecommendations(data){
   if(!jobId||!sheet.isConnected)return;
@@ -456,8 +474,11 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   setBeltTiming(null,mileage(sheet));
  }
  const jobOil=!!jobId&&!electric;
- const [savedSpec,savedFill]=Array.from(oilFields()).map(field=>field.textContent.trim());
- if(jobOil&&oilCheckMessage(savedSpec,savedFill)){
+ const [specField,fillField]=oilFields();
+ const [savedSpec,savedFill]=[specField,fillField].map(field=>field?.textContent.trim());
+ const needsOil=oilCheckMessage(savedSpec,savedFill);
+ const autoOil=!!savedSpec&&(specField.dataset.jobOil===savedSpec||specField.getAttribute('data-haynes-auto')===savedSpec);
+ if(jobOil&&!signed&&(needsOil||autoOil)){
   let oilBox=sheet.querySelector('.ssJobOilLookup');
   if(!oilBox){oilBox=document.createElement('div');oilBox.className='ssJobOilLookup';}
   summary.after(oilBox);
@@ -470,10 +491,10 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
     }
    });
    updateSummary();
-  });
+  },!needsOil);
  }else sheet.querySelector('.ssJobOilLookup')?.remove();
  let config;try{config=await fetch('/api/supabase-config',{cache:'no-store'}).then(r=>r.json());}catch{config=null;}
- if(!sheet.isConnected||(!full&&!config?.haynesServiceTest))return;
+ if(!sheet.isConnected)return;
  sheet.classList.add('ssHaynesCompact');
  const setResetLink=v=>{
   if(v?.registration!==registration||!/^t_\d+$/.test(v.typeId||''))return;
@@ -678,7 +699,8 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    if(!current){query.delete('mileage');query.set('saved_only','1');}
    if(retry)query.set('retry','1');
    if(manualRefresh)query.set('refresh','1');
-   const d=await serviceReply(jobId,query);
+   const d=!current?await readSharedJobSnapshot(query):await serviceReply(jobId,query);
+   if(!d)throw Error('UNAVAILABLE');
    if(run!==sequence||!sheet.isConnected||mileage(sheet)!==current)return;
    if(!current&&d.status==='NOT_FOUND'){status.textContent='Enter the current mileage to download service requirements.';return;}
    if(d.status!=='MATCHED')throw Error(d.status);
@@ -721,6 +743,21 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    }
    status.textContent=({WORKER_UPDATE_REQUIRED:'Update the Workshop PC Haynes worker to download service requirements.',LOGIN_REQUIRED:'Sign in to HaynesPro again using the Workshop PC worker login.',VERIFICATION_REQUIRED:'Complete HaynesPro verification in the Workshop PC worker browser.',SCHEDULE_REQUIRED:'No supported UK service schedule was found. Check this vehicle directly in HaynesPro.',AMBIGUOUS:'HaynesPro found more than one vehicle variant. Check the correct variant in HaynesPro.',OFFLINE:'The Workshop PC Haynes worker is offline. Start it and retry.',NOT_CONFIGURED:'The HaynesPro service relay is not configured for this site.',BUSY:'HaynesPro is busy. Wait for the current lookup and retry.',DAILY_LIMIT:'The daily HaynesPro service lookup limit has been reached.',PENDING:'The HaynesPro service lookup timed out. Check the PC worker and retry.'}[e.message]||'HaynesPro service requirements unavailable. Check the PC worker and retry.');body.innerHTML='<button type="button" class="ssHaynesRefresh">Retry Haynes</button>';body.querySelector('button').onclick=()=>load(true);}
  }
+ async function reconcileSavedParts(){
+  const run=sequence;
+  const query=new URLSearchParams({haynes:'service',job:jobId,reg:registration,sheet:scope});
+  const shared=await readSharedJobSnapshot(query);
+  if(!sheet.isConnected||manualRefresh||run!==sequence||!shared?.pinned||shared.result?.vehicle?.registration!==registration||!Array.isArray(shared.result.parts))return;
+  const latest=shared.result;
+  if(!archived&&JSON.stringify(latest)===JSON.stringify(locked))return;
+  locked=latest;rememberJobSnapshot(partsKey,locked);
+  sheet.querySelector('.ssHaynesRecommendations')?.remove();
+  showSchedule(locked,mileage(sheet));
+ }
+ if(signed){
+  if(!archived)status.textContent='No Haynes requirements were recorded on this signed sheet.';
+  return;
+ }
  const field=sheet.querySelector('.ssMileageEntry');if(field&&config?.haynesServiceTest)field.addEventListener('input',()=>{sequence++;paperworkRecommendationsRun++;sheet.querySelector('.ssRecommendedWork')?.remove();clearTimeout(timer);
   if(locked){manualRefresh=false;load();return;}
   if(archived&&jobId){
@@ -737,5 +774,6 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  }
  if(archived){const schedule=body.querySelector('[data-schedule]');if(schedule)schedule.onchange=e=>{system=e.target.value;period='';manualRefresh=true;load();};const select=body.querySelector('[data-period],select:not([data-schedule])');if(select)select.onchange=e=>{period=e.target.value;manualRefresh=true;load();};const reset=body.querySelector('.ssHaynesRefresh');if(reset)reset.onclick=changeChoices;}
  else load();
+ if(jobId&&(locked||archived))void reconcileSavedParts();
 };
 })(window);
