@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import handler from '../../lib/haynes-service-proxy.js';
+
+const fixtureDb='https://fixture.invalid',registration='AB12CDE',auth='Basic '+Buffer.from('manager:test-only').toString('base64');
+const menu={id:'hm_'+'a'.repeat(24),label:'Conditions',options:[{id:'ho_'+'b'.repeat(24),label:'Normal conditions'}]};
+function fixture(t){
+ const env={VERCEL_ENV:'preview',VECTA_TEST_SUPABASE_URL:fixtureDb,VECTA_TEST_SUPABASE_SERVICE_ROLE_KEY:'fixture',HAYNES_RELAY_SITE_TOKEN:'a'.repeat(64),VECTA_MAIN_USER:'manager',VECTA_MAIN_PASSWORD:'test-only'};
+ const saved=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));Object.assign(process.env,env);
+ t.after(()=>{for(const [k,v] of Object.entries(saved)){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
+ const rows=new Map(),supplier=[],state={offline:false,storageDown:false,missing:false};
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+  if(!url.startsWith(fixtureDb)){
+   const {request}=JSON.parse(options.body);supplier.push(request);
+   if(state.offline)return Response.json({status:'OFFLINE'});
+   const base={vehicle:{registration:request.registration,make:'Fixture',model:'Example',variant:'1.6',typeId:'t_1'},mileage:request.mileage,menuFlow:'guided'};
+   const result=request.menuChoices.length?{...base,period:'mp_1',schedule:'Normal service',periods:[{id:'mp_1',label:'60,000 miles/48 months'}],parts:state.missing?[]:[request.mileage>=55000?'Air filter':'Oil filter']}:{...base,kind:'menu_choice',menu};
+   return Response.json({status:'MATCHED',result});
+  }
+  const q=new URL(url).searchParams,write=options.body&&JSON.parse(options.body),key=write?.id||q.get('id')?.slice(3),row=rows.get(key);
+  if(state.storageDown&&key.startsWith('job_service_parts:'))return Response.json({},{status:503});
+  if(options.method==='POST'&&row)return Response.json([]);
+  if(options.method==='PATCH'&&((q.has('updated_at')&&q.get('updated_at')!=='eq.'+row.updated_at)||(q.has('value->>revision')&&q.get('value->>revision')!=='eq.'+row.value.revision)))return Response.json([]);
+  if(write)rows.set(key,{...row,...write});
+  return Response.json(rows.has(key)?[rows.get(key)]:[]);
+ });
+ const ask=async (query={},authorization=auth)=>{
+  const res={code:200,setHeader(){},status(c){this.code=c;return this;},json(value){this.value=value;}};
+  await handler({method:'GET',headers:{authorization},query:{job:'fixture-job',sheet:'full',reg:registration,mileage:'50000',menuFlow:'guided',...query}},res);
+  return {status:res.code,...res.value};
+ };
+ return {ask,supplier,state,rows};
+}
+const picked={menuChoices:JSON.stringify([{menu:menu.id,option:menu.options[0].id}])};
+test('a completed schedule is pinned to the particular job, registration and sheet type across sessions',async t=>{
+ const {ask,supplier,rows}=fixture(t);
+ assert.equal((await ask({},'')).status,401);assert.equal(supplier.length,0);
+ assert.equal((await ask({sheet:'bad'})).status,'INVALID_REQUEST');
+ assert.equal((await ask({saved_only:'1',mileage:undefined})).status,'NOT_FOUND');
+ const choices=await ask();assert.equal(choices.result.kind,'menu_choice');
+ assert.equal([...rows.keys()].filter(k=>k.startsWith('job_service_parts:')).length,0);
+ const confirmed=await ask(picked);assert.equal(confirmed.pinned,true);assert.deepEqual(confirmed.result.parts,['Oil filter']);
+ assert.equal((await ask({mileage:'58500'})).result.mileage,50000);
+ assert.equal((await ask({saved_only:'1',mileage:undefined})).pinned,true);
+ assert.equal((await ask({retry:'1'})).pinned,true);
+ assert.equal(supplier.length,2,'viewing the saved parts never calls the supplier');
+ for(const other of [{job:'new-visit'},{reg:'XY34ABC'},{sheet:'interim'}])assert.equal((await ask({...other,saved_only:'1'})).status,'NOT_FOUND');
+ const changed=await ask({...picked,mileage:'60000',refresh:'1'});
+ assert.equal(changed.pinned,true);assert.deepEqual(changed.result.parts,['Air filter']);
+ assert.equal((await ask()).result.mileage,60000);assert.equal(supplier.length,3);
+});
+test('a failed refresh cannot replace pinned service parts and unavailable storage cannot start a PC lookup',async t=>{
+ const {ask,supplier,state}=fixture(t);
+ assert.equal((await ask(picked)).pinned,true);
+ state.offline=true;
+ assert.equal((await ask({...picked,mileage:'54000',refresh:'1'})).status,'OFFLINE');
+ assert.deepEqual((await ask()).result.parts,['Oil filter']);
+ state.storageDown=true;
+ assert.equal((await ask({job:'new-visit'})).status,'UNAVAILABLE');
+ assert.equal(supplier.length,2);
+});
+test('an empty combustion-parts response is not treated as a confirmed list',async t=>{
+ const {ask,state,supplier}=fixture(t);state.missing=true;
+ const result=await ask(picked);assert.equal(result.status,'MATCHED');assert.equal(result.pinned,undefined);
+ assert.equal((await ask({saved_only:'1'})).status,'NOT_FOUND');
+ assert.equal(supplier.length,1);
+});

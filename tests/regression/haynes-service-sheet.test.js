@@ -326,6 +326,7 @@ test('GSF fallback keeps the full oil description on all surfaces and source on 
  const calls=[],specification='5W30 Stellantis FPW9.55535/03';
  const {document,window,sheet}=setup(async url=>{
   const query=new URL(url,'https://example.test').searchParams;calls.push(query);
+  if(query.get('haynes')==='service')return {status:'NOT_FOUND'};
   return {status:'MATCHED',result:{registration:vehicle.registration,selected:0,source:'GSF',oil:[{specification,capacity:'4.25 L'}]}};
  });
  window.isRoadGoingServiceJob=j=>/service/i.test(j.job_type);
@@ -458,4 +459,47 @@ test('a confirmed EV never requests oil on opening the job or printing',async()=
  assert.equal(modal.querySelector('.jobHaynesRenewals, .jobRecommendedWork'),null);
  await window.printJobWithOil(modal,job,()=>{});
  assert.equal(calls.some(q=>q.get('haynes')==='oil'),false);
+});
+
+test('confirmed job oil and parts reopen without a supplier check and remain present when the mileage changes',async()=>{
+ const storage=new Map(),calls=[],selected={registration:vehicle.registration,selected:0,source:'HaynesPro',oil:data.oil};
+ let failRefresh=false;
+ const backend=async url=>{
+  const q=new URL(url,'https://example.test').searchParams;calls.push(q);
+  if(q.get('haynes')==='oil')return {status:'MATCHED',result:selected};
+  if(failRefresh)return {status:'OFFLINE'};
+  return {status:'MATCHED',pinned:true,result:{...data,menuFlow:'guided',schedule:'Normal service'}};
+ };
+ async function open(id='same-job',previous='',shared=storage){
+  const f=setup(backend);
+  f.window.localStorage={getItem:key=>shared.get(key),setItem:(key,value)=>shared.set(key,value)};
+  if(previous)f.sheet.outerHTML=previous;
+  f.sheet=f.document.querySelector('.servicePrint');f.sheet.dataset.jobId=id;
+  await f.window.initHaynesServiceSheet(f.sheet,vehicle.registration,'service');await settle();
+  return f;
+ }
+ const first=await open();
+ assert.match(first.sheet.querySelector('.ssEngineOilSummary').textContent,/SAE 5W-30.*5\.9 L/);
+ assert.match(first.sheet.querySelector('.ssHaynesParts').textContent,/Oil filter/);
+ assert.equal(calls.length,2);
+ const second=await open();
+ assert.match(second.sheet.querySelector('.ssHaynesParts').textContent,/Oil filter/);
+ assert.match(second.sheet.querySelector('.ssEngineOilSummary').textContent,/SAE 5W-30.*5\.9 L/);
+ assert.equal(calls.length,2,'fresh page context on the same device uses durable job snapshots');
+ const field=second.sheet.querySelector('.ssMileageEntry');field.textContent='59000';field.dispatchEvent(new second.window.Event('input'));await settle();
+ assert.match(second.sheet.querySelector('.ssHaynesParts').textContent,/Oil filter/);
+ assert.match(second.sheet.querySelector('.ssHaynesStatus').textContent,/Saved Haynes parts checked at 50,000 miles/);
+ assert.doesNotMatch(second.sheet.textContent,/Renew fuel filter every/);
+ assert.equal(calls.length,2);
+ failRefresh=true;second.sheet.querySelector('[data-refresh-job-parts]').onclick();await settle();
+ assert.match(second.sheet.querySelector('.ssHaynesParts').textContent,/Oil filter/);assert.match(second.sheet.querySelector('.ssHaynesStatus').textContent,/saved parts were kept/);
+ assert.equal(calls.at(-1).get('refresh'),'1');
+ failRefresh=false;
+ const priorCount=calls.length;
+ const saved=await open('same-job',first.sheet.outerHTML,new Map());
+ assert.equal(calls.length,priorCount,'saved paperwork does not re-query oil or parts even without browser cache');
+ assert.match(saved.sheet.querySelector('.ssHaynesParts').textContent,/Oil filter/);assert.match(saved.sheet.querySelector('.ssEngineOilSummary').textContent,/5W-30/);
+ const other=await open('other-job');
+ assert.match(other.sheet.querySelector('.ssHaynesParts').textContent,/Oil filter/);
+ assert.equal(calls.length,priorCount+2,'another visit does not inherit these lookup locks');
 });
