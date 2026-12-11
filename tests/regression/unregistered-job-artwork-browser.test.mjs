@@ -10,6 +10,9 @@ const storeKey='vecta_workshop_pro_v41_data';
 const asset='https://www.haynespro-assets.com/workshop/images/319106279.svgz';
 const jobId='54c12951-734d-4091-b513-d9d56338c701';
 const otherId='54c12951-734d-4091-b513-d9d56338c702';
+const legacyId='54c12951-734d-4091-b513-d9d56338c703';
+const legacyArtwork={registration:'AB12CDE',make:'POLESTAR',model:'2',colour:'Blue',imageUrl:'https://www.haynespro-assets.com/workshop/images/319069984.svgz'};
+const sampleSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 130"><rect width="210" height="100"/></svg>';
 
 test('a saved unregistered Qashqai appears on the job card and only its own planner card',{
  skip:!process.env.GITHUB_ACTIONS&&!process.env.VECTA_CHROME_BIN,timeout:120000
@@ -20,20 +23,21 @@ test('a saved unregistered Qashqai appears on the job card and only its own plan
  const today=new Date().toISOString().slice(0,10);
  const job={id:jobId,customer_account:'Staff',customer_name:'Synthetic Customer',registration:'',technician:'Alfie',booking_date:today,drop_time:'09:00',
   status:'booked',estimated_hours:1,job_type:'General',card_type:'job',work_required:'Inspect trim',customer_note:'Keep this note'};
- const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,{...job,id:otherId,drop_time:'10:00'}]};
+ const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,{...job,id:otherId,drop_time:'10:00'},
+  {...job,id:legacyId,registration:legacyArtwork.registration,drop_time:'11:00',vehicle:'POLESTAR POLESTAR 2 PLUS EV FWD'}]};
  try{
   for(const [device,mechanics] of [['Desktop Chrome',false],['iPhone 13',false],['iPad (gen 7)',true]]){
    const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
    try{
-    await context.addInitScript(({storeKey,seed})=>{
-     if(!localStorage.getItem('seed-unregistered-artwork')){localStorage.setItem(storeKey,JSON.stringify(seed));localStorage.setItem('seed-unregistered-artwork','1');}
-    },{storeKey,seed:mechanics?{...seed,jobs:[{...job,customer_note:'Keep this note\n[[VECTA_JOB_ARTWORK:'+encodeURIComponent(JSON.stringify({make:'Nissan',model:'Qashqai (J12)',imageUrl:asset,colour:'Blue'}))+']]'},seed.jobs[1]]}:seed});
+    await context.addInitScript(({storeKey,seed,legacyArtwork})=>{
+     if(!localStorage.getItem('seed-unregistered-artwork')){localStorage.setItem(storeKey,JSON.stringify(seed));localStorage.setItem('vecta_haynes_artwork_v1',JSON.stringify([legacyArtwork]));localStorage.setItem('seed-unregistered-artwork','1');}
+    },{storeKey,legacyArtwork,seed:mechanics?{...seed,jobs:[{...job,customer_note:'Keep this note\n[[VECTA_JOB_ARTWORK:'+encodeURIComponent(JSON.stringify({make:'Nissan',model:'Qashqai (J12)',imageUrl:asset,colour:'Blue'}))+']]'},...seed.jobs.slice(1)]}:seed});
     const lookups=[];
     await context.route('**/*',async route=>{
      const url=new URL(route.request().url());
      if(url.origin!==origin)return route.abort();
      if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:mechanics?mechanic:main});
-     if(url.pathname==='/api/haynes-image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 130"><rect width="210" height="100"/></svg>'});
+     if(url.pathname==='/api/haynes-image')return url.searchParams.has('format')?route.fulfill({contentType:'image/svg+xml',body:sampleSvg}):route.fulfill({json:{svg:sampleSvg}});
      if(url.pathname.startsWith('/api/')){
       if(/haynes-vehicle|vehicle-artwork/.test(url.pathname))lookups.push(url.pathname);
       return route.fulfill({json:url.pathname==='/api/supabase-config'?{auditPreview:true}:{}});
@@ -52,6 +56,8 @@ test('a saved unregistered Qashqai appears on the job card and only its own plan
     };
     const picker=page.locator('#fleetColourPicker'),picture=page.locator('.jobCardHeaderVehicle');
     await page.goto(origin,{waitUntil:'load'});
+    const polestar=()=>plannerCard(legacyId).locator('img[data-haynes-source$="319069984.svgz"]');
+    await polestar().waitFor();assert.match(await plannerCard(legacyId).innerText(),/POLESTAR/);
     if(mechanics){
      await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"][data-colour="Blue"]').waitFor();
      assert.equal(await plannerCard(otherId).locator('img[data-haynes-source]').count(),0);
@@ -83,15 +89,16 @@ test('a saved unregistered Qashqai appears on the job card and only its own plan
      assert.match(await plannerCard(jobId).innerText(),/NO REG/i);
      assert.equal(await plannerCard(otherId).locator('img[data-haynes-source]').count(),0);
      if(device==='iPhone 13')await context.setOffline(true);
-     await page.reload({waitUntil:'load'});await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"]').waitFor();await open(jobId);
+     await page.reload({waitUntil:'load'});await polestar().waitFor();await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"]').waitFor();await open(jobId);
      await picture.locator('img[data-vehicle-source$="319106279.svgz"]').waitFor();
      if(device==='iPhone 13'){
-      await context.setOffline(false);await page.reload({waitUntil:'load'});await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"]').waitFor();await open(jobId);
+      await context.setOffline(false);await page.reload({waitUntil:'load'});await polestar().waitFor();await plannerCard(jobId).locator('img[data-haynes-source$="319106279.svgz"]').waitFor();await open(jobId);
       await picture.locator('img[data-vehicle-source$="319106279.svgz"]').waitFor();
      }
      await open(otherId);
      assert.equal(await picture.locator('svg').count(),1);
      assert.doesNotMatch(await page.locator('#job_customer_note').inputValue(),/VECTA_JOB_ARTWORK/);
+     assert.deepEqual(lookups,[],device+' after reopen');
     }
     assert.deepEqual(errors,[],device);
    }finally{await context.close()}

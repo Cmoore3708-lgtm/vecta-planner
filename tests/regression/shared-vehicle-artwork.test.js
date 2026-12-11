@@ -339,3 +339,26 @@ test('one slow drawing does not hold every other drawing on the planner',async()
  readySlow();await settled();frames.shift()();
  assert.deepEqual(paints,[[],['1'],['2']]);
 });
+
+test('a repeated make does not re-query a permanently saved numeric-model image after reopening',async()=>{
+ const planner=fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8');
+ const saved={registration:'AB12CDE',make:'POLESTAR',model:'2',imageUrl:'https://www.haynespro-assets.com/workshop/images/319069984.svgz',colour:'Gold'};
+ const job={id:'1',registration:saved.registration,make:'',model:'',vehicle:'POLESTAR POLESTAR 2 PLUS EV FWD'};
+ const db=database(),first=device(db),calls=[];
+ first.root.fetch=async url=>{calls.push(url);return {ok:true,json:async()=>({status:'ARTWORK',vehicle:saved})};};
+ vm.runInNewContext(planner,{window:first.root});
+ first.root.VectaPlannerRules.refreshArtwork(first.document,[job],true);await settled();
+ assert.equal(first.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+ assert.equal(calls.length,1);assert.match(calls[0],/^\/api\/vehicle-artwork\?.*&saved=1$/);
+ assert.equal(db.writes(),0);
+ for(const online of [true,false]){
+  const d=device(db,first.storage);d.root.navigator.onLine=online;vm.runInNewContext(planner,{window:d.root});
+  d.root.VectaPlannerRules.refreshArtwork(d.document,[job],true);await settled();
+  assert.equal(d.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+  assert.equal(d.document.querySelector('img')?.dataset.colour,'Gold');
+  assert.equal(d.lookups(),0);
+ }
+ const tools=first.root.VectaHaynesJobTools;
+ assert.equal(tools.artworkSnapshot(saved.registration,'','POLESTAR POLESTAR 3 PLUS EV FWD'),null);
+ assert.equal(tools.artworkSnapshot(saved.registration,'VOLVO',job.vehicle),null);
+});
