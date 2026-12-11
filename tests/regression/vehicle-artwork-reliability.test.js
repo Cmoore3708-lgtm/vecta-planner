@@ -113,3 +113,16 @@ test('a registered Insignia drawing matches the job trim even when only Haynes s
  }
  assert.equal((await request(rows,{...query,make:'Ford'})).body.status,'NOT_FOUND');
 });
+
+test('a saved numeric-model drawing survives repeated makes in a legacy booking label',async()=>{
+ const polestar={...vehicle,make:'POLESTAR',model:'2',imageUrl:asset.replace('123','319069984')};
+ const rows=[{id:'vehicle_artwork:AB12CDE',value:polestar},{id:'vehicle_identity:AB12CDE',value:polestar}];
+ for(const make of ['', 'POLESTAR']){
+  const match=await request(rows,{reg:vehicle.registration,make,model:'POLESTAR POLESTAR 2 PLUS EV FWD',saved:'1'});
+  assert.equal(match.body.status,'ARTWORK');
+  assert.equal(match.body.vehicle.imageUrl,polestar.imageUrl);
+ }
+ for(const expected of [{make:'',model:'POLESTAR POLESTAR 3 PLUS EV FWD'},{make:'VOLVO',model:'POLESTAR POLESTAR 2 PLUS EV FWD'}]){
+  assert.equal((await request(rows,{reg:vehicle.registration,...expected,saved:'1'})).body.status,'NOT_FOUND');
+ }
+});

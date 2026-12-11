@@ -30,8 +30,17 @@ function captureJobArtwork(modal,job){
  job.customer_note=String(job.customer_note||'').replace(jobArtworkMarker,'')+(choice?'\n[[VECTA_JOB_ARTWORK:'+encodeURIComponent(JSON.stringify(choice))+']]':'');
 }
 const words=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+function stripArtworkMake(text,manufacturer){
+ const key=make(manufacturer);if(!key)return text;
+ const tokens=text.split(' ');
+ for(;;){
+  const size=[3,2,1].find(n=>tokens.length>n&&make(tokens.slice(0,n).join(' '))===key);
+  if(!size)return tokens.join(' ');
+  tokens.splice(0,size);
+ }
+}
 // Model spacing varies between internal fleet names and Haynes (NV 200 / NV200).
-const modelWords=(v,manufacturer)=>{let text=words(v);const prefix=words(manufacturer);if(prefix&&text.startsWith(prefix+' '))text=text.slice(prefix.length+1);return text.replace(/\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X)$/,'').replace(/([A-Z])\s+(?=\d)/g,'$1').replace(/(\d)\s+([A-Z])(?=\s|$)/g,'$1$2');};
+const modelWords=(v,manufacturer)=>stripArtworkMake(words(v),manufacturer).replace(/\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X)$/,'').replace(/([A-Z])\s+(?=\d)/g,'$1').replace(/(\d)\s+([A-Z])(?=\s|$)/g,'$1$2');
 function vehicleLink(v){
  if(!/^t_\d+$/.test(v?.typeId||''))return '';
  const confirmed=reg(v.registration)==='CM14KEL'&&v.typeId==='t_619108899'?'148229':'';
@@ -173,7 +182,7 @@ function compatibleArtwork(value,description){
  if(description?.make&&value.make&&make(description.make)!==make(value.make))return false;
  // Strip the manufacturer before compacting model codes: MAZDA 6 is model 6,
  // while TGE 3.140 and SPRINTER 315 have trim numbers, not joined model names.
- const normal=(v,manufacturer)=>{let text=words(String(v||'').replace(/\([^)]*\)/g,' '));const prefix=words(manufacturer);if(prefix&&text.startsWith(prefix+' '))text=text.slice(prefix.length+1);text=text.replace(/^(?:NISSAN|FORD|MERCEDES BENZ|INFINITI|CITROEN|RENAULT|VOLKSWAGEN|VW|AUDI) /,'');return text.replace(/^([A-Z]{1,2})\s+(?=\d)/,'$1').replace(/(\d)\s+([A-Z])(?=\s|$)/g,'$1$2');};
+ const normal=(v,manufacturer)=>{let text=stripArtworkMake(words(String(v||'').replace(/\([^)]*\)/g,' ')),manufacturer);text=text.replace(/^(?:NISSAN|FORD|MERCEDES BENZ|INFINITI|CITROEN|RENAULT|VOLKSWAGEN|VW|AUDI) /,'');return text.replace(/^([A-Z]{1,2})\s+(?=\d)/,'$1').replace(/(\d)\s+([A-Z])(?=\s|$)/g,'$1$2');};
  const expected=normal(description?.model||description?.vehicle,description?.make||value.make),actual=normal(String(value.model||'').split(/[(/]/)[0],value.make);
  if(!expected||!actual)return true;
  // BMW derivatives such as 120d are filed under the numeric series in Haynes.
