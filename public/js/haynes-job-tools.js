@@ -68,7 +68,7 @@ try{for(const v of JSON.parse(root.localStorage?.getItem(ID_KEY)||'[]'))remember
 // Artwork survives technical-data expiry; it must never expose technical links.
 const ART_KEY='vecta_haynes_artwork_v1',artwork=new Map();
 let paintingPlanner=false;
-const SHARED_ART_PREFIX='vehicle_artwork:',sharedArtwork=new Map(),sharedWrites=new Map(),sharedRefresh=new WeakMap();
+const SHARED_ART_PREFIX='vehicle_artwork:',sharedArtwork=new Map(),sharedWrites=new Map(),sharedRefresh=new WeakMap(),automaticArtworkInsertions=new WeakMap();
 let sharedClient=null,sharedLoading=null,sharedSaving=null,sharedTimer=null,sharedRetryAt=0,sharedReadAt=0;
 function workshopClient(){return typeof root.__vectaWorkshopClient==='function'?root.__vectaWorkshopClient():root.remoteClient;}
 async function sharedArtworkResponse(request){
@@ -80,12 +80,12 @@ function cleanArtwork(v){
 }
 function queueSharedArtwork(v,{replace=false}={}){
  const client=workshopClient(),clean=cleanArtwork(v);
- if(!client||root.VECTA_AUDIT_PREVIEW||!clean)return;
+ if(!client||root.VECTA_AUDIT_PREVIEW||!clean||automaticArtworkInsertions.get(client)?.has(clean.registration))return;
  if(client!==sharedClient){sharedWrites.set(clean.registration,clean);hydrateSharedArtwork();return;}
  const saved=sharedArtwork.get(clean.registration);
  if(saved?.manual&&!clean.manual)return;
  if(!clean.colour&&saved?.colour)clean.colour=saved.colour;
- if(saved&&!saved.generic&&saved.imageUrl!==clean.imageUrl&&compatibleArtwork(saved,clean)&&!replace)return;
+ if(saved&&!saved.generic&&!clean.manual&&saved.imageUrl!==clean.imageUrl)return;
  // Keep a previously shared selection instead of replacing it with a new model guess.
  if(saved&&(JSON.stringify(saved)===JSON.stringify(clean)||clean.generic&&compatibleArtwork(saved,clean)))return;
  sharedWrites.set(clean.registration,clean);
@@ -97,9 +97,13 @@ function flushSharedArtwork(){
  if(!client||client!==sharedClient||root.navigator?.onLine===false||root.VECTA_AUDIT_PREVIEW||!sharedWrites.size||Date.now()<sharedRetryAt)return Promise.resolve(false);
  const batch=[...sharedWrites.values()],stamp=new Date().toISOString();
  sharedSaving=(async()=>{try{
-  const response=await sharedArtworkResponse(client.from('workshop_settings').upsert(batch.map(value=>({id:SHARED_ART_PREFIX+value.registration,value,updated_at:stamp})),{onConflict:'id'}));
+  // These are catalogue backfills, not explicit replacements. Insert only:
+  // another device may have saved the confirmed picture since our last read.
+  const response=await sharedArtworkResponse(client.from('workshop_settings').upsert(batch.map(value=>({id:SHARED_ART_PREFIX+value.registration,value,updated_at:stamp})),{onConflict:'id',ignoreDuplicates:true}));
   if(response.error)throw response.error;
-  for(const value of batch){sharedArtwork.set(value.registration,value);if(JSON.stringify(sharedWrites.get(value.registration))===JSON.stringify(value))sharedWrites.delete(value.registration);}
+  const inserted=automaticArtworkInsertions.get(client)||new Set();
+  automaticArtworkInsertions.set(client,inserted);
+  for(const value of batch){inserted.add(value.registration);if(JSON.stringify(sharedWrites.get(value.registration))===JSON.stringify(value))sharedWrites.delete(value.registration);}
   return true;
  }catch{sharedRetryAt=Date.now()+300000;return false;}finally{sharedSaving=null;if(sharedWrites.size&&!sharedTimer&&Date.now()>=sharedRetryAt)sharedTimer=setTimeout(()=>{sharedTimer=null;flushSharedArtwork();},100);}})();
  return sharedSaving;
@@ -144,7 +148,7 @@ function hydrateSharedArtwork({refresh=false}={}){
 function rememberArtwork(v,persist=true,{replace=false}={}){
  if(paintingPlanner)return;
  const clean=cleanArtwork(v);if(!clean)return;
- const previous=artwork.get(clean.registration);if(previous?.manual&&!clean.manual)return previous;if(previous&&!previous.generic&&compatibleArtwork(previous,clean)&&(clean.generic||previous.imageUrl!==clean.imageUrl)&&!replace)return previous;if(!clean.colour&&previous?.colour)clean.colour=previous.colour;
+ const previous=artwork.get(clean.registration);if(previous?.manual&&!clean.manual)return previous;if(previous&&!previous.generic&&!clean.manual&&(clean.generic||previous.imageUrl!==clean.imageUrl))return previous;if(!clean.colour&&previous?.colour)clean.colour=previous.colour;
  if(persist)queueSharedArtwork(clean,{replace});
  const existing=artwork.get(clean.registration);if(existing&&existing.make===clean.make&&existing.model===clean.model&&existing.imageUrl===clean.imageUrl&&existing.colour===clean.colour&&!!existing.manual===!!clean.manual&&!!existing.generic===!!clean.generic)return;
  artwork.set(clean.registration,clean);
@@ -157,6 +161,15 @@ const identityDrawingKey='vecta_haynes_identity_drawings_v1',identityDrawings=ne
 try{for(const value of JSON.parse(root.localStorage?.getItem(identityDrawingKey)||'[]')){
  const drawing=cleanArtwork(value);if(drawing)identityDrawings.set(drawing.registration,drawing);
 }}catch{}
+// A registration's confirmed drawing is display data, not technical identity.
+function assignedArtworkForRegistration(registration){
+ const key=reg(registration);if(!lookupRegistration(key))return null;
+ const saved=sharedArtwork.get(key),local=artwork.get(key);
+ const manual=[saved,local].find(v=>v?.manual&&image(v.imageUrl));
+ // A short internal fleet reference is not proof of a unique road vehicle.
+ const stablePlate=/^(?:[A-Z]{2}\d{2}[A-Z]{3}|[A-Z]\d{1,3}[A-Z]{3}|[A-Z]{3}\d{1,3}[A-Z]|(?=[A-Z]{0,2}[IZ])[A-Z]{3}\d{1,4})$/.test(key);
+ return manual||(stablePlate?[saved,local].find(v=>v&&!v.generic&&image(v.imageUrl)):null)||null;
+}
 function artworkSnapshot(registration,expectedMake,expectedModel){return [artwork.get(reg(registration)),sharedArtwork.get(reg(registration)),identityDrawings.get(reg(registration))].sort((a,b)=>Number(!!a?.generic)-Number(!!b?.generic)).find(v=>v?.manual||compatibleArtwork(v,{make:expectedMake,model:expectedModel})&&(!expectedModel||knownAssetMatches(v,{make:expectedMake,model:expectedModel})))||null;}
 try{for(const v of JSON.parse(root.localStorage?.getItem(KEY)||'[]'))remember(v,false);}catch{}
 function validIdentity(v,registration,expectedMake){return !!(v&&reg(v.registration)===reg(registration)&&vehicleLink(v)&&v.make&&v.model&&v.variant&&(!expectedMake||make(v.make)===make(expectedMake))&&Number.isFinite(Date.parse(v.fetchedAt))&&Date.now()-Date.parse(v.fetchedAt)>=0);}
@@ -234,15 +247,17 @@ function restoreSharedMatch(registration){
 function artworkUrl(src){const safe=image(src);return /\.svgz?$/.test(safe)?'/api/haynes-image?asset='+encodeURIComponent(safe.split('/').pop())+'&format=svg':safe;}
 function hasAssignedArtwork(description){
  const fleet=root.VectaFleetImages?.forJob?.(description);
- return !!image(fleet?.drawing?.imageUrl||artworkSnapshot(description.registration,description.make,description.model||description.vehicle)?.imageUrl);
+ return !!image(fleet?.drawing?.imageUrl||assignedArtworkForRegistration(description.registration)?.imageUrl||artworkSnapshot(description.registration,description.make,description.model||description.vehicle)?.imageUrl);
 }
 // A dashboard miss must not depend on downloading every registration first.
 const artworkRequests=new Map(),artworkRetryAfter=new Map();
 function readBookingDrawing(job){
  const registration=reg(job.registration),model=job.model||job.vehicle||'';
  if(root.VECTA_AUDIT_PREVIEW||root.navigator?.onLine===false||!lookupRegistration(registration)||job.no_vehicle||job.card_type==='mini_task')return null;
- const assigned=artworkSnapshot(registration,job.make,model);
- if(assigned||root.VectaFleetImages?.forJob?.(job)?.drawing?.imageUrl)return null;
+ const cached=artworkSnapshot(registration,job.make,model);
+ // Keep a cached guess visible, but let an actual saved registration drawing
+ // replace it. Once confirmed, the planner never needs this read again.
+ if(assignedArtworkForRegistration(registration)||cached&&!cached.generic||root.VectaFleetImages?.forJob?.(job)?.drawing?.imageUrl)return null;
  const key=[registration,make(job.make),words(model)].join('|');
  if(artworkRequests.has(key))return artworkRequests.get(key);
  if(Date.now()<(artworkRetryAfter.get(key)||0))return null;
@@ -252,9 +267,9 @@ function readBookingDrawing(job){
    const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)return false;
    const data=await response.json(),choice=cleanArtwork(data.vehicle);
-   if(data.status!=='ARTWORK'||!choice||choice.registration!==registration||(!choice.manual&&!compatibleArtwork(choice,job)))return false;
+   if(data.status!=='ARTWORK'||!choice||choice.registration!==registration||(!choice.manual&&data.vehicle.assigned!==true&&!compatibleArtwork(choice,job)))return false;
    // A manual selection made while this read was pending is authoritative.
-   const current=artworkSnapshot(registration,job.make,model);
+   const current=assignedArtworkForRegistration(registration)||artworkSnapshot(registration,job.make,model);
    if(current?.manual||(current&&!current.generic&&choice.generic))return false;
    rememberArtwork(choice,false,{replace:true});
    try{root.localStorage?.setItem(ART_KEY,JSON.stringify([...artwork.values()]));}catch{}
@@ -276,7 +291,7 @@ function paintBookingDrawings(container,jobs){
  try{root.enrichHaynesDashboard(container,jobs);}
  finally{paintingPlanner=previous;}
 }
-function storedDrawing(description){const internal=root.VectaFleetImages?.forJob?.(description);if(internal?.drawing?.imageUrl)return internal.drawing;return artworkSnapshot(description.registration,description.make,description.model||description.vehicle)||[identitySnapshot(description.registration,description.make,description.model||description.vehicle),snapshot(description.registration,description.make,description.model||description.vehicle)].find(v=>v?.imageUrl)||genericImage(description);}
+function storedDrawing(description){const internal=root.VectaFleetImages?.forJob?.(description);if(internal?.drawing?.manual&&internal.drawing.imageUrl)return internal.drawing;return assignedArtworkForRegistration(description.registration)||internal?.drawing||artworkSnapshot(description.registration,description.make,description.model||description.vehicle)||[identitySnapshot(description.registration,description.make,description.model||description.vehicle),snapshot(description.registration,description.make,description.model||description.vehicle)].find(v=>v?.imageUrl)||genericImage(description);}
 function artworkSource(img,src,description,colour){if(/\.svgz?$/.test(src)&&root.VectaVehicleImage?.mount){img.dataset.vehicleSource=src;img.src=artworkUrl(src);}else img.src=src;}
 function thumbnail(v,className,description){const src=image(v?.imageUrl);if(!src)return null;const img=document.createElement('img');artworkSource(img,src,description,description?dashboardColour(description):'');if(description){img.dataset.registration=reg(description.registration);if(description.fleet_vehicle_id)img.dataset.fleetArtworkId=String(description.fleet_vehicle_id);}img.className=className;img.alt=(v.generic?'Generic model image: ':'Representative ')+v.make+' '+v.model;img.title=v.generic?'Generic model image — appearance may differ':img.alt;img.dataset.generic=String(!!v.generic);img.dataset.vehicleMake=v.make||'';let retries=0;
  if(className==='haynesDashboardImage')img.onload=()=>{img.style.opacity='';};
@@ -921,6 +936,10 @@ async function saveManualArtwork(value){
  return clean;
 }
 root.VectaHaynesJobTools={captureJobArtwork,readBookingDrawing,paintBookingDrawings,hasAssignedArtwork,mountJobListImages,trackTimedArtwork,saveManualArtwork,compatibleArtwork,storedDrawing,artworkUrl,storedArtwork,vehicleLink,safeImage:image,remember,snapshot,artworkSnapshot,lookup,lookupNeedsRetry:registration=>failed.has(reg(registration)),lookupStatus:registration=>failStatus.get(reg(registration))||'UNAVAILABLE',genericImage,dashboardColour,lookupDashboardColour,rememberLookupColour,hydrateSharedArtwork,flushSharedArtwork};
+if(typeof root.Event==='function'){
+ const announce=()=>document.dispatchEvent(new root.Event('vecta-artwork-ready'));
+ if(document.readyState==='complete')announce();else document.addEventListener('DOMContentLoaded',announce,{once:true});
+}
 })(window);
 
 /* Dashboard registration lookup: read-only until a job/quote form is saved. */

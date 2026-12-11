@@ -105,7 +105,7 @@ test('registration-only reads return the saved choice and never consult the mode
 });
 
 test('a registered Insignia drawing matches the job trim even when only Haynes supplies the generation',async()=>{
- const rows=[{id:'vehicle_artwork:AB12CDE',value:{...vehicle,make:'Vauxhall',model:'Insignia Mk II (Z18)'}}];
+ const rows=[{id:'vehicle_identity:AB12CDE',value:{...vehicle,make:'Vauxhall',model:'Insignia Mk II (Z18)'}}];
  const query={reg:vehicle.registration,make:'VAUXHALL',model:'INSIGNIA SE NAV TURBO D',saved:'1'};
  assert.equal((await request(rows,query)).body.vehicle.imageUrl,asset);
  for(const model of ['ASTRA SE NAV','INSIGNIA MK III SE NAV']){
@@ -123,6 +123,52 @@ test('a saved numeric-model drawing survives repeated makes in a legacy booking 
   assert.equal(match.body.vehicle.imageUrl,polestar.imageUrl);
  }
  for(const expected of [{make:'',model:'POLESTAR POLESTAR 3 PLUS EV FWD'},{make:'VOLVO',model:'POLESTAR POLESTAR 2 PLUS EV FWD'}]){
-  assert.equal((await request(rows,{reg:vehicle.registration,...expected,saved:'1'})).body.status,'NOT_FOUND');
+  assert.equal((await request([rows[1]],{reg:vehicle.registration,...expected,saved:'1'})).body.status,'NOT_FOUND');
  }
+});
+
+test('the same-plate Nissan Cabstar reuses the saved NT400 Cabstar drawing',async()=>{
+ const drawing={...vehicle,make:'NISSAN',model:'NT400 Cabstar (F24)',imageUrl:asset.replace('123','319011515')};
+ const rows=[{id:'vehicle_identity:AB12CDE',value:drawing}];
+ for(const model of ['CABSTAR','NISSAN CABSTAR','Cabstar NT400','NISSAN NT400 Cabstar']){
+  const r=await request(rows,{reg:vehicle.registration,make:'NISSAN',model,saved:'1'});
+  assert.equal(r.body.status,'ARTWORK',model);
+  assert.equal(r.body.vehicle.model,drawing.model,'keep original saved name');
+  assert.equal(r.body.vehicle.imageUrl,drawing.imageUrl);
+ }
+ for(const expected of [{make:'NISSAN',model:'NT500'},{make:'NISSAN',model:'NV400'},{make:'RENAULT',model:'CABSTAR'}]){
+  assert.equal((await request([{...rows[0],value:{...drawing,generic:true}}],{reg:vehicle.registration,...expected,saved:'1'})).body.status,'NOT_FOUND');
+ }
+});
+
+test('confirmed saved artwork depends only on the exact registration, never on edited job wording',async()=>{
+ const rows=[{id:'vehicle_artwork:AB12CDE',value:vehicle}];
+ const query={reg:vehicle.registration,make:'FORD',model:'Unknown wording on the job'};
+ const saved=await request(rows,{...query,saved:'1'});
+ assert.equal(saved.body.status,'ARTWORK');assert.equal(saved.body.vehicle.imageUrl,asset);assert.equal(saved.body.vehicle.assigned,true);
+ assert.equal(saved.body.vehicle.typeId,undefined);
+ assert.equal((await request([{...rows[0],value:{...vehicle,registration:'CD34EFG'}}],{...query,saved:'1'})).body.status,'NOT_FOUND');
+ assert.equal((await request([{...rows[0],value:{...vehicle,generic:true}}],{...query,saved:'1'})).body.status,'NOT_FOUND');
+ assert.equal((await request(rows,query)).body.status,'NOT_FOUND','website catalogue compatibility stays unchanged');
+});
+
+test('a technical retry cannot overwrite the confirmed registration drawing',async()=>{
+ let writes=0;
+ const fetcher=async(_url,options)=>{
+  if(options.method){writes++;return {ok:true};}
+  return {ok:true,json:async()=>[{updated_at:'2026-11-03T12:00:00Z',value:{...vehicle,imageUrl:asset.replace('123','456')}}]};
+ };
+ assert.equal(await saveVehicleArtwork(vehicle,{environment,fetcher,replace:true}),true);
+ assert.equal(writes,0);
+});
+
+test('a short internal reference still requires compatible artwork unless explicitly chosen',async()=>{
+ const registration='MTC2',art={...vehicle,registration,model:'Qashqai'};
+ const query={reg:registration,make:vehicle.make,model:'NV200',saved:'1'};
+ let result;
+ const handler=createArtworkHandler({environment,fetcher:async()=>({ok:true,json:async()=>[{id:'vehicle_artwork:'+registration,value:art}]})});
+ const res={setHeader(){},status(){return this;},json(body){result=body;}};
+ await handler({method:'GET',query},res);assert.equal(result.status,'NOT_FOUND');
+ art.manual=true;await handler({method:'GET',query},res);
+ assert.equal(result.status,'ARTWORK');assert.equal(result.vehicle.assigned,true);
 });
