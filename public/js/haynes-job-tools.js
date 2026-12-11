@@ -254,8 +254,10 @@ const artworkRequests=new Map(),artworkRetryAfter=new Map();
 function readBookingDrawing(job){
  const registration=reg(job.registration),model=job.model||job.vehicle||'';
  if(root.VECTA_AUDIT_PREVIEW||root.navigator?.onLine===false||!lookupRegistration(registration)||job.no_vehicle||job.card_type==='mini_task')return null;
- const assigned=assignedArtworkForRegistration(registration)||artworkSnapshot(registration,job.make,model);
- if(assigned||root.VectaFleetImages?.forJob?.(job)?.drawing?.imageUrl)return null;
+ const cached=artworkSnapshot(registration,job.make,model);
+ // Keep a cached guess visible, but let an actual saved registration drawing
+ // replace it. Once confirmed, the planner never needs this read again.
+ if(assignedArtworkForRegistration(registration)||cached&&!cached.generic||root.VectaFleetImages?.forJob?.(job)?.drawing?.imageUrl)return null;
  const key=[registration,make(job.make),words(model)].join('|');
  if(artworkRequests.has(key))return artworkRequests.get(key);
  if(Date.now()<(artworkRetryAfter.get(key)||0))return null;
@@ -872,7 +874,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   if(saved||oilJob?.lookup_local_only||(oilJob?.id&&root.isRoadGoingServiceJob?.(oilJob))){
    if(saved)showMatch(saved);
    const description=currentDescription(),requested=current(),run=sequence;
-   if(!active(requested,run)||hasAssignedArtwork(description)||image(saved?.imageUrl))return;
+   if(!active(requested,run)||image(saved?.imageUrl))return;
    const read=readBookingDrawing(description);
    if(read)read.then(found=>{if(found&&active(requested,run))showHeaderVehicle();});
    return;

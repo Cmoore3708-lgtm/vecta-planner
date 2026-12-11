@@ -437,3 +437,25 @@ test('an automatic backfill cannot overwrite a confirmed choice saved concurrent
  assert.equal(await tools.flushSharedArtwork(),true);
  assert.deepEqual(db.rows.get(id),confirmed);
 });
+
+test('a warm planner keeps showing a generic until one saved-only read upgrades it permanently',async()=>{
+ const planner=fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8');
+ const registration='AB12CDE',guess={...van,registration,model:'Cabstar',generic:true};
+ const saved={registration,make:'NISSAN',model:'NT400 Cabstar (F24)',imageUrl:'https://www.haynespro-assets.com/workshop/images/319011515.svgz'};
+ const job={id:'1',registration,make:'NISSAN',model:'CABSTAR'};
+ const db=database(),d=device(db,new Map([['vecta_haynes_artwork_v1',JSON.stringify([guess])]]));
+ let finish,calls=0;
+ d.root.fetch=url=>{assert.match(url,/^\/api\/vehicle-artwork\?.*&saved=1$/);calls++;return new Promise(resolve=>{finish=resolve;});};
+ vm.runInNewContext(planner,{window:d.root});
+ const paint=()=>d.root.VectaPlannerRules.refreshArtwork(d.document,[job],true);
+ paint();paint();await settled();
+ assert.equal(d.document.querySelector('img')?.dataset.haynesSource,guess.imageUrl);
+ assert.equal(calls,1);
+ finish({ok:true,json:async()=>({status:'ARTWORK',vehicle:{...saved,assigned:true}})});await settled();
+ assert.equal(d.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+ paint();assert.equal(calls,1);
+ const reopened=device(db,d.storage);
+ vm.runInNewContext(planner,{window:reopened.root});reopened.root.VectaPlannerRules.refreshArtwork(reopened.document,[job],true);await settled();
+ assert.equal(reopened.document.querySelector('img')?.dataset.haynesSource,saved.imageUrl);
+ assert.equal(reopened.lookups(),0);assert.equal(db.reads(),0);assert.equal(db.writes(),0);
+});
