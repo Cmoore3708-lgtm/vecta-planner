@@ -795,7 +795,6 @@ html,body{font-size:14px;background:var(--bg);color:var(--text)}.app{grid-templa
 .invoiceUkPlate .invoiceUkStrip{display:flex;align-items:center;justify-content:center;width:28px;background:#1f4fbf;color:#fff;font-size:9px;font-weight:900;letter-spacing:.02em}
 .invoiceUkPlate b{display:flex;align-items:center;justify-content:center;padding:8px 14px;font-size:19px;font-weight:1000;letter-spacing:.09em;white-space:nowrap}
 .invoiceVehicleInfo .invoiceInfoValue{min-height:42px;border:1px solid var(--line);border-radius:7px;padding:11px;background:#f8fafc;font-weight:800;display:flex;align-items:center}
-.invoiceVehicleInfo input#inv_mileage:not([type=hidden]){width:100%;min-width:0;min-height:42px;box-sizing:border-box;border:1px solid var(--line);border-radius:7px;padding:10px 11px;background:#fff;font-size:16px;font-weight:800}
 .printInvoiceVehicle{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:10px;align-items:start;margin:8px 0 10px}
 .printInvoiceVehicle .printVehicleCell h3{font-size:10px;text-transform:uppercase;margin:0 0 4px;color:#333}
 .printInvoiceVehicle .printVehicleCell{min-height:45px}
@@ -16973,16 +16972,7 @@ async function saveInvoiceBase(id){
   if(globalThis.window?.VECTA_MECHANIC_DEPLOYMENT)return false;
   var button=document.getElementById('saveInvoice'),completeButton=document.getElementById('completeInvoiceJob'),label=button?.textContent;
   if(button?.disabled)return false;
-  var mileageField=document.getElementById('inv_mileage');
-  if(mileageField?.type==='text'&&mileageField.value!==mileageField.dataset.originalMileage){
-    var enteredMileage=mileageField.value.trim(),mileage=normaliseCurrentJobMileage(enteredMileage);
-    if(enteredMileage&&!mileage&&!/^unknown$/i.test(enteredMileage)){
-      alert('Enter the invoice mileage in whole miles, or leave it blank if not recorded.');
-      mileageField.focus();
-      return false;
-    }
-    mileageField.value=/^unknown$/i.test(enteredMileage)?'Unknown':mileage;
-  }
+  if(window.VectaInvoiceSave?.prepareMileage?.(document.getElementById('inv_mileage'))===false)return false;
   if(button){button.disabled=true;button.textContent='Saving...'}
   if(completeButton)completeButton.disabled=true;
   function restoreButtons(){if(button){button.disabled=false;button.textContent=label;}if(completeButton)completeButton.disabled=false;}

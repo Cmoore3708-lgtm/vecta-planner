@@ -166,6 +166,19 @@
   try{return await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('The payment save could not be confirmed. Refresh and check this invoice before retrying.'));},timeoutMs);})]);}
   finally{clearTimeout(timer);controller.abort();}
  }
- root.VectaInvoiceSave={create,payment,edit};
+ function prepareMileage(field){
+  if(field?.type!=='text'||field.value===field.dataset.originalMileage)return true;
+  const raw=field.value.trim(),digits=raw.replace(/[\s,]/g,''),reading=Number(digits);
+  if(/^unknown$/i.test(raw))field.value='Unknown';
+  else if(!raw)field.value='';
+  else if(/^\d+$/.test(digits)&&reading>0&&reading<=2000000)field.value=String(reading);
+  else{
+   root.alert('Enter the invoice mileage in whole miles, or leave it blank if not recorded.');
+   field.focus();
+   return false;
+  }
+  return true;
+ }
+ root.VectaInvoiceSave={create,payment,edit,prepareMileage};
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);

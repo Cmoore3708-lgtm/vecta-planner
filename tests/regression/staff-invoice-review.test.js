@@ -87,7 +87,9 @@ function mileageEdit(){
     remoteClient:{from(name){assert.equal(name,'invoices');return {select(){return this},eq(){return this},single:async()=>({data:{...cloud}})};}},
     vectaProtectInvoiceSnapshot:async inv=>events.push(['protect',inv.mileage])
   });
-  c.window.VectaInvoiceSave={edit:async(_client,inv)=>{events.push(['edit',inv.mileage]);cloud={...inv};return {...cloud};}};
+  c.window.alert=c.alert;
+  vm.runInContext(fs.readFileSync('public/js/vecta-invoice-save.js','utf8'),c);
+  c.window.VectaInvoiceSave.edit=async(_client,inv)=>{events.push(['edit',inv.mileage]);cloud={...inv};return {...cloud};};
   c.saveInvoice=id=>c.saveInvoiceBase(id);
   c.openInvoice(saved.id);
   return {c,events,job,document,saved};
