@@ -767,8 +767,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 }
 
 .servicePrint .ssAlignmentBelowTyres{margin:4px 0 0!important;border:0;border-top:1px solid #ddd}
-.servicePrint .ssAlignmentBelowTyres>.ssTitle{background:transparent!important;color:#6c2534!important;padding:3px 6px!important;font-size:inherit!important}
-.servicePrint .ssAlignmentBelowTyres.hasRecommendation>.ssTitle{color:#572c00!important}
+.servicePrint .ssAlignmentBelowTyres>.ssTitle{padding:3px 6px!important;font-size:inherit!important}
 .servicePrint .ssConditionFindings:has(>.ssBatteryTest:only-child){grid-template-columns:minmax(0,1fr)}
 .servicePrint .ssHaynesLowerGrid .ssLower:has(>.ssSection:only-child),.servicePrint .ssLower:has(>.ssSection:only-child){grid-template-columns:minmax(0,1fr)!important}
 #printSheet>.servicePrint .ssUnifiedNotes .ssNotesArea{height:auto!important;min-height:56px;overflow:visible;white-space:pre-wrap}
