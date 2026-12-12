@@ -67,7 +67,7 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  assert.ok(sections.find(x=>x.title==='12V battery & alternator test').lines.includes('Battery tester result: Replace battery'));
  assert.ok(sections.find(x=>x.title==='Tyres').lines.includes('Front left'));
  assert.ok(sections.find(x=>x.title==='Previous MOT advisories').lines.includes('Test advisory'));
- assert.equal(sheet.querySelector('.ssMotTable').closest('.ssSection').nextElementSibling,sheet.querySelector('.ssConditionFindings'));
+ assert.equal(sheet.querySelector('.ssMotTable').closest('.ssSection').nextElementSibling,sheet.querySelector('.ssUnifiedNotes'));
  assert.equal(sheet.querySelector('.ssTyreMeasure').nextElementSibling.classList.contains('ssAlignmentFinding'),true);
  assert.equal(sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length,1);
  assert.match(sections.find(x=>x.title==='Technician Notes').lines[0],/Original note.*Tyres: shoulder wear/);
@@ -76,6 +76,19 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  assert.ok(pdf.getPageCount()>=1);
  alignment(sheet).checked=false;alignment(sheet).onchange();
  assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
+});
+test('a saved draft restores the original notes slot and keeps previously consolidated text',()=>{
+ let {sheet,root}=sheetFrom();
+ const notes=sheet.querySelector('.ssUnifiedNotes');
+ sheet.querySelector('.ssFooter').before(notes);
+ const value=notes.querySelector('.ssNotesArea').textContent;
+ ({sheet,root}=sheetFrom(root.VectaServiceSheetRecovery.snapshot(sheet,'')));
+ const restored=sheet.querySelector('.ssLower>.ssUnifiedNotes');
+ assert.ok(restored,'use the original notes slot by the advisories');
+ assert.equal(restored.querySelector('.ssNotesArea').textContent,value);
+ root.initServiceConditionFindings(sheet);
+ assert.equal(restored.querySelector('.ssNotesArea').textContent,value,'reopening never duplicates notes');
+ assert.equal(sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length,1);
 });
 test('alternator selection is saved, shown on customer paperwork and excluded on an EV sheet',()=>{
  let {sheet,root}=sheetFrom();
