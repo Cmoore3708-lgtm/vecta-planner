@@ -147,7 +147,11 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
     const oilValues=sheet.querySelectorAll('.ssOilReference .ssField');
     const readableOil=oilValues.length===2&&[...oilValues].every(el=>parseFloat(getComputedStyle(el).fontSize)>=16&&Number(getComputedStyle(el).fontWeight)>=700);
-    const fluidLayout=readableOil&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const oilRange=document.createRange();oilRange.selectNodeContents(oilValues[0]);
+    const oneLineOil=oilRange.getClientRects().length===1&&oilValues[0].scrollWidth<=oilValues[0].clientWidth+1;
+    const operationsReadable=matchMedia('print').matches||parseFloat(getComputedStyle(q('.ssOps tr:nth-child(2)>td')).fontSize)>=13;
+    const noDuplicateBattery=!/Battery condition/.test(q('.ssOps').textContent);
+    const fluidLayout=noDuplicateBattery&&readableOil&&oneLineOil&&operationsReadable&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
     const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
     const entry=q('.ssMileageEntry'),stored=entry.textContent;
     entry.textContent='';
@@ -173,6 +177,36 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    return getComputedStyle(sheet).justifyContent==='space-between'&&bounds.height>=273*96/25.4&&
     getComputedStyle(footer).position==='static'&&bounds.bottom-footer.getBoundingClientRect().bottom<8;
   })()`),'Full Service uses the printable height and keeps the footer in flow');
+  for(const [width,medium] of [[1366,'screen'],[820,'screen'],[390,'screen'],[794,'print']]){
+   await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});
+   await command('Emulation.setEmulatedMedia',{media:medium});
+   const battery=await js(`(()=>{
+    sizeServicePaper();
+    const sheet=document.querySelector('.servicePrint'),panel=sheet.querySelector('.ssConditionFindings'),q=s=>sheet.querySelector(s);
+    const score=q('.ssBatteryControls input'),verdict=q('select'),check=q('.ssAlignmentControl input');
+    score.value='37';score.dispatchEvent(new Event('input',{bubbles:true}));
+    verdict.value='replace';verdict.dispatchEvent(new Event('change',{bubbles:true}));
+    if(!check.checked)check.click();
+    const pass=q('.ssAlternatorChoices input[value=pass]'),fail=q('.ssAlternatorChoices input[value=fail]');
+    pass.click();fail.click();
+    const [badge,summary]=['.ssBatterySummary','.ssAlignmentSummary'].map(q);
+    const inside=[badge,summary].every(el=>el.getBoundingClientRect().right<=sheet.getBoundingClientRect().right+1);
+    return {inside,score:badge.textContent,tone:badge.dataset.tone,visible:(matchMedia('print').matches?summary:q('.ssAlignmentControl')).offsetHeight>0,text:summary.textContent,
+      underTyres:!q('.ssTyreMeasure')||q('.ssTyreMeasure').nextElementSibling===q('.ssAlignmentFinding'),
+      batteryPosition:(!q('.ssRightStack')||panel.parentElement===q('.ssRightStack'))&&!!q('.ssBatteryIcon'),
+      alternator:fail.checked&&!pass.checked&&q('.ssAlternatorSummary').textContent==='Alternator test result: Fail',
+      singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!(q('.ssUnifiedNotes').compareDocumentPosition(q('.ssBottom'))&Node.DOCUMENT_POSITION_PRECEDING)};
+   })()`);
+   assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.batteryPosition&&battery.alternator&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
+  }
+  assert.equal(await js(`(()=>{
+   const spec=document.querySelector('.ssOilReference:first-child .ssField'),existing=spec.textContent;
+   const example='5W-30 BMW Longlife-04 · ACEA C3 · MB 229.51 approval';
+   const set=value=>{spec.textContent=value;spec.dispatchEvent(new Event('input',{bubbles:true}));};
+   set(example);const range=document.createRange();range.selectNodeContents(spec);
+   const fits=spec.textContent===example&&range.getClientRects().length===1&&spec.scrollWidth<=spec.clientWidth+1;
+   set(existing);return fits;
+  })()`),true,'long oil approvals fit on one line without shortening the wording');
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
   assert.equal(output.length,1,'four MOT advisories and long sample notes still fit a single sheet');

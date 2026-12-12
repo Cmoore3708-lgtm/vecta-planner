@@ -89,7 +89,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       sheetScale:calcZoom,
       printSpacing:getComputedStyle(sheet).justifyContent==='space-between'&&
        getComputedStyle(q('.ssFooter')).position==='static'&&
-       box('.ssFooter').top-box('.ssBottom').bottom<45&&
+       box('.ssFooter').top-box('.ssUnifiedNotes').bottom<45&&
        box('.servicePrint').bottom-box('.ssFooter').bottom<9&&
        box('.ssTopGrid').top-box('.ssSection:has(.ssFluidsHorizontal)').bottom>=12,
 
@@ -102,6 +102,28 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
     };
    })()`);
    assert.ok(g.arrangement&&g.headerDetails&&g.opsFont>=11&&g.notesHeight>0&&g.titleVisible&&g.oilHidden&&g.fits&&g.datesFit&&g.sheetScale>0&&g.gaps.every(gap=>gap>=4*g.sheetScale)&&(media!=='print'||g.printSpacing),JSON.stringify({width,media,...g}));
+  }
+  for(const [width,medium] of [[1366,'screen'],[820,'screen'],[390,'screen'],[794,'print']]){
+   await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});
+   await command('Emulation.setEmulatedMedia',{media:medium});
+   const battery=await js(`(()=>{
+    sizeServicePaper();
+    const sheet=document.querySelector('.servicePrint'),panel=sheet.querySelector('.ssConditionFindings'),q=s=>sheet.querySelector(s);
+    const score=q('.ssBatteryControls input'),verdict=q('select'),check=q('.ssAlignmentControl input');
+    score.value='37';score.dispatchEvent(new Event('input',{bubbles:true}));
+    verdict.value='replace';verdict.dispatchEvent(new Event('change',{bubbles:true}));
+    if(!check.checked)check.click();
+    const pass=q('.ssAlternatorChoices input[value=pass]'),fail=q('.ssAlternatorChoices input[value=fail]');
+    pass.click();fail.click();
+    const [badge,summary]=['.ssBatterySummary','.ssAlignmentSummary'].map(q);
+    const inside=[badge,summary].every(el=>el.getBoundingClientRect().right<=sheet.getBoundingClientRect().right+1);
+    return {inside,score:badge.textContent,tone:badge.dataset.tone,visible:(matchMedia('print').matches?summary:q('.ssAlignmentControl')).offsetHeight>0,text:summary.textContent,
+      underTyres:!q('.ssTyreMeasure')||q('.ssTyreMeasure').nextElementSibling===q('.ssAlignmentFinding'),
+      batteryPosition:(!q('.ssRightStack')||panel.parentElement===q('.ssRightStack'))&&!!q('.ssBatteryIcon'),
+      alternator:fail.checked&&!pass.checked&&q('.ssAlternatorSummary').textContent==='Alternator test result: Fail',
+      singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!(q('.ssUnifiedNotes').compareDocumentPosition(q('.ssBottom'))&Node.DOCUMENT_POSITION_PRECEDING)};
+   })()`);
+   assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.batteryPosition&&battery.alternator&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
   }
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();

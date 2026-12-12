@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+import {PDFDocument} from 'pdf-lib';
+import {serviceSheetSections,customerServicePdf} from '../../lib/customer-service-pdf.js';
+
+const source=fs.readFileSync('public/js/haynes-service-sheet.js','utf8');
+const recovery=fs.readFileSync('public/js/vecta-paperwork-recovery.js','utf8');
+function sheetFrom(html='<main class="servicePrint"><table class="ssOps"><tr><th>Item</th></tr><tr><td>Battery condition</td></tr><tr><td>Tyre pressures set</td></tr></table><div class="ssMeasureGrid"><section class="ssSection"><div class="ssTitle">Tyres</div><table class="ssTyreMeasure"><tr><td>Front left</td></tr></table><div class="ssBoxNotes">Notes: shoulder wear</div></section></div><div class="ssLower"><section class="ssSection"><div class="ssTitle">Previous MOT advisories</div><table class="ssMotTable"><tr><td>Test advisory</td></tr></table></section><section class="ssSection"><div class="ssTitle">Technician Notes</div><div class="ssNotesArea editable">Original note</div></section></div><div class="ssBottom"></div><footer class="ssFooter"></footer></main>'){
+ const {document}=parseHTML(html),root={};
+ vm.runInNewContext(source,{window:root,document});
+ vm.runInNewContext(recovery,{window:root,document});
+ const sheet=document.querySelector('.servicePrint');
+ root.initServiceConditionFindings(sheet);
+ return {sheet,root};
+}
+const badge=sheet=>sheet.querySelector('.ssBatterySummary');
+const score=sheet=>sheet.querySelector('.ssBatteryControls input');
+const verdict=sheet=>sheet.querySelector('.ssBatteryControls select');
+const alignment=sheet=>sheet.querySelector('.ssAlignmentControl input');
+function choose(select,value){
+ for(const option of select.options){
+  if(option.value===value)option.setAttribute('selected','');
+  else option.removeAttribute('selected');
+ }
+ select.onchange();
+}
+test('battery score starts unrecorded; explicit tester verdict controls colour including zero and boundaries',()=>{
+ const {sheet,root}=sheetFrom();
+ assert.equal(badge(sheet).textContent,'Battery test not recorded');
+ assert.equal(badge(sheet).dataset.tone,'neutral');
+ assert.doesNotMatch(badge(sheet).textContent,/fully tested/);
+ assert.doesNotMatch(sheet.querySelector('.ssOps').textContent,/Battery condition/);
+ assert.match(sheet.querySelector('.ssOps').textContent,/Tyre pressures set/);
+ choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
+ assert.equal(badge(sheet).dataset.tone,'green');
+ assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 100%.');
+ choose(verdict(sheet),'recharge');assert.equal(badge(sheet).dataset.tone,'amber');
+ assert.match(sheet.querySelector('.ssBatteryVerdictPrint').textContent,/Good — recharge/);
+ choose(verdict(sheet),'retest');assert.equal(badge(sheet).dataset.tone,'amber');
+ assert.match(sheet.querySelector('.ssBatteryVerdictPrint').textContent,/Charge and retest/);
+ choose(verdict(sheet),'replace');score(sheet).value='0';score(sheet).oninput();
+ assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/health is 0%/);
+ assert.doesNotMatch(badge(sheet).textContent,/replace/i);
+ score(sheet).value='101';score(sheet).oninput();
+ assert.equal(badge(sheet).dataset.tone,'neutral');assert.doesNotMatch(badge(sheet).textContent,/101|Replacement/);
+ root.initServiceConditionFindings(sheet);
+ assert.equal(sheet.querySelectorAll('.ssBatteryTest').length,1);
+ assert.match(source,/if\(!sheet\|\|kind!==['"]service['"]\)return;\s+root\.initServiceConditionFindings\(sheet\)/);
+});
+test('saved readings and explicit alignment tick reopen, appear on customer paperwork, and can be cleared',async()=>{
+ let {sheet,root}=sheetFrom();
+ score(sheet).value='37';score(sheet).oninput();choose(verdict(sheet),'replace');
+ assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,true);
+ assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
+ alignment(sheet).checked=true;alignment(sheet).onchange();
+ const html=root.VectaServiceSheetRecovery.snapshot(sheet,'');
+ ({sheet,root}=sheetFrom(html));
+ // linkedom stores HTML checked attributes but does not reflect them as a live property.
+ if(alignment(sheet).hasAttribute('checked')&&alignment(sheet).checked===undefined){alignment(sheet).checked=true;alignment(sheet).onchange();}
+ assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 37%.');
+ assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,false);
+ const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
+ assert.equal(sections.find(x=>x.title==='12V battery & alternator test').tone,'red');
+ assert.ok(sections.find(x=>x.title==='12V battery & alternator test').lines.includes('Battery tester result: Replace battery'));
+ assert.ok(sections.find(x=>x.title==='Tyres').lines.includes('Front left'));
+ assert.ok(sections.find(x=>x.title==='Previous MOT advisories').lines.includes('Test advisory'));
+ assert.equal(sheet.querySelector('.ssMotTable').closest('.ssSection').nextElementSibling,sheet.querySelector('.ssConditionFindings'));
+ assert.equal(sheet.querySelector('.ssTyreMeasure').nextElementSibling.classList.contains('ssAlignmentFinding'),true);
+ assert.equal(sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length,1);
+ assert.match(sections.find(x=>x.title==='Technician Notes').lines[0],/Original note.*Tyres: shoulder wear/);
+ assert.match(sections.find(x=>x.title==='Tyre wear').lines[0],/recommend wheel alignment due to uneven tyre wear/);
+ const pdf=await PDFDocument.load(await customerServicePdf({html:saved,title:'Full Service',registration:'TEST1'}));
+ assert.ok(pdf.getPageCount()>=1);
+ alignment(sheet).checked=false;alignment(sheet).onchange();
+ assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
+});
+test('alternator selection is saved, shown on customer paperwork and excluded on an EV sheet',()=>{
+ let {sheet,root}=sheetFrom();
+ const controls=sheet.querySelector('.ssAlternatorControls');
+ assert.equal(sheet.querySelector('.ssAlternatorSummary').hidden,true);
+ const pass=controls.querySelector('[value=pass]');
+ pass.checked=true;pass.setAttribute('checked','');controls.onchange();
+ const html=root.VectaServiceSheetRecovery.snapshot(sheet,'');
+ ({sheet,root}=sheetFrom(html));
+ assert.equal(sheet.querySelector('.ssAlternatorSummary').textContent,'Alternator test result: Pass');
+ assert.ok(serviceSheetSections({html:sheet.outerHTML}).find(x=>x.title==='12V battery & alternator test').lines.includes('Alternator test result: Pass'));
+ sheet.dataset.electricService='true';
+ root.initServiceConditionFindings(sheet);
+ assert.equal(sheet.querySelector('.ssAlternatorControls').hidden,true);
+ assert.equal(sheet.querySelector('.ssAlternatorSummary').hidden,true);
+ assert.ok(!serviceSheetSections({html:sheet.outerHTML}).find(x=>x.title==='12V battery test').lines.some(line=>line.includes('Alternator')));
+});

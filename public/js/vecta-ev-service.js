@@ -276,6 +276,7 @@ function fullRequiredAppearance(label,work){
 
 function prepareBookedPaperwork(sheet, job) {
   if (!sheet || sheet.dataset.sheetType !== 'service') return;
+  globalThis.consolidateServiceNotes?.(sheet);
   const operations = sheet.querySelector('.ssOps');
   const types=[job?.job_type,job?.service_type,job?.serviceType].filter(Boolean).join(' ');
   const interim = !/\b(?:full|major) service\b/i.test(types)&&(sheet.classList.contains('interimServicePrint')||/\b(?:interim service|oil\s*(?:&|and)\s*filter change)\b/i.test(types));
