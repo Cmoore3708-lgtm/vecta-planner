@@ -800,3 +800,18 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(3){width:18%!important}
  #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:last-child{width:32%!important}
 }
+
+/* Use the headroom alongside Health Checks without widening the Full Service sheet. */
+@media screen{
+ #printSheet>.servicePrint.ssFullLayout .ssOps tr:has(>td),
+ #printSheet>.servicePrint.ssFullLayout .ssOps td{
+  height:20px!important;min-height:20px!important;max-height:none!important;
+ }
+ #printSheet>.servicePrint.ssFullLayout .ssOps td{font-size:12px!important}
+ #printSheet>.servicePrint.ssFullLayout .ssOps th{font-size:11px!important}
+}
+@media print{
+ #printSheet>.servicePrint.ssFullLayout .ssOps tr:has(>td),
+ #printSheet>.servicePrint.ssFullLayout .ssOps td{height:10.6pt!important}
+ #printSheet>.servicePrint.ssFullLayout .ssOps td{font-size:8.25pt!important}
+}
