@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
-import {PDFDocument} from 'pdf-lib';
+import {PDFDocument,PDFPage} from 'pdf-lib';
 import {serviceSheetSections,customerServicePdf} from '../../lib/customer-service-pdf.js';
 
 const source=fs.readFileSync('public/js/haynes-service-sheet.js','utf8');
@@ -92,4 +92,31 @@ test('alternator selection is saved, shown on customer paperwork and excluded on
  assert.equal(sheet.querySelector('.ssAlternatorControls').hidden,true);
  assert.equal(sheet.querySelector('.ssAlternatorSummary').hidden,true);
  assert.ok(!serviceSheetSections({html:sheet.outerHTML}).find(x=>x.title==='12V battery test').lines.some(line=>line.includes('Alternator')));
+});
+
+test('customer PDF highlights each alternator result independently of the battery verdict',async context=>{
+ const tones=[];
+ const drawRectangle=PDFPage.prototype.drawRectangle, drawText=PDFPage.prototype.drawText;
+ let highlight;
+ context.mock.method(PDFPage.prototype,'drawRectangle',function(options){
+  if(options.x===36&&options.width===523)highlight=options.color;
+  return drawRectangle.call(this,options);
+ });
+ context.mock.method(PDFPage.prototype,'drawText',function(line,options){
+  if(line.startsWith('Alternator test result:'))tones.push([line,highlight]);
+  highlight=undefined;
+  return drawText.call(this,line,options);
+ });
+ for(const [battery,result] of [['good','fail'],['replace','pass'],['good','']]){
+  const {sheet,root}=sheetFrom();
+  score(sheet).value='70';score(sheet).oninput();choose(verdict(sheet),battery);
+  const controls=sheet.querySelector('.ssAlternatorControls');
+  if(result){const input=controls.querySelector('[value='+result+']');input.checked=true;input.setAttribute('checked','');}
+  controls.onchange();
+  await customerServicePdf({html:root.VectaServiceSheetRecovery.snapshot(sheet,''),registration:'TEST1'});
+ }
+ assert.deepEqual(tones,[
+  ['Alternator test result: Fail',{type:'RGB',red:1,green:.81,blue:.81}],
+  ['Alternator test result: Pass',{type:'RGB',red:.8,green:.94,blue:.78}]
+ ]);
 });
