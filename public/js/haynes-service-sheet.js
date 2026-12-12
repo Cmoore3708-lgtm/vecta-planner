@@ -308,7 +308,7 @@ function upgradeFullServiceFields(sheet){
  if(pre)pre.setAttribute('aria-label','Oil level at start');
  const footer=sheet.querySelector('.ssFooter'),health=sheet.querySelector('.ssHealth')?.closest('.ssSection');
  if(footer&&health&&!health.classList.contains('ssFullScore')){
-  health.classList.add('ssFullScore');footer.before(health);
+  health.classList.add('ssFullScore');(sheet.querySelector('.ssUnifiedNotes')||footer).before(health);
  }
  for(const cell of sheet.querySelectorAll('.ssTreadDepth,.ssPressure')){
   if(cell.querySelector('.ssMeasureValue'))continue;
@@ -338,12 +338,14 @@ function upgradeFullServiceFields(sheet){
 }
 const batteryVerdicts={
  good:['green','Good'],
+ recharge:['amber','Good — recharge'],
  retest:['amber','Charge and retest'],
  replace:['red','Replacement recommended']
 };
 const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
 function bindBatteryAndAlignment(sheet){
- const tyreArea=sheet.querySelector('.ssTyreMeasure')?.closest('.ssMeasureGrid,.ssHaynesLowerGrid');
+ const tyreTable=sheet.querySelector('.ssTyreMeasure');
+ const tyreArea=tyreTable?.closest('.ssMeasureGrid,.ssHaynesLowerGrid');
  const anchor=tyreArea||sheet.querySelector('.ssBottom,.ssFooter');
  if(!anchor)return;
  let panel=sheet.querySelector('.ssConditionFindings');
@@ -353,7 +355,7 @@ function bindBatteryAndAlignment(sheet){
     <div class="ssTitle">12V battery test</div>
     <div class="ssBatteryControls">
      <label>Tester’s health score (%) <input type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="Tester’s battery health score (%)"></label>
-     <label>Tester’s result <select aria-label="Battery tester result"><option value="">Not recorded</option><option value="good">Good</option><option value="retest">Charge and retest</option><option value="replace">Replace battery</option></select></label>
+     <label>Tester’s result <select aria-label="Battery tester result"><option value="">Not recorded</option><option value="good">Good</option><option value="recharge">Good — recharge</option><option value="retest">Charge and retest</option><option value="replace">Replace battery</option></select></label>
     </div>
     <div class="ssBatterySummary" aria-live="polite"></div>
    </section>
@@ -365,9 +367,12 @@ function bindBatteryAndAlignment(sheet){
   </div>`);
   panel=sheet.querySelector('.ssConditionFindings');
  }
+ const finding=sheet.querySelector('.ssAlignmentFinding');
+ if(tyreTable&&finding&&tyreTable.nextElementSibling!==finding)tyreTable.after(finding);
+ finding?.classList.toggle('ssAlignmentBelowTyres',!!tyreTable);
  const score=panel.querySelector('.ssBatteryControls input'), verdict=panel.querySelector('select');
- const badge=panel.querySelector('.ssBatterySummary'),alignment=panel.querySelector('.ssAlignmentControl input');
- const message=panel.querySelector('.ssAlignmentSummary');
+ const badge=panel.querySelector('.ssBatterySummary'),alignment=finding?.querySelector('.ssAlignmentControl input');
+ const message=finding?.querySelector('.ssAlignmentSummary');
  if(!score||!verdict||!badge||!alignment||!message)return;
  function refreshBattery(){
   const value=score.value.trim(), valid=/^(?:[0-9]{1,2}|100)$/.test(value);
@@ -386,10 +391,34 @@ function bindBatteryAndAlignment(sheet){
  score.oninput=refreshBattery;verdict.onchange=refreshBattery;alignment.onchange=refreshAlignment;
  refreshBattery();refreshAlignment();
 }
-root.initServiceConditionFindings=bindBatteryAndAlignment;
+function consolidateServiceNotes(sheet){
+ const notes=sheet.querySelector('.ssNotesArea'),section=notes?.closest('.ssSection');
+ if(!section)return;
+ const lower=section.closest('.ssLower');
+ for(const field of sheet.querySelectorAll('.ssBoxNotes,.ssBrakeNotes')){
+  const text=(field.innerText??field.textContent).trim().replace(/^notes\s*:\s*/i,'');
+  if(text){
+   const label=field.closest('.ssSection')?.querySelector('.ssTitle')?.textContent.trim();
+   const line=sheet.ownerDocument.createElement('div');
+   line.textContent=(label?label+': ':'')+text;
+   if(notes.textContent.trim())notes.appendChild(sheet.ownerDocument.createTextNode('\n'));
+   notes.appendChild(line);
+  }
+  field.remove();
+ }
+ section.classList.add('ssUnifiedNotes');
+ notes.setAttribute('role','textbox');notes.setAttribute('aria-multiline','true');notes.setAttribute('aria-label','Technician Notes');
+ if(!section.parentElement?.matches('.servicePrint'))sheet.querySelector('.ssFooter')?.before(section);
+ if(lower&&!lower.children.length)lower.remove();
+}
+root.consolidateServiceNotes=consolidateServiceNotes;
+root.initServiceConditionFindings=function(sheet){
+ bindBatteryAndAlignment(sheet);
+ consolidateServiceNotes(sheet);
+};
 root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;
- bindBatteryAndAlignment(sheet);
+ root.initServiceConditionFindings(sheet);
  sheet.dataset.resetRegistration=registration;
  const serviceJob=(root.app?.jobs||[]).find(j=>String(j.id)===sheet.getAttribute('data-job-id'));
  const electric=sheet.dataset.electricService==='true'||(root.isBatteryElectricService?.(serviceJob)??/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||''));

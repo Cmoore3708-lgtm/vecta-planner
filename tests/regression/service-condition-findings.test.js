@@ -8,7 +8,7 @@ import {serviceSheetSections,customerServicePdf} from '../../lib/customer-servic
 
 const source=fs.readFileSync('public/js/haynes-service-sheet.js','utf8');
 const recovery=fs.readFileSync('public/js/vecta-paperwork-recovery.js','utf8');
-function sheetFrom(html='<main class="servicePrint"><div class="ssMeasureGrid"><section class="ssSection"><table class="ssTyreMeasure"></table></section></div><footer class="ssFooter"></footer></main>'){
+function sheetFrom(html='<main class="servicePrint"><div class="ssMeasureGrid"><section class="ssSection"><div class="ssTitle">Tyres</div><table class="ssTyreMeasure"><tr><td>Front left</td></tr></table><div class="ssBoxNotes">Notes: shoulder wear</div></section></div><div class="ssLower"><section class="ssSection"><div class="ssTitle">Technician Notes</div><div class="ssNotesArea editable">Original note</div></section></div><div class="ssBottom"></div><footer class="ssFooter"></footer></main>'){
  const {document}=parseHTML(html),root={};
  vm.runInNewContext(source,{window:root,document});
  vm.runInNewContext(recovery,{window:root,document});
@@ -34,6 +34,8 @@ test('battery score starts unrecorded; explicit tester verdict controls colour i
  choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
  assert.equal(badge(sheet).dataset.tone,'green');
  assert.equal(badge(sheet).textContent,'100% battery health · Good');
+ choose(verdict(sheet),'recharge');assert.equal(badge(sheet).dataset.tone,'amber');
+ assert.match(badge(sheet).textContent,/Good — recharge/);
  choose(verdict(sheet),'retest');assert.equal(badge(sheet).dataset.tone,'amber');
  assert.match(badge(sheet).textContent,/Charge and retest/);
  choose(verdict(sheet),'replace');score(sheet).value='0';score(sheet).oninput();
@@ -42,7 +44,7 @@ test('battery score starts unrecorded; explicit tester verdict controls colour i
  assert.equal(badge(sheet).dataset.tone,'neutral');assert.doesNotMatch(badge(sheet).textContent,/101|Replacement/);
  root.initServiceConditionFindings(sheet);
  assert.equal(sheet.querySelectorAll('.ssBatteryTest').length,1);
- assert.match(source,/if\(!sheet\|\|kind!==['"]service['"]\)return;\s+bindBatteryAndAlignment\(sheet\)/);
+ assert.match(source,/if\(!sheet\|\|kind!==['"]service['"]\)return;\s+root\.initServiceConditionFindings\(sheet\)/);
 });
 test('saved readings and explicit alignment tick reopen, appear on customer paperwork, and can be cleared',async()=>{
  let {sheet,root}=sheetFrom();
@@ -58,6 +60,10 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,false);
  const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
  assert.equal(sections.find(x=>x.title==='12V battery test').tone,'red');
+ assert.ok(sections.find(x=>x.title==='Tyres').lines.includes('Front left'));
+ assert.equal(sheet.querySelector('.ssTyreMeasure').nextElementSibling.classList.contains('ssAlignmentFinding'),true);
+ assert.equal(sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length,1);
+ assert.match(sections.find(x=>x.title==='Technician Notes').lines[0],/Original note.*Tyres: shoulder wear/);
  assert.match(sections.find(x=>x.title==='Tyre wear').lines[0],/recommend wheel alignment due to uneven tyre wear/);
  const pdf=await PDFDocument.load(await customerServicePdf({html:saved,title:'Full Service',registration:'TEST1'}));
  assert.ok(pdf.getPageCount()>=1);

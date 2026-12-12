@@ -755,13 +755,26 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  .servicePrint .ssConditionFindings .ssSection{display:flex;align-items:center;gap:3px}
  #printSheet>.servicePrint .ssConditionFindings .ssTitle{min-height:0!important;padding:2px 4px!important;white-space:nowrap}
  .servicePrint .ssBatterySummary,.servicePrint .ssAlignmentSummary{margin:0;padding:2px 4px;font-size:inherit}
- #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings):not(:has(.ssRecommendedWork)){zoom:.92!important;min-height:298mm!important}
+ #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings):not(:has(.ssRecommendedWork)){zoom:.89!important;min-height:308mm!important}
  #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings) .ssFooter{margin:2pt 0 0!important;padding:2pt 0!important;line-height:1.12!important}
  #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings) .ssFooter br{display:none}
  #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings) .ssFooter b{margin-right:6pt}
- #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings):has(.ssRecommendedWork){zoom:.9!important}
+ #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings):has(.ssRecommendedWork){zoom:.87!important}
 }
 @media screen{
  .servicePrint .ssAlignmentSummary{display:none!important}
  .servicePrint .ssAlignmentFinding.hasRecommendation .ssAlignmentControl{background:#fff1cc;color:#572c00;font-weight:800}
+}
+
+.servicePrint .ssAlignmentBelowTyres{margin:4px 0 0!important;border:0;border-top:1px solid #ddd}
+.servicePrint .ssAlignmentBelowTyres>.ssTitle{background:transparent!important;color:#6c2534!important;padding:3px 6px!important;font-size:inherit!important}
+.servicePrint .ssAlignmentBelowTyres.hasRecommendation>.ssTitle{color:#572c00!important}
+.servicePrint .ssConditionFindings:has(>.ssBatteryTest:only-child){grid-template-columns:minmax(0,1fr)}
+.servicePrint .ssHaynesLowerGrid .ssLower:has(>.ssSection:only-child),.servicePrint .ssLower:has(>.ssSection:only-child){grid-template-columns:minmax(0,1fr)!important}
+#printSheet>.servicePrint .ssUnifiedNotes .ssNotesArea{height:auto!important;min-height:56px;overflow:visible;white-space:pre-wrap}
+@media print{
+ #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings) .ssHeader .ssBrand img{width:185pt!important}
+ #printSheet>.servicePrint .ssUnifiedNotes .ssNotesArea{min-height:21pt;height:auto!important;padding:2pt 4pt!important;line-height:1.25;break-inside:auto}
+ #printSheet>.servicePrint .ssAlignmentBelowTyres>.ssTitle{display:none!important}
+ #printSheet>.servicePrint .ssAlignmentBelowTyres .ssAlignmentSummary{margin:1px 0 0;padding:2px 3px}
 }
