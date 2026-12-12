@@ -164,9 +164,16 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
      &&!q('.ssFluidsHorizontal').parentElement.contains(q('.ssHaynes'))
      &&sheet.querySelectorAll('.ssPre>div').length===4&&getComputedStyle(q('.ssRagDot.green')).backgroundColor==='rgb(255, 255, 255)'
      &&box('.ssOps').left<box('.ssHealthChecks').left;
-    return {scoreColours,finalChecks,spacedGroups,design,largerLowerLogo,logoGeometry:[logo.width/header.width,(logo.top-header.top)/header.height,header.bottom-logo.bottom,box(".ssPlate").left-logo.right],singleServiceLabel,loweredWatermarks,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    const ops=q('.ssOps'),opsCell=ops.rows[1].cells[0],healthCell=q('.ssHealthChecks td');
+    const opsRoom=Math.max(0,box('.ssHealthChecks').bottom-box('.ssFilterNote').bottom);
+    const readableOperations=ops.rows.length===11
+     &&parseFloat(getComputedStyle(opsCell).fontSize)>parseFloat(getComputedStyle(healthCell).fontSize)
+     &&opsRoom<=12&&box('.ssFilterNote').bottom<tyre.top
+     &&[...ops.rows].slice(1).every(row=>row.cells.length===3
+      &&row.getBoundingClientRect().height>=ops.rows[1].getBoundingClientRect().height-.5);
+    return {readableOperations,opsRoom,scoreColours,finalChecks,spacedGroups,design,largerLowerLogo,logoGeometry:[logo.width/header.width,(logo.top-header.top)/header.height,header.bottom-logo.bottom,box(".ssPlate").left-logo.right],singleServiceLabel,loweredWatermarks,datesAligned,plainBold,align:valet.left>box('.ssRoadChecks').right-1&&Math.abs(yes.top-no.top)<=1,advisories:complete.every(([cell,tick])=>Math.abs(cell.left+cell.width/2-tick.left-tick.width/2)<=1),compact,fits:paper.width<=innerWidth+2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
    })()`);
-   assert.ok(g.scoreColours&&g.finalChecks&&g.spacedGroups&&g.design&&g.loweredWatermarks&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
+   assert.ok(g.readableOperations&&g.scoreColours&&g.finalChecks&&g.spacedGroups&&g.design&&g.loweredWatermarks&&g.datesAligned&&g.plainBold&&g.align&&g.advisories&&g.compact&&g.fits,JSON.stringify({width,media,...g}));
   }
   assert.ok(await js(`(()=>{
    const sheet=document.querySelector('.servicePrint'),footer=sheet.querySelector('.ssFooter');
