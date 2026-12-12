@@ -8,7 +8,7 @@ import {serviceSheetSections,customerServicePdf} from '../../lib/customer-servic
 
 const source=fs.readFileSync('public/js/haynes-service-sheet.js','utf8');
 const recovery=fs.readFileSync('public/js/vecta-paperwork-recovery.js','utf8');
-function sheetFrom(html='<main class="servicePrint"><div class="ssMeasureGrid"><section class="ssSection"><div class="ssTitle">Tyres</div><table class="ssTyreMeasure"><tr><td>Front left</td></tr></table><div class="ssBoxNotes">Notes: shoulder wear</div></section></div><div class="ssLower"><section class="ssSection"><div class="ssTitle">Technician Notes</div><div class="ssNotesArea editable">Original note</div></section></div><div class="ssBottom"></div><footer class="ssFooter"></footer></main>'){
+function sheetFrom(html='<main class="servicePrint"><div class="ssMeasureGrid"><section class="ssSection"><div class="ssTitle">Tyres</div><table class="ssTyreMeasure"><tr><td>Front left</td></tr></table><div class="ssBoxNotes">Notes: shoulder wear</div></section></div><div class="ssLower"><section class="ssSection"><div class="ssTitle">Previous MOT advisories</div><table class="ssMotTable"><tr><td>Test advisory</td></tr></table></section><section class="ssSection"><div class="ssTitle">Technician Notes</div><div class="ssNotesArea editable">Original note</div></section></div><div class="ssBottom"></div><footer class="ssFooter"></footer></main>'){
  const {document}=parseHTML(html),root={};
  vm.runInNewContext(source,{window:root,document});
  vm.runInNewContext(recovery,{window:root,document});
@@ -61,6 +61,8 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
  assert.equal(sections.find(x=>x.title==='12V battery test').tone,'red');
  assert.ok(sections.find(x=>x.title==='Tyres').lines.includes('Front left'));
+ assert.ok(sections.find(x=>x.title==='Previous MOT advisories').lines.includes('Test advisory'));
+ assert.equal(sheet.querySelector('.ssMotTable').closest('.ssSection').nextElementSibling,sheet.querySelector('.ssConditionFindings'));
  assert.equal(sheet.querySelector('.ssTyreMeasure').nextElementSibling.classList.contains('ssAlignmentFinding'),true);
  assert.equal(sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length,1);
  assert.match(sections.find(x=>x.title==='Technician Notes').lines[0],/Original note.*Tyres: shoulder wear/);

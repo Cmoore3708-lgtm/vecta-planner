@@ -345,12 +345,11 @@ const batteryVerdicts={
 const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
 function bindBatteryAndAlignment(sheet){
  const tyreTable=sheet.querySelector('.ssTyreMeasure');
- const tyreArea=tyreTable?.closest('.ssMeasureGrid,.ssHaynesLowerGrid');
- const anchor=tyreArea||sheet.querySelector('.ssBottom,.ssFooter');
- if(!anchor)return;
+ const lower=sheet.querySelector('.ssLower'),fallback=sheet.querySelector('.ssBottom,.ssFooter');
+ if(!lower&&!fallback)return;
  let panel=sheet.querySelector('.ssConditionFindings');
  if(!panel){
-  anchor.insertAdjacentHTML(tyreArea?'afterend':'beforebegin',`<div class="ssConditionFindings">
+  (lower||fallback).insertAdjacentHTML(lower?'beforeend':'beforebegin',`<div class="ssConditionFindings">
    <section class="ssSection ssBatteryTest">
     <div class="ssTitle">12V battery test</div>
     <div class="ssBatteryControls">
@@ -367,6 +366,7 @@ function bindBatteryAndAlignment(sheet){
   </div>`);
   panel=sheet.querySelector('.ssConditionFindings');
  }
+ if(lower&&panel.parentElement!==lower)lower.appendChild(panel);
  const finding=sheet.querySelector('.ssAlignmentFinding');
  if(tyreTable&&finding&&tyreTable.nextElementSibling!==finding)tyreTable.after(finding);
  finding?.classList.toggle('ssAlignmentBelowTyres',!!tyreTable);
@@ -413,8 +413,8 @@ function consolidateServiceNotes(sheet){
 }
 root.consolidateServiceNotes=consolidateServiceNotes;
 root.initServiceConditionFindings=function(sheet){
- bindBatteryAndAlignment(sheet);
  consolidateServiceNotes(sheet);
+ bindBatteryAndAlignment(sheet);
 };
 root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;
