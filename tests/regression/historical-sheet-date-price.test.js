@@ -16,6 +16,7 @@ for(const [name,html] of [['Main',main],['mechanics',mechanicVariant(main)]]){
   const window={};vm.runInNewContext(html.match(/window\.CONTRACTOR_2026_JOBS=([^;]+);/)[0],{window});
   const job=window.CONTRACTOR_2026_JOBS.find(j=>j.id==='contractor-2026-row-228'),before=JSON.stringify(job),sheet={innerHTML:''};let opened=0;
   const context={window,app:{jobs:[]},document:{getElementById:()=>sheet},paperworkKindForJob:()=> 'service',normReg:r=>r.replace(/ /g,''),fetchDvsaVehicle:async()=>({}),vectaWithTimeout:p=>p,applyDvsaToJob:j=>{j.mileage=999999},openLatestServiceSheet:async()=>false,esc:v=>String(v??''),serviceSheetSummaryHtml:()=>'',serviceSectionTitle:()=>'',paperworkTitle:()=> 'Service Sheet',emailLinkHtml:()=>'',confirmedJobMileage:j=>j.mileage||'',jobTypeLabel:()=> 'Major Service',jobTypeInlineStyle:()=>'',dvsaAdvisoryArray:()=>[],selectedIso:()=> '2026-10-28',openServicePreview:()=>opened++,console};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),context);
   vm.runInNewContext(html.slice(html.indexOf('async function printService('),html.indexOf('function vehicleTaxInvoiceTitle(')),context);
   await context.printService(job.id,{booking_date:'2026-10-28'});
   assert.ok(sheet.innerHTML.includes('<b>Date:</b><span>19/05/2026</span>'));assert.ok(sheet.innerHTML.includes('data-service-date="2026-05-19"'));

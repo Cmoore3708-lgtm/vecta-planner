@@ -86,6 +86,7 @@ for(const layout of ['ssInterimLayout','ssFullLayout'])for(const reopened of [fa
    serviceSheetDueData:()=>({taxDue:''}),
    saveLocal:()=>{assert.fail('Preview must not persist')},console:{warn(){}},
   };
+  vm.runInNewContext(readFileSync('public/js/vecta-ev-service.js','utf8'),context);
   vm.runInNewContext(presentation,context);await context.printService(job.id);
   assert.equal(previews,1);
   assert.equal(control().value,'');

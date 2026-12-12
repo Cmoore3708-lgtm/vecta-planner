@@ -299,16 +299,17 @@ function upgradeFullServiceFields(sheet){
  }
  const brake=Array.from(sheet.querySelectorAll('.ssFluidInline')).find(cell=>cell.querySelector('b')?.textContent.trim()==='Brake Fluid');
  if(brake&&!brake.querySelector('.ssWaterContent'))brake.insertAdjacentHTML('beforeend','<label class="ssWaterContent">Water content <input type="number" min="0" max="100" step="0.1" aria-label="Brake fluid water content (%)"> %</label>');
- // An empty saved reading stays empty on the printed record. Show the stepper's
- // starting point on screen so a recovered draft still has a legible control.
- for(const value of sheet.querySelectorAll('.ssMeasureValue')){
-  value.dataset.startingValue=value.closest('.ssTreadDepth')?'6':'35';
- }
  const pre=sheet.querySelector('.oilRange');
  if(pre)pre.setAttribute('aria-label','Oil level at start');
  const footer=sheet.querySelector('.ssFooter'),health=sheet.querySelector('.ssHealth')?.closest('.ssSection');
  if(footer&&health&&!health.classList.contains('ssFullScore')){
-  health.classList.add('ssFullScore');(sheet.querySelector('.ssUnifiedNotes')||footer).before(health);
+  health.classList.add('ssFullScore');footer.before(health);
+ }
+}
+function bindServiceTyreReadings(sheet){
+ // Show the original starting points without recording them on an older blank sheet.
+ for(const value of sheet.querySelectorAll('.ssTyreMeasure .ssMeasureValue')){
+  value.dataset.startingValue=value.closest('.ssTreadDepth')?'6':'35';
  }
  for(const cell of sheet.querySelectorAll('.ssTreadDepth,.ssPressure')){
   if(cell.querySelector('.ssMeasureValue'))continue;
@@ -345,8 +346,8 @@ const batteryVerdicts={
 const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
 function bindBatteryAndAlignment(sheet){
  const tyreTable=sheet.querySelector('.ssTyreMeasure');
- const side=sheet.querySelector('.ssRightStack')||sheet.querySelector('.ssLower');
- const fallback=sheet.querySelector('.ssBottom,.ssFooter');
+ const side=sheet.querySelector('.ssRightStack');
+ const fallback=sheet.querySelector('.ssLower,.ssBottom,.ssFooter');
  if(!side&&!fallback)return;
  let panel=sheet.querySelector('.ssConditionFindings');
  if(!panel){
@@ -372,6 +373,7 @@ function bindBatteryAndAlignment(sheet){
   panel=sheet.querySelector('.ssConditionFindings');
  }
  if(side&&panel.parentElement!==side)side.appendChild(panel);
+ if(!side&&fallback&&panel.nextElementSibling!==fallback)fallback.before(panel);
  const finding=sheet.querySelector('.ssAlignmentFinding');
  if(tyreTable&&finding&&tyreTable.nextElementSibling!==finding)tyreTable.after(finding);
  finding?.classList.toggle('ssAlignmentBelowTyres',!!tyreTable);
@@ -413,7 +415,9 @@ function bindBatteryAndAlignment(sheet){
 function consolidateServiceNotes(sheet){
  const notes=sheet.querySelector('.ssNotesArea'),section=notes?.closest('.ssSection');
  if(!section)return;
- const lower=section.closest('.ssLower');
+ // If a recent draft moved the existing notes box, put it back without replacing its contents.
+ const lower=sheet.querySelector('.ssLower');
+ if(lower&&!lower.contains(section)&&section.classList.contains('ssUnifiedNotes'))lower.appendChild(section);
  for(const field of sheet.querySelectorAll('.ssBoxNotes,.ssBrakeNotes')){
   const text=(field.innerText??field.textContent).trim().replace(/^notes\s*:\s*/i,'');
   if(text){
@@ -427,8 +431,6 @@ function consolidateServiceNotes(sheet){
  }
  section.classList.add('ssUnifiedNotes');
  notes.setAttribute('role','textbox');notes.setAttribute('aria-multiline','true');notes.setAttribute('aria-label','Technician Notes');
- if(!section.parentElement?.matches('.servicePrint'))sheet.querySelector('.ssFooter')?.before(section);
- if(lower&&!lower.children.length)lower.remove();
 }
 root.consolidateServiceNotes=consolidateServiceNotes;
 root.initServiceConditionFindings=function(sheet){
@@ -449,6 +451,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  const full=sheet.classList.contains('ssFullLayout')&&!electric;
  const interim=sheet.classList.contains('ssInterimLayout')&&!electric;
  const sharedHeader=full||interim;
+ if(!electric&&!interim)bindServiceTyreReadings(sheet);
  if(sharedHeader){
   const info=sheet.querySelector('.ssInfo');
   const oldInfo=sheet.querySelector('.ssHaynesHeaderInfo');
@@ -755,13 +758,14 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   if(index===0){if(!row.querySelector('.ssHaynesRequiredHead')){const head=document.createElement('th');head.className='ssHaynesRequiredHead';head.textContent='Required';row.insertBefore(head,row.children[1]);}continue;}
   const label=row.children[0];if(label?.textContent.trim().toLowerCase()==='interim service')label.textContent='Oil & filter change';
   let cell=row.querySelector('.ssHaynesRequired');if(!cell){cell=document.createElement('td');cell.className='ssHaynesRequired';row.insertBefore(cell,row.children[1]);}
-  const match=filterNames[label?.textContent.trim().toLowerCase()];requiredRows.push({cell,match,label:label.textContent});
+  const key=label?.textContent.trim().toLowerCase(),match=filterNames[/^cabin (?:air )?filter$/.test(key)?'pollen filter':key];requiredRows.push({cell,match,label:label.textContent});
  }}
  const renderRequired=(entry,required)=>{const {cell,label}=entry;const row=cell.parentElement,booked=row.dataset.bookedRequired;
   const full=sheet.classList.contains('ssFullLayout'),routine=(full&&row.hasAttribute('data-full-routine-check'))||row.hasAttribute('data-interim-routine-check');
   if(full)required=!routine&&(row.dataset.fullRequiredBaseline==='true'||required);
   else if(routine)required=false;
   else if(booked!==undefined)required=booked==='true'||required;
+  if(!electric&&(!entry.match||/^spark plugs$/i.test(label.trim())))required=false;
   let tick=cell.querySelector('.ssHaynesRequiredCheck');if(!routine&&tick?.dataset.manual==='true')return;if(!tick){tick=document.createElement('span');tick.className='ssCheck ssHaynesRequiredCheck';tick.setAttribute('role','checkbox');tick.tabIndex=0;cell.replaceChildren(tick);tick.setAttribute('onclick',"this.dataset.manual='true';this.classList.toggle('selected');this.setAttribute('aria-checked',String(this.classList.contains('selected')));this.parentNode.dataset.required=String(this.classList.contains('selected'))");tick.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tick.click();}};}if(routine){delete tick.dataset.manual;tick.removeAttribute('onclick');tick.onkeydown=null;tick.setAttribute('tabindex','-1');tick.setAttribute('aria-disabled','true');}
   else tick.removeAttribute('aria-disabled');
   tick.textContent='';tick.setAttribute('aria-label',label+' required');tick.classList.toggle('selected',required);tick.setAttribute('aria-checked',String(required));cell.dataset.required=String(required);};

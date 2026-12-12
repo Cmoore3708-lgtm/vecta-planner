@@ -105,8 +105,16 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
    sheet.querySelector('.ssWebsiteLogo').src=logo;
    await Promise.all([...sheet.querySelectorAll('.ssHeader img')].map(img=>img.decode()));
    sheet.querySelector('.ssScore').textContent='100%';
-   for(const tread of sheet.querySelectorAll('.ssTreadDepth'))tread.textContent='5';
-   for(const pressure of sheet.querySelectorAll('.ssPressure'))pressure.textContent='33';
+   const tread=sheet.querySelector('.ssTreadDepth .ssMeasureValue'),pressure=sheet.querySelector('.ssPressure .ssMeasureValue');
+   if(!tread||!pressure||tread.dataset.startingValue!=='6'||pressure.dataset.startingValue!=='35')return false;
+   if(tread.textContent!==''||pressure.textContent!=='')return false;
+   for(const value of [tread,pressure])value.parentElement.querySelector('[data-step="-1"]').click();
+   if(tread.textContent!=='5'||pressure.textContent!=='34')return false;
+   pressure.textContent='33';
+   await initHaynesServiceSheet(sheet,'CV72JSX','service');
+   if(tread.textContent!=='5'||pressure.textContent!=='33')return false;
+   const spare=sheet.querySelector('.ssTyreMeasure tr:last-child .ssPressure .ssMeasureValue');
+   if(!spare||spare.textContent!=='')return false;
    for(const tick of sheet.querySelectorAll('.ssDone .ssCheck,.ssRagDot.green,.ssRoadChecks .ssTickBox'))tick.classList.add('selected');
    sheet.querySelector('.ssHaynesRequiredCheck').click();
    return info.children.length===3&&!sheet.querySelector('.ssOilChoice')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes('3.25 L')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes(oil.specification);
@@ -132,9 +140,12 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
     const compact=await command('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
      const sheet=document.querySelector('.servicePrint'),q=s=>sheet.querySelector(s),box=s=>q(s).getBoundingClientRect();
      const tyres=box('.ssTyreMeasure'),paper=box('.ssHaynesLowerGrid'),brakes=box('.ssRightStack'),pads=box('.ssRightStack table'),battery=box('.ssBatteryTest');
-     const row=box('.ssTyreMeasure th:first-child'),advisories=box('.ssLower');
+     const row=box('.ssTyreMeasure th:first-child'),advisories=box('.ssLower'),reading=q('.ssTyreMeasure tr:last-child .ssPressure .ssMeasureValue');
      return {plain:!sheet.classList.contains('ssFullLayout')&&!sheet.classList.contains('ssInterimLayout'),
       tyreWidth:tyres.width/paper.width,positionWidth:row.width/tyres.width,
+      presets:getComputedStyle(reading,'::before').content.includes('35')&&reading.textContent==='',
+      smallBattery:battery.height/(sheet.getBoundingClientRect().width/sheet.offsetWidth)<115,
+      notes:!!q('.ssLower>.ssUnifiedNotes'),
       sideBySide:brakes.left>=tyres.right-1&&Math.abs(brakes.top-tyres.top)<24,
       batteryFits:battery.left>=brakes.left-1&&battery.right<=brakes.right+1&&battery.top>=pads.bottom,
       advisoriesBelow:advisories.top>=Math.max(battery.bottom,tyres.bottom)-1&&advisories.width/paper.width>.96,
@@ -142,7 +153,7 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
       noOverflow:document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
     })()`});
     const m=compact.result.value;
-    assert.ok(m.plain&&m.tyreWidth<.52&&m.positionWidth<.42&&m.sideBySide&&m.batteryFits&&m.advisoriesBelow&&m.hasAlignment&&m.noOverflow,JSON.stringify(m));
+    assert.ok(m.plain&&m.tyreWidth<.52&&m.positionWidth<.42&&m.sideBySide&&m.batteryFits&&m.advisoriesBelow&&m.hasAlignment&&m.noOverflow&&m.presets&&m.smallBattery&&m.notes,JSON.stringify(m));
    }
 
   }

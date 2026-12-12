@@ -28,6 +28,7 @@ for(const [name,source] of [['Main',main],['mechanics',mechanicVariant(main)]]){
   assert.equal(job.booking_date,'2026-05-19');assert.equal(job.registration.replace(/ /g,''),'WGZ7062');
   const before=JSON.stringify(job);let opened;
   const context={app:{jobs:[]},window:{CONTRACTOR_2026_JOBS:[job]},paperworkKindForJob:()=> 'service',normReg:r=>r.replace(/ /g,''),fetchDvsaVehicle:async()=>({}),vectaWithTimeout:p=>p,applyDvsaToJob:()=>{},openLatestServiceSheet:async(reg,j)=>{opened={reg,j};return true;},console};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),context);
   vm.runInNewContext(code,context);await context.printService(job.id,{mileage:55118});
   assert.equal(opened.reg,'WGZ7062');assert.equal(opened.j.booking_date,'2026-05-19');assert.equal(opened.j.mileage,55118);
   assert.equal(context.app.jobs.length,0);assert.equal(JSON.stringify(job),before);

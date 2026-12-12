@@ -65,21 +65,68 @@ test('Full routine checks never appear automatically Required, but the existing 
  const field=saved.sheet.querySelector('.ssMileageEntry');
  field.textContent='66000';field.dispatchEvent(new saved.window.Event('input',{bubbles:true}));
  snapshot(saved,[]);
- await waitUntil(()=>saved.required('Spark plugs'));
- snapshot(saved,['Spark plugs']);
+ await waitUntil(()=>saved.sheet.querySelector('.ssHaynesParts')?.textContent.includes('Spark plugs'));
+ snapshot(saved,[]);
  for(const name of routine)assert.equal(saved.attended(name),true);
 });
-test('an explicitly booked replacement may appear green; a conditional routine check may not',()=>{
+test('only booked filters are marked Required, even if a non-filter item is explicitly booked',()=>{
  const ui=fixture();
  ui.prepareBookedPaperwork(ui.sheet,{...job,work_required:'Replace brake fluid.\nTop up coolant if required.\nReplace fuel filter.'});
- snapshot(ui,['Brake fluid check','Fuel filter']);
+ snapshot(ui,['Fuel filter']);
 });
 
 test('the saved booking’s exact replace choice counts but check-first and negative instructions do not',()=>{
  const confirmed=fixture();
  confirmed.prepareBookedPaperwork(confirmed.sheet,{...job,work_required:'Optional service item — Fuel filter\nCustomer requests replacement.\nEstimated additional cost: £45.00 including fitting and VAT.\nSpark plugs: Yes please, change them.'});
- snapshot(confirmed,['Fuel filter','Spark plugs']);
+ snapshot(confirmed,['Fuel filter']);
  const conditional=fixture();
  conditional.prepareBookedPaperwork(conditional.sheet,{...job,work_required:'Optional service item — Fuel filter\nCheck the manufacturer’s guidance; replace if due.\nDo not replace spark plugs.'});
  snapshot(conditional,[]);
+});
+
+
+test('an older Full booking with a generic scalar type has the Full template and filter-only defaults',()=>{
+ const ui=fixture();
+ const booking={job_type:'Service',job_types:['Full Service','MOT'],work_required:'Oil and filter change'};
+ assert.equal(ui.bookedServiceSheetVariant(booking),'full');
+ ui.prepareBookedPaperwork(ui.sheet,booking);
+ assert.ok(ui.sheet.classList.contains('ssFullLayout'));
+ snapshot(ui,[]);
+ assert.equal(ui.paperworkFilled(ui.sheet),false);
+ for(const name of routine)assert.equal(ui.attended(name),false);
+});
+
+test('an incorrectly generated Interim checklist for a Full booking gains its filter rows without replacing recorded checks',()=>{
+ const ui=fixture();
+ for(const name of ['Air filter','Pollen filter','Fuel filter','Spark plugs'])ui.row(name).remove();
+ const brake=ui.row('Brake fluid check').querySelector('.ssDone .ssCheck');
+ brake.classList.add('selected');ui.sheet.classList.add('interimServicePrint');
+ const booking={job_type:'Full Service',work_required:'Oil and filter change'};
+ ui.prepareBookedPaperwork(ui.sheet,booking);
+ assert.ok(ui.sheet.classList.contains('ssFullLayout'));
+ assert.ok(!ui.sheet.classList.contains('interimServicePrint'));
+ snapshot(ui,[]);
+ assert.equal(ui.row('Brake fluid check').querySelector('.ssDone .ssCheck'),brake);
+ assert.ok(ui.attended('Brake fluid check'));
+});
+
+
+test('the fresh builder and saved sheet share booked type, never infer it from work notes',()=>{
+ const ctx=fixture();
+ const statement=shell.match(/^  var interimService=kind==='service'.*$/m)?.[0];
+ assert.ok(statement);
+ const buildInterim=(j)=>vm.runInNewContext(statement+' interimService;',{
+  bookedServiceSheetVariant:ctx.bookedServiceSheetVariant,kind:'service',j
+ });
+ const full={job_type:'Full Service',work_required:'Oil and filter change'};
+ const structured={job_type:'Service',job_types:['Full Service','MOT']};
+ const interim={job_type:'MOT || Oil & Filter Change'};
+ const unknown={job_type:'Service',work_required:'Check brakes and change oil and filter'};
+ assert.equal(buildInterim(full),false);
+ assert.equal(buildInterim(structured),false);
+ assert.equal(buildInterim(interim),true);
+ assert.equal(ctx.serviceSheetVariant(unknown,ctx.sheet),'');
+ ctx.sheet.dataset.serviceVariant='interim';
+ assert.equal(ctx.serviceSheetVariant(unknown,ctx.sheet),'interim');
+ assert.equal(ctx.serviceSheetVariant(full,ctx.sheet),'full','the actual booked type overrides a stale draft choice');
 });

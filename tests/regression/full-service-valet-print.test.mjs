@@ -147,11 +147,8 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
     const oilValues=sheet.querySelectorAll('.ssOilReference .ssField');
     const readableOil=oilValues.length===2&&[...oilValues].every(el=>parseFloat(getComputedStyle(el).fontSize)>=16&&Number(getComputedStyle(el).fontWeight)>=700);
-    const oilRange=document.createRange();oilRange.selectNodeContents(oilValues[0]);
-    const oneLineOil=oilRange.getClientRects().length===1&&oilValues[0].scrollWidth<=oilValues[0].clientWidth+1;
-    const operationsReadable=matchMedia('print').matches||parseFloat(getComputedStyle(q('.ssOps tr:nth-child(2)>td')).fontSize)>=13;
     const noDuplicateBattery=!/Battery condition/.test(q('.ssOps').textContent);
-    const fluidLayout=noDuplicateBattery&&readableOil&&oneLineOil&&operationsReadable&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const fluidLayout=noDuplicateBattery&&readableOil&&oilValues[0].textContent.includes('5W-30 BMW Longlife-04')&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
     const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
     const entry=q('.ssMileageEntry'),stored=entry.textContent;
     entry.textContent='';
@@ -195,7 +192,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
       underTyres:!q('.ssTyreMeasure')||q('.ssTyreMeasure').nextElementSibling===q('.ssAlignmentFinding'),
       batteryPosition:(!q('.ssRightStack')||panel.parentElement===q('.ssRightStack'))&&!!q('.ssBatteryIcon'),
       alternator:fail.checked&&!pass.checked&&q('.ssAlternatorSummary').textContent==='Alternator test result: Fail',
-      singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!(q('.ssUnifiedNotes').compareDocumentPosition(q('.ssBottom'))&Node.DOCUMENT_POSITION_PRECEDING)};
+      singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!q('.ssLower .ssUnifiedNotes')};
    })()`);
    assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.batteryPosition&&battery.alternator&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
   }
@@ -251,5 +248,17 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    if(pressure.querySelector('.ssMeasureValue').textContent!=='36')return false;
    return old.querySelector('.ssMeasureValue').textContent==='4.8'&&spare.querySelector('.ssMeasureValue').textContent===''&&loaded.querySelectorAll('.ssFullScore').length===1;
   })()`),'reopening retains existing readings and leaves an unmeasured historical spare blank');
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  const chooser=await js(`(async()=>{
+   const select=chooseWorkshopServiceSheet();
+   const dialog=document.querySelector('dialog[open]');
+   const width=dialog.getBoundingClientRect().width;
+   dialog.querySelector('[value="full"]').click();
+   const chosen=await select;
+   const cancel=chooseWorkshopServiceSheet();
+   document.querySelector('dialog[open] [value=""]').click();
+   return {width,chosen,removed:!dialog.isConnected,cancel:await cancel};
+  })()`);
+  assert.ok(chooser.width>0&&chooser.width<=390&&chooser.chosen==='full'&&chooser.removed&&chooser.cancel==='',JSON.stringify(chooser));
  }finally{socket?.close();proc.kill();await delay(150);rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
 });

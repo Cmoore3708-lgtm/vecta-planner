@@ -89,7 +89,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       sheetScale:calcZoom,
       printSpacing:getComputedStyle(sheet).justifyContent==='space-between'&&
        getComputedStyle(q('.ssFooter')).position==='static'&&
-       box('.ssFooter').top-box('.ssUnifiedNotes').bottom<45&&
+       box('.ssFooter').top-box('.ssBottom').bottom<45&&
        box('.servicePrint').bottom-box('.ssFooter').bottom<9&&
        box('.ssTopGrid').top-box('.ssSection:has(.ssFluidsHorizontal)').bottom>=12,
 
@@ -121,7 +121,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
       underTyres:!q('.ssTyreMeasure')||q('.ssTyreMeasure').nextElementSibling===q('.ssAlignmentFinding'),
       batteryPosition:(!q('.ssRightStack')||panel.parentElement===q('.ssRightStack'))&&!!q('.ssBatteryIcon'),
       alternator:fail.checked&&!pass.checked&&q('.ssAlternatorSummary').textContent==='Alternator test result: Fail',
-      singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!(q('.ssUnifiedNotes').compareDocumentPosition(q('.ssBottom'))&Node.DOCUMENT_POSITION_PRECEDING)};
+      singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!q('.ssLower .ssUnifiedNotes')};
    })()`);
    assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.batteryPosition&&battery.alternator&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
   }

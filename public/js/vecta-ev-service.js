@@ -72,6 +72,55 @@ function sizeServicePaper(){
   const paper=document.getElementById('printSheet');
   if(paper)paper.style.setProperty('--service-paper-scale',String(Math.min(1,document.documentElement.clientWidth/(210*96/25.4))));
 }
+// The booked type drives both the checklist and its presentation. Job notes
+// describe work, not the service package: a Full also includes an oil change.
+function bookedServiceSheetVariant(job){
+  if(!job)return '';
+  const types=typeof jobTypeValues==='function'?jobTypeValues(job):
+    Array.isArray(job.job_types)&&job.job_types.length?job.job_types:String(job.job_type||'').split(/\s*\|\|\s*/);
+  const values=[...types,job.service_type,job.serviceType,job.service_choice,job.serviceChoice];
+  const full=values.some(v=>/^(?:full|major)\s+service\b/i.test(String(v||'').trim())||/^full$/i.test(String(v||'').trim()));
+  const interim=values.some(v=>/^interim\s+service\b/i.test(String(v||'').trim())||/^(?:interim|(?:engine\s+)?oil\s*(?:&|and)\s*filter\s+change)$/i.test(String(v||'').trim()));
+  return full===interim?'':full?'full':'interim';
+}
+function serviceSheetVariant(job,sheet){
+  const choice=sheet?.dataset.sheetChoice;
+  if(choice==='ev'||(choice!=='standard'&&(sheet?.dataset.electricService==='true'||isBatteryElectricService(job))))return 'ev';
+  const variant=bookedServiceSheetVariant(job)||sheet?.dataset.serviceVariant;
+  return variant==='full'||variant==='interim'?variant:'';
+}
+function chooseWorkshopServiceSheet(){
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.className='workshopServiceSheetChoice';
+    dialog.setAttribute('aria-label','Choose a service sheet');
+    dialog.innerHTML='<form method="dialog"><p>This job doesn’t have a Full or Interim Service recorded. Which sheet should open?</p><button value="" autofocus>Cancel</button> <button value="full">Full Service</button> <button value="interim">Interim Service</button></form>';
+    dialog.addEventListener('close',()=>{const choice=dialog.returnValue;dialog.remove();resolve(choice==='full'||choice==='interim'?choice:'');},{once:true});
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  });
+}
+function isServiceReplacementFilter(label){
+  return /^(?:(?:engine )?oil (?:&|and) filter change|air filter|pollen filter|cabin (?:air )?filter|fuel filter)$/i.test(label.trim());
+}
+function restoreFullServiceOperationRows(sheet){
+  const table=sheet.querySelector('.ssOps');
+  if(!table)return;
+  const rows=Array.from(table.querySelectorAll('tr')).filter(row=>row.querySelector('td'));
+  const oil=rows.find(row=>/^(?:interim service|(?:engine )?oil (?:&|and) filter change)$/i.test(row.querySelector('td').textContent.trim()));
+  if(!oil)return;
+  const oilLabel=oil.querySelector('td');
+  if(/^interim service$/i.test(oilLabel.textContent.trim()))oilLabel.textContent='Oil & filter change';
+  let before=oil;
+  for(const label of ['Air filter','Pollen filter','Fuel filter','Spark plugs']){
+    const pattern=label==='Pollen filter'?/^(?:pollen filter|cabin (?:air )?filter)$/i:null;
+    const existing=rows.find(row=>{const name=row.querySelector('td').textContent.trim();return pattern?pattern.test(name):label.toLowerCase()===name.toLowerCase();});
+    if(existing){before=existing;continue;}
+    const row=sheet.ownerDocument.createElement('tr');
+    row.innerHTML='<td>'+label+'</td><td class="ssDone"><span class="ssCheck" role="checkbox" tabindex="0" onclick="toggleServiceCheck(this)"></span></td>';
+    before.after(row);before=row;
+  }
+}
 function mountServiceSheetSelector(controls,sheet,job){
   if(sheet){
     sizeServicePaper();
@@ -81,15 +130,22 @@ function mountServiceSheetSelector(controls,sheet,job){
   const doc=sheet.ownerDocument,select=doc.createElement('select');
   select.setAttribute('aria-label','Service sheet type');
   const detected=job?.fuel_type||job?.fuelType||job?.registration?isBatteryElectricService(job):!!sheet.dataset.electricService;
-  for(const [value,label] of [['auto','Auto · '+(detected?'EV':'Standard')],['ev','EV sheet'],['standard','Standard sheet']]){
+  const booked=serviceSheetVariant(job,sheet),title=booked==='full'?'Full Service':booked==='interim'?'Interim Service':'Combustion';
+  for(const [value,label] of [['auto','Auto · '+(detected?'EV':title)],['ev','EV sheet'],['standard',title+' sheet']]){
     const option=doc.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);
   }
   select.value=sheet.dataset.sheetChoice||'auto';
   const label=doc.createElement('label');label.textContent='Service sheet ';label.appendChild(select);controls.prepend(label);
-  select.onchange=()=>{
+  select.onchange=async()=>{
+    const choice=select.value;
+    const previous=sheet.dataset.sheetChoice||'auto';
+    const needsChoice=(choice==='standard'||(choice==='auto'&&!detected))&&!bookedServiceSheetVariant(job)&&!sheet.dataset.serviceVariant;
+    const picked=needsChoice?await chooseWorkshopServiceSheet():'';
+    if(needsChoice&&!picked){select.value=previous;return;}
+    if(picked)sheet.dataset.serviceVariant=picked;
     // A disconnected sheet also cancels any in-flight Haynes rendering.
     const next=sheet.cloneNode(true);sheet.replaceWith(next);sheet=next;
-    switchServiceSheet(sheet,job,select.value);
+    switchServiceSheet(sheet,job,choice);
     prepareBookedPaperwork(sheet,job);
     sheet.querySelectorAll('[data-optional-tool]').forEach(node=>node.remove());
     updateServiceHealthScore();watchServiceSheetDraft();persistServiceSheetDraft();
@@ -145,7 +201,8 @@ function prepareInterimServicePresentation(sheet,operations){
   for(const wash of sheet.querySelectorAll('.ssWashHove'))park(wash);
   if(!operations)return;
   const original=Array.from(operations.querySelectorAll('tr')).filter(row=>row.querySelector('td'));
-  const legacy=/^interim service$/i.test(original[0]?.querySelector('td')?.textContent.trim()||'');
+  const firstLabel=original[0]?.querySelector('td')?.textContent.trim()||'';
+  const legacy=/^interim service$/i.test(firstLabel)||original.some(row=>/^(?:air filter|pollen filter|fuel filter)$/i.test(row.querySelector('td').textContent.trim()));
   const operationRows=new Map();
   for(const row of original){
     row.querySelector('.ssDone .ssCheck[aria-checked="true"]')?.classList.add('selected');
@@ -156,7 +213,7 @@ function prepareInterimServicePresentation(sheet,operations){
       if(legacy&&row===original[0])label.textContent='Engine oil and filter change';
       // A legacy generic template showed Full-only checks. Keep any marked
       // completed or specifically recorded operation; omit untouched defaults.
-      else if(legacy&&/^(?:air filter|pollen filter|fuel filter|spark plugs|battery condition|tyre pressures(?: set)?|warning lights(?: checked)?)$/i.test(text)&&!row.querySelector('.ssDone .selected,.ssDone [aria-checked="true"]'))park(row);
+      else if(legacy&&/^(?:air filter|pollen filter|fuel filter|spark plugs|battery condition|tyre pressures(?: set)?|warning lights(?: checked)?)$/i.test(text)&&!row.querySelector('.ssDone .selected,.ssDone [aria-checked="true"],.ssHaynesRequiredCheck[data-manual="true"]'))park(row);
       continue;
     }
     operationRows.set(fluid[0],row);
@@ -278,20 +335,28 @@ function prepareBookedPaperwork(sheet, job) {
   if (!sheet || sheet.dataset.sheetType !== 'service') return;
   globalThis.consolidateServiceNotes?.(sheet);
   const operations = sheet.querySelector('.ssOps');
-  const types=[job?.job_type,job?.service_type,job?.serviceType].filter(Boolean).join(' ');
-  const interim = !/\b(?:full|major) service\b/i.test(types)&&(sheet.classList.contains('interimServicePrint')||/\b(?:interim service|oil\s*(?:&|and)\s*filter change)\b/i.test(types));
-  const standard = sheet.dataset.electricService!=='true'&&sheet.dataset.sheetChoice!=='ev'&&!isBatteryElectricService(job);
-  const full = !interim&&standard&&(/\bfull service\b/i.test(types)||(!types&&sheet.classList.contains('ssFullLayout')));
-  if(full)prepareFullServicePresentation(sheet);
-  else if(sheet.classList.contains('ssFullLayout'))restoreFullServicePresentation(sheet);
-  if (interim) {
-    if(standard){
-      sheet.classList.add('interimServicePrint');
-      prepareInterimServicePresentation(sheet,operations);
+  const variant=serviceSheetVariant(job,sheet);
+  const full=variant==='full',interim=variant==='interim',standard=variant!=='ev';
+  if(full){
+    if(sheet.classList.contains('ssInterimLayout'))restoreInterimServicePresentation(sheet);
+    sheet.classList.remove('interimServicePrint');
+    for(const node of sheet.querySelectorAll('.ssInterimNotCompleted'))node.classList.remove('ssInterimNotCompleted');
+    restoreFullServiceOperationRows(sheet);
+    prepareFullServicePresentation(sheet);
+  }else if(sheet.classList.contains('ssFullLayout'))restoreFullServicePresentation(sheet);
+  if(interim){
+    sheet.classList.add('interimServicePrint');
+    prepareInterimServicePresentation(sheet,operations);
+    // Keep existing tyre/brake readings in the sheet if a historic template
+    // needs converting; they aren't displayed as part of Interim Service.
+    for(const node of sheet.querySelectorAll('.ssMeasureGrid,.ssHaynesLowerGrid>.ssRightStack,.ssHaynesLowerGrid>.ssSection:has(>.ssTyreMeasure),.ssGuide,.ssSection:has(>.ssHealth),.ssSection:has(>.ssHealthChecks)')){
+      if(!sheet.contains(node))continue;
+      const marker=sheet.ownerDocument.createElement('template');
+      marker.dataset.interimParked=node.outerHTML;
+      node.replaceWith(marker);
     }
-    for (const section of sheet.querySelectorAll('.ssInterimNotCompleted,.ssMeasureGrid,.ssGuide')) section.remove();
-    sheet.querySelector('.ssHealth')?.closest('.ssSection')?.remove();
   }
+  if(full||interim)sheet.dataset.serviceVariant=variant;
   if (!operations) return;
   const rows = Array.from(operations.querySelectorAll('tr'));
   const heading = rows.shift();
@@ -325,9 +390,11 @@ function prepareBookedPaperwork(sheet, job) {
     }else if(tick.getAttribute('aria-disabled')==='true'){
       tick.removeAttribute('aria-disabled');tick.removeAttribute('tabindex');
     }
-    tick.classList.toggle('selected',visual.checked);
-    tick.setAttribute('aria-checked',String(visual.checked));
-    tick.parentElement.dataset.required = String(visual.checked);
+    if(!visual.routine&&tick.dataset.manual==='true')continue;
+    const required=visual.checked&&(!standard||isServiceReplacementFilter(label));
+    tick.classList.toggle('selected',required);
+    tick.setAttribute('aria-checked',String(required));
+    tick.parentElement.dataset.required = String(required);
   }
 }
 
