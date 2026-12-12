@@ -830,6 +830,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  }
  #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure{table-layout:fixed;width:100%}
  #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(1){width:32%!important}
- #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:is(:nth-child(2),:nth-child(3)){width:18%!important}
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(2),
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(3){width:18%!important}
  #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:last-child{width:32%!important}
 }
