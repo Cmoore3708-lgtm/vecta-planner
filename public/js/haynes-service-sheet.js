@@ -343,8 +343,8 @@ const batteryVerdicts={
 };
 const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
 function bindBatteryAndAlignment(sheet){
- const tyreArea=sheet.querySelector('.ssTyreMeasure')?.closest('.ssMeasureGrid');
- const anchor=tyreArea||sheet.querySelector('.ssFooter');
+ const tyreArea=sheet.querySelector('.ssTyreMeasure')?.closest('.ssMeasureGrid,.ssHaynesLowerGrid');
+ const anchor=tyreArea||sheet.querySelector('.ssBottom,.ssFooter');
  if(!anchor)return;
  let panel=sheet.querySelector('.ssConditionFindings');
  if(!panel){
