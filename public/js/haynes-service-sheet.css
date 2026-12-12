@@ -817,3 +817,20 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  .servicePrint .ssAlternatorSummary[data-tone="green"]{color:#146036}
  .servicePrint .ssAlternatorSummary[data-tone="red"]{color:#a51f29}
 }
+
+/* Plain service paperwork is scaled as a sheet on phones. Keep the inspection
+   columns compact; only the existing advisories row spans the paper. */
+@media screen and (max-width:650px){
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) :is(.ssHaynesLowerGrid,.ssMeasureGrid){
+  grid-template-columns:minmax(0,.96fr) minmax(0,1fr);align-items:start;
+ }
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssHaynesLowerGrid>.ssLower{grid-column:1/-1}
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) :is(.ssHaynesLowerGrid,.ssMeasureGrid)>.ssRightStack{
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;align-items:start;
+ }
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure{table-layout:fixed;width:100%}
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(1){width:32%!important}
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(2),
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:nth-child(3){width:18%!important}
+ #printSheet>.servicePrint[data-sheet-type="service"]:not(.ssFullLayout,.ssInterimLayout) .ssTyreMeasure tr>*:last-child{width:32%!important}
+}

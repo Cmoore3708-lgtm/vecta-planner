@@ -86,7 +86,7 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
   const setup=await command('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
    const sheet=document.querySelector('.servicePrint'),info=sheet.querySelector('.ssHaynesHeaderInfo');
    document.body.classList.add('servicePreviewing');sheet.querySelector('.ssHeader').style.removeProperty('width');
-   sheet.dataset.sheetChoice='standard';sheet.dataset.jobId='test-peugeot';
+   sheet.dataset.sheetType='service';sheet.dataset.sheetChoice='standard';sheet.dataset.jobId='test-peugeot';
    sheet.querySelector('.ssPlateReg').textContent='CV72JSX';
    info.querySelector('span').textContent='PEUGEOT 208 ACTIVE PREMIUM PURETECH S/S';
    info.children[1].insertAdjacentHTML('afterend','<div class="ssEngineOilSummary"></div><div class="ssJobOilLookup"></div>');
@@ -111,8 +111,8 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
    sheet.querySelector('.ssHaynesRequiredCheck').click();
    return info.children.length===3&&!sheet.querySelector('.ssOilChoice')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes('3.25 L')&&sheet.querySelector('.ssEngineOilSummary').textContent.includes(oil.specification);
   })()`});assert.equal(setup.result.value,true);
-  for(const [width,media] of [[1366,'screen'],[390,'screen'],[794,'print']]){
-   await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});
+  for(const [width,media] of [[1366,'screen'],[375,'screen'],[390,'screen'],[430,'screen'],[794,'print']]){
+   await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});
    await command('Emulation.setEmulatedMedia',{media});
    const checkbox=await command('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
     const required=document.querySelector('.ssHaynesRequiredCheck[aria-checked="true"]');
@@ -128,6 +128,23 @@ test('Polestar header fits and the completed Peugeot service sheet prints on one
     const header=box('.ssHeader'),info=box('.ssHaynesHeaderInfo'),oil=box('.ssEngineOilSummary');
     return info.left>=header.left-1&&info.right<=header.right+1&&info.height<55&&header.height<230&&oil.height>0&&oil.top>=header.bottom-1;
    })()`});assert.ok(bounds.result.value,'Peugeot layout at '+width+' '+media);
+   if(width<500&&media==='screen'){
+    const compact=await command('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
+     const sheet=document.querySelector('.servicePrint'),q=s=>sheet.querySelector(s),box=s=>q(s).getBoundingClientRect();
+     const tyres=box('.ssTyreMeasure'),paper=box('.ssHaynesLowerGrid'),brakes=box('.ssRightStack'),pads=box('.ssRightStack table'),battery=box('.ssBatteryTest');
+     const row=box('.ssTyreMeasure th:first-child'),advisories=box('.ssLower');
+     return {plain:!sheet.classList.contains('ssFullLayout')&&!sheet.classList.contains('ssInterimLayout'),
+      tyreWidth:tyres.width/paper.width,positionWidth:row.width/tyres.width,
+      sideBySide:brakes.left>=tyres.right-1&&Math.abs(brakes.top-tyres.top)<24,
+      batteryFits:battery.left>=brakes.left-1&&battery.right<=brakes.right+1&&battery.top>=pads.bottom,
+      advisoriesBelow:advisories.top>=Math.max(battery.bottom,tyres.bottom)-1&&advisories.width/paper.width>.96,
+      hasAlignment:q('.ssTyreMeasure').nextElementSibling===q('.ssAlignmentFinding'),
+      noOverflow:document.documentElement.scrollWidth<=document.documentElement.clientWidth+2};
+    })()`});
+    const m=compact.result.value;
+    assert.ok(m.plain&&m.tyreWidth<.52&&m.positionWidth<.42&&m.sideBySide&&m.batteryFits&&m.advisoriesBelow&&m.hasAlignment&&m.noOverflow,JSON.stringify(m));
+   }
+
   }
   const printed=await command('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
    const visible=s=>document.querySelector(s).getBoundingClientRect().height>0;
