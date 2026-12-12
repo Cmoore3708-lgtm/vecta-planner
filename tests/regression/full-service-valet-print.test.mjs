@@ -190,9 +190,10 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const inside=[badge,summary].every(el=>el.getBoundingClientRect().right<=sheet.getBoundingClientRect().right+1);
     return {inside,score:badge.textContent,tone:badge.dataset.tone,visible:(matchMedia('print').matches?summary:q('.ssAlignmentControl')).offsetHeight>0,text:summary.textContent,
       underTyres:!q('.ssTyreMeasure')||q('.ssTyreMeasure').nextElementSibling===q('.ssAlignmentFinding'),
+      batteryPosition:(!q('.ssRightStack')||panel.parentElement===q('.ssRightStack'))&&!!q('.ssBatteryIcon'),
       singleNotes:!!q('.ssUnifiedNotes')&&sheet.querySelectorAll('.ssNotesArea,.ssBrakeNotes,.ssBoxNotes').length===1&&!!(q('.ssUnifiedNotes').compareDocumentPosition(q('.ssBottom'))&Node.DOCUMENT_POSITION_PRECEDING)};
    })()`);
-   assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
+   assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.batteryPosition&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
   }
   assert.equal(await js(`(()=>{
    const spec=document.querySelector('.ssOilReference:first-child .ssField'),existing=spec.textContent;

@@ -31,15 +31,16 @@ test('battery score starts unrecorded; explicit tester verdict controls colour i
  const {sheet,root}=sheetFrom();
  assert.equal(badge(sheet).textContent,'Battery test not recorded');
  assert.equal(badge(sheet).dataset.tone,'neutral');
+ assert.doesNotMatch(badge(sheet).textContent,/fully tested/);
  choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
  assert.equal(badge(sheet).dataset.tone,'green');
- assert.equal(badge(sheet).textContent,'100% battery health · Good');
+ assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 100%. Good');
  choose(verdict(sheet),'recharge');assert.equal(badge(sheet).dataset.tone,'amber');
  assert.match(badge(sheet).textContent,/Good — recharge/);
  choose(verdict(sheet),'retest');assert.equal(badge(sheet).dataset.tone,'amber');
  assert.match(badge(sheet).textContent,/Charge and retest/);
  choose(verdict(sheet),'replace');score(sheet).value='0';score(sheet).oninput();
- assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/^0%.*Replacement recommended/);
+ assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/health is 0%.*Replacement recommended/);
  score(sheet).value='101';score(sheet).oninput();
  assert.equal(badge(sheet).dataset.tone,'neutral');assert.doesNotMatch(badge(sheet).textContent,/101|Replacement/);
  root.initServiceConditionFindings(sheet);
@@ -56,7 +57,7 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  ({sheet,root}=sheetFrom(html));
  // linkedom stores HTML checked attributes but does not reflect them as a live property.
  if(alignment(sheet).hasAttribute('checked')&&alignment(sheet).checked===undefined){alignment(sheet).checked=true;alignment(sheet).onchange();}
- assert.equal(badge(sheet).textContent,'37% battery health · Replacement recommended');
+ assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 37%. Replacement recommended');
  assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,false);
  const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
  assert.equal(sections.find(x=>x.title==='12V battery test').tone,'red');

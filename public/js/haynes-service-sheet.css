@@ -794,3 +794,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
   height:21px!important;padding-block:0!important;font-size:13px!important;line-height:1.18!important;
  }
 }
+
+.servicePrint .ssRightStack>.ssConditionFindings{grid-column:1/-1;margin:2px 0 0;align-content:start}
+.servicePrint .ssBatteryIcon{vertical-align:middle;margin-right:5px;flex:none}
+@media print{.servicePrint .ssBatteryIcon{width:18px;height:13px}}
