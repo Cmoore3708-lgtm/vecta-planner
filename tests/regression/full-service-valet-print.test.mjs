@@ -150,7 +150,8 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const oilRange=document.createRange();oilRange.selectNodeContents(oilValues[0]);
     const oneLineOil=oilRange.getClientRects().length===1&&oilValues[0].scrollWidth<=oilValues[0].clientWidth+1;
     const operationsReadable=matchMedia('print').matches||parseFloat(getComputedStyle(q('.ssOps tr:nth-child(2)>td')).fontSize)>=13;
-    const fluidLayout=readableOil&&oneLineOil&&operationsReadable&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const noDuplicateBattery=!/Battery condition/.test(q('.ssOps').textContent);
+    const fluidLayout=noDuplicateBattery&&readableOil&&oneLineOil&&operationsReadable&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
     const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
     const entry=q('.ssMileageEntry'),stored=entry.textContent;
     entry.textContent='';

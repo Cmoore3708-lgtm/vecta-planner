@@ -416,6 +416,11 @@ root.consolidateServiceNotes=consolidateServiceNotes;
 root.initServiceConditionFindings=function(sheet){
  consolidateServiceNotes(sheet);
  bindBatteryAndAlignment(sheet);
+ if(sheet.querySelector('.ssBatteryTest')){
+  for(const row of sheet.querySelectorAll('.ssOps tr')){
+   if(/^battery condition$/i.test(row.querySelector('td:first-child')?.textContent.trim()||''))row.remove();
+  }
+ }
 };
 root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;

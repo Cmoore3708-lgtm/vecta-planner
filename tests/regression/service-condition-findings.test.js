@@ -8,7 +8,7 @@ import {serviceSheetSections,customerServicePdf} from '../../lib/customer-servic
 
 const source=fs.readFileSync('public/js/haynes-service-sheet.js','utf8');
 const recovery=fs.readFileSync('public/js/vecta-paperwork-recovery.js','utf8');
-function sheetFrom(html='<main class="servicePrint"><div class="ssMeasureGrid"><section class="ssSection"><div class="ssTitle">Tyres</div><table class="ssTyreMeasure"><tr><td>Front left</td></tr></table><div class="ssBoxNotes">Notes: shoulder wear</div></section></div><div class="ssLower"><section class="ssSection"><div class="ssTitle">Previous MOT advisories</div><table class="ssMotTable"><tr><td>Test advisory</td></tr></table></section><section class="ssSection"><div class="ssTitle">Technician Notes</div><div class="ssNotesArea editable">Original note</div></section></div><div class="ssBottom"></div><footer class="ssFooter"></footer></main>'){
+function sheetFrom(html='<main class="servicePrint"><table class="ssOps"><tr><th>Item</th></tr><tr><td>Battery condition</td></tr><tr><td>Tyre pressures set</td></tr></table><div class="ssMeasureGrid"><section class="ssSection"><div class="ssTitle">Tyres</div><table class="ssTyreMeasure"><tr><td>Front left</td></tr></table><div class="ssBoxNotes">Notes: shoulder wear</div></section></div><div class="ssLower"><section class="ssSection"><div class="ssTitle">Previous MOT advisories</div><table class="ssMotTable"><tr><td>Test advisory</td></tr></table></section><section class="ssSection"><div class="ssTitle">Technician Notes</div><div class="ssNotesArea editable">Original note</div></section></div><div class="ssBottom"></div><footer class="ssFooter"></footer></main>'){
  const {document}=parseHTML(html),root={};
  vm.runInNewContext(source,{window:root,document});
  vm.runInNewContext(recovery,{window:root,document});
@@ -32,6 +32,8 @@ test('battery score starts unrecorded; explicit tester verdict controls colour i
  assert.equal(badge(sheet).textContent,'Battery test not recorded');
  assert.equal(badge(sheet).dataset.tone,'neutral');
  assert.doesNotMatch(badge(sheet).textContent,/fully tested/);
+ assert.doesNotMatch(sheet.querySelector('.ssOps').textContent,/Battery condition/);
+ assert.match(sheet.querySelector('.ssOps').textContent,/Tyre pressures set/);
  choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
  assert.equal(badge(sheet).dataset.tone,'green');
  assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 100%. Good');
