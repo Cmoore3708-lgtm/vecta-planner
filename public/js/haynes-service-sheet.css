@@ -798,3 +798,22 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 .servicePrint .ssRightStack>.ssConditionFindings{grid-column:1/-1;margin:2px 0 0;align-content:start}
 .servicePrint .ssBatteryIcon{vertical-align:middle;margin-right:5px;flex:none}
 @media print{.servicePrint .ssBatteryIcon{width:18px;height:13px}}
+
+.servicePrint .ssBatteryControls{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:6px}
+.servicePrint .ssBatteryControls:has(.ssAlternatorControls[hidden]){grid-template-columns:minmax(0,1fr)}
+.servicePrint .ssBatteryInputs{display:flex;align-items:end;flex-wrap:wrap;gap:5px 8px}
+.servicePrint .ssAlternatorControls{margin:0;padding:0;border:0;min-width:0}
+.servicePrint .ssAlternatorControls[hidden],.servicePrint .ssBatteryVerdictPrint[hidden],.servicePrint .ssAlternatorSummary[hidden]{display:none!important}
+.servicePrint .ssAlternatorControls legend{padding:0;margin-bottom:4px}
+.servicePrint .ssAlternatorChoices{display:flex;gap:8px}
+.servicePrint .ssAlternatorChoices label{display:flex;flex-direction:row;align-items:center;gap:3px;cursor:pointer}
+.servicePrint .ssAlternatorChoices input{appearance:none;display:grid;place-content:center;box-sizing:border-box;width:16px;height:16px;min-height:16px;margin:0;border:1px solid #53616d;border-radius:3px}
+.servicePrint .ssAlternatorChoices input:checked{background:#23734d;color:#fff}
+.servicePrint .ssAlternatorChoices label:has(input[value="fail"]:checked) input{background:#b9232c}
+.servicePrint .ssAlternatorChoices input:checked::before{content:'✓';font-size:13px;line-height:1}
+@media screen{.servicePrint .ssBatteryVerdictPrint,.servicePrint .ssAlternatorSummary{display:none!important}}
+@media print{
+ .servicePrint .ssBatteryVerdictPrint,.servicePrint .ssAlternatorSummary{display:inline-block;margin:2px 4px 0 0;padding:1px 3px;font-size:inherit;font-weight:bold}
+ .servicePrint .ssAlternatorSummary[data-tone="green"]{color:#146036}
+ .servicePrint .ssAlternatorSummary[data-tone="red"]{color:#a51f29}
+}

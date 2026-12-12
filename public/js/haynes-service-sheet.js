@@ -352,12 +352,16 @@ function bindBatteryAndAlignment(sheet){
  if(!panel){
   (side||fallback).insertAdjacentHTML(side?'beforeend':'beforebegin',`<div class="ssConditionFindings">
    <section class="ssSection ssBatteryTest">
-    <div class="ssTitle"><svg class="ssBatteryIcon" viewBox="0 0 36 26" width="29" height="21" aria-hidden="true" focusable="false"><rect x="6" y="3" width="6" height="5" rx="1" fill="#bac6cf"/><rect x="24" y="3" width="6" height="5" rx="1" fill="#ef6262"/><rect x="2" y="7" width="32" height="17" rx="3" fill="#20272f" stroke="#f3f5f7" stroke-width="1.5"/><path d="M5 10h26" fill="none" stroke="#7e8995" stroke-width="1.2"/><path d="M8 16h6m8 0h6m-3-3v6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>12V battery test</div>
+    <div class="ssTitle"><svg class="ssBatteryIcon" viewBox="0 0 36 26" width="29" height="21" aria-hidden="true" focusable="false"><rect x="6" y="3" width="6" height="5" rx="1" fill="#bac6cf"/><rect x="24" y="3" width="6" height="5" rx="1" fill="#ef6262"/><rect x="2" y="7" width="32" height="17" rx="3" fill="#20272f" stroke="#f3f5f7" stroke-width="1.5"/><path d="M5 10h26" fill="none" stroke="#7e8995" stroke-width="1.2"/><path d="M8 16h6m8 0h6m-3-3v6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><span class="ssBatteryTitle">12V battery &amp; alternator test</span></div>
     <div class="ssBatteryControls">
-     <label>Tester’s health score (%) <input type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="Tester’s battery health score (%)"></label>
-     <label>Tester’s result <select aria-label="Battery tester result"><option value="">Not recorded</option><option value="good">Good</option><option value="recharge">Good — recharge</option><option value="retest">Charge and retest</option><option value="replace">Replace battery</option></select></label>
+     <div class="ssBatteryInputs"><label>Tester’s health score (%) <input type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="Tester’s battery health score (%)"></label>
+     <label>Tester’s result <select aria-label="Battery tester result"><option value="">Not recorded</option><option value="good">Good</option><option value="recharge">Good — recharge</option><option value="retest">Charge and retest</option><option value="replace">Replace battery</option></select></label></div>
+     <fieldset class="ssAlternatorControls"><legend>Alternator test result</legend>
+      <div class="ssAlternatorChoices"><label><input type="radio" name="vecta-service-alternator" value="pass">Pass</label><label><input type="radio" name="vecta-service-alternator" value="fail">Fail</label></div>
+     </fieldset>
     </div>
     <div class="ssBatterySummary" aria-live="polite"></div>
+    <div class="ssBatteryVerdictPrint" hidden></div><div class="ssAlternatorSummary" hidden></div>
    </section>
    <section class="ssSection ssAlignmentFinding">
     <div class="ssTitle">Tyre wear</div>
@@ -371,7 +375,13 @@ function bindBatteryAndAlignment(sheet){
  const finding=sheet.querySelector('.ssAlignmentFinding');
  if(tyreTable&&finding&&tyreTable.nextElementSibling!==finding)tyreTable.after(finding);
  finding?.classList.toggle('ssAlignmentBelowTyres',!!tyreTable);
- const score=panel.querySelector('.ssBatteryControls input'), verdict=panel.querySelector('select');
+ const score=panel.querySelector('.ssBatteryInputs input'), verdict=panel.querySelector('select');
+ const electric=sheet.dataset.electricService==='true';
+ const title=panel.querySelector('.ssBatteryTitle');
+ const alternator=panel.querySelector('.ssAlternatorControls'),alternatorResult=panel.querySelector('.ssAlternatorSummary');
+ const testerResult=panel.querySelector('.ssBatteryVerdictPrint');
+ title.textContent=electric?'12V battery test':'12V battery & alternator test';
+ alternator.hidden=electric;
  const badge=panel.querySelector('.ssBatterySummary'),alignment=finding?.querySelector('.ssAlignmentControl input');
  const message=finding?.querySelector('.ssAlignmentSummary');
  if(!score||!verdict||!badge||!alignment||!message)return;
@@ -383,14 +393,22 @@ function bindBatteryAndAlignment(sheet){
   score.setAttribute('aria-invalid',String(invalid));
   score.title=invalid?'Enter a whole percentage from 0 to 100':'';
   badge.textContent=invalid?'Battery health score not recorded':
-   [valid?'We have fully tested your battery and its overall health is '+Number(value)+'%.':'',record?.[1]||''].filter(Boolean).join(' ')||'Battery test not recorded';
+   valid?'We have fully tested your battery and its overall health is '+Number(value)+'%.':record?'Battery health score not recorded':'Battery test not recorded';
+  testerResult.hidden=!record;
+  testerResult.textContent=record?'Battery tester result: '+(verdict.value==='replace'?'Replace battery':record[1]):'';
+ }
+ function refreshAlternator(){
+  const result=alternator.querySelector('input:checked')?.value;
+  alternatorResult.hidden=electric||!['pass','fail'].includes(result);
+  alternatorResult.textContent=alternatorResult.hidden?'':'Alternator test result: '+(result==='pass'?'Pass':'Fail');
+  alternatorResult.dataset.tone=result==='pass'?'green':'red';
  }
  function refreshAlignment(){
   message.hidden=!alignment.checked;
   message.closest('.ssAlignmentFinding').classList.toggle('hasRecommendation',alignment.checked);
  }
- score.oninput=refreshBattery;verdict.onchange=refreshBattery;alignment.onchange=refreshAlignment;
- refreshBattery();refreshAlignment();
+ score.oninput=refreshBattery;verdict.onchange=refreshBattery;alternator.onchange=refreshAlternator;alignment.onchange=refreshAlignment;
+ refreshBattery();refreshAlternator();refreshAlignment();
 }
 function consolidateServiceNotes(sheet){
  const notes=sheet.querySelector('.ssNotesArea'),section=notes?.closest('.ssSection');

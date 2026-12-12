@@ -36,13 +36,14 @@ test('battery score starts unrecorded; explicit tester verdict controls colour i
  assert.match(sheet.querySelector('.ssOps').textContent,/Tyre pressures set/);
  choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
  assert.equal(badge(sheet).dataset.tone,'green');
- assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 100%. Good');
+ assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 100%.');
  choose(verdict(sheet),'recharge');assert.equal(badge(sheet).dataset.tone,'amber');
- assert.match(badge(sheet).textContent,/Good — recharge/);
+ assert.match(sheet.querySelector('.ssBatteryVerdictPrint').textContent,/Good — recharge/);
  choose(verdict(sheet),'retest');assert.equal(badge(sheet).dataset.tone,'amber');
- assert.match(badge(sheet).textContent,/Charge and retest/);
+ assert.match(sheet.querySelector('.ssBatteryVerdictPrint').textContent,/Charge and retest/);
  choose(verdict(sheet),'replace');score(sheet).value='0';score(sheet).oninput();
- assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/health is 0%.*Replacement recommended/);
+ assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/health is 0%/);
+ assert.doesNotMatch(badge(sheet).textContent,/replace/i);
  score(sheet).value='101';score(sheet).oninput();
  assert.equal(badge(sheet).dataset.tone,'neutral');assert.doesNotMatch(badge(sheet).textContent,/101|Replacement/);
  root.initServiceConditionFindings(sheet);
@@ -59,10 +60,11 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  ({sheet,root}=sheetFrom(html));
  // linkedom stores HTML checked attributes but does not reflect them as a live property.
  if(alignment(sheet).hasAttribute('checked')&&alignment(sheet).checked===undefined){alignment(sheet).checked=true;alignment(sheet).onchange();}
- assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 37%. Replacement recommended');
+ assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 37%.');
  assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,false);
  const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
- assert.equal(sections.find(x=>x.title==='12V battery test').tone,'red');
+ assert.equal(sections.find(x=>x.title==='12V battery & alternator test').tone,'red');
+ assert.ok(sections.find(x=>x.title==='12V battery & alternator test').lines.includes('Battery tester result: Replace battery'));
  assert.ok(sections.find(x=>x.title==='Tyres').lines.includes('Front left'));
  assert.ok(sections.find(x=>x.title==='Previous MOT advisories').lines.includes('Test advisory'));
  assert.equal(sheet.querySelector('.ssMotTable').closest('.ssSection').nextElementSibling,sheet.querySelector('.ssConditionFindings'));
@@ -74,4 +76,20 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  assert.ok(pdf.getPageCount()>=1);
  alignment(sheet).checked=false;alignment(sheet).onchange();
  assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
+});
+test('alternator selection is saved, shown on customer paperwork and excluded on an EV sheet',()=>{
+ let {sheet,root}=sheetFrom();
+ const controls=sheet.querySelector('.ssAlternatorControls');
+ assert.equal(sheet.querySelector('.ssAlternatorSummary').hidden,true);
+ const pass=controls.querySelector('[value=pass]');
+ pass.checked=true;pass.setAttribute('checked','');controls.onchange();
+ const html=root.VectaServiceSheetRecovery.snapshot(sheet,'');
+ ({sheet,root}=sheetFrom(html));
+ assert.equal(sheet.querySelector('.ssAlternatorSummary').textContent,'Alternator test result: Pass');
+ assert.ok(serviceSheetSections({html:sheet.outerHTML}).find(x=>x.title==='12V battery & alternator test').lines.includes('Alternator test result: Pass'));
+ sheet.dataset.electricService='true';
+ root.initServiceConditionFindings(sheet);
+ assert.equal(sheet.querySelector('.ssAlternatorControls').hidden,true);
+ assert.equal(sheet.querySelector('.ssAlternatorSummary').hidden,true);
+ assert.ok(!serviceSheetSections({html:sheet.outerHTML}).find(x=>x.title==='12V battery test').lines.some(line=>line.includes('Alternator')));
 });
