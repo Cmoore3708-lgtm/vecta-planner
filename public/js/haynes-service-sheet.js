@@ -486,10 +486,21 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   summary.appendChild(edit);
  }
 
+ let oilMeasure;
  const updateSummary=()=>{
   const [spec,fill]=Array.from(oilFields());
   summary.hidden=electric;
   const specification=spec?.textContent.trim()||'',capacity=compactCapacity(fill?.textContent.trim());
+  if(full&&spec&&specification){
+   // Size unusually long specifications, without shortening the saved wording.
+   oilMeasure??=sheet.ownerDocument.createElement('canvas').getContext?.('2d');
+   if(oilMeasure){
+    oilMeasure.font='bold 16px Arial';
+    const width=oilMeasure.measureText(specification.replace(/\s+/g,' ')).width;
+    const available=Math.min(194,spec.parentElement.clientWidth-8);
+    if(width>0&&available>0)spec.style.setProperty('--ss-oil-fit',Math.min(16,16*available/width).toFixed(2)+'px');
+   }
+  }else spec?.style.removeProperty('--ss-oil-fit');
   const source=specification&&spec?.dataset.jobOil===specification?(spec.dataset.jobOilSource==='GSF'?' · GSF':' · HaynesPro'):specification&&spec?.getAttribute('data-haynes-auto')===specification?' · HaynesPro':'';
   const warning=oilCheckMessage(specification,capacity);
   summaryText.innerHTML='<b>Engine oil'+source+'</b> <span>'+(full?'Oil type':'Grade / specification')+' <strong>'+esc(specification||'Check required')+'</strong></span> <span>Refill <strong>'+esc(capacity||'Check quantity')+'</strong></span>'+(warning?' <em>'+warning+'</em>':'');

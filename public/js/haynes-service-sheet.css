@@ -780,3 +780,17 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings):not(:has(.ssRecommendedWork)){zoom:.92!important;min-height:298mm!important}
  #printSheet>.servicePrint.ssFullLayout:has(.ssConditionFindings):has(.ssRecommendedWork){zoom:.9!important}
 }
+/* Use existing space alongside Health Checks and keep the oil description intact. */
+#printSheet>.servicePrint.ssFullLayout .ssFluidsHorizontal{
+ grid-template-columns:27.5% 13.5% 17% 14.5% 13% 14.5%!important;
+}
+#printSheet>.servicePrint.ssFullLayout .ssOilReference:first-child .ssField{
+ width:100%;max-width:100%;box-sizing:border-box;white-space:nowrap!important;
+ overflow-wrap:normal!important;overflow-x:auto;scrollbar-width:thin;
+ font-size:var(--ss-oil-fit,16px)!important;
+}
+@media screen{
+ #printSheet>.servicePrint.ssFullLayout .ssOps tr:not(:first-child)>td{
+  height:21px!important;padding-block:0!important;font-size:13px!important;line-height:1.18!important;
+ }
+}

@@ -147,7 +147,10 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
     const oilWidth=fluids[0].getBoundingClientRect().width/q('.ssFluidsHorizontal').getBoundingClientRect().width;
     const oilValues=sheet.querySelectorAll('.ssOilReference .ssField');
     const readableOil=oilValues.length===2&&[...oilValues].every(el=>parseFloat(getComputedStyle(el).fontSize)>=16&&Number(getComputedStyle(el).fontWeight)>=700);
-    const fluidLayout=readableOil&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
+    const oilRange=document.createRange();oilRange.selectNodeContents(oilValues[0]);
+    const oneLineOil=oilRange.getClientRects().length===1&&oilValues[0].scrollWidth<=oilValues[0].clientWidth+1;
+    const operationsReadable=matchMedia('print').matches||parseFloat(getComputedStyle(q('.ssOps tr:nth-child(2)>td')).fontSize)>=13;
+    const fluidLayout=readableOil&&oneLineOil&&operationsReadable&&oilWidth<.28&&fluids.some(cell=>cell.textContent.includes('Coolant')&&cell.querySelector('label')?.textContent.trim()==='Tested');
     const filter=getComputedStyle(q('.ssOps').previousElementSibling,'::before').backgroundImage.includes('black-oil-filter.webp');
     const entry=q('.ssMileageEntry'),stored=entry.textContent;
     entry.textContent='';
@@ -191,6 +194,14 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    })()`);
    assert.ok(battery.inside&&battery.visible&&battery.underTyres&&battery.singleNotes&&battery.tone==='red'&&battery.score.includes('37%')&&battery.text.includes('uneven tyre wear'),JSON.stringify({width,medium,...battery}));
   }
+  assert.equal(await js(`(()=>{
+   const spec=document.querySelector('.ssOilReference:first-child .ssField'),existing=spec.textContent;
+   const example='5W-30 BMW Longlife-04 · ACEA C3 · MB 229.51 approval';
+   const set=value=>{spec.textContent=value;spec.dispatchEvent(new Event('input',{bubbles:true}));};
+   set(example);const range=document.createRange();range.selectNodeContents(spec);
+   const fits=spec.textContent===example&&range.getClientRects().length===1&&spec.scrollWidth<=spec.clientWidth+1;
+   set(existing);return fits;
+  })()`),true,'long oil approvals fit on one line without shortening the wording');
   const pdf=await command('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,paperWidth:210/25.4,paperHeight:297/25.4});
   const output=(await PDFDocument.load(Buffer.from(pdf.data,'base64'))).getPages();
   assert.equal(output.length,1,'four MOT advisories and long sample notes still fit a single sheet');
