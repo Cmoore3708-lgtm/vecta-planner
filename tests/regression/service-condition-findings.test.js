@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+import {PDFDocument} from 'pdf-lib';
+import {serviceSheetSections,customerServicePdf} from '../../lib/customer-service-pdf.js';
+
+const source=fs.readFileSync('public/js/haynes-service-sheet.js','utf8');
+const recovery=fs.readFileSync('public/js/vecta-paperwork-recovery.js','utf8');
+function sheetFrom(html='<main class="servicePrint"><div class="ssMeasureGrid"><section class="ssSection"><table class="ssTyreMeasure"></table></section></div><footer class="ssFooter"></footer></main>'){
+ const {document}=parseHTML(html),root={};
+ vm.runInNewContext(source,{window:root,document});
+ vm.runInNewContext(recovery,{window:root,document});
+ const sheet=document.querySelector('.servicePrint');
+ root.initServiceConditionFindings(sheet);
+ return {sheet,root};
+}
+const badge=sheet=>sheet.querySelector('.ssBatterySummary');
+const score=sheet=>sheet.querySelector('.ssBatteryControls input');
+const verdict=sheet=>sheet.querySelector('.ssBatteryControls select');
+const alignment=sheet=>sheet.querySelector('.ssAlignmentControl input');
+function choose(select,value){
+ for(const option of select.options){
+  if(option.value===value)option.setAttribute('selected','');
+  else option.removeAttribute('selected');
+ }
+ select.onchange();
+}
+test('battery score starts unrecorded; explicit tester verdict controls colour including zero and boundaries',()=>{
+ const {sheet,root}=sheetFrom();
+ assert.equal(badge(sheet).textContent,'Battery test not recorded');
+ assert.equal(badge(sheet).dataset.tone,'neutral');
+ choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
+ assert.equal(badge(sheet).dataset.tone,'green');
+ assert.equal(badge(sheet).textContent,'100% battery health · Good');
+ choose(verdict(sheet),'retest');assert.equal(badge(sheet).dataset.tone,'amber');
+ assert.match(badge(sheet).textContent,/Charge and retest/);
+ choose(verdict(sheet),'replace');score(sheet).value='0';score(sheet).oninput();
+ assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/^0%.*Replacement recommended/);
+ score(sheet).value='101';score(sheet).oninput();
+ assert.equal(badge(sheet).dataset.tone,'neutral');assert.doesNotMatch(badge(sheet).textContent,/101|Replacement/);
+ root.initServiceConditionFindings(sheet);
+ assert.equal(sheet.querySelectorAll('.ssBatteryTest').length,1);
+ assert.match(source,/if\(!sheet\|\|kind!==['"]service['"]\)return;\s+bindBatteryAndAlignment\(sheet\)/);
+});
+test('saved readings and explicit alignment tick reopen, appear on customer paperwork, and can be cleared',async()=>{
+ let {sheet,root}=sheetFrom();
+ score(sheet).value='37';score(sheet).oninput();choose(verdict(sheet),'replace');
+ assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,true);
+ assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
+ alignment(sheet).checked=true;alignment(sheet).onchange();
+ const html=root.VectaServiceSheetRecovery.snapshot(sheet,'');
+ ({sheet,root}=sheetFrom(html));
+ // linkedom stores HTML checked attributes but does not reflect them as a live property.
+ if(alignment(sheet).hasAttribute('checked')&&alignment(sheet).checked===undefined){alignment(sheet).checked=true;alignment(sheet).onchange();}
+ assert.equal(badge(sheet).textContent,'37% battery health · Replacement recommended');
+ assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,false);
+ const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
+ assert.equal(sections.find(x=>x.title==='12V battery test').tone,'red');
+ assert.match(sections.find(x=>x.title==='Tyre wear').lines[0],/recommend wheel alignment due to uneven tyre wear/);
+ const pdf=await PDFDocument.load(await customerServicePdf({html:saved,title:'Full Service',registration:'TEST1'}));
+ assert.ok(pdf.getPageCount()>=1);
+ alignment(sheet).checked=false;alignment(sheet).onchange();
+ assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
+});

@@ -729,3 +729,28 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssInterimLayout .ssPreBody{height:32pt!important}
  #printSheet>.servicePrint.ssInterimLayout .ssLower .ssNotesArea{min-height:130px}
 }
+
+/* Keep measured battery health separate from the overall visual-check score. */
+.servicePrint .ssConditionFindings{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin:5px 0;break-inside:avoid}
+.servicePrint .ssConditionFindings .ssSection{margin:0;min-width:0}
+.servicePrint .ssConditionFindings .ssTitle{padding:3px 6px;font-weight:800}
+.servicePrint .ssBatteryControls{display:flex;align-items:end;flex-wrap:wrap;gap:5px 9px;padding:4px 6px}
+.servicePrint .ssBatteryControls label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.servicePrint .ssBatteryControls input,.servicePrint .ssBatteryControls select{font:inherit;padding:3px;max-width:100%;color:#16212b;background:white;border:1px solid #677785;border-radius:4px}
+.servicePrint .ssBatteryControls input{width:6ch}
+.servicePrint .ssBatterySummary{margin:3px 6px 5px;padding:4px 6px;border-radius:4px;font-size:1.12em;font-weight:900;background:#eef1f4;color:#172126;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.servicePrint .ssBatterySummary[data-tone="green"]{background:#62bf59;color:#111}
+.servicePrint .ssBatterySummary[data-tone="amber"]{background:#ffb312;color:#111}
+.servicePrint .ssBatterySummary[data-tone="red"]{background:#bd1818;color:#fff}
+.servicePrint .ssAlignmentControl{display:flex;align-items:center;gap:5px;padding:5px 6px;cursor:pointer}
+.servicePrint .ssAlignmentSummary{margin:3px 6px 5px;padding:4px 6px;border-left:3px solid #a45d00;background:#fff1cc;color:#572c00;font-weight:900;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.servicePrint .ssAlignmentSummary[hidden]{display:none!important}
+.servicePrint .ssAlignmentFinding.hasRecommendation{border-color:#a45d00}
+@media screen and (max-width:600px){
+ .servicePrint .ssConditionFindings{grid-template-columns:1fr}
+ .servicePrint .ssBatteryControls input,.servicePrint .ssBatteryControls select{font-size:16px;min-height:34px}
+}
+@media print{
+ .servicePrint .ssBatteryControls,.servicePrint .ssAlignmentControl,.servicePrint .ssAlignmentFinding:not(.hasRecommendation){display:none!important}
+ .servicePrint .ssBatterySummary,.servicePrint .ssAlignmentSummary{margin:2px 4px;padding:2px 4px}
+}

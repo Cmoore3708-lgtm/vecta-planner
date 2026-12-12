@@ -336,8 +336,60 @@ function upgradeFullServiceFields(sheet){
   value.dispatchEvent(new Event('input',{bubbles:true}));
  };
 }
+const batteryVerdicts={
+ good:['green','Good'],
+ retest:['amber','Charge and retest'],
+ replace:['red','Replacement recommended']
+};
+const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
+function bindBatteryAndAlignment(sheet){
+ const tyreArea=sheet.querySelector('.ssTyreMeasure')?.closest('.ssMeasureGrid');
+ const anchor=tyreArea||sheet.querySelector('.ssFooter');
+ if(!anchor)return;
+ let panel=sheet.querySelector('.ssConditionFindings');
+ if(!panel){
+  anchor.insertAdjacentHTML(tyreArea?'afterend':'beforebegin',`<div class="ssConditionFindings">
+   <section class="ssSection ssBatteryTest">
+    <div class="ssTitle">12V battery test</div>
+    <div class="ssBatteryControls">
+     <label>Tester’s health score (%) <input type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="Tester’s battery health score (%)"></label>
+     <label>Tester’s result <select aria-label="Battery tester result"><option value="">Not recorded</option><option value="good">Good</option><option value="retest">Charge and retest</option><option value="replace">Replace battery</option></select></label>
+    </div>
+    <div class="ssBatterySummary" aria-live="polite"></div>
+   </section>
+   <section class="ssSection ssAlignmentFinding">
+    <div class="ssTitle">Tyre wear</div>
+    <label class="ssAlignmentControl"><input type="checkbox"> ${alignmentWording}</label>
+    <div class="ssAlignmentSummary" hidden>${alignmentWording}</div>
+   </section>
+  </div>`);
+  panel=sheet.querySelector('.ssConditionFindings');
+ }
+ const score=panel.querySelector('.ssBatteryControls input'), verdict=panel.querySelector('select');
+ const badge=panel.querySelector('.ssBatterySummary'),alignment=panel.querySelector('.ssAlignmentControl input');
+ const message=panel.querySelector('.ssAlignmentSummary');
+ if(!score||!verdict||!badge||!alignment||!message)return;
+ function refreshBattery(){
+  const value=score.value.trim(), valid=/^(?:[0-9]{1,2}|100)$/.test(value);
+  const invalid=!!score.validity?.badInput||!!value&&!valid;
+  const record=Object.hasOwn(batteryVerdicts,verdict.value)?batteryVerdicts[verdict.value]:null;
+  badge.dataset.tone=invalid?'neutral':record?.[0]||'neutral';
+  score.setAttribute('aria-invalid',String(invalid));
+  score.title=invalid?'Enter a whole percentage from 0 to 100':'';
+  badge.textContent=invalid?'Battery health score not recorded':
+   [valid?Number(value)+'% battery health':'',record?.[1]||''].filter(Boolean).join(' · ')||'Battery test not recorded';
+ }
+ function refreshAlignment(){
+  message.hidden=!alignment.checked;
+  message.closest('.ssAlignmentFinding').classList.toggle('hasRecommendation',alignment.checked);
+ }
+ score.oninput=refreshBattery;verdict.onchange=refreshBattery;alignment.onchange=refreshAlignment;
+ refreshBattery();refreshAlignment();
+}
+root.initServiceConditionFindings=bindBatteryAndAlignment;
 root.initHaynesServiceSheet=async function(sheet,registration,kind){
  if(!sheet||kind!=='service')return;
+ bindBatteryAndAlignment(sheet);
  sheet.dataset.resetRegistration=registration;
  const serviceJob=(root.app?.jobs||[]).find(j=>String(j.id)===sheet.getAttribute('data-job-id'));
  const electric=sheet.dataset.electricService==='true'||(root.isBatteryElectricService?.(serviceJob)??/^(?:electric|electricity|bev)$/i.test(serviceJob?.fuel_type||''));
