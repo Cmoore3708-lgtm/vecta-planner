@@ -737,6 +737,10 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  font-size:var(--ss-oil-fit,16px)!important;
 }
 
+.workshopServiceSheetChoice{box-sizing:border-box;width:min(24rem,calc(100vw - 32px));padding:16px;border:1px solid #677785;border-radius:8px;background:white;color:#16212b}
+.workshopServiceSheetChoice form{display:flex;gap:6px;flex-wrap:wrap}
+.workshopServiceSheetChoice p{flex-basis:100%;margin:0 0 6px}
+.workshopServiceSheetChoice button{min-height:44px}
 /* Add only the findings controls; the original paper geometry and notes stay in place. */
 .servicePrint .ssRightStack>.ssConditionFindings{grid-column:1/-1;min-width:0}
 .servicePrint .ssConditionFindings,.servicePrint .ssBatteryTest{min-width:0;margin:0;break-inside:avoid}

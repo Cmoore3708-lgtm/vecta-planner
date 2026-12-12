@@ -248,5 +248,17 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    if(pressure.querySelector('.ssMeasureValue').textContent!=='36')return false;
    return old.querySelector('.ssMeasureValue').textContent==='4.8'&&spare.querySelector('.ssMeasureValue').textContent===''&&loaded.querySelectorAll('.ssFullScore').length===1;
   })()`),'reopening retains existing readings and leaves an unmeasured historical spare blank');
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  const chooser=await js(`(async()=>{
+   const select=chooseWorkshopServiceSheet();
+   const dialog=document.querySelector('dialog[open]');
+   const width=dialog.getBoundingClientRect().width;
+   dialog.querySelector('[value="full"]').click();
+   const chosen=await select;
+   const cancel=chooseWorkshopServiceSheet();
+   document.querySelector('dialog[open] [value=""]').click();
+   return {width,chosen,removed:!dialog.isConnected,cancel:await cancel};
+  })()`);
+  assert.ok(chooser.width>0&&chooser.width<=390&&chooser.chosen==='full'&&chooser.removed&&chooser.cancel==='',JSON.stringify(chooser));
  }finally{socket?.close();proc.kill();await delay(150);rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
 });
