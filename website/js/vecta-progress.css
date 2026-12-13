@@ -82,3 +82,5 @@ header.trackerHeader{padding:16px 22px 18px;background:#000;text-align:center;bo
 .workQuoteItem [data-choice=declined]{color:#ffacb2}
 .workQuoteItem [data-choice=approved][aria-pressed=true]{background:#176138;color:white}
 .workQuoteItem [data-choice=declined][aria-pressed=true]{background:#922d3c;color:white}
+
+.portalSmsPanel{max-width:34rem;margin:24px auto;padding:20px;border:1px solid #68525b;border-radius:12px;background:#30282d;color:#fff}.portalSmsPanel label,.portalSmsPanel input,.portalSmsPanel button{display:block;margin:.65rem 0}.portalSmsPanel input{width:100%;min-height:44px;box-sizing:border-box}.portalSmsPanel a,.portalSmsEntry{color:inherit;text-decoration:underline}.portalSmsEntry:not([hidden]){display:block;margin:.7rem 0}
