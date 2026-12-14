@@ -37,7 +37,7 @@ test('saved prices retain genuine age, allow quantities 1–4 without stock prom
   assert.equal(choice.totalPence,6200*quantity);assert.equal(clean.checkedAt,data.checkedAt);assert.equal(clean.options[0].stockLevels.length,0);
   assert.match(c.priceNote(clean),/Saved guide prices.*last checked/);assert.ok(Date.now()-c.priceTime(clean)<1000);
   const body={tyre_size:data.size,tyre_quantity:quantity,tyre_choice:'Budget',tyre_brand:choice.brand,tyre_guide:{...choice,size:data.size,quantity}};
-  const parts=bookingTyreParts(body,['Tyres'],secret);assert.equal(parts[0].cost_price,20.86);assert.equal(parts[0].cost_estimated,true);assert.match(parts[0].description,/Saved guide price.*Estimated supplier cost/);
+  const parts=bookingTyreParts(body,['Tyres'],secret);assert.equal(parts[0].cost_price,20.86);assert.equal(parts[0].cost_estimated,true);assert.equal(parts[0].tyre_invoice,undefined);assert.match(parts[0].description,/Saved guide price.*Estimated supplier cost/);
   assert.throws(()=>bookingTyreParts(body,['Tyres'],secret,Date.now()+31*60000));
   assert.doesNotMatch(JSON.stringify(result),/costNetPence|20\.86/);
   for(const patch of [{servedAt:'2000-01-01'},{checkedAt:'2000-01-01'},{availabilityUnconfirmed:false}])assert.throws(()=>c.cleanResult({...result,...patch},data.size,quantity));

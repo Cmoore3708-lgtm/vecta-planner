@@ -246,8 +246,55 @@ function mechanicWorkLines(text){
     }).filter(Boolean).join('\n');
   }
 
+  const tyrePence=value=>value==null||String(value).trim()===''?null:Math.round(Number(value)*100);
+  const plate=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const hasTyres=types=>(Array.isArray(types)?types:String(types||'').split(/\s*(?:\|\||,|\+)\s*/)).some(type=>/^tyres$/i.test(String(type).trim()));
+  const tyreCostText=value=>tyrePence(String(value||'').replace(/,/g,''));
+  function bookedTyrePart(parts){
+    const rows=Array.isArray(parts)?parts.filter(part=>part?.id==='tyre-booking'):[];
+    return rows.length===1&&Number.isInteger(rows[0].quantity)&&rows[0].quantity>=1&&rows[0].quantity<=4?rows[0]:null;
+  }
+  function legacyTyreQuote(part,request){
+    // Before signed retail amounts were stored, accept only the original
+    // generated live quote corroborated by the server's selected parts row.
+    const work=String(request?.work_required||'');
+    const pattern=/^Tyre size: ([^\n]+)\nTyre preference: (?:Budget|Mid Range|Premium)\nTyre quantity: ([1-4])\n(?:Tyre positions: ([^\n]*)\n)?Fully fitted price: £([0-9,]+(?:\.\d{2})?) per tyre; £([0-9,]+(?:\.\d{2})?) total including VAT\.\nTyre: ([^\n]+)\.$/gim;
+    const quotes=[...work.matchAll(pattern)];
+    if(quotes.length!==1||part.estimated||/saved guide price|specification to confirm/i.test(part.description))return null;
+    const [,size,quantity,positions,unit,total,brand]=quotes[0];
+    const canonical=/^\d{3}\/\d{2}R\d{2}/i.exec(size)?.[0];
+    if(!canonical||Number(quantity)!==part.quantity||!String(part.description).toLowerCase().includes((canonical+' '+brand).toLowerCase())||
+      (positions&&!String(part.description).toLowerCase().includes(' · '+positions.toLowerCase()))||tyreCostText(unit)*part.quantity!==tyreCostText(total))return null;
+    const base=tyrePence(request.approximate_cost),other=(request.job_types||[]).filter(type=>!hasTyres([type]));
+    if(!other.length){if(base!==null&&base!==0)return null;}
+    else{
+      const priceLines=[...work.matchAll(/^(?:Service guide price|Service price agreed|Booking guide total): £([0-9,]+(?:\.\d{2})?)(?: estimated)? including VAT\./gim)];
+      if(other.length!==1||!/service|oil (?:&|and) filter/i.test(other[0])||priceLines.length!==1||tyreCostText(priceLines[0][1])!==base)return null;
+    }
+    return {size,positions,unit_pence:tyreCostText(unit),base_pence:base};
+  }
+  function tyreInvoiceLines(job,summary,requests,existingInvoice){
+    if(root.VECTA_MECHANIC_DEPLOYMENT===true||!hasTyres(job.job_type)||job.archived||
+       /^(?:completed|invoiced|invoice_created|cancelled|deleted|quote)$/i.test(job.status||'')||
+       (job.id&&existingInvoice?.(job.id)))return null;
+    const note=String(job.customer_note||''),id=requestIdFromJob(job);
+    if(!id||/\[\[VECTA_PRIVATE_PRICING:/i.test(note))return null;
+    const request=(requests||[]).find(row=>String(row.id)===id&&(!row.job_id||String(row.job_id)===String(job.id))&&plate(row.registration)===plate(job.registration)&&
+      /^website booking$/i.test(row.source||'')&&hasTyres(row.job_types)&&!/^(?:cancelled|deleted|declined)$/i.test(row.status||''));
+    const part=bookedTyrePart(request?.gsf_parts);
+    if(!part)return null;
+    const quote=part.tyre_invoice||legacyTyreQuote(part,request);
+    if(!quote||!Number.isInteger(quote.unit_pence)||quote.unit_pence<=0||quote.unit_pence>500000||
+       !/^\d{3}\/\d{2}R\d{2}(?: [0-9A-Z ]{1,15})?$/i.test(quote.size)||tyrePence(job.amount_quoted)!==quote.base_pence)return null;
+    const position=String(quote.positions||'').replace(/[\r\n]/g,' ').trim().slice(0,120);
+    const description='Supply & fit '+(part.quantity>1?part.quantity+' × ':'')+quote.size+' tyre'+(part.quantity>1?'s':'')+(position?' · '+position:'');
+    const other=summary.description.split(' + ').filter(label=>!hasTyres([label])).join(' + ');
+    return (other?[{description:other,price:summary.price}]:[]).concat({description,price:quote.unit_pence*part.quantity/100});
+  }
+
   root.VectaBookingRules=Object.freeze({
     jobDescriptionSection:jobDescriptionSection,
+    tyreInvoiceLines:tyreInvoiceLines,
     refreshServiceDescriptionSummary:refreshServiceDescriptionSummary,
     serviceCardDescription:serviceCardDescription,
     mechanicWorkLines:mechanicWorkLines,

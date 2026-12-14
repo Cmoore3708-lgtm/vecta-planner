@@ -9251,7 +9251,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-billing-integrity.js"></script>
 <script src="/js/vecta-fleet-rules.js"></script>
 <script src="/js/vecta-fleet-concurrency.js"></script>
-<script src="/js/vecta-booking-rules.js?v=20261209-ev"></script>
+<script src="/js/vecta-booking-rules.js?v=20261214-tyre-invoice"></script>
 <script src="/js/vecta-pickup-deadline.js?v=20261210-compact"></script>
 <script src="/js/vecta-task-editor.js"></script>
 <script src="/js/vecta-dashboard-titles.js"></script>
@@ -15130,7 +15130,7 @@ function privatePricingItemsForJob(j){
   var hasTotal=j.amount_quoted!==null&&j.amount_quoted!==undefined&&String(j.amount_quoted).trim()!==''&&Number.isFinite(Number(j.amount_quoted));
   var amount=copied.length?copied.reduce(function(total,item){return total+Number(item.price||0)},0):(hasTotal?Number(j.amount_quoted):'');
   var summary={description:summaryLabels.join(' + ')||'Website booking',price:amount};
-  return [summary].concat(kept);
+  return (!items.length&&window.VectaBookingRules.tyreInvoiceLines?.(j,summary,app.websiteRequests,savedInvoiceForJobId))||[summary].concat(kept);
 }
 function invoiceDescriptionItems(j){j=j||{};var priced=privatePricingItemsForJob(j).map(function(x){return String(x&&x.description||'').trim()}).filter(Boolean);if(priced.length)return priced;var parts=(typeof jobParts==='function'?jobParts(j):[]).map(function(p){return String(p&&p.description||'').trim()}).filter(Boolean);if(parts.length)return parts;var legacy=String(j.work_required||j.summary_of_work||j.description||'').trim();return legacy?[legacy]:[]}
 function invoiceDescriptionText(j){var items=invoiceDescriptionItems(j);return items.length?items.join(' | '):'Workshop work'}

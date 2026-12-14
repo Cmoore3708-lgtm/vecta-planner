@@ -118,6 +118,12 @@ export default async function handler(req,res){
    request.work_required+=extraSnapshot;
   }
   if(brakeFluid)request.work_required+=brakeFluid.snapshot;
+  // approximate_cost remains the non-tyre estimate. The signed fitted price
+  // is separately itemised in Workshop Pro, with the original base bound to it.
+  for(const part of tyreParts)if(part.tyre_invoice){
+   if(currentPrices||servicePrice||request.approximate_cost===null)part.tyre_invoice.base_pence=request.approximate_cost===null?null:Math.round(request.approximate_cost*100);
+   else delete part.tyre_invoice;
+  }
   const previousFormatWork=request.work_required;
   request.work_required=globalThis.VectaBookingRules.bookingWorkDescription(previousFormatWork);
   const inserted=photos.length
