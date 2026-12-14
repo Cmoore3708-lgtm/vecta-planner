@@ -64,8 +64,29 @@
     return record;
   }
 
+  function dueTiles(dueWork,overdue,today,normReg,fleetListMode,esc){
+    var dueVehicles=new Set(),unbookedVehicles=new Set(),unbookedOverdueVehicles=new Set(),
+      categoryDue={mot:0,tax:0,service:0,safety:0},categoryUnbooked={mot:0,tax:0,service:0,safety:0};
+    dueWork.forEach(function(r){
+      var key=r.vehicle.id||normReg(r.vehicle.registration||''),unbooked=!r.bookedJob||String(r.bookedJob.status||'').toLowerCase().trim()==='provisional',
+        tracked=Object.prototype.hasOwnProperty.call(categoryDue,r.typeKey);
+      dueVehicles.add(key);
+      if(tracked)categoryDue[r.typeKey]++;
+      if(!unbooked)return;
+      unbookedVehicles.add(key);
+      if(tracked)categoryUnbooked[r.typeKey]++;
+      if(r.vehicle.tone==='overdue'&&new Date(r.due+'T00:00:00')<today)unbookedOverdueVehicles.add(key);
+    });
+    function dueKpiCount(total,unbooked){
+      var label=total+' due; '+unbooked+' still to book (including provisional bookings)';
+      return '<strong class="fleetKpiCount" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+total+' <span class="fleetKpiUnbooked">('+unbooked+')</span></strong>';
+    }
+    return '<button type="button" class="fleetKpi dueAll '+(fleetListMode==='due30'?'active':'')+'" data-fleet-mode="due30"><small>Due next 30 days</small>'+dueKpiCount(dueVehicles.size,unbookedVehicles.size)+'</button><button type="button" class="fleetKpi danger '+(fleetListMode==='overdue'?'active':'')+'" data-fleet-mode="overdue"><small>Overdue</small>'+dueKpiCount(overdue,unbookedOverdueVehicles.size)+'</button><button type="button" class="fleetKpi motAlert '+(fleetListMode==='mot30'?'active':'')+'" data-fleet-mode="mot30"><span class="fleetKpiBadge mot">MOT</span><small>Due 30 days</small>'+dueKpiCount(categoryDue.mot,categoryUnbooked.mot)+'</button><button type="button" class="fleetKpi serviceAlert '+(fleetListMode==='service30'?'active':'')+'" data-fleet-mode="service30"><span class="fleetKpiBadge service">SER</span><small>Due 30 days</small>'+dueKpiCount(categoryDue.service,categoryUnbooked.service)+'</button><button type="button" class="fleetKpi taxAlert '+(fleetListMode==='tax30'?'active':'')+'" data-fleet-mode="tax30"><span class="fleetKpiBadge tax">TAX</span><small>Due 30 days</small>'+dueKpiCount(categoryDue.tax,categoryUnbooked.tax)+'</button><button type="button" class="fleetKpi safetyAlert '+(fleetListMode==='safety30'?'active':'')+'" data-fleet-mode="safety30"><span class="fleetKpiBadge safety">6 mo</span><small>Due 30 days</small>'+dueKpiCount(categoryDue.safety,categoryUnbooked.safety)+'</button>';
+  }
+
   root.VectaFleetRules=Object.freeze({
     dpfJob:dpfJob,
+    dueTiles:dueTiles,
     completeDpf:completeDpf,
     maintenanceCategory:maintenanceCategory,
     maintenanceKind:maintenanceKind,

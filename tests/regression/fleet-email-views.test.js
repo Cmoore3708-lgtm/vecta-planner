@@ -26,7 +26,9 @@ function setup(){
   vectaListWindow:(kind,key,rows)=>rows,vectaListMoreHtml:()=>'',normReg:r=>String(r||'').replace(/\s/g,''),
   esc:s=>String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
  };
- c.localStorage={setItem:(k,v)=>c.store[k]=v};vm.createContext(c);vm.runInContext(source,c);return c;
+ c.localStorage={setItem:(k,v)=>c.store[k]=v};vm.createContext(c);vm.runInContext(source,c);
+ vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-fleet-rules.js',import.meta.url),'utf8'),c);
+ c.window={VectaFleetRules:c.VectaFleetRules};return c;
 }
 function render(c,mode){c.fleetListMode=mode;c.document.body.innerHTML=c.fleetMaintenanceHtml();c.fleetBindEmailSent();return c.document.querySelector('[data-fleet-email-sent]')}
 test('every due-work tab shares the saved email cycle and shows all ten cells',()=>{
@@ -65,7 +67,6 @@ test('combined rows retain all work badges and filtered rows only show their sel
 
 function customMaintenance(){
  const c=setup();
- vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-fleet-rules.js',import.meta.url),'utf8'),c);
  c.fleetMaintenanceCategory=value=>c.VectaFleetRules.maintenanceCategory(value);
  c.fleetIsMaintenanceRemoved=(_id,type)=>type==='Removed custom work';
  c.vehicle.plans=['DPF regeneration','Battery inspection','Removed custom work'].map((type,i)=>({id:'custom-'+i,vehicleId:c.vehicle.id,type,status:'Active',due:'2026-11-13',currentDueDate:'2026-11-13',intervalMonths:4}));
@@ -88,7 +89,7 @@ test('custom DPF work appears in the due list alongside another custom item on t
 });
 test('custom DPF work prints with its full name and date, and removed maintenance stays excluded',()=>{
  const c=customMaintenance();let printed='';
- c.window={open:()=>({document:{open(){},write:s=>printed=s,close(){}},focus(){},print(){}})};
+ c.window={...c.window,open:()=>({document:{open(){},write:s=>printed=s,close(){}},focus(){},print(){}})};
  c.setTimeout=fn=>fn();c.alert=message=>{throw Error(message)};
  c.fleetPrintCurrentView();
  assert.match(printed,/DPF regeneration/);assert.match(printed,/Battery inspection/);
@@ -105,4 +106,31 @@ test('completing a four-month DPF plan advances November to March and July witho
  c.fleetCompletePlanNow('custom-0');assert.equal(c.fleetPlans[0].currentDueDate,'2027-07-13');
  assert.equal(c.fleetPlans[0].intervalMonths,4);assert.equal(c.fleetPlans[0].type,'DPF regeneration');
  assert.equal(service.currentDueDate,'2027-07-13');assert.equal(service.intervalMonths,12);
+});
+
+test('due tiles retain the totals and count each vehicle once when any matching work still needs booking',()=>{
+ const c=customMaintenance();
+ const plan=(type,due)=>({type,due});
+ const vehicles=[
+   {...c.vehicle,id:'a',registration:'TEST A',tone:'overdue',plans:[plan('MOT','2026-11-09'),plan('Annual Service','2026-11-20')]},
+   {...c.vehicle,id:'b',registration:'TEST B',tone:'overdue',plans:[plan('MOT','2026-11-09'),plan('Six-month Safety Check','2026-11-18')]},
+   {...c.vehicle,id:'c',registration:'TEST C',tone:'overdue',plans:[plan('Annual Service','2026-11-07'),plan('Tax','2026-11-06')]},
+   {...c.vehicle,id:'d',registration:'TEST D',tone:'future',plans:[plan('MOT','2026-12-11')]},
+   {...c.vehicle,id:'e',registration:'TEST E',tone:'overdue',plans:[plan('MOT','2026-11-05'),plan('Annual Service','2026-11-06')]},
+ ];
+ const confirmed={id:'confirmed',status:'open',booking_date:'2026-11-11'};
+ const provisional={...confirmed,id:'provisional',status:'provisional'};
+ const bookings={'TEST A|mot':confirmed,'TEST B|mot':provisional,'TEST B|safety':confirmed,'TEST E|mot':confirmed,'TEST E|service':confirmed};
+ c.fleetEnriched=()=>vehicles;
+ c.fleetHasActiveMaintenanceRecord=()=>true;
+ c.fleetBookedPlannerJob=(reg,key)=>bookings[reg+'|'+key]||null;
+ const count=mode=>c.document.querySelector('[data-fleet-mode="'+mode+'"] strong').textContent;
+ render(c,'due30');
+ assert.deepEqual(Object.fromEntries(['due30','overdue','mot30','service30','tax30','safety30'].map(mode=>[mode,count(mode)])),
+   {due30:'4 (3)',overdue:'4 (2)',mot30:'3 (1)',service30:'3 (2)',tax30:'1 (1)',safety30:'1 (0)'});
+ bookings['TEST B|mot']=confirmed;
+ render(c,'overdue');
+ assert.equal(count('due30'),'4 (2)');
+ assert.equal(count('overdue'),'4 (1)');
+ assert.equal(count('mot30'),'3 (0)');
 });
