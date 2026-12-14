@@ -26,7 +26,9 @@ function setup(){
   vectaListWindow:(kind,key,rows)=>rows,vectaListMoreHtml:()=>'',normReg:r=>String(r||'').replace(/\s/g,''),
   esc:s=>String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
  };
- c.localStorage={setItem:(k,v)=>c.store[k]=v};vm.createContext(c);vm.runInContext(source,c);return c;
+ c.localStorage={setItem:(k,v)=>c.store[k]=v};vm.createContext(c);vm.runInContext(source,c);
+ vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-fleet-rules.js',import.meta.url),'utf8'),c);
+ c.window={VectaFleetRules:c.VectaFleetRules};return c;
 }
 function render(c,mode){c.fleetListMode=mode;c.document.body.innerHTML=c.fleetMaintenanceHtml();c.fleetBindEmailSent();return c.document.querySelector('[data-fleet-email-sent]')}
 test('every due-work tab shares the saved email cycle and shows all ten cells',()=>{
@@ -65,7 +67,6 @@ test('combined rows retain all work badges and filtered rows only show their sel
 
 function customMaintenance(){
  const c=setup();
- vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-fleet-rules.js',import.meta.url),'utf8'),c);
  c.fleetMaintenanceCategory=value=>c.VectaFleetRules.maintenanceCategory(value);
  c.fleetIsMaintenanceRemoved=(_id,type)=>type==='Removed custom work';
  c.vehicle.plans=['DPF regeneration','Battery inspection','Removed custom work'].map((type,i)=>({id:'custom-'+i,vehicleId:c.vehicle.id,type,status:'Active',due:'2026-11-13',currentDueDate:'2026-11-13',intervalMonths:4}));
@@ -88,7 +89,7 @@ test('custom DPF work appears in the due list alongside another custom item on t
 });
 test('custom DPF work prints with its full name and date, and removed maintenance stays excluded',()=>{
  const c=customMaintenance();let printed='';
- c.window={open:()=>({document:{open(){},write:s=>printed=s,close(){}},focus(){},print(){}})};
+ c.window={...c.window,open:()=>({document:{open(){},write:s=>printed=s,close(){}},focus(){},print(){}})};
  c.setTimeout=fn=>fn();c.alert=message=>{throw Error(message)};
  c.fleetPrintCurrentView();
  assert.match(printed,/DPF regeneration/);assert.match(printed,/Battery inspection/);
