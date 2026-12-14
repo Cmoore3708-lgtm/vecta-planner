@@ -16258,7 +16258,7 @@ async function saveJob(id){
     saveOptions.requireCloud=true;
     if(!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(String(j.customer_email||'').trim())){alert('Add a valid customer email address before confirming this website booking.');var emailField=document.getElementById('job_customer_email');if(emailField){emailField.classList.add('requiredMissing');emailField.closest?.('details')?.setAttribute('open','');emailField.focus();}return;}
     if(!j.booking_date){alert('Please allocate this website booking to a date and technician before confirming it to the customer.');var bookingDateField=document.getElementById('job_booking_date');if(bookingDateField){bookingDateField.closest?.('details')?.setAttribute('open','');bookingDateField.focus();}return;}
-    window.VectaBookingRules.includeLateBookedTyre?.(j,savedJobBeforeEdit,{
+    window.VectaBookingRules?.includeLateBookedTyre?.(j,savedJobBeforeEdit,{
       document,isWebsiteBookingJob,privatePricingItemsFromNote,privatePricingItemsForJob,gatherPrivatePricingItems,privatePricingRowHtml,bindPrivatePricing,noteWithPrivatePricing,syncPrivatePricingTotal
     });
     markWebsiteConfirmationPrepared(j);
