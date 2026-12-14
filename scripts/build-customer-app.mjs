@@ -20,6 +20,7 @@ export function buildCustomerApp({check=false}={}){
   for(const root of ['public','website'])outputs.push([root+'/app/icon-'+size+'.png',data]);
  }
  for(const name of ['vecta-header.jpg','home.html','garage.js','garage.css','car-placeholder.svg','manifest.webmanifest','bootstrap.js','app.js','app.css','service-worker.js'])outputs.push(['website/app/'+name,fs.readFileSync('public/app/'+name)]);
+ outputs.push(['website/js/vecta-your-garage.css',fs.readFileSync('public/js/vecta-your-garage.css')]);
  for(const [path,content] of outputs){
   if(fs.existsSync(path)&&fs.readFileSync(path).equals(content))continue;
   if(check)throw Error('Customer app is out of date: '+path+'. Run node scripts/build-customer-app.mjs.');

@@ -19,16 +19,19 @@ test('a bonus estimate never deducts MOT fees or assumes a pending price',()=>{
  assert.equal(estimatedBookingBonus(quote(20000,['Full Service','MOT']),{heldPence:1500}).basis,'before_credit');
  assert.equal(estimatedBookingBonus(quote(15000,['Other']),{heldPence:1500}).basis,'before_credit');
 });
-test('public homepage puts the browser portal ahead of optional installation',()=>{
+test('public homepage offers optional installation and a separate browser portal',()=>{
  const {document}=parseHTML(readFileSync('website/index.html','utf8'));
- const promo=document.querySelector('.appInstallPromo');
- assert.equal(promo.querySelector('h2').textContent,'Manage your booking online');
- const anchors=[...promo.querySelectorAll('a')];
- assert.equal(anchors[0].textContent,'Open customer portal');
- const url=new URL(anchors[0].getAttribute('href'),'https://www.vectamotors.co.uk');
+ const promo=document.querySelector('.vectaGarageTile--public');
+ assert.equal(promo.querySelector('h2').textContent,'Your Garage');
+ const install=new URL(promo.querySelector('.garageTileInstall').getAttribute('href'),'https://www.vectamotors.co.uk');
+ assert.equal(install.searchParams.get('setup'),'1');
+ const browser=promo.querySelector('.garageTileBrowser');
+ assert.match(browser.textContent,/Prefer not to install/);
+ const url=new URL(browser.getAttribute('href'),'https://www.vectamotors.co.uk');
  assert.equal(url.searchParams.get('browser'),'1');
  assert.equal(url.searchParams.has('setup'),false);
- assert.match(anchors[1].textContent,/optional/);
+ assert.equal(promo.querySelector('.garageTileBonus small').textContent,'Example balance');
+ assert.match(promo.querySelector('.garageTileBonus strong').textContent,/£15.50/);
  assert.match(readFileSync('public/js/vecta-install-guide.js','utf8'),/Add to Home Screen\. If you see Open as Web App/);
 });
 test('homepage drop-off card uses the approved short wording and heading',()=>{
