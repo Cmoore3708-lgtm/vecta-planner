@@ -28,9 +28,17 @@ test('PWA shell files and every pre-cached asset exist', () => {
   const assets = [...cacheList[1].matchAll(/["'](\/[^"']+)["']/g)].map(match => match[1]);
   for (const asset of assets) {
     if (asset === '/' || asset === '/index.html' || asset === '/booking') continue;
-    const relative = asset.replace(/^\//, '');
+    const relative = asset.split(/[?#]/, 1)[0].replace(/^\//, '');
     assert.ok(exists(`public/${relative}`) || exists(`dist/${relative}`), `${asset} must exist for offline precaching`);
   }
+});
+
+test('the versioned fleet helper in the shell is the same URL cached for offline use', () => {
+  const worker = read('public/service-worker.js');
+  const shell = read('index.html');
+  const src = shell.match(/src="(\/js\/vecta-fleet-rules\.js\?[^"]+)"/)?.[1];
+  assert.ok(src, 'a new shell cannot silently load stale fleet rules');
+  assert.ok(worker.includes("'" + src + "'"), 'the worker pre-caches the exact fleet rules URL');
 });
 
 test('service worker caches the deployed HTML without rewriting application code', () => {
