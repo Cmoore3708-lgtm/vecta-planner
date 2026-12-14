@@ -50,7 +50,7 @@
  async function notificationState(){
   if(!verified)return;
   $('appNotifications').hidden=false;
-  if(!supportsAlerts()){$('appAlertsNote').textContent=ios&&!standalone()?'Add VECTA to your Home Screen, then open it from there and tap Enable phone alerts.':phoneAlertSettings||'Phone alerts are unavailable in this browser. Your booking and messages still work here.';return;}
+  if(!supportsAlerts()){$('appAlertsNote').textContent=ios&&!standalone()?(window!==window.top?'Phone alerts are unavailable in this browser. You can still view booking updates here.':'Add VECTA to your Home Screen, then open it from there and tap Enable phone alerts.'):phoneAlertSettings||'Phone alerts are unavailable in this browser. Your booking and messages still work here.';return;}
   try{
    config=await api('app-push-config');if(!config.enabled){$('appAlertsNote').textContent='Alerts are disabled on this preview.';return;}
    const sub=await (await registration()).pushManager.getSubscription();

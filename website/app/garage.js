@@ -13,9 +13,42 @@
  const bookingFrame=$('currentBookingFrame');
  const heroArt=$('portalHeroArt');
  const imagePattern=/^https:\/\/www\.haynespro-assets\.com\/workshop\/images\/\d+\.(svgz?|png|jpe?g|webp)$/;
- let heroImageKey='';
+ let heroImageKey='',installImageKey='';
+ function updateInstallPreview(vehicle){
+  const preview=$('garageInstallPreview'),art=$('garageInstallCar'),count=$('garageInstallCount');
+  if(!preview||!art||!count)return; // Older cached portal HTML.
+  const vehicles=session&&garage?garage.vehicles:[];
+  const signedIn=Boolean(session&&garage);
+  count.textContent=vehicles.length===1?'1 vehicle':vehicles.length+' vehicles';
+  const bonus=$('garageInstallBonus');
+  const pence=loyalty?.redemption_enabled?loyalty.available_pence:loyalty?.earned_bonus_pence;
+  bonus.hidden=!signedIn||!Number.isFinite(pence);
+  $('garageInstallBalance').textContent=bonus.hidden?'':money(pence);
+  $('garageInstallBalanceLabel').textContent=bonus.hidden?'':loyalty.redemption_enabled?'Available to spend':'Bonus earned';
+  const studio=vehicle&&window.VectaVehicleImage?.studioPhotoFor?.(vehicle.registration);
+  const candidate=vehicle?.image_url||'';
+  const local=/^\/assets\/vehicles\/[a-z0-9-]+\.webp$/i.test(candidate);
+  const url=signedIn&&(studio||((local||imagePattern.test(candidate))&&candidate))||'';
+  const colour=vehicle?.colour||vehicle?.vehicle_data?.colour||'';
+  const key=url?url+'|'+vehicle.registration+'|'+colour:'';
+  if(key!==installImageKey){
+   installImageKey=key;art.replaceChildren();art.hidden=true;
+   if(url){
+    const img=document.createElement('img');
+    img.alt=vehicle.nickname||vehicle.vehicle_data?.vehicle||'Your vehicle';
+    img.decoding='async';
+    img.onload=()=>{if(art.firstElementChild===img){art.hidden=false;preview.hidden=false;}};
+    img.onerror=()=>{if(art.firstElementChild===img){art.hidden=true;preview.hidden=bonus.hidden;}};
+    art.append(img);
+    if(imagePattern.exec(url)?.[1].startsWith('svg')&&window.VectaVehicleImage){
+     Object.assign(img.dataset,{vehicleImage:'1',vehicleSource:url,colour,vehicleCrop:'tight',vehicleLogo:'separate'});
+     window.VectaVehicleImage.mount(art).catch(()=>{});
+    }else img.src=url;
+   }
+  }
+  preview.hidden=!signedIn||(art.hidden&&bonus.hidden);
+ }
  function renderPortalHero(){
-  if(!heroArt)return; // Older cached portal shells may not have the artwork slot yet.
   let vehicle;
   if(session&&garage){
    if(currentTab==='current'&&bookingFrame.getAttribute('src')){
@@ -26,6 +59,8 @@
    }else if(currentTab==='book'&&prefill)vehicle=garage.vehicles.find(v=>v.id===prefill.vehicle_id);
    else vehicle=garage.vehicles[selectedCar];
   }
+  updateInstallPreview(vehicle);
+  if(!heroArt)return; // Older cached portal shells may not have the artwork slot yet.
   const url=vehicle?.image_url||'',match=imagePattern.exec(url);
   const colour=vehicle?.colour||vehicle?.vehicle_data?.colour||'';
   const key=match?url+'|'+colour:'';
@@ -319,7 +354,7 @@
   $('loyaltyLabel').textContent=loyalty?'Bonus earned':'Checking balance…';
  }
  async function refreshLoyalty(){
-  const data=await api('garage-rewards');loyalty=data;renderLoyalty();return data;
+  const data=await api('garage-rewards');loyalty=data;renderLoyalty();renderPortalHero();return data;
  }
  async function rewards(){
   const data=await refreshLoyalty();
@@ -406,8 +441,12 @@
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.carIndex!==undefined)scrollCar(Number(b.dataset.carIndex));if(b.dataset.tab)run(b,()=>tab(b.dataset.tab));if(b.dataset.add!==undefined)addCar();if(b.dataset.suggest)addCar(b.dataset.suggest);if(b.dataset.detail)details(b.dataset.detail);if(b.dataset.book)run(b,()=>startBooking(b.dataset.book),{modal:$('modal').open});if(b.dataset.history)run(b,()=>history(b.dataset.history),{modal:true});if(b.dataset.document)run(b,()=>download(b),{modal:true});});
  function connectivity(){$('offline').hidden=navigator.onLine;}
  window.addEventListener('online',()=>{connectivity();if(session)run(null,refresh);});window.addEventListener('offline',connectivity);connectivity();
- window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});$('install').hidden=standalone();
- $('install').onclick=async event=>{
+ const installLink=$('install'),installTile=$('garageInstallTile');
+ if(installTile)installTile.hidden=standalone();
+ if(installLink)installLink.hidden=standalone();
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+ window.addEventListener('appinstalled',()=>{if(installTile)installTile.hidden=true;if(installLink)installLink.hidden=true;installPrompt=null;});
+ if(installLink)installLink.onclick=async event=>{
   if(!installPrompt)return;
   event.preventDefault();
   const prompt=installPrompt;installPrompt=null;
