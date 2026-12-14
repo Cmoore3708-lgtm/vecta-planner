@@ -404,32 +404,60 @@
     border-radius: 6px;
   }
 
-  .shell .step.identified-vehicle .vehicle-photo .haynes-card,
+  .shell .step.identified-vehicle .vehicle-photo .haynes-card {
+    display: block;
+    text-align: left;
+  }
   .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle:has(> .haynes-image) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
   .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle > div {
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    gap: 6px;
+    overflow-wrap: anywhere;
   }
   .shell .step.identified-vehicle .haynes-vehicle .vehicle-top {
-    order: -2;
     margin: 0;
     align-self: flex-start;
   }
   .shell .step.identified-vehicle .vehicle-photo .haynes-image {
-    order: -1;
-    align-self: flex-end;
-    flex: none;
-    width: min(88%, 465px);
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
   }
   .shell .step.identified-vehicle .vehicle-photo .haynes-image img {
+    display: block;
     width: 100%;
-    height: clamp(136px, 43vw, 235px);
+    height: auto;
+    max-height: 205px;
     object-fit: contain;
-    object-position: right center;
+    object-position: center top;
+    background: transparent;
+  }
+  @media (max-width: 480px) {
+    .shell .step.identified-vehicle .vehicle-photo .haynes-vehicle:has(> .haynes-image) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .shell .step.identified-vehicle .vehicle-photo .haynes-image {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .shell .step.identified-vehicle .vehicle-photo .haynes-image img {
+      max-height: 155px;
+    }
   }
   .shell .identified-vehicle .haynes-meta { margin: 0; }
   .shell .identified-vehicle .registration-brand-row {
