@@ -121,3 +121,14 @@ button.fleetVehicleImage{cursor:pointer}button.fleetVehicleImage:hover,button.fl
 img[data-registration],[data-vehicle-picker]{cursor:pointer}img[data-registration]:focus-visible,[data-vehicle-picker]:focus-visible{outline:2px solid #d7192d;outline-offset:3px}
 @media print{img[data-registration],[data-vehicle-picker]{outline:none}}
 .fleetColourPreview img{width:100%;height:100%;object-fit:contain}
+
+/* Due tiles: keep each label and both counts together, even at narrower widths. */
+.fleetKpis{display:flex;flex-wrap:wrap}
+.fleetKpis .fleetKpi{flex:1 1 0;width:auto;min-width:max-content;gap:4px;padding-inline:6px}
+.fleetKpis .fleetKpi :is(small,.fleetKpiBadge,.fleetKpiCount){white-space:nowrap}
+.fleetKpis .fleetKpi small{font-size:11px!important}
+.fleetKpis .fleetKpi .fleetKpiBadge{min-width:24px;padding-inline:4px;font-size:9px!important}
+.fleetKpis .fleetKpi .fleetKpiCount{display:inline-flex;align-items:baseline;gap:3px;font-size:19px!important;font-variant-numeric:tabular-nums}
+.fleetKpis .fleetKpiUnbooked{font-size:11px}
+@media(max-width:950px){.fleetKpis .fleetKpi{flex-basis:calc((100% - 14px)/3)}}
+@media(max-width:700px){.fleetKpis .fleetKpi{flex-basis:calc((100% - 5px)/2)}}
