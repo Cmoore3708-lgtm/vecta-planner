@@ -48,7 +48,7 @@
   try{localStorage.setItem(key,JSON.stringify(cached))}catch{}
   if(active?.matches(reg))active.draw(cached[reg]);
  }
- function mount(modal,job,{fetchVehicle,localRecords}){
+ function mount(modal,job,{fetchVehicle,localRecords,onVehicle}){
   active?.dispose();
   const panel=modal.querySelector('.jobMotAdvisories'),regField=modal.querySelector('#job_registration'),noVehicle=modal.querySelector('#job_no_vehicle');
   if(!panel||!regField)return;
@@ -107,6 +107,7 @@
     if(!matches(reg))return;
     try{
      const data=await fetchVehicle(reg);
+     if(matches(reg)&&plate(data?.registration)===reg)onVehicle?.(data);
      if(!snapshot(data)||data.registration&&plate(data.registration)!==reg)throw Error('No matching MOT result');
      accept(reg,data);
     }catch(error){
