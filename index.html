@@ -9251,7 +9251,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-billing-integrity.js"></script>
 <script src="/js/vecta-fleet-rules.js"></script>
 <script src="/js/vecta-fleet-concurrency.js"></script>
-<script src="/js/vecta-booking-rules.js?v=20261214-tyre-invoice"></script>
+<script src="/js/vecta-booking-rules.js?v=20261214-tyre-confirmation"></script>
 <script src="/js/vecta-pickup-deadline.js?v=20261210-compact"></script>
 <script src="/js/vecta-task-editor.js"></script>
 <script src="/js/vecta-dashboard-titles.js"></script>
@@ -15112,7 +15112,7 @@ function noteWithPrivatePricing(note,items){
   if(!valid.length)return clean;
   var marker=PRIVATE_PRICING_PREFIX+encodeURIComponent(JSON.stringify(valid))+']]';return clean?clean+' '+marker:marker;
 }
-function privatePricingItemsForJob(j){
+function privatePricingItemsForJob(j,requests){
   j=j||{};
   var items=privatePricingItemsFromNote(j.customer_note);
   if(!isWebsiteBookingJob(j))return items;
@@ -15130,7 +15130,7 @@ function privatePricingItemsForJob(j){
   var hasTotal=j.amount_quoted!==null&&j.amount_quoted!==undefined&&String(j.amount_quoted).trim()!==''&&Number.isFinite(Number(j.amount_quoted));
   var amount=copied.length?copied.reduce(function(total,item){return total+Number(item.price||0)},0):(hasTotal?Number(j.amount_quoted):'');
   var summary={description:summaryLabels.join(' + ')||'Website booking',price:amount};
-  return (!items.length&&window.VectaBookingRules.tyreInvoiceLines?.(j,summary,app.websiteRequests,savedInvoiceForJobId))||[summary].concat(kept);
+  return (!items.length&&window.VectaBookingRules.tyreInvoiceLines?.(j,summary,requests===undefined?app.websiteRequests:requests,savedInvoiceForJobId))||[summary].concat(kept);
 }
 function invoiceDescriptionItems(j){j=j||{};var priced=privatePricingItemsForJob(j).map(function(x){return String(x&&x.description||'').trim()}).filter(Boolean);if(priced.length)return priced;var parts=(typeof jobParts==='function'?jobParts(j):[]).map(function(p){return String(p&&p.description||'').trim()}).filter(Boolean);if(parts.length)return parts;var legacy=String(j.work_required||j.summary_of_work||j.description||'').trim();return legacy?[legacy]:[]}
 function invoiceDescriptionText(j){var items=invoiceDescriptionItems(j);return items.length?items.join(' | '):'Workshop work'}
@@ -15266,7 +15266,7 @@ function privatePricingViewportResize(){
 function bindPrivatePricing(){
   var rows=document.getElementById('privatePricingRows'),add=document.getElementById('addPrivatePriceItem');if(!rows)return;
   // Fit saved and programmatically updated wording as well as text entered by hand.
-  function bindRow(row){fitPrivatePricingDescription(row.querySelector('.privatePriceDescription'));if(row._privatePricingBound)return;row._privatePricingBound=true;row.querySelectorAll('input,textarea').forEach(function(el){el.addEventListener('input',function(){var isDescription=el.classList.contains('privatePriceDescription');if(isDescription)fitPrivatePricingDescription(el);if(row.dataset.repairQuote)delete row.dataset.repairQuote;syncPrivatePricingTotal(!isDescription)})});var rm=row.querySelector('.privatePricingRemove');if(rm)rm.onclick=function(){if(rows.children.length===1){var description=row.querySelector('.privatePriceDescription');description.value='';fitPrivatePricingDescription(description);row.querySelector('.privatePriceAmount').value='';delete row.dataset.workDescription;delete row.dataset.repairQuote;}else row.remove();syncPrivatePricingTotal(true)}}
+  function bindRow(row){fitPrivatePricingDescription(row.querySelector('.privatePriceDescription'));if(row._privatePricingBound)return;row._privatePricingBound=true;row.querySelectorAll('input,textarea').forEach(function(el){el.addEventListener('input',function(){rows.dataset.userEditedPrice='true';var isDescription=el.classList.contains('privatePriceDescription');if(isDescription)fitPrivatePricingDescription(el);if(row.dataset.repairQuote)delete row.dataset.repairQuote;syncPrivatePricingTotal(!isDescription)})});var rm=row.querySelector('.privatePricingRemove');if(rm)rm.onclick=function(){rows.dataset.userEditedPrice='true';if(rows.children.length===1){var description=row.querySelector('.privatePriceDescription');description.value='';fitPrivatePricingDescription(description);row.querySelector('.privatePriceAmount').value='';delete row.dataset.workDescription;delete row.dataset.repairQuote;}else row.remove();syncPrivatePricingTotal(true)}}
   // One shared viewport listener; resizing a description never triggers this event.
   window.addEventListener('resize',privatePricingViewportResize);
   privatePricingViewportResize.width=window.innerWidth;
@@ -15278,7 +15278,7 @@ function bindPrivatePricing(){
     Array.from(rows.children).forEach(function(row){var description=row.querySelector('.privatePriceDescription').value.trim();if(row.dataset.workDescription===undefined&&lines.indexOf(description)>=0)row.dataset.workDescription=description});
     if(!work._privatePricingBound){work._privatePricingBound=true;work.addEventListener('input',syncWorkRequiredToPrivatePricing);work.addEventListener('change',syncWorkRequiredToPrivatePricing)}
   }
-  Array.from(rows.children).forEach(bindRow);if(add)add.onclick=function(){var wrap=document.createElement('div');wrap.innerHTML=privatePricingRowHtml({},rows.children.length);var row=wrap.firstElementChild;rows.appendChild(row);bindRow(row);var input=row.querySelector('.privatePriceDescription');if(input)input.focus()};syncPrivatePricingTotal(false);bindJobPartsEditor()
+  Array.from(rows.children).forEach(bindRow);if(add)add.onclick=function(){rows.dataset.userEditedPrice='true';var wrap=document.createElement('div');wrap.innerHTML=privatePricingRowHtml({},rows.children.length);var row=wrap.firstElementChild;rows.appendChild(row);bindRow(row);var input=row.querySelector('.privatePriceDescription');if(input)input.focus()};syncPrivatePricingTotal(false);bindJobPartsEditor()
 }
 function fleetContactEmailAddresses(value){
   var matches=String(value||'').match(/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/ig)||[],seen={},out=[];
@@ -16258,6 +16258,9 @@ async function saveJob(id){
     saveOptions.requireCloud=true;
     if(!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(String(j.customer_email||'').trim())){alert('Add a valid customer email address before confirming this website booking.');var emailField=document.getElementById('job_customer_email');if(emailField){emailField.classList.add('requiredMissing');emailField.closest?.('details')?.setAttribute('open','');emailField.focus();}return;}
     if(!j.booking_date){alert('Please allocate this website booking to a date and technician before confirming it to the customer.');var bookingDateField=document.getElementById('job_booking_date');if(bookingDateField){bookingDateField.closest?.('details')?.setAttribute('open','');bookingDateField.focus();}return;}
+    window.VectaBookingRules?.includeLateBookedTyre?.(j,savedJobBeforeEdit,{
+      document,isWebsiteBookingJob,privatePricingItemsFromNote,privatePricingItemsForJob,gatherPrivatePricingItems,privatePricingRowHtml,bindPrivatePricing,noteWithPrivatePricing,syncPrivatePricingTotal
+    });
     markWebsiteConfirmationPrepared(j);
   }
   if((j.status==='completed'||j.status==='ready_to_invoice')&&!validatePrivatePricingForFinalStatus())return false;

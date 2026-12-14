@@ -315,9 +315,28 @@ function mechanicWorkLines(text){
     return (other?[{description:other,price:summary.price}]:[]).concat({description,price:quote.unit_pence*part.quantity/100,work_description:'[[VECTA_BOOKED_TYRE_LINE:'+positionKey+']]'});
   }
 
+  // If the attached request arrived after a provisional card opened, persist
+  // the fitted quote before sending the saved job to the email preview.
+  function includeLateBookedTyre(job,before,editor){
+    const {document,isWebsiteBookingJob,privatePricingItemsFromNote,privatePricingItemsForJob,gatherPrivatePricingItems,privatePricingRowHtml,bindPrivatePricing,noteWithPrivatePricing,syncPrivatePricingTotal}=editor;
+    const rows=document.getElementById('privatePricingRows');
+    if(!rows||rows.dataset.userEditedPrice==='true'||!before||!isWebsiteBookingJob(before)||
+       job.registration!==before.registration||job.job_type!==before.job_type||job.work_required!==before.work_required||
+       privatePricingItemsFromNote(before.customer_note).length)return;
+    const replacement=privatePricingItemsForJob(before);
+    if(!replacement.some(row=>Array.isArray(bookedTyreLine(row.work_description))))return;
+    const generated=privatePricingItemsForJob(before,[]),current=gatherPrivatePricingItems();
+    if(generated.length!==1||current.length!==1||current[0].description!==generated[0].description||
+       current[0].price!==generated[0].price||current[0].repair_quote||current[0].work_description)return;
+    rows.innerHTML=replacement.map(privatePricingRowHtml).join('');
+    bindPrivatePricing();
+    job.customer_note=noteWithPrivatePricing(job.customer_note,syncPrivatePricingTotal(true));
+    job.amount_quoted=Number(document.getElementById('job_amount_quoted').value);
+  }
+
   root.VectaBookingRules=Object.freeze({
     jobDescriptionSection:jobDescriptionSection,
-    tyreInvoiceLines:tyreInvoiceLines,
+    tyreInvoiceLines:tyreInvoiceLines,includeLateBookedTyre:includeLateBookedTyre,
     bookedTyreLine:bookedTyreLine,bookedTyreOverlap:bookedTyreOverlap,
     refreshServiceDescriptionSummary:refreshServiceDescriptionSummary,
     serviceCardDescription:serviceCardDescription,
