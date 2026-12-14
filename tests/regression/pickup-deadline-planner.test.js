@@ -5,7 +5,9 @@ import test from 'node:test';
 const rulesSource=fs.readFileSync('public/js/vecta-planner-rules.js','utf8');
 const pickupSource=fs.readFileSync('public/js/vecta-pickup-deadline.js','utf8');
 const newRules=(extra={})=>{
- const root=vm.createContext({...extra});vm.runInContext(pickupSource+'\n'+rulesSource,root);return root;
+ const root=vm.createContext({...extra});vm.runInContext(pickupSource+'\n'+rulesSource,root);
+ root.VectaPlannerRules.bindWorkshop({...extra,state:()=>root.app,fleetIncomeCustomerForJob:job=>root.fleetIncomeCustomerForJob?.(job)});
+ return root;
 };
 const row=(id,start,duration=60,opts={})=>({id,start,duration,...opts});
 const visible=val=>JSON.parse(JSON.stringify(val));
@@ -99,4 +101,40 @@ test('compact collection labels never pick a time from a range or change an ambi
   assert.equal(html.match(/>([^<]*)<\/span>/)[1],label,raw);
   assert.ok(!html.includes('<tag')&&!html.includes('title="x"'));
  }
+});
+
+test('private Workshop Pro booking handlers can review and commit a confirmed deadline without window globals',()=>{
+ const html=fs.readFileSync('index.html','utf8');
+ const binding=html.match(/^window\.VectaPlannerRules\.bindWorkshop\(.*\);$/m)?.[0];
+ const laneHelper=html.match(/^function plannerLaneActiveJobs\(.*\}$/m)?.[0];
+ assert.ok(binding&&laneHelper,'test uses the actual Workshop Pro adapter and lane filter');
+ const review=html.match(/var pickup=window\.VectaPlannerRules[^;]+;/)?.[0];
+ const commit=html.match(/if\(savedResult===true&&pickup\)window\.VectaPlannerRules\.pickupCommit\(pickup\);/)?.[0];
+ assert.ok(review&&commit,'test uses the actual booking review and success handler');
+ const workflow=vm.createContext({alert:()=>assert.fail('A safe booking should not be blocked'),confirm:()=>assert.fail('A clear pickup must not need manual review')});
+ workflow.window=workflow;vm.runInContext(pickupSource+'\n'+rulesSource,workflow);
+ vm.runInContext(`(function(){
+  const day='2026-12-16', j={id:'new',booking_date:day,technician:'Alfie',status:'booked',estimated_hours:1,drop_time:'08:00'};
+  const firm={id:'pinned',booking_date:day,technician:'Alfie',status:'booked',customer_account:'NMUK',estimated_hours:1,drop_time:'08:00'};
+  const staff={id:'routine',booking_date:day,technician:'Alfie',status:'booked',customer_account:'Staff',estimated_hours:2,drop_time:'09:00'};
+  const other={...staff,id:'other',technician:'Chris'};
+  const app={jobs:[firm,staff,other,j],websiteRequests:[{job_id:'new',completion_deadline:'11:15',confirmed_time:'09:00'}]};
+  const events=[];
+  const plannerTechnicianLane=x=>x, isSoftDeletedJob=()=>false, jobCompletionEvidence=()=>false;
+  const todayIso=()=> '2026-12-15', clockMinutes=x=>{const [h,m]=x.split(':').map(Number);return h*60+m;};
+  const timeFromMinutes=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  const hasMotJobType=()=>false, motTimeFromJob=()=>'', websiteRequestIdFromJob=()=>'-',fleetIncomeCustomerForJob=()=>null;
+  const showPlannerAvailabilityNotice=x=>events.push(x),saveLocal=()=>events.push('local');
+  const persistPlannerJobsInBackground=rows=>events.push(rows.map(job=>job.id).join(','));
+  ${binding}
+  ${laneHelper}
+  const firstWebsiteConfirmation=true,acceptingWebsiteRequest=true;
+  ${review}
+  const before=staff.drop_time,savedResult=true;
+  ${commit}
+  window.result={plan:!!pickup,booking:j.drop_time,before,staff:staff.drop_time,other:other.drop_time,events};
+ })();`,workflow);
+ assert.equal(workflow.plannerLaneActiveJobs,undefined);
+ assert.equal(workflow.app,undefined);
+ assert.deepEqual(visible(workflow.result),{plan:true,booking:'09:00',before:'09:00',staff:'10:00',other:'09:00',events:['local','routine']});
 });
