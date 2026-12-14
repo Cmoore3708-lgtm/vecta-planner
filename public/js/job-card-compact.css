@@ -901,3 +901,12 @@
 }
 
 #jobModal .jobCardHeaderVehicleSpec:not([hidden]){display:block;margin-top:3px;color:#475569;font-size:clamp(12px,1.1vw,15px);line-height:1.2;font-weight:750;letter-spacing:0;text-transform:none}
+
+.jobBookingSection .motAppointmentGroup{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:start}
+.jobBookingSection .motAppointmentGroup.motTimeHidden{display:none!important}
+.jobBookingSection .motAppointmentGroup > *{min-width:0}
+.jobBookingSection .motDayBookings{padding:6px 9px;border:1px solid #d8e1eb;border-radius:7px;background:#f6f8fb;color:#334155;font-size:12px}
+.jobBookingSection .motDayBookingsTitle{display:block;margin-bottom:3px}
+.jobBookingSection .motDayBookingsList{list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0}
+.jobBookingSection .motDayBookingsList li{overflow-wrap:anywhere}
+@media(max-width:680px){.jobBookingSection .motAppointmentGroup{grid-template-columns:minmax(0,1fr);gap:6px}}

@@ -156,6 +156,43 @@
     return !description||/^mot(?: test)?(?:\s*\/\s*mot preparation)?\.?$/i.test(description);
   }
 
+  function motBookingContextHtml(id,show,timeControls,esc){
+   return '<div class="motAppointmentGroup '+(show?'':'motTimeHidden')+'" id="motAppointmentGroup"><div class="field motTimeField '+(show?'':'motTimeHidden')+'" id="motTimeField" aria-hidden="'+(show?'false':'true')+'"><label for="job_mot_time">MOT appointment time</label>'+timeControls+'</div><section class="motDayBookings" aria-labelledby="jobMotDayBookingsTitle"><strong class="motDayBookingsTitle" id="jobMotDayBookingsTitle">Other MOTs booked that day</strong><div id="jobMotDayBookings" aria-live="polite" data-current-job-id="'+esc(id||'')+'"></div></section></div>';
+  }
+  function bindMotBookingContext(modal,jobs,hasMotJobType,motTimeFromJob,isDeleted,esc){
+   const field=modal.querySelector('#job_booking_date'),target=modal.querySelector('#jobMotDayBookings'),
+    type=modal.querySelector('#job_job_type'),group=modal.querySelector('#motAppointmentGroup');
+   if(!field||!target||!type||!group)return;
+   function refresh(){
+     if(!hasMotJobType(type.value))return;
+     var date=String(field.value||'').slice(0,10),id=target.dataset.currentJobId||'';
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){target.textContent='Choose a booking date to see other MOTs.';return;}
+     var rows=(jobs()||[]).filter(function(row){
+       return row&&String(row.booking_date||'').slice(0,10)===date&&(!id||String(row.id)!==id)&&
+         !row.archived&&!['quote','cancelled','canceled','void'].includes(String(row.status||'').trim().toLowerCase())&&
+         !isDeleted(row)&&hasMotJobType(row);
+     }).map(function(row){
+       var time=motTimeFromJob(row),timed=/^\d{2}:\d{2}$/.test(time);
+       return {plate:String(row.registration||'').trim()||'No reg',label:timed?time:(time==='Tomorrow'?'Time not set (Tomorrow)':time||'Time not set'),
+         sort:timed?time:'99:99',provisional:String(row.status||'').trim().toLowerCase()==='provisional'};
+     }).sort(function(a,b){return a.sort.localeCompare(b.sort)||a.plate.localeCompare(b.plate)});
+     target.innerHTML=rows.length?'<ul class="motDayBookingsList">'+rows.map(function(row){
+       return '<li><strong>'+esc(row.label)+'</strong> · '+esc(row.plate)+(row.provisional?' (Provisional)':'')+'</li>';
+     }).join('')+'</ul>':'No other MOTs booked for this date.';
+   }
+   field.addEventListener('change',refresh);
+   group.refreshMotBookings=refresh;
+  }
+  function savedVehicleSpecs(registration,vehicles,jobs,isDeleted){
+    var plate=function(value){return String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'')};
+    var exact=function(row){return row&&plate(row.registration)===registration};
+    var vehicle=(vehicles||[]).find(exact);
+    var history=(jobs||[]).filter(function(row){return exact(row)&&!row.archived&&!isDeleted(row)&&(row.fuel_type||row.engine_size)}).sort(function(a,b){
+      return String(b.updated_at||b.booking_date||'').localeCompare(String(a.updated_at||a.booking_date||''));
+    });
+    return [vehicle].concat(history).filter(Boolean).map(function(row){return {fuel:row.fuel_type||row.fuelType,engine:row.engine_size||row.engineSize||row.engineCapacity}});
+  }
+
   function bindMotTechnician(modal,id,jobs,today,website,isDeleted){
     // A default belongs only to a fresh office card, not an existing or online booking.
     modal.syncMotTechnician=null;
@@ -316,6 +353,7 @@
 
   root.VectaJobRules=Object.freeze({
     bindFleetContact,
+    motBookingContextHtml,bindMotBookingContext,savedVehicleSpecs,
     bindMotTechnician,showSavedBookingDate,createQuickJobSaver,paintQuickJobSaves,showPlannerAvailabilityNotice,pendingQuickEditMessage,returnToMechanic,matchesSavedJob,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
