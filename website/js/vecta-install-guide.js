@@ -71,10 +71,15 @@ if(offer){
  offer.target='_top';
  // Follow the guide link even on devices offering a native install prompt.
  offer.addEventListener('click',event=>event.stopImmediatePropagation(),true);
+ // The account portal has one install tile. Do not duplicate it inside its booking frame.
+ if(window!==window.top && offer.id==='appInstall'){
+  const embeddedRow=offer.closest('.installGuideRow');
+  if(embeddedRow)embeddedRow.hidden=true;
+ }
  if(window===window.top && /^\/app\/(?:booking|home)(?:\.html)?\/?$/.test(location.pathname)){
   const row=offer.closest('.installGuideRow');
   const entry=document.getElementById('view-current');
-  if(entry)entry.before(row);
+  if(entry&&row)entry.before(row);
 
   const seen='vecta.portal.install-guide.seen.v1';
   const explicit=params.get('setup')==='1';
@@ -83,7 +88,7 @@ if(offer){
   try{
    firstVisit=!localStorage.getItem(seen) && localStorage.getItem('vecta.portal.install-guide.hidden.v1')!=='yes';
   }catch{}
-  if(!vectaAppInstalled() && (explicit || (firstVisit && !browserChosen))){
+  if(!vectaAppInstalled() && (explicit || (!offer.hasAttribute('data-install-tile') && firstVisit && !browserChosen))){
    const guide=document.createElement('main');
    guide.className='vectaGuidePage';
    guide.id='receiptInstallGuide';

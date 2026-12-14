@@ -115,7 +115,7 @@ test('homepage omits the portal panel and email-link dialog',()=>{
   const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));
   assert.equal(document.querySelector('#customerPortalEntry, #portalEntryLink, #portalEntryDialog'),null);
   assert.ok(document.querySelector('#footerRegistration'));
-  assert.ok(document.querySelector('.appInstallPromo a'));
+  assert.ok(document.querySelector('.vectaGaragePromo .garageTileInstall'));
 });
 test('the homepage registration forms have no separate tracking action to click first',()=>{
  const {document}=parseHTML(fs.readFileSync('website/index.html','utf8'));

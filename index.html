@@ -9242,7 +9242,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-tyre-positions.js"></script>
 <script type="module">import('./lib/workshop-estimate-browser.js').catch(()=>{});</script>
 <script src="/js/vecta-retail-rates.js?v=20261207"></script>
-<script src="/js/vecta-job-pricing.js?v=20261207"></script>
+<script src="/js/vecta-job-pricing.js?v=20261214-tyre-invoice"></script>
 <script src="/js/vecta-invoice-print.js"></script>
 <script src="/js/vecta-invoice-rules.js"></script>
 <script src="/js/vecta-planner-rules.js"></script>
@@ -15861,6 +15861,8 @@ function gatherJob(id){
       return;
     }else if(k==='work_required'&&savedJob&&el.value===el.defaultValue&&globalThis.window?.VectaBookingRules?.serviceCardDescription(savedJob.work_required,savedJob.job_type,false)===el.value){
       return;
+    }else if(k==='work_required'){
+      j[k]=globalThis.window?.VectaBookingRules?.preserveBrakeFluidInstruction?.(el.value,j[k])??el.value;
     }else j[k]=k==='registration'?storedRegistrationValue(el.value):el.value;
   });var internalNotes=document.getElementById('job_internal_workshop_notes');if(internalNotes){
     var previousNotes=internalWorkshopNotes({customer_note:savedInternalNoteSource});

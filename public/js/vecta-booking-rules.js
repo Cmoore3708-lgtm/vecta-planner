@@ -28,6 +28,16 @@
     'Check the manufacturer’s guidance; replace if due. If service history is unclear, contact the customer first.':'Spark plugs: Check first — replace if due. If service history is unclear, contact the customer first.'
   };
   function isSparkPlugInstruction(line){return Object.values(sparkPlugChoices).includes(line.trim())}
+  // Match only the generated conditional brake-fluid line. Keep unrelated
+  // work and notes (including the following line) exactly as written.
+  const legacyBrakeFluidLine=/^([ \t]*Brake fluid — Test moisture; replace only if above (\d+(?:\.\d+)?)%\. Estimated £[\d,]+(?:\.\d{2})? including VAT)(?: only if replaced\.(?: If the tester cannot determine whether the reading is above \2%, contact the customer before replacing\.)?)([ \t]*)$/i;
+  function customerBrakeFluidWork(work){
+    return String(work||'').split(/(\r?\n)/).map(line=>line.replace(legacyBrakeFluidLine,'$1.$3')).join('');
+  }
+  function preserveBrakeFluidInstruction(work,savedWork){
+    const originalLines=new Map(String(savedWork||'').split(/\r?\n/).filter(line=>legacyBrakeFluidLine.test(line)).map(line=>[customerBrakeFluidWork(line).trim(),line.trim()]));
+    return String(work||'').split(/(\r?\n)/).map(line=>originalLines.has(line.trim())?line.replace(line.trim(),()=>originalLines.get(line.trim())):line).join('');
+  }
   function bookingWorkDescription(work){
     // Retain quote details separately from the instructions, including on jobs
     // created before choices appeared in the editable job description.
@@ -62,7 +72,7 @@
     var ev=root.isBatteryElectricFuel?.(fuel)??/^(?:electric|electricity|bev)$/i.test(String(fuel||'').trim());
     var work=String(raw||''),fullPreset='Full Service - annual comprehensive service including Engine oil, oil filter, cabin filter. Full health check and detailed report. Service book stamped';
     var interimPreset='Interim Service - engine oil & filter change with basic fluid checks / top-ups. Recommended every 6 months or 6,000 miles.';
-    var blocks=bookingWorkDescription(work).split(/\r?\n[ \t]*\r?\n/);
+    var blocks=bookingWorkDescription(mechanic?work:customerBrakeFluidWork(work)).split(/\r?\n[ \t]*\r?\n/);
     var hasQuote=blocks.some(function(block){return /^Service (?:guide price|price agreed): £/i.test(block)});
     const oldList=ev&&work.split(/\r?\n/).some(line=>/^(?:Engine oil|Oil filter)$/i.test(line.trim()));
     if(!oldList&&!hasQuote&&!work.split(/\r?\n/).some(function(line){return line===fullPreset||line===interimPreset})&&!blocks.some(function(block){return /^Booking guide total: £/i.test(block)}))return null;
@@ -115,7 +125,8 @@
     var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork,j.fuel_type);
     var compactOwner=!mechanicWork&&compactServiceWork!==null;
     var ordinaryWork=compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||'')));
-    var editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+(compactOwner?' data-full-service-editor':'')+' required>'+esc(compactOwner?j.work_required:ordinaryWork)+'</textarea>';
+    if(!mechanicWork)ordinaryWork=customerBrakeFluidWork(ordinaryWork);
+    var editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+(compactOwner?' data-full-service-editor':'')+' required>'+esc(compactOwner?customerBrakeFluidWork(j.work_required):ordinaryWork)+'</textarea>';
     if(compactOwner)editor='<textarea data-service-description-summary aria-label="Service summary. Tap to edit the full description." rows="6" readonly>'+esc(compactServiceWork)+'</textarea><details data-full-service-description><summary>Edit full description</summary>'+editor+'</details>';
     return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide">'+editor+'</div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
   }
@@ -273,6 +284,15 @@ function mechanicWorkLines(text){
     }
     return {size,positions,unit_pence:tyreCostText(unit),base_pence:base};
   }
+  const knownTyreWheels=['front driver','front passenger','rear driver','rear passenger'];
+  function bookedTyreLine(value){
+    const match=/^\[\[VECTA_BOOKED_TYRE_LINE:([^\]]*)\]\]$/.exec(String(value||''));
+    return match?match[1].split(',').filter(wheel=>knownTyreWheels.includes(wheel)):null;
+  }
+  function bookedTyreOverlap(line,positions){
+    const booked=bookedTyreLine(line?.work_description);
+    return booked!==null&&(!booked.length||(positions||[]).some(wheel=>booked.includes(String(wheel).toLowerCase())));
+  }
   function tyreInvoiceLines(job,summary,requests,existingInvoice){
     if(root.VECTA_MECHANIC_DEPLOYMENT===true||!hasTyres(job.job_type)||job.archived||
        /^(?:completed|invoiced|invoice_created|cancelled|deleted|quote)$/i.test(job.status||'')||
@@ -289,13 +309,16 @@ function mechanicWorkLines(text){
     const position=String(quote.positions||'').replace(/[\r\n]/g,' ').trim().slice(0,120);
     const canonical=quote.size.match(/^\d{3}\/\d{2}R\d{2}/i)[0].toUpperCase();
     const description='Tyres · '+canonical+' · Supply & fit '+(part.quantity>1?part.quantity+' × ':'')+quote.size+' tyre'+(part.quantity>1?'s':'')+(position?' · '+position:'');
+    const wheels=position.toLowerCase().split(/\s*,\s*/);
+    const positionKey=wheels.length===part.quantity&&new Set(wheels).size===wheels.length&&wheels.every(wheel=>knownTyreWheels.includes(wheel))?wheels.join(','):'';
     const other=summary.description.split(' + ').filter(label=>!hasTyres([label])).join(' + ');
-    return (other?[{description:other,price:summary.price}]:[]).concat({description,price:quote.unit_pence*part.quantity/100,work_description:'[[VECTA_BOOKED_TYRE_LINE]]'});
+    return (other?[{description:other,price:summary.price}]:[]).concat({description,price:quote.unit_pence*part.quantity/100,work_description:'[[VECTA_BOOKED_TYRE_LINE:'+positionKey+']]'});
   }
 
   root.VectaBookingRules=Object.freeze({
     jobDescriptionSection:jobDescriptionSection,
     tyreInvoiceLines:tyreInvoiceLines,
+    bookedTyreLine:bookedTyreLine,bookedTyreOverlap:bookedTyreOverlap,
     refreshServiceDescriptionSummary:refreshServiceDescriptionSummary,
     serviceCardDescription:serviceCardDescription,
     mechanicWorkLines:mechanicWorkLines,
@@ -309,6 +332,8 @@ function mechanicWorkLines(text){
     customerPreferencesNote:customerPreferencesNote,
     bookingCustomerNotes:bookingCustomerNotes,
     bookingWorkDescription:bookingWorkDescription,
+    customerBrakeFluidWork:customerBrakeFluidWork,
+    preserveBrakeFluidInstruction:preserveBrakeFluidInstruction,
     isSparkPlugInstruction:isSparkPlugInstruction,
     statusKey:statusKey,
     isInboxRequest:isInboxRequest,

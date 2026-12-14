@@ -86,14 +86,18 @@ test('retry across deployment keeps the original matching tyre booking and rejec
  }finally{globalThis.fetch=oldFetch;process.env=oldEnv;}
 });
 
-test('selecting a replacement tyre cannot append a second charge behind a website tyre line',()=>{
+
+test('the same booked wheels are fenced, but the same tyre size on another wheel remains a separate charge',()=>{
+ const ctx={};vm.runInNewContext(readFileSync(new URL('../../public/js/vecta-booking-rules.js',import.meta.url),'utf8'),ctx);
+ const {bookedTyreLine,bookedTyreOverlap}=ctx.VectaBookingRules;
+ const line={description:'Edited tyre line',price:60,work_description:'[[VECTA_BOOKED_TYRE_LINE:front driver]]'};
+ assert.equal(bookedTyreOverlap(line,['Front driver']),true);
+ assert.equal(bookedTyreOverlap(line,['Front driver','Rear driver']),true);
+ assert.equal(bookedTyreOverlap(line,['Front passenger','Rear driver']),false);
+ assert.equal(bookedTyreOverlap({...line,work_description:'[[VECTA_BOOKED_TYRE_LINE:]]'},['Front passenger']),true);
+ assert.equal(bookedTyreLine('something else'),null);
  const source=readFileSync(new URL('../../public/js/vecta-job-pricing.js',import.meta.url),'utf8');
- const begin=source.indexOf("   if(active.api.gatherPrivatePricingItems().some(line=>line.work_description==='[[VECTA_BOOKED_TYRE_LINE]]'))");
- const match=source.slice(begin,source.indexOf('   const selection=',begin));
- assert.ok(begin>=0);assert.match(match,/return;/);
- const msg={textContent:''};
- const check=Function('active','message',match+ 'return true;');
- assert.equal(check({api:{gatherPrivatePricingItems:()=>[{description:'Edited tyre line',price:60,work_description:'[[VECTA_BOOKED_TYRE_LINE]]'}]}},msg),undefined);
- assert.match(msg.textContent,/already has a tyre invoice line/);
- assert.equal(check({api:{gatherPrivatePricingItems:()=>[{description:'Interim Service',price:95}]}},msg),true);
+ assert.match(source,/if\(bookedLines\.some\(line=>root\.VectaBookingRules\.bookedTyreOverlap/);
+ assert.match(source,/!bookedTyreRow\(row\)&&\(row\.dataset\.supplierKey/);
+ assert.match(source,/existing\?\.id==='tyre-booking'&&bookedLines\.length\?null:existing/);
 });

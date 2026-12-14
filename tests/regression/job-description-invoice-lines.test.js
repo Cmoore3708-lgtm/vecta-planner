@@ -132,7 +132,7 @@ test('a linked legacy combined job uses one live fitted tyre line and keeps the 
   const job=tyreVisit(),before=JSON.stringify(job),h=setup(main,job);
   assert.deepEqual(amountLines(h),[['Oil & Filter Change',95],['Tyres · 185/55R16 · Supply & fit 185/55R16 83V tyre · Front driver',64]]);
   assert.equal(h.total(),'159.00');
-  assert.equal(h.items()[1].work_description,'[[VECTA_BOOKED_TYRE_LINE]]');
+  assert.equal(h.items()[1].work_description,'[[VECTA_BOOKED_TYRE_LINE:front driver]]');
   h.c.app.jobs=[job];h.c.openInvoiceForJob(job.id);
   assert.deepEqual(JSON.parse(JSON.stringify(h.c.invoice.lines)).map(line=>[line.description,line.amount,line.vat_mode]),[['Oil & Filter Change',95,'inc_vat'],['Tyres · 185/55R16 · Supply & fit 185/55R16 83V tyre · Front driver',64,'inc_vat']]);
   assert.equal(JSON.stringify(job),before);
@@ -163,7 +163,7 @@ test('unconfirmed, already included, changed or unmatched legacy prices are not 
  const ambiguous=tyreVisit({base:159});
  const overcharge=tyreVisit({work:eligible.work_required.replace('£64 total','£199 total')});
  for(const j of [manual,stale,unsigned,unrelated,ambiguous,overcharge]){
-  assert.equal(setup(main,j).items().some(line=>line.work_description==='[[VECTA_BOOKED_TYRE_LINE]]'),false);
+  assert.equal(setup(main,j).items().some(line=>line.work_description?.startsWith('[[VECTA_BOOKED_TYRE_LINE:')),false);
  }
 });
 
@@ -171,5 +171,5 @@ test('text on a job or mismatched request cannot inject a tyre price',()=>{
  const signedVisit=tyreVisit({part:signed}),request=signedVisit.testWebsiteRequests[0];
  const raw={...signedVisit,testWebsiteRequests:[],customer_note:tyreLink+' [[JOB_PARTS_URI:'+encodeURIComponent(JSON.stringify([signed]))+']]'};
  const other={...signedVisit,testWebsiteRequests:[{...request,job_id:'different visit'}]};
- for(const job of [raw,other])assert.equal(setup(main,job).items().some(line=>line.work_description==='[[VECTA_BOOKED_TYRE_LINE]]'),false);
+ for(const job of [raw,other])assert.equal(setup(main,job).items().some(line=>line.work_description?.startsWith('[[VECTA_BOOKED_TYRE_LINE:')),false);
 });

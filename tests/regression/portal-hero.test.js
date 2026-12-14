@@ -27,23 +27,31 @@ test('portal artwork persists above booking details and only reflects a car on t
  assert.equal(hero.nextElementSibling.id,'view-current');
  assert.equal(hero.closest('#signin'),null);
  assert.equal(art.firstElementChild,null,'no customer artwork before authorization');
- assert.equal($('install').textContent,'Install the VECTA App to receive live updates on your phone');
+ const installArt=$('garageInstallCar');
+ assert.match($('install').textContent,/^Install the Vecta App/);
+ assert.equal($('garageInstallPreview').hidden,true);
+ assert.equal(installArt.firstElementChild,null);
+ assert.doesNotMatch($('garageInstallTile').textContent,/£15.50|Example balance/);
  assert.doesNotMatch(hero.textContent,/Always with you/);
  resolveStatus({vehicles:[first,second],current:[booking]});await flush();
  assert.equal($('signin').hidden,true);
  assert.equal(hero.closest('[hidden]'),null);
  assert.equal(frame.getAttribute('src'),'/app/booking#test.'+suffix);
  assert.equal(art.firstElementChild.dataset.vehicleSource,second.image_url);
+ assert.equal(installArt.firstElementChild.dataset.vehicleSource,second.image_url);
  assert.equal(art.firstElementChild.dataset.registration,undefined);
  assert.equal(art.firstElementChild.hasAttribute('src'),false,'svg does not fetch its original URL');
  grid.children.forEach((node,i)=>Object.defineProperty(node,'offsetLeft',{value:318*i}));
  await click('[data-tab="garage"]');
  assert.equal(art.firstElementChild.dataset.vehicleSource,first.image_url);
+ assert.equal(installArt.firstElementChild.dataset.vehicleSource,first.image_url);
  await click('#nextCar');
  assert.equal(art.firstElementChild.dataset.vehicleSource,second.image_url);
  await click('#signout');
  assert.equal(hero.closest('[hidden]'),null);
  assert.equal(art.firstElementChild,null,'sign-out clears private artwork');
+ assert.equal(installArt.firstElementChild,null);
+ assert.equal($('garageInstallPreview').hidden,true);
  assert.equal($('loyaltyAmount').textContent,'5%');
 });
 
@@ -61,4 +69,5 @@ test('new portal script works with an older cached HTML shell lacking the artwor
  assert.equal($('status').textContent,'');
  assert.equal($('signedin').hidden,false);
  assert.equal($('loyaltyAmount').textContent,'£12.50');
+ assert.equal($('garageInstallBalance').textContent,'£12.50');
 });
