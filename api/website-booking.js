@@ -28,7 +28,16 @@ function sameBookingField(field, saved, submitted) {
     const {booking_phone:oldPhone,...original}=saved,{booking_phone:newPhone,...incoming}=submitted;
     return isDeepStrictEqual(original,incoming);
   }
-  if (field === 'gsf_parts') return isDeepStrictEqual(saved ?? [], submitted ?? []);
+  if (field === 'gsf_parts') {
+    if(isDeepStrictEqual(saved??[],submitted??[]))return true;
+    // A retry may cross the release that adds server-derived tyre metadata.
+    // Compare every old field, and do not waive changes to a saved signed price.
+    if(!Array.isArray(saved)||!Array.isArray(submitted)||saved.length!==submitted.length)return false;
+    return isDeepStrictEqual(saved,submitted.map((part,index)=>{
+      if(part?.id!=='tyre-booking'||saved[index]?.id!=='tyre-booking'||saved[index].tyre_invoice)return part;
+      const {tyre_invoice,...legacy}=part;return legacy;
+    }));
+  }
   if (field === 'approximate_cost' && saved != null && submitted != null) {
     return Number(saved) === Number(submitted);
   }

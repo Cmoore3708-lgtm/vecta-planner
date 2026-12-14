@@ -71,3 +71,17 @@ test('booking API → saved request → actual Workshop Pro job card → save an
   b.tyre_quantity=4;const rejected=response();await book({method:'POST',body:b},rejected);assert.equal(rejected.code,409);assert.equal(writes,2);
  }finally{globalThis.fetch=oldFetch;process.env=oldEnv;}
 });
+
+test('retry across deployment keeps the original matching tyre booking and rejects a changed selection',async()=>{
+ const oldEnv={...process.env},oldFetch=globalThis.fetch;
+ Object.assign(process.env,{VERCEL_ENV:'production',VERCEL_PROJECT_NAME:'workflow-test',VERCEL_PROJECT_PRODUCTION_URL:'workflow.invalid',VITE_SUPABASE_URL:'https://workflow.invalid',SUPABASE_SERVICE_ROLE_KEY:'synthetic',GSF_SERVICE_QUOTE_SECRET:secret});
+ let stored,writes=0;
+ try{
+  globalThis.fetch=async(url,opts={})=>{assert.equal(new URL(url).hostname,'workflow.invalid');let rows=[];if(new URL(url).pathname.endsWith('/website_booking_requests')){if(opts.method==='POST'){if(!stored){stored=JSON.parse(opts.body);writes++;rows=[stored];}}else if(stored)rows=[stored];}return{ok:true,status:200,json:async()=>rows};};
+  const b={...body(),request_id:'12345678-1234-4123-8123-123456789abc',customer_name:'Synthetic',email:'test@example.invalid',phone:'000',registration:'TEST123',vehicle:'Synthetic',work_required:'Fit two tyres',appointment_date:'2050-01-04'};
+  let res=response();await book({method:'POST',body:b},res);assert.equal(res.code,201);
+  delete stored.gsf_parts[0].tyre_invoice;
+  res=response();await book({method:'POST',body:b},res);assert.equal(res.code,200);assert.equal(writes,1);
+  res=response();await book({method:'POST',body:{...b,tyre_positions:['Rear left','Rear right']}},res);assert.equal(res.code,409);assert.equal(writes,1);
+ }finally{globalThis.fetch=oldFetch;process.env=oldEnv;}
+});
