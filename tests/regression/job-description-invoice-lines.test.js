@@ -10,7 +10,7 @@ function fn(source,name){const start=source.indexOf('function '+name+'(');assert
 function setup(source,job={}){
   const {document,window}=parseHTML('<html><body><textarea id="job_work_required"></textarea><div id="pricing"></div></body></html>');
   window.VectaBookingRules=globalThis.VectaBookingRules;
-  const c={document,window,JOB_TYPE_SEPARATOR:' || ',PRIVATE_PRICING_PREFIX:'[[VECTA_PRIVATE_PRICING:',esc:v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),privatePricingPresetItemsForTypes:()=>[],jobTypeLabel:()=> 'General',servicePricingAdvisorHtml:()=>'',bindJobPartsEditor(){},app:{jobs:[],settings:{vatRate:20}},savedInvoiceForJobId:()=>null,invoiceIsStaff:()=>true,invoiceMotTestLine:l=>l.description==='MOT test',invoiceLineWithMotVat:l=>l,jobVehicleDueData:()=>({}),knownRegistrationDetails:()=>({}),latestServiceMileage:()=>'',currentJobMileageUnknown:()=>false,confirmedJobMileage:()=>'',uid:()=> 'draft',nextInvoiceNumberText:()=> 'TEST',fleetInvoiceJobDate:()=> '2026-11-05',openInvoice:(_id,inv)=>c.invoice=inv};
+  const c={document,window,JOB_TYPE_SEPARATOR:' || ',PRIVATE_PRICING_PREFIX:'[[VECTA_PRIVATE_PRICING:',esc:v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),privatePricingPresetItemsForTypes:()=>[],jobTypeLabel:()=> 'General',servicePricingAdvisorHtml:()=>'',bindJobPartsEditor(){},app:{jobs:[],websiteRequests:job.testWebsiteRequests||[],settings:{vatRate:20}},savedInvoiceForJobId:()=>job.testIssuedInvoice||null,invoiceIsStaff:()=>true,invoiceMotTestLine:l=>l.description==='MOT test',invoiceLineWithMotVat:l=>l,jobVehicleDueData:()=>({}),knownRegistrationDetails:()=>({}),latestServiceMileage:()=>'',currentJobMileageUnknown:()=>false,confirmedJobMileage:()=>'',uid:()=> 'draft',nextInvoiceNumberText:()=> 'TEST',fleetInvoiceJobDate:()=> '2026-11-05',openInvoice:(_id,inv)=>c.invoice=inv};
   vm.createContext(c);vm.runInContext(readFileSync('public/js/vecta-job-pricing.js','utf8'),c);
   for(const name of ['isWebsiteBookingJob','jobTypeValues','normaliseJobTypeKey','formatJobTypeLabel','jobTypeLabels','privatePricingItemsForJob','privatePricingItemsFromNote','stripPrivatePricingFromNote','noteWithPrivatePricing','privatePricingRowHtml','privatePricingSectionHtml','gatherPrivatePricingItems','syncPrivatePricingTotal','privatePricingWorkLines','syncWorkRequiredToPrivatePricing','fitPrivatePricingDescription','schedulePrivatePricingFit','privatePricingViewportResize','bindPrivatePricing','openInvoiceForJob','invoiceTotals'])vm.runInContext(fn(source,name),c);
   const work=document.getElementById('job_work_required');work.value=job.work_required||'';
@@ -115,4 +115,61 @@ test('the compact job-card invoice places the labelled price to the right of the
   assert.ok(row.children[2].matches('button.privatePricingRemove'));
  }
  assert.match(main,/@media\(max-width:700px\)\{\.privatePricingRow\{grid-template-columns:minmax\(0,1fr\) 76px 44px/);
+});
+
+const tyreWork='Tyre size: 185/55R16 83V\nTyre preference: Budget\nTyre quantity: 1\nTyre positions: Front driver\nFully fitted price: £64 per tyre; £64 total including VAT.\nTyre: MASSIMO OTTP 83V.';
+const tyrePart={id:'tyre-booking',description:'Tyres · 185/55R16 MASSIMO OTTP 83V · Front driver · Supplier cost unavailable',quantity:1};
+const tyreLink='Website request ID: fixture-request ||';
+const signed={...tyrePart,tyre_invoice:{size:'185/55R16',unit_pence:6400,positions:'Front driver',base_pence:9500}};
+// Linkedom keeps ampersand entities in textarea.value, unlike actual browsers.
+const amountLines=h=>h.items().map(line=>[line.description.replace(/&(?:amp;)+/g,'&'),line.price]);
+function tyreVisit({base=95,types=['Tyres','Oil & Filter Change'],work=tyreWork+'\n\nInterim Service\n\nService guide price: £95.00 estimated including VAT.',part=tyrePart}={}){
+ const request={id:'fixture-request',source:'Website booking',registration:'ZZ99ZZZ',approximate_cost:base,job_types:types,gsf_parts:[part],work_required:work,status:'booked'};
+ return {id:'fixture-job',source:'website booking',registration:'ZZ99ZZZ',status:'booked',job_type:types.join(' || '),customer_note:tyreLink,
+   work_required:work,amount_quoted:base,testWebsiteRequests:[request]};
+}
+test('a linked legacy combined job uses one live fitted tyre line and keeps the non-tyre amount separate',()=>{
+  const job=tyreVisit(),before=JSON.stringify(job),h=setup(main,job);
+  assert.deepEqual(amountLines(h),[['Oil & Filter Change',95],['Tyres · 185/55R16 · Supply & fit 185/55R16 83V tyre · Front driver',64]]);
+  assert.equal(h.total(),'159.00');
+  assert.equal(h.items()[1].work_description,'[[VECTA_BOOKED_TYRE_LINE:front driver]]');
+  h.c.app.jobs=[job];h.c.openInvoiceForJob(job.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.c.invoice.lines)).map(line=>[line.description,line.amount,line.vat_mode]),[['Oil & Filter Change',95,'inc_vat'],['Tyres · 185/55R16 · Supply & fit 185/55R16 83V tyre · Front driver',64,'inc_vat']]);
+  assert.equal(JSON.stringify(job),before);
+  const invoiced={...job,testIssuedInvoice:{id:'already-issued'}},closed=setup(main,invoiced);
+  assert.deepEqual(amountLines(closed),[['Tyres + Oil & Filter Change',95]]);
+});
+test('the signed tyre price works for tyre-only bookings and quantities greater than one',()=>{
+ const part={...signed,quantity:2,tyre_invoice:{...signed.tyre_invoice,positions:'Front driver, Front passenger',base_pence:null}};
+ const job=tyreVisit({types:['Tyres'],base:null,part});
+ const h=setup(main,job);assert.deepEqual(amountLines(h),[['Tyres · 185/55R16 · Supply & fit 2 × 185/55R16 tyres · Front driver, Front passenger',128]]);
+ assert.equal(h.total(),'128.00');
+});
+test('a manually entered or adjusted tyre invoice line is never duplicated or restored',()=>{
+ const job=tyreVisit({part:signed}),first=setup(main,job);
+ first.input(first.rows()[1].querySelector('.privatePriceDescription'),'Supply & fit front right tyre');
+ first.input(first.rows()[1].querySelector('.privatePriceAmount'),'60');
+ const edited={...job,amount_quoted:155,customer_note:first.c.noteWithPrivatePricing(job.customer_note,first.items())};
+ assert.deepEqual(amountLines(setup(main,edited)),[['Oil & Filter Change',95],['Supply & fit front right tyre',60]]);
+ first.rows()[1].querySelector('.privatePricingRemove').onclick();
+ const removed={...job,amount_quoted:95,customer_note:first.c.noteWithPrivatePricing(job.customer_note,first.items())};
+ assert.deepEqual(amountLines(setup(main,removed)),[['Oil & Filter Change',95]]);
+});
+test('unconfirmed, already included, changed or unmatched legacy prices are not charged again',()=>{
+ const eligible=tyreVisit(),manual={...eligible,amount_quoted:159};
+ const stale=tyreVisit({work:eligible.work_required.replace('Fully fitted price:','Saved guide price:')});
+ const unsigned=tyreVisit({work:'Tyre size unknown. Price to be confirmed.'});
+ const unrelated=tyreVisit({part:{...tyrePart,description:'Tyres · a different tyre'}});
+ const ambiguous=tyreVisit({base:159});
+ const overcharge=tyreVisit({work:eligible.work_required.replace('£64 total','£199 total')});
+ for(const j of [manual,stale,unsigned,unrelated,ambiguous,overcharge]){
+  assert.equal(setup(main,j).items().some(line=>line.work_description?.startsWith('[[VECTA_BOOKED_TYRE_LINE:')),false);
+ }
+});
+
+test('text on a job or mismatched request cannot inject a tyre price',()=>{
+ const signedVisit=tyreVisit({part:signed}),request=signedVisit.testWebsiteRequests[0];
+ const raw={...signedVisit,testWebsiteRequests:[],customer_note:tyreLink+' [[JOB_PARTS_URI:'+encodeURIComponent(JSON.stringify([signed]))+']]'};
+ const other={...signedVisit,testWebsiteRequests:[{...request,job_id:'different visit'}]};
+ for(const job of [raw,other])assert.equal(setup(main,job).items().some(line=>line.work_description?.startsWith('[[VECTA_BOOKED_TYRE_LINE:')),false);
 });
