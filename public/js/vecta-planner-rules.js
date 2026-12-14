@@ -132,10 +132,10 @@ function updateContent(container,markup){
     if(minute>59||(!period&&!match[2])||(!period&&hour>23)||(period&&(hour<1||hour>12)))return null;
     return (period?hour%12+(period[0]==='p'?12:0):hour)*60+minute;
   }
-  function reservePickup({earliest,limit,duration,rows,conflict}){
+  function reservePickup({earliest,limit,duration,rows,conflict,fixed=false}){
     var opening=480,closing=1020;
     if(!Number.isFinite(earliest)||!Number.isFinite(limit)||!Number.isFinite(duration)||duration<15)return null;
-    earliest=Math.max(opening,Math.ceil(earliest/15)*15);
+    earliest=Math.max(opening,fixed?earliest:Math.ceil(earliest/15)*15);
     limit=Math.min(closing,limit);
     if(earliest+duration>limit)return null;
     var overlap=function(start,length,list){return list.some(function(row){return start<row.start+row.duration&&start+length>row.start})};
@@ -173,25 +173,37 @@ function updateContent(container,markup){
     return root.VectaPickupDeadline?.read(job,workshop.state?.()?.websiteRequests)||'';
   }
   function pickupDuration(job){return Math.max(15,Math.ceil((Number(job.estimated_hours)||1)*4)*15);}
+  function pickupMotOnly(job){
+    var work=String(job.work_required||'').replace(/^\s*NEVOS vehicle: (?:yes|no)\s*$/im,'');
+    var types=job.job_types?.length?job.job_types:job.job_type;
+    if(!root.VectaJobRules?.motOnly?.(types,''))return false;
+    // An explicitly declined TPMS warning is an observation, not booked work.
+    // Keep any request to inspect, diagnose or repair on the normal schedule.
+    var declinedTpms=/^\s*TPMS (?:warning(?: lights?)?|lights?)\b[^\r\n]*\bplease disregard[.!]?\s*$/i.test(work)&&
+      !/\b(?:check|inspect|test|diagnos\w*|investigat\w*|repair\w*|replac\w*|fit|fix|reset|calibrat\w*)\b/i.test(work);
+    return declinedTpms||root.VectaJobRules.motOnly(types,work)&&!/\bmot preparation\b/i.test(work);
+  }
+  function pickupMotTime(job){return pickupMinutes(String(workshop.motTimeFromJob?.(job)||'').slice(0,5));}
   function pickupFinish(job){
-    var start=pickupMinutes(String(job.drop_time||'').slice(0,5));
+    var start=pickupMinutes(String(job.drop_time||'').slice(0,5)),test=pickupMotTime(job);
+    if(pickupMotOnly(job)&&test!==null)return Math.max(test,start??test)+45;
     if(start===null)return null;
-    var test=pickupMinutes(String(workshop.motTimeFromJob?.(job)||'').slice(0,5));
     return Math.max(start+pickupDuration(job),workshop.hasMotJobType?.(job)&&test!==null?test+60:0);
   }
   function pickupReview(job,shouldPlan){
     if(!shouldPlan)return null;
     var input=pickupText(job);
     if(!input)return null;
-    var deadline=pickupMinutes(input),test=pickupMinutes(String(workshop.motTimeFromJob?.(job)||'').slice(0,5));
-    var extra=workshop.hasMotJobType?.(job);
+    var deadline=pickupMinutes(input),test=pickupMotTime(job),motOnly=pickupMotOnly(job);
+    var extra=motOnly||workshop.hasMotJobType?.(job);
     if(deadline===null||extra&&test===null){
       return root.confirm('Pickup requested: '+input+'\n\n'+(deadline===null?'This note does not give one clear clock time.':'Enter the booked MOT test time to check this pickup.')+'\n\nAccept only if you have checked the timing yourself.')?null:false;
     }
     var fail=function(){root.alert('There is no safe slot to finish before the requested pickup at '+workshop.timeFromMinutes(deadline)+'. Try another technician or agree a new pickup time before accepting.');return false;};
-    // Leave a workshop quarter-hour to finish paperwork / hand the car back.
-    var limit=deadline-15;
-    if(!job.booking_date||isUnallocated(job)||extra&&test+60>limit)return fail();
+    // A standalone MOT takes 45 minutes from its fixed test time, including
+    // handover. Other work still needs its usual workshop and handover buffers.
+    var limit=deadline-(motOnly?0:15),duration=motOnly?45:pickupDuration(job);
+    if(!job.booking_date||isUnallocated(job)||extra&&test+(motOnly?45:60)>limit)return fail();
     var before=480,request=(workshop.state?.()?.websiteRequests||[]).find(function(row){return String(row.job_id||'')===String(job.id)||String(row.id||'')===workshop.websiteRequestIdFromJob?.(job)});
     var arrival=(job.website_arrival_fixed&&job.website_arrival_time)||request?.confirmed_time||job.website_arrival_time;
     var arrivalMinute=pickupMinutes(String(arrival||'').slice(0,5));
@@ -199,6 +211,10 @@ function updateContent(container,markup){
     if(job.booking_date===workshop.todayIso?.()){
       var nowClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
       before=Math.max(before,pickupMinutes(nowClock)||0);
+    }
+    if(motOnly){
+      if(test<before)return fail();
+      before=test;limit=test+duration;
     }
     var lane=workshop.plannerLaneActiveJobs(job.booking_date,job.technician,job.id);
     var rows=lane.map(function(current){
@@ -209,13 +225,20 @@ function updateContent(container,markup){
         job.booking_date===workshop.todayIso?.()&&start<before||!!text&&due===null;
       return {id:current.id,start:start??480,duration:pickupDuration(current),pinned:pinned,deadline:due===null?null:due-15,current:current};
     });
-    var plan=reservePickup({earliest:before,limit:limit,duration:pickupDuration(job),rows:rows,conflict:function(start,length,id){
+    if(motOnly)lane.forEach(function(current){
+      // A different booking's displayed ramp start is not its MOT appointment.
+      var appointment=pickupMotTime(current),only=pickupMotOnly(current);
+      if(appointment!==null&&(only||workshop.hasMotJobType?.(current)))
+        rows.push({id:current.id,start:appointment,duration:only?45:60,pinned:true});
+    });
+    var plan=reservePickup({earliest:before,limit:limit,duration:duration,rows:rows,fixed:motOnly,conflict:function(start,length,id){
       var original=id?lane.find(function(other){return other.id===id}):job;
       var probe=Object.assign({},original,{drop_time:workshop.timeFromMinutes(start),estimated_hours:length/60});
       return root.vectaTimeOffConflict?.(probe,original?.id);
     }});
     if(!plan)return fail();
     job.drop_time=workshop.timeFromMinutes(plan.start);
+    if(motOnly)job.estimated_hours=duration/60;
     plan.shifts=plan.shifts.map(function(item){
       var original=lane.find(function(other){return other.id===item.id}),target=workshop.timeFromMinutes(item.start);
       return {id:item.id,target:target,before:original?.drop_time,updated:original?.updated_at,date:original?.booking_date,technician:original?.technician};
@@ -241,7 +264,7 @@ function updateContent(container,markup){
     for(var proposed of plan){
       var previous=workshop.state?.()?.jobs?.find(function(j){return j.id===proposed.id;});
       var deadline=pickupMinutes(pickupText(proposed)),after=pickupFinish(proposed),before=previous&&pickupFinish(previous);
-      if(deadline!==null&&after!==null&&after>deadline-15&&(before===null||before===undefined||after>before||previous.booking_date!==proposed.booking_date))
+      if(deadline!==null&&after!==null&&after>deadline-(pickupMotOnly(proposed)?0:15)&&(before===null||before===undefined||after>before||previous.booking_date!==proposed.booking_date))
         throw Error((proposed.registration||'This job')+' would miss its '+workshop.timeFromMinutes(deadline)+' pickup. Choose an earlier slot.');
     }
   }

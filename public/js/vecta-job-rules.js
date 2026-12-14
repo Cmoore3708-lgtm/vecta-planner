@@ -354,7 +354,7 @@
   root.VectaJobRules=Object.freeze({
     bindFleetContact,
     motBookingContextHtml,bindMotBookingContext,savedVehicleSpecs,
-    bindMotTechnician,showSavedBookingDate,createQuickJobSaver,paintQuickJobSaves,showPlannerAvailabilityNotice,pendingQuickEditMessage,returnToMechanic,matchesSavedJob,
+    motOnly,bindMotTechnician,showSavedBookingDate,createQuickJobSaver,paintQuickJobSaves,showPlannerAvailabilityNotice,pendingQuickEditMessage,returnToMechanic,matchesSavedJob,
     nmukJobCostCentre:nmukJobCostCentre,
     noteWithNmukCostCentre:noteWithNmukCostCentre,
     bindNmukCostCentre:bindNmukCostCentre,

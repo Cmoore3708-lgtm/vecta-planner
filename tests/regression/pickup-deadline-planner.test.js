@@ -4,8 +4,9 @@ import vm from 'node:vm';
 import test from 'node:test';
 const rulesSource=fs.readFileSync('public/js/vecta-planner-rules.js','utf8');
 const pickupSource=fs.readFileSync('public/js/vecta-pickup-deadline.js','utf8');
+const jobRulesSource=fs.readFileSync('public/js/vecta-job-rules.js','utf8');
 const newRules=(extra={})=>{
- const root=vm.createContext({...extra});vm.runInContext(pickupSource+'\n'+rulesSource,root);
+ const root=vm.createContext({...extra});vm.runInContext(pickupSource+'\n'+jobRulesSource+'\n'+rulesSource,root);
  root.VectaPlannerRules.bindWorkshop({...extra,state:()=>root.app,fleetIncomeCustomerForJob:job=>root.fleetIncomeCustomerForJob?.(job)});
  return root;
 };
@@ -137,4 +138,68 @@ test('private Workshop Pro booking handlers can review and commit a confirmed de
  assert.equal(workflow.plannerLaneActiveJobs,undefined);
  assert.equal(workflow.app,undefined);
  assert.deepEqual(visible(workflow.result),{plan:true,booking:'09:00',before:'09:00',staff:'10:00',other:'09:00',events:['local','routine']});
+});
+
+function motPickupScenario(overrides={},lane=[],hooks={}){
+ const job={id:'synthetic-mot',booking_date:'2026-12-22',technician:'Chris',job_type:'MOT',
+  job_types:['MOT'],work_required:'MOT',mot_time:'14:30',drop_time:'08:00',status:'booked',
+  estimated_hours:1,completion_deadline:'15:30',...overrides};
+ const alerts=[];
+ const root=newRules({
+  app:{jobs:[job,...lane]},plannerLaneActiveJobs:()=>lane,todayIso:()=> '2026-12-14',
+  hasMotJobType:value=>/\bmot\b/i.test(value.job_type),motTimeFromJob:value=>value.mot_time,
+  timeFromMinutes:n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),
+  alert:message=>alerts.push(message),confirm:()=>false,...hooks
+ });
+ return {job,alerts,rules:root.VectaPlannerRules};
+}
+test('a standalone 14:30 MOT fits for 15:30 pickup and finishes at 15:15 without a second buffer',()=>{
+ for(const [deadline,work] of [['15:30','TPMS light is on, known sensor issue; please disregard.'],['15:15','MOT']]){
+  const {job,alerts,rules}=motPickupScenario({completion_deadline:deadline,work_required:work});
+  assert.deepEqual(visible(rules.pickupReview(job,true)),{start:870,shifts:[]});
+  assert.equal(job.drop_time,'14:30');
+  assert.equal(job.mot_time,'14:30');
+  assert.equal(job.estimated_hours,0.75);
+  assert.deepEqual(alerts,[]);
+  assert.doesNotThrow(()=>rules.checkPickupMovement([{...job,drop_time:'14:30'}]));
+  assert.throws(()=>rules.checkPickupMovement([{...job,drop_time:'15:00'}]),/would miss/);
+ }
+ const legacy=motPickupScenario({mot_time:'14:35',completion_deadline:'15:20'});
+ assert.equal(legacy.rules.pickupReview(legacy.job,true)?.start,875);
+ assert.equal(legacy.job.drop_time,'14:35');
+});
+test('a genuinely too-early MOT collection or an appointment that conflicts still cannot be confirmed',()=>{
+ const other={id:'existing',booking_date:'2026-12-22',technician:'Chris',job_type:'MOT',work_required:'MOT',
+  mot_time:'14:45',drop_time:'08:00',estimated_hours:0.75,status:'booked',customer_account:'Staff'};
+ for(const [overrides,lane,hooks] of [
+  [{completion_deadline:'15:14'},[],{}],
+  [{website_arrival_fixed:true,website_arrival_time:'14:45'},[],{}],
+  [{},[other],{}],
+  [{},[{...other,job_type:'Service',work_required:'Service',drop_time:'14:45',mot_time:'',customer_account:'NMUK'}],{}],
+  [{},[],{vectaTimeOffConflict:(probe,id)=>{assert.equal(id,'synthetic-mot');assert.equal(probe.drop_time,'14:30');assert.equal(probe.estimated_hours,0.75);return true}}]
+ ]){
+  const {job,rules,alerts}=motPickupScenario(overrides,lane,hooks);
+  assert.equal(rules.pickupReview(job,true),false);
+  assert.match(alerts[0],/no safe slot/);
+  assert.equal(job.drop_time,'08:00');
+  assert.equal(job.estimated_hours,1);
+ }
+});
+test('MOT with other work retains the 60-minute test allowance and 15-minute handover',()=>{
+ for(const extra of [
+  {job_type:'MOT || Full Service',job_types:['MOT','Full Service'],work_required:'MOT and Full Service'},
+  {job_type:'MOT || Mini Valet',job_types:['MOT','Mini Valet']},
+  {work_required:'MOT\nCheck brake noise'},
+  {work_required:'MOT / MOT preparation'},
+  {work_required:'TPMS warning on. Inspect tyres, please disregard warning.'},
+  {work_required:'TPMS light is on; please disregard.\nBrake pads to be replaced.'}
+ ]){
+  const {job,alerts,rules}=motPickupScenario(extra);
+  assert.equal(rules.pickupReview(job,true),false);
+  assert.match(alerts[0],/no safe slot/);
+  const later={...job,completion_deadline:'15:45',estimated_hours:2};
+  assert.ok(rules.pickupReview(later,true));
+  assert.equal(later.estimated_hours,2);
+  assert.equal(later.mot_time,'14:30');
+ }
 });
