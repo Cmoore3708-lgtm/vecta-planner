@@ -164,7 +164,7 @@ function jobPartRowHtml(p,uid){
  function tyreName(choice){return choice.brand+' '+choice.model+(choice.allSeason===true?' (All season)':'');}
  function openTyres(active){
   closeTyres();styles();
-  const existing=active?.api.gatherJobPartsEditor().find(p=>p.tyre_selection),saved=existing?.tyre_selection;
+  const existing=active?.api.gatherJobPartsEditor().find(p=>p.tyre_selection||p.id==='tyre-booking'),saved=existing?.tyre_selection;
   const form={registration:active?value('job_registration'):'',vehicle:active?value('job_vehicle'):'',vehicle_colour:active?value('job_colour'):'',tyre_size:saved?.size||'',tyre_positions:saved?.positions?.slice()||[],tyre_brand:saved?.brand||'',tyre_choice:saved?.category||'',tyre_prices_checked:false};
   root.VectaTyrePositions.initialise(form);
   const vehicle=active&&root.VectaHaynesJobTools?.storedDrawing({registration:form.registration,make:value('job_make'),model:value('job_model'),vehicle:form.vehicle})||null;
@@ -200,6 +200,9 @@ function jobPartRowHtml(p,uid){
   fields.forEach((field,index)=>{field.oninput=()=>{field.value=field.value.replace(/\D/g,'').slice(0,index?2:3);invalidate();if(field.value.length===(index?2:3)&&index<2)fields[index+1].focus();};field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();search();}};field.onpaste=event=>{const raw=event.clipboardData?.getData('text')||'',digits=raw.replace(/\D/g,'');if(!root.VectaTyreBooking.sizeKey(raw)&&digits.length!==7)return;event.preventDefault();[digits.slice(0,3),digits.slice(3,5),digits.slice(5,7)].forEach((v,i)=>fields[i].value=v);invalidate();fields[2].focus();};});check.onclick=search;
   save.onclick=async()=>{
    const choice=currentChoice();if(!choice||!form.tyre_quantity||saving)return;
+   if(active.api.gatherPrivatePricingItems().some(line=>line.work_description==='[[VECTA_BOOKED_TYRE_LINE]]')){
+    message.textContent='This booking already has a tyre invoice line. Edit or remove it before using a new tyre price.';return;
+   }
    const selection={size:state.result.size,quantity:form.tyre_quantity,category:choice.category,brand:choice.brand,model:choice.model,positions:form.tyre_positions.slice()},key='tyre-'+selection.size;
    if(active.api.gatherJobPartsEditor().some(p=>(p.id===key||p.id===existing?.id)&&(p.ordered||p.arrived))){message.textContent='These tyres are already ordered or received. Update their ordering status before replacing the selection.';return;}
    const before=JSON.stringify([active.api.gatherJobPartsEditor(),active.api.gatherPrivatePricingItems()]);saving=true;fields.forEach(f=>f.disabled=true);draw();
@@ -210,7 +213,7 @@ function jobPartRowHtml(p,uid){
     if(data.status!=='MATCHED'||!data.parts?.length||!Number.isSafeInteger(data.totalPence))throw Error('Tyre prices could not be verified. Refresh prices and retry.');
     const oldKey=existing?.id;
     parts(data.parts.map(p=>({...p,id:key,tyre_selection:selection})),p=>p.id===key||p.id===oldKey||(!p.cost_price&&/^Tyres$/i.test(p.description)));
-    if(oldKey&&oldKey!==key){Array.from(el('privatePricingRows').children).filter(r=>r.querySelector('.privatePriceDescription')?.value.startsWith('Tyres · '+saved.size+' · ')).forEach(r=>r.remove());}
+    if(saved?.size&&oldKey&&oldKey!==key){Array.from(el('privatePricingRows').children).filter(r=>r.querySelector('.privatePriceDescription')?.value.startsWith('Tyres · '+saved.size+' · ')).forEach(r=>r.remove());}
     price('Tyres · '+selection.size+' · '+tyreName(choice)+' × '+selection.quantity+' · '+selection.positions.join(', '),data.totalPence,key);closeTyres();
    }catch(error){if(tyreDialog===dialog){saving=false;fields.forEach(f=>f.disabled=false);draw();message.textContent=error.message;}}
   };

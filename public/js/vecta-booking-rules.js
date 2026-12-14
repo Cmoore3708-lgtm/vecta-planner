@@ -287,9 +287,10 @@ function mechanicWorkLines(text){
     if(!quote||!Number.isInteger(quote.unit_pence)||quote.unit_pence<=0||quote.unit_pence>500000||
        !/^\d{3}\/\d{2}R\d{2}(?: [0-9A-Z ]{1,15})?$/i.test(quote.size)||tyrePence(job.amount_quoted)!==quote.base_pence)return null;
     const position=String(quote.positions||'').replace(/[\r\n]/g,' ').trim().slice(0,120);
-    const description='Supply & fit '+(part.quantity>1?part.quantity+' × ':'')+quote.size+' tyre'+(part.quantity>1?'s':'')+(position?' · '+position:'');
+    const canonical=quote.size.match(/^\d{3}\/\d{2}R\d{2}/i)[0].toUpperCase();
+    const description='Tyres · '+canonical+' · Supply & fit '+(part.quantity>1?part.quantity+' × ':'')+quote.size+' tyre'+(part.quantity>1?'s':'')+(position?' · '+position:'');
     const other=summary.description.split(' + ').filter(label=>!hasTyres([label])).join(' + ');
-    return (other?[{description:other,price:summary.price}]:[]).concat({description,price:quote.unit_pence*part.quantity/100});
+    return (other?[{description:other,price:summary.price}]:[]).concat({description,price:quote.unit_pence*part.quantity/100,work_description:'[[VECTA_BOOKED_TYRE_LINE]]'});
   }
 
   root.VectaBookingRules=Object.freeze({

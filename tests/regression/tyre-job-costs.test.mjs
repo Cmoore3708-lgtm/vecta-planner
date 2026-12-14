@@ -85,3 +85,15 @@ test('retry across deployment keeps the original matching tyre booking and rejec
   res=response();await book({method:'POST',body:{...b,tyre_positions:['Rear left','Rear right']}},res);assert.equal(res.code,409);assert.equal(writes,1);
  }finally{globalThis.fetch=oldFetch;process.env=oldEnv;}
 });
+
+test('selecting a replacement tyre cannot append a second charge behind a website tyre line',()=>{
+ const source=readFileSync(new URL('../../public/js/vecta-job-pricing.js',import.meta.url),'utf8');
+ const begin=source.indexOf("   if(active.api.gatherPrivatePricingItems().some(line=>line.work_description==='[[VECTA_BOOKED_TYRE_LINE]]'))");
+ const match=source.slice(begin,source.indexOf('   const selection=',begin));
+ assert.ok(begin>=0);assert.match(match,/return;/);
+ const msg={textContent:''};
+ const check=Function('active','message',match+ 'return true;');
+ assert.equal(check({api:{gatherPrivatePricingItems:()=>[{description:'Edited tyre line',price:60,work_description:'[[VECTA_BOOKED_TYRE_LINE]]'}]}},msg),undefined);
+ assert.match(msg.textContent,/already has a tyre invoice line/);
+ assert.equal(check({api:{gatherPrivatePricingItems:()=>[{description:'Interim Service',price:95}]}},msg),true);
+});
