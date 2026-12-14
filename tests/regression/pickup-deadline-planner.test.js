@@ -154,8 +154,8 @@ function motPickupScenario(overrides={},lane=[],hooks={}){
  return {job,alerts,rules:root.VectaPlannerRules};
 }
 test('a standalone 14:30 MOT fits for 15:30 pickup and finishes at 15:15 without a second buffer',()=>{
- for(const deadline of ['15:30','15:15']){
-  const {job,alerts,rules}=motPickupScenario({completion_deadline:deadline});
+ for(const [deadline,work] of [['15:30','TPMS light is on, known sensor issue; please disregard.'],['15:15','MOT']]){
+  const {job,alerts,rules}=motPickupScenario({completion_deadline:deadline,work_required:work});
   assert.deepEqual(visible(rules.pickupReview(job,true)),{start:870,shifts:[]});
   assert.equal(job.drop_time,'14:30');
   assert.equal(job.mot_time,'14:30');
@@ -190,7 +190,9 @@ test('MOT with other work retains the 60-minute test allowance and 15-minute han
   {job_type:'MOT || Full Service',job_types:['MOT','Full Service'],work_required:'MOT and Full Service'},
   {job_type:'MOT || Mini Valet',job_types:['MOT','Mini Valet']},
   {work_required:'MOT\nCheck brake noise'},
-  {work_required:'MOT / MOT preparation'}
+  {work_required:'MOT / MOT preparation'},
+  {work_required:'TPMS warning on. Inspect tyres, please disregard warning.'},
+  {work_required:'TPMS light is on; please disregard.\nBrake pads to be replaced.'}
  ]){
   const {job,alerts,rules}=motPickupScenario(extra);
   assert.equal(rules.pickupReview(job,true),false);

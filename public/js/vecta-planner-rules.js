@@ -175,7 +175,13 @@ function updateContent(container,markup){
   function pickupDuration(job){return Math.max(15,Math.ceil((Number(job.estimated_hours)||1)*4)*15);}
   function pickupMotOnly(job){
     var work=String(job.work_required||'').replace(/^\s*NEVOS vehicle: (?:yes|no)\s*$/im,'');
-    return !!root.VectaJobRules?.motOnly?.(job.job_types?.length?job.job_types:job.job_type,work)&&!/\bmot preparation\b/i.test(work);
+    var types=job.job_types?.length?job.job_types:job.job_type;
+    if(!root.VectaJobRules?.motOnly?.(types,''))return false;
+    // An explicitly declined TPMS warning is an observation, not booked work.
+    // Keep any request to inspect, diagnose or repair on the normal schedule.
+    var declinedTpms=/^\s*TPMS (?:warning(?: lights?)?|lights?)\b[^\r\n]*\bplease disregard[.!]?\s*$/i.test(work)&&
+      !/\b(?:check|inspect|test|diagnos\w*|investigat\w*|repair\w*|replac\w*|fit|fix|reset|calibrat\w*)\b/i.test(work);
+    return declinedTpms||root.VectaJobRules.motOnly(types,work)&&!/\bmot preparation\b/i.test(work);
   }
   function pickupMotTime(job){return pickupMinutes(String(workshop.motTimeFromJob?.(job)||'').slice(0,5));}
   function pickupFinish(job){
