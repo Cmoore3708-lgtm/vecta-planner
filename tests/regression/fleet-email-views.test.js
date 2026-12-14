@@ -106,3 +106,30 @@ test('completing a four-month DPF plan advances November to March and July witho
  assert.equal(c.fleetPlans[0].intervalMonths,4);assert.equal(c.fleetPlans[0].type,'DPF regeneration');
  assert.equal(service.currentDueDate,'2027-07-13');assert.equal(service.intervalMonths,12);
 });
+
+test('due tiles retain the totals and count each vehicle once when any matching work still needs booking',()=>{
+ const c=customMaintenance();
+ const plan=(type,due)=>({type,due});
+ const vehicles=[
+   {...c.vehicle,id:'a',registration:'TEST A',tone:'overdue',plans:[plan('MOT','2026-11-09'),plan('Annual Service','2026-11-20')]},
+   {...c.vehicle,id:'b',registration:'TEST B',tone:'overdue',plans:[plan('MOT','2026-11-09'),plan('Six-month Safety Check','2026-11-18')]},
+   {...c.vehicle,id:'c',registration:'TEST C',tone:'overdue',plans:[plan('Annual Service','2026-11-07'),plan('Tax','2026-11-06')]},
+   {...c.vehicle,id:'d',registration:'TEST D',tone:'future',plans:[plan('MOT','2026-12-11')]},
+   {...c.vehicle,id:'e',registration:'TEST E',tone:'overdue',plans:[plan('MOT','2026-11-05'),plan('Annual Service','2026-11-06')]},
+ ];
+ const confirmed={id:'confirmed',status:'open',booking_date:'2026-11-11'};
+ const provisional={...confirmed,id:'provisional',status:'provisional'};
+ const bookings={'TEST A|mot':confirmed,'TEST B|mot':provisional,'TEST B|safety':confirmed,'TEST E|mot':confirmed,'TEST E|service':confirmed};
+ c.fleetEnriched=()=>vehicles;
+ c.fleetHasActiveMaintenanceRecord=()=>true;
+ c.fleetBookedPlannerJob=(reg,key)=>bookings[reg+'|'+key]||null;
+ const count=mode=>c.document.querySelector('[data-fleet-mode="'+mode+'"] strong').textContent;
+ render(c,'due30');
+ assert.deepEqual(Object.fromEntries(['due30','overdue','mot30','service30','tax30','safety30'].map(mode=>[mode,count(mode)])),
+   {due30:'4 (3)',overdue:'4 (2)',mot30:'3 (1)',service30:'3 (2)',tax30:'1 (1)',safety30:'1 (0)'});
+ bookings['TEST B|mot']=confirmed;
+ render(c,'overdue');
+ assert.equal(count('due30'),'4 (2)');
+ assert.equal(count('overdue'),'4 (1)');
+ assert.equal(count('mot30'),'3 (0)');
+});
