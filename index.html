@@ -14832,6 +14832,7 @@ function minutesFromTime(t){var p=String(t||'08:00').split(':');return Number(p[
 function timeFromMinutes(total){total=Math.max(0,Math.round(total));return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0')}
 /* VECTA stacked planner: the clock is a guide; jobs are ordered and packed together.
    A gap is only introduced when recorded mechanic time-off makes the next position unavailable. */
+window.VectaPlannerRules.bindWorkshop({state:()=>app,plannerLaneActiveJobs,todayIso,timeFromMinutes,hasMotJobType,motTimeFromJob,websiteRequestIdFromJob,fleetIncomeCustomerForJob,showPlannerAvailabilityNotice,saveLocal,persistPlannerJobsInBackground});
 function plannerLaneActiveJobs(date,tech,excludeId){return window.VectaPlannerRules.laneActive(app.jobs,date,tech,excludeId,plannerTechnicianLane,isSoftDeletedJob,jobCompletionEvidence,()=>false,clockMinutes)}
 function plannerSafeStackStart(job,cursor){var start=Math.max(8*60,Math.round(Number(cursor||8*60)/15)*15),guard=0;while(guard++<80){job.drop_time=timeFromMinutes(start);var conflict=window.vectaTimeOffConflict&&window.vectaTimeOffConflict(job,job.id);if(!conflict)return start;start+=15}return start}
 function plannerCompactLane(){return []} /* Explicit positions are retained; legacy callers must not repack a lane. */
