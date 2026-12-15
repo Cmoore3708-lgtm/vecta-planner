@@ -57,6 +57,63 @@ window.VectaTaskEditor.reminderControl=function(modal,task){
     task.remind_at=instant;return true;
   };
 };
+// Owner's workshop routine: foreground reminders, independent of task and push records.
+const workshopRoutine=[
+  {id:'fleet',minute:570,end:615,view:'fleet',sub:'[data-fleet-mode="overdue"]',label:'Open overdue fleet work',
+    text:'Fleet booking time (9:30–10:15). Book overdue work that has no confirmed slot, then check what is due in the next two weeks.'},
+  {id:'parts',minute:660,end:810,view:'parts',label:'Open Parts',
+    text:'Are all the parts ordered for the next working day? Check vehicle fitment and delivery.'},
+  {id:'invoices',minute:840,end:960,view:'jobs',sub:'[data-jobs-tab="ready"]',label:'Open Ready to Invoice',
+    text:'Have you done today’s invoices and sent the payment requests that are due?'}
+];
+function workshopRoutineDue(now){
+  const [day,time]=workshopReminderMinute(now).split('T');
+  if(day>='2026-12-23'&&day<='2027-01-04')return null;
+  const weekday=new Date(day+'T12:00:00Z').getUTCDay();
+  if(weekday===0||weekday===6)return null;
+  const [hour,minute]=time.split(':').map(Number),clock=hour*60+minute;
+  const item=workshopRoutine.find(r=>(r.id!=='fleet'||weekday===1)&&clock>=r.minute&&clock<r.end);
+  return item?{...item,day}:null;
+}
+function showWorkshopRoutine(now){
+  if(document.hidden||document.querySelector('dialog[open], .modal.open'))return;
+  const item=workshopRoutineDue(now);
+  if(!item)return;
+  const button=document.querySelector('#nav [data-view="'+item.view+'"]');
+  if(!button)return;
+  const key='vecta:workshop-routine:'+item.id;
+  try{if(localStorage.getItem(key)===item.day)return}catch{return}
+  const dialog=document.createElement('dialog');
+  dialog.style.cssText='width:min(92vw,25rem);box-sizing:border-box;padding:18px;border:0;border-top:5px solid #bb1b24;border-radius:10px;margin:auto';
+  dialog.setAttribute('aria-labelledby','workshopRoutineTitle');
+  dialog.innerHTML='<h2 id="workshopRoutineTitle">Workshop reminder</h2><p></p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-routine-open></button><button type="button" class="btn" data-routine-dismiss>Got it</button></div>';
+  dialog.querySelector('p').textContent=item.text+(item.id==='parts'&&item.day==='2026-12-22'?' Check Later bookings or the dated Planner for the first jobs after the break.':'');
+  dialog.querySelector('[data-routine-open]').textContent=item.label;
+  function dismiss(){
+    try{localStorage.setItem(key,item.day)}catch{}
+    dialog.remove();
+  }
+  dialog.querySelector('[data-routine-open]').onclick=()=>{
+    dismiss();
+    document.querySelector('#nav [data-view="'+item.view+'"]')?.click();
+    if(!item.sub)return;
+    const content=document.getElementById('content');
+    if(!content)return;
+    // The planner defers its view render by a frame; wait for the chosen tab only.
+    const observer=new MutationObserver(()=>{
+      if(!document.querySelector('#nav [data-view="'+item.view+'"].active')){
+        observer.disconnect();return;
+      }
+      const next=content.querySelector(item.sub);
+      if(next){observer.disconnect();next.click()}
+    });
+    observer.observe(content,{childList:true,subtree:true});
+    setTimeout(()=>observer.disconnect(),2000);
+  };
+  dialog.querySelector('[data-routine-dismiss]').onclick=dismiss;
+  dialog.oncancel=e=>{e.preventDefault();dismiss()};
+  document.body.append(dialog);dialog.showModal();
+}
 window.VectaTaskEditor.startReminders=function(getTasks,deleteTask){
   if(window.VECTA_MECHANIC_DEPLOYMENT)return;
   let popup=null;
@@ -71,7 +128,8 @@ window.VectaTaskEditor.startReminders=function(getTasks,deleteTask){
     const requested=new URL(location.href).searchParams.get('task_reminder');
     const task=due.find(t=>t.id===requested)||due.find(t=>!acknowledged(t));
     if(popup&&popup.dataset.key!== (task&&key(task))){popup.remove();popup=null}
-    if(!task||popup)return;
+    if(!task){showWorkshopRoutine(new Date(now));return}
+    if(popup||document.querySelector('dialog[open], .modal.open'))return;
     const dialog=document.createElement('dialog');
     dialog.style.cssText='width:min(92vw,24rem);box-sizing:border-box;padding:18px;border:0;border-top:5px solid #bb1b24;border-radius:10px;margin:auto';
     dialog.setAttribute('aria-labelledby','taskReminderTitle');
