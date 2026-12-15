@@ -16,7 +16,7 @@ test('parts light saves from the running planner and survives phone reopening an
   const {chromium,devices}=createRequire(new URL('../../workers/haynes/package.json',import.meta.url))('playwright');
   const browser=await chromium.launch({executablePath:process.env.VECTA_CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox']});
   const main=fs.readFileSync('index.html','utf8'),mechanic=mechanicVariant(main);
-  const today=new Date().toISOString().slice(0,10);
+  const today='2026-12-15';
   const seed={settings:{mechanics:['Alfie','Chris']},jobs:[{id:jobId,customer_account:'Staff',customer_name:'Alexandra Smith',registration:'QA12ABC',technician:'Alfie',
     booking_date:today,drop_time:'09:00',status:'booked',estimated_hours:1,job_type:'Other',card_type:'job',
     vehicle:'BMW 120',work_required:'Check brakes',amount_quoted:55,customer_note:'Keep this note\n[[PARTS_STATUS:Parts need ordering]]'}]};
@@ -37,6 +37,7 @@ test('parts light saves from the running planner and survives phone reopening an
           return route.fulfill({status:404,body:''});
         });
         const page=await context.newPage(),errors=[];
+        await page.clock.setFixedTime(new Date(today+'T10:00:00Z')); // Outside the workshop reminder windows.
         page.on('pageerror',error=>errors.push(error.message));
         const open=()=>page.goto(origin,{waitUntil:'domcontentloaded'});
         const selector='select[data-dashboard-parts="'+jobId+'"]:visible';
