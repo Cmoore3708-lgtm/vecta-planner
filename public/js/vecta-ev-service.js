@@ -11,11 +11,28 @@ function isHybridServiceVehicle(job){
   const identity=[job?.fuel_type,job?.fuelType,job?.vehicle,job?.model].join(' ');
   return /\b(?:hybrid|mhev|phev|hev)\b/i.test(identity);
 }
-function isBatteryElectricService(job){
-  if(isHybridServiceVehicle(job))return false;
+function serviceVehicleFuel(job){
   const reg=String(job?.registration||'').replace(/\s/g,'').toUpperCase();
   const vehicle=reg&&typeof app!=='undefined'&&(app.vehicles||[]).find(v=>String(v.registration||'').replace(/\s/g,'').toUpperCase()===reg);
-  const fuel=[job?.fuel_type,job?.fuelType,vehicle?.fuel_type,vehicle?.fuelType].map(v=>String(v||'').trim()).find(v=>v&&!/^(?:unknown|n\/a|other)$/i.test(v));
+  return [job?.fuel_type,job?.fuelType,vehicle?.fuel_type,vehicle?.fuelType].map(v=>String(v||'').trim()).find(v=>v&&!/^(?:unknown|n\/a|other)$/i.test(v));
+}
+function hasCombustionServiceEvidence(job,fuel=serviceVehicleFuel(job)){
+  if(isHybridServiceVehicle(job))return true;
+  if(isBatteryElectricFuel(fuel)||!job?.id||job.no_vehicle)return false;
+  const reg=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!/^[A-Z0-9]{2,8}$/.test(reg))return false;
+  try{
+    const saved=JSON.parse(globalThis.localStorage?.getItem('vecta:job-oil:'+job.id+':'+reg)||'null');
+    const oil=saved?.registration===reg&&Number.isInteger(saved.selected)?saved.oil?.[saved.selected]:null;
+    if(!/\b\d{1,2}\s*W\s*[-–/]?\s*\d{2}\b/i.test(String(oil?.specification||'')))return false;
+    const capacity=String(oil.capacity||'');
+    const quantities=[...capacity.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:\(l\)|l(?:itres?|iters?)?\b)/gi)].map(m=>Number(m[1].replace(',','.')));
+    return !/\b(?:without|excluding|pack)\b/i.test(capacity)&&quantities[0]>0&&quantities[0]<=30&&quantities.every(n=>n===quantities[0]);
+  }catch{return false;}
+}
+function isBatteryElectricService(job){
+  const fuel=serviceVehicleFuel(job);
+  if(hasCombustionServiceEvidence(job,fuel))return false;
   if(fuel)return isBatteryElectricFuel(fuel);
   return /\b(?:EV|electric vehicle|battery electric)\s+servic(?:e|ing)\b/i.test([job?.job_type,job?.service_type,job?.work_required].join(' '));
 }
@@ -29,7 +46,7 @@ function applyElectricServiceSheet(sheet,job){
   if(!sheet||sheet.dataset.sheetType!=='service')return;
   const choice=sheet.dataset.sheetChoice||'auto';
   // A recovered Auto sheet can contain EV markup from an older vehicle match.
-  if(choice==='auto'&&isHybridServiceVehicle(job)&&sheet.dataset.electricService==='true'){
+  if(choice==='auto'&&hasCombustionServiceEvidence(job)&&sheet.dataset.electricService==='true'){
     switchServiceSheet(sheet,job,'auto');
     return;
   }
@@ -97,7 +114,7 @@ function bookedServiceSheetVariant(job){
 }
 function serviceSheetVariant(job,sheet){
   const choice=sheet?.dataset.sheetChoice;
-  if(choice==='ev'||(choice!=='standard'&&((!isHybridServiceVehicle(job)&&sheet?.dataset.electricService==='true')||isBatteryElectricService(job))))return 'ev';
+  if(choice==='ev'||(choice!=='standard'&&((!hasCombustionServiceEvidence(job)&&sheet?.dataset.electricService==='true')||isBatteryElectricService(job))))return 'ev';
   const variant=bookedServiceSheetVariant(job)||sheet?.dataset.serviceVariant;
   return variant==='full'||variant==='interim'?variant:'';
 }
@@ -141,7 +158,7 @@ function mountServiceSheetSelector(controls,sheet,job,onSwitch){
   if(!sheet||sheet.dataset.sheetType!=='service')return;
   const doc=sheet.ownerDocument,select=doc.createElement('select');
   select.setAttribute('aria-label','Service sheet type');
-  const detected=isHybridServiceVehicle(job)||job?.fuel_type||job?.fuelType||job?.registration?isBatteryElectricService(job):!!sheet.dataset.electricService;
+  const detected=hasCombustionServiceEvidence(job)||job?.fuel_type||job?.fuelType||job?.registration?isBatteryElectricService(job):!!sheet.dataset.electricService;
   const booked=serviceSheetVariant(job,sheet),title=booked==='full'?'Full Service':booked==='interim'?'Interim Service':'Combustion';
   for(const [value,label] of [['auto','Auto · '+(detected?'EV':title)],['ev','EV sheet'],['standard',title+' sheet']]){
     const option=doc.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);

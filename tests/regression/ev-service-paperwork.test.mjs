@@ -58,3 +58,19 @@ test('hybrids recover an old automatic EV sheet without losing notes or overridi
   assert.equal(scope.serviceSheetVariant(hybrid,sheet),'ev');
   assert.equal(sheet.querySelector('.ssScanNotes').textContent,'Keep the scan');
 });
+
+test('confirmed oil overrides a fallback EV job label, not a reliable EV fuel match',()=>{
+  const entries=new Map(),scope={localStorage:{getItem:key=>entries.get(key)}};
+  runInNewContext(readFileSync(new URL('../../public/js/vecta-ev-service.js',import.meta.url),'utf8'),scope);
+  const job={id:'test-1',registration:'QA12ABC',job_type:'EV Servicing'};
+  const cached={registration:job.registration,selected:0,oil:[{specification:'SAE 5W-30 Renault RN17',capacity:'Engine sump, including filter 5.4 (l)'}]};
+  const set=value=>entries.set('vecta:job-oil:test-1:QA12ABC',JSON.stringify(value));
+  assert.equal(scope.isBatteryElectricService(job),true);
+  set(cached);
+  assert.equal(scope.isBatteryElectricService({...job,fuel_type:'Unknown'}),false);
+  assert.equal(scope.isBatteryElectricService({...job,fuel_type:'Electric'}),true);
+  set({...cached,registration:'QA98ABC'});
+  assert.equal(scope.isBatteryElectricService(job),true);
+  set({...cached,selected:null});
+  assert.equal(scope.isBatteryElectricService(job),true);
+});
