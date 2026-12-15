@@ -20,7 +20,7 @@ test('a saved unregistered Qashqai appears on the job card and only its own plan
  const {chromium,devices}=createRequire(new URL('../../workers/haynes/package.json',import.meta.url))('playwright');
  const browser=await chromium.launch({executablePath:process.env.VECTA_CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox']});
  const main=fs.readFileSync('index.html','utf8'),mechanic=mechanicVariant(main);
- const today=new Date().toISOString().slice(0,10);
+ const today='2026-12-15';
  const job={id:jobId,customer_account:'Staff',customer_name:'Synthetic Customer',registration:'',technician:'Alfie',booking_date:today,drop_time:'09:00',
   status:'booked',estimated_hours:1,job_type:'General',card_type:'job',work_required:'Inspect trim',customer_note:'Keep this note'};
  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,{...job,id:otherId,drop_time:'10:00'},
@@ -47,6 +47,7 @@ test('a saved unregistered Qashqai appears on the job card and only its own plan
      return route.fulfill({status:404,body:''});
     });
     const page=await context.newPage(),errors=[];
+    await page.clock.setFixedTime(new Date(today+'T10:00:00Z')); // Outside the workshop reminder windows.
     page.on('pageerror',error=>errors.push(error.message));
     const plannerCard=id=>page.locator('[data-job-id="'+id+'"]:visible,[data-open-job="'+id+'"]:visible').first();
     const open=async id=>{
