@@ -6,9 +6,9 @@ import {createRequire} from 'node:module';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 
 const origin='https://vecta-service-switch.test',storeKey='vecta_workshop_pro_v41_data';
-const job={id:'98c12951-734d-4091-b513-d9d563389007',registration:'QA12ABC',vehicle:'Nissan Qashqai',
+const job={id:'98c12951-734d-4091-b513-d9d563389007',registration:'QA12ABC',vehicle:'Nissan Qashqai MHEV',
   booking_date:'2026-12-15',drop_time:'08:00',technician:'Alfie',status:'booked',card_type:'job',
-  estimated_hours:1,job_type:'Full Service || MOT',customer_account:'Staff',fuel_type:'HYBRID ELECTRIC',mileage:24307};
+  estimated_hours:1,job_type:'Full Service || MOT',customer_account:'Staff',fuel_type:'ELECTRIC',mileage:24307};
 test('switching service sheet type recalculates health, retains findings and restarts the draft', {
   skip:!process.env.GITHUB_ACTIONS&&!process.env.VECTA_CHROME_BIN,timeout:120000
 },async()=>{
