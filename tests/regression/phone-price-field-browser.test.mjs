@@ -16,7 +16,7 @@ test('phone price box is larger without moving below the invoice description',{
  const browser=await chromium.launch({executablePath:process.env.VECTA_CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox']});
  const main=fs.readFileSync('index.html','utf8'),mechanic=mechanicVariant(main);
  const job={id,customer_account:'Staff',customer_name:'Example Customer',registration:'',
-  technician:'Alfie',booking_date:new Date().toISOString().slice(0,10),drop_time:'09:00',status:'booked',estimated_hours:1,
+  technician:'Alfie',booking_date:'2026-12-16',drop_time:'09:00',status:'booked',estimated_hours:1,
   job_type:'Tyres',card_type:'job',work_required:'Supply & fit new Hankook tyre',amount_quoted:150,vat_mode:'inc_vat'};
  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job]};
  try{
@@ -36,6 +36,7 @@ test('phone price box is larger without moving below the invoice description',{
      return route.fulfill({status:404,body:''});
     });
     const page=await context.newPage(),errors=[];page.on('pageerror',err=>errors.push(err.message));
+    await page.clock.setFixedTime(new Date(job.booking_date+'T10:00:00Z')); // Keep unrelated workshop reminders out of this layout test.
     await page.goto(origin+(mechanics?'/mechanic.html':'/'),{waitUntil:'load'});
     await page.locator('[data-job-id="'+id+'"]:visible,[data-open-job="'+id+'"]:visible').first().waitFor();
     await page.evaluate(id=>window.openJobModal(id),id);

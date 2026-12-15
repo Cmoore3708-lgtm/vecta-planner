@@ -445,23 +445,25 @@ function paperworkMissingCheck(sheet) {
 }
 function paperworkFilled(sheet) {return !paperworkMissingCheck(sheet);}
 
-function paperworkCompletionNotice(message) {
-  if (globalThis.window?.VECTA_MECHANIC_DEPLOYMENT!==true) {
-    if(message)alert(message);
-    return;
-  }
-  const modal=document.getElementById('jobModal'),foot=modal?.querySelector('.modalFoot');
-  if(!foot)return;
-  let notice=modal.querySelector('[data-paperwork-completion-notice]');
-  if(!message){notice?.remove();return;}
-  if(!notice){
-    notice=document.createElement('div');
+function paperworkCompletionNotice(message,jobId) {
+  const previous=document.querySelector('[data-paperwork-completion-notice]');
+  if(!message){previous?.remove();return;}
+  const foot=document.querySelector('#jobModal.open .modalFoot');
+  const quickAction=foot?null:Array.from(document.querySelectorAll('[data-mobile-status]')).find(button=>button.dataset.mobileStatus===String(jobId||''));
+  const quickCard=quickAction?.closest('[data-open-job],[data-job-id]')||quickAction;
+  const content=document.getElementById('content');
+  if(!foot&&!quickCard&&!content)return;
+  const notice=previous||document.createElement('div');
+  if(!previous){
     notice.dataset.paperworkCompletionNotice='';
     notice.className='card';
     notice.setAttribute('role','status');
+    notice.setAttribute('aria-live','polite');
     notice.style.cssText='margin:6px 12px;padding:8px 12px;border-color:#b87526;color:#683a0c;background:#fff8eb;flex:none';
-    foot.before(notice);
   }
+  if(foot)foot.before(notice);
+  else if(quickCard)quickCard.after(notice);
+  else content.prepend(notice);
   notice.textContent=message;
 }
 
@@ -481,24 +483,25 @@ function upgradeInspectionFluidChecks(wrap){
   wrap.innerHTML=inspectionFluidRows(checked);
 }
 async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork}) {
+  const showNotice=message=>paperworkCompletionNotice(message,job?.id);
+  showNotice('');
   const finished = ['work_complete','completed','ready_to_invoice'];
   if (!finished.includes(status) || previous===status || previous==='completed') return true;
   if (!currentJobMileageRequired(job) && !isSixMonthSafetyCheck(job) && !jobTypeValues(job).some(type=>/^(?:ev servicing|electric vehicle servicing)$/i.test(type))) return true;
-  paperworkCompletionNotice('');
   const kind = paperworkKindForJob(job);
   const mechanic=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true;
   const title=paperworkTitle(kind);
   const onSiteService=(kind==='onsite'||kind==='internal')&&!isSixMonthSafetyCheck?.(job);
   const officeComplete=!mechanic&&status==='completed'&&typeof globalThis.window?.confirm==='function';
   if(officeComplete&&onSiteService&&canVerifySharedPaperwork?.()!==true){
-    paperworkCompletionNotice('Reconnect to verify the saved paperwork before marking this job complete.');
+    showNotice('Reconnect to verify the saved paperwork before marking this job complete.');
     return false;
   }
   let record;
   try {
     record = await fetchLatestServiceRecordRemote(job.registration,kind,job.id);
   } catch {
-    paperworkCompletionNotice('Reconnect to verify the saved paperwork.');
+    showNotice('Reconnect to verify the saved paperwork.');
     return false;
   }
   const wrap = document.createElement('div');
@@ -510,7 +513,7 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
     if(!record&&officeComplete&&onSiteService&&job.id&&job.registration){
       return globalThis.window.confirm('No shared '+title+' sheet was found for this visit. Has the service been carried out? Mark this job complete without mechanic sign-off?');
     }
-    paperworkCompletionNotice(mechanic?'Open the '+title+' for this job and save the completed checks.':
+    showNotice(mechanic?'Open the '+title+' for this job and save the completed checks.':
       'No shared '+title+' was found for this job. Ask the mechanic to save it from the mechanic’s view.');
     return false;
   }
@@ -521,12 +524,12 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   const missing=paperworkMissingCheck(sheet);
   if (missing) {
-    paperworkCompletionNotice(mechanic?'On the '+title+', complete '+missing+', then save.':
-      'The '+title+' is saved, but '+missing+' still needs checking. Ask the mechanic to confirm it and save the sheet.');
+    showNotice(mechanic?'On the '+title+', complete '+missing+', then save.':
+      'On the saved '+title+', check '+missing+' before marking the job complete.');
     return false;
   }
   if(kind==='service'&&!normaliseCurrentJobMileage(sheet.querySelector('.ssMileageEntry')?.textContent)){
-    paperworkCompletionNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
+    showNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
     return false;
   }
   // Only the office can explicitly complete a service visit without mechanic sign-off.
@@ -534,7 +537,7 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   if(officeComplete&&kind==='service'){
     return globalThis.window.confirm('The '+title+(onSiteService?' sheet':'')+' is saved but has no mechanic sign-off. Mark this job complete anyway?');
   }
-  paperworkCompletionNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':
+  showNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':
     'The '+title+' is filled in, but there is no mechanic sign-off. Ask the mechanic to open and save it from the mechanic’s view.');
   return false;
 }

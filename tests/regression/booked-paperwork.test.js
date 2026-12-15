@@ -95,7 +95,7 @@ test('owner billing staging is separate from actual completion and the mechanic 
  assert.doesNotMatch(html,/billingOnly/);
 });
 test('the mechanic sees the actual missing check by the controls, not a modal alert',async()=>{
- const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');
+ const {document,window}=parseHTML('<div id="jobModal" class="open"><div class="modalFoot"></div></div>');
  window.VECTA_MECHANIC_DEPLOYMENT=true;
  const saved='<div class="servicePrint" data-sheet-type="service"><table class="ssOps"><tr data-booked-required="true"><td>Engine oil and filter change</td><td class="ssDone"></td></tr></table><div class="ssRoadChecks"><div><span class="ssTickBox selected"></span></div></div></div>';
  const ctx={document,window,alert(){assert.fail('no blocking alert for a mechanic');},currentJobMileageRequired:()=>true,paperworkKindForJob:()=>'service',paperworkTitle:()=>'Service Sheet',fetchLatestServiceRecordRemote:async()=>({job_id:'job',html:saved}),serviceRecordJobId:r=>r.job_id};
@@ -115,7 +115,8 @@ test('the mechanic sees the actual missing check by the controls, not a modal al
 
 
 test('a mechanic can sign with no service book, and office completion trusts that sign-off', async () => {
-  const {document}=parseHTML('<html><body></body></html>'), alerts=[];
+  const {document}=parseHTML('<html><body><div id="jobModal" class="open"><div class="modalFoot"></div></div></body></html>'), alerts=[];
+  const notice=()=>document.querySelector('[data-paperwork-completion-notice]');
   const job={id:'job',registration:'QA12ABC'};
   const sheet='<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">50,811</span><table class="ssOps"><tr data-booked-required="true"><td>Oil &amp; filter change</td><td class="ssDone"><span class="selected"></span></td></tr></table><div class="ssRoadChecks"><div><b>Service book stamped:</b><span class="ssTickBox"></span></div></div></div>';
   let saved={job_id:job.id,html:sheet};
@@ -125,19 +126,21 @@ test('a mechanic can sign with no service book, and office completion trusts tha
   const wrap=document.createElement('div');wrap.innerHTML=sheet;
   assert.equal(ctx.paperworkFilled(wrap.querySelector('.servicePrint')),true);
   assert.equal(await complete(),false);
-  assert.match(alerts.pop(),/filled in.*no mechanic sign-off/);
+  assert.match(notice().textContent,/filled in.*no mechanic sign-off/);
   const signed=sheet.replace('data-sheet-type="service"','data-sheet-type="service" data-mechanic-signed="true"');
   saved.html=signed.replace('>50,811<','><').replace('class="selected"','class="ssCheck"');
   assert.equal(await complete(),true);
   assert.equal(alerts.length,0);
+  assert.equal(notice(),null);
   saved.job_id='another-visit';
   assert.equal(await complete(),false);
-  assert.match(alerts.pop(),/No shared Service Sheet/);
+  assert.match(notice().textContent,/No shared Service Sheet/);
+  assert.equal(alerts.length,0);
 });
 
 
 test('an office sign-off override is explicit, visit-specific and never available to mechanics', async () => {
-  const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');
+  const {document,window}=parseHTML('<div id="jobModal" class="open"><div class="modalFoot"></div></div>');
   const job={id:'current',registration:'QA12ABC'};
   const html='<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">50,811</span><table class="ssOps"><tr data-booked-required="true"><td>Engine oil and filter change</td><td class="ssDone"><span class="selected"></span></td></tr></table></div>';
   let record={job_id:job.id,html},confirmations=[],accept=false,kind='service',unavailable=false;
@@ -170,7 +173,7 @@ test('an office sign-off override is explicit, visit-specific and never availabl
 });
 
 test('office can confirm on-site work for this visit without creating paperwork or sign-off', async () => {
-  const {document,window}=parseHTML('<div id="jobModal"><div class="modalFoot"></div></div>');
+  const {document,window}=parseHTML('<div id="jobModal" class="open"><div class="modalFoot"></div></div>');
   const job={id:'new-visit',registration:'SERVENG'};
   const html='<div class="servicePrint" data-sheet-type="internal"><div class="ssInspectionFluids"><span class="ssTickBox selected"></span></div><span class="ssRagDot selected" data-group="brakes"></span></div>';
   let kind='internal',record=null,accept=false,online=true,error=false,safety=false;
@@ -213,4 +216,31 @@ test('reopening inspection paperwork preserves saved fluid checks',()=>{
     assert.equal(wrap.querySelectorAll('.ssTickBox.selected').length,1);
     assert.equal(wrap.querySelector('.ssTickBox.selected').previousElementSibling.textContent,'Coolant / Top Up');
   }
+});
+
+test('owner paperwork checks show one inline message and never a browser alert',async()=>{
+  const {document,window}=parseHTML('<html><body><main id="content"><div data-job-id="job"><button data-mobile-status="job">Mark complete</button></div></main><div id="jobModal" class="open"><div class="modalFoot"></div></div></body></html>');
+  window.confirm=()=>assert.fail('a missing check cannot be overridden accidentally');
+  const job={id:'job',registration:'QA12ABC',job_type:'EV Servicing'};
+  const base='<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">24,304</span><span class="ssRagDot selected" data-group="brakes"></span><div class="ssDiagnostic"><button aria-checked="false">Diagnostic scan complete?</button></div></div>';
+  const record={job_id:job.id,html:base};
+  const ctx={document,window,alert:()=>assert.fail('no browser validation alert'),
+    currentJobMileageRequired:()=>true,paperworkKindForJob:()=>'service',paperworkTitle:()=>'Service Sheet',
+    fetchLatestServiceRecordRemote:async()=>record,serviceRecordJobId:r=>r.job_id};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+  const complete=()=>ctx.checkBookedPaperwork(job,'completed','booked',ctx);
+  const notice=()=>document.querySelector('[data-paperwork-completion-notice]');
+  assert.equal(await complete(),false);
+  assert.match(notice().textContent,/diagnostic scan check/);
+  assert.equal(notice().nextElementSibling.className,'modalFoot');
+  record.html=base.replace('class="ssRagDot selected"','class="ssRagDot"');
+  assert.equal(await complete(),false);
+  assert.match(notice().textContent,/vehicle condition checks/);
+  assert.equal(document.querySelectorAll('[data-paperwork-completion-notice]').length,1);
+  document.getElementById('jobModal').classList.remove('open');
+  assert.equal(await complete(),false);
+  assert.equal(notice().previousElementSibling.dataset.jobId,job.id);
+  record.html=base.replace('data-sheet-type="service"','data-sheet-type="service" data-mechanic-signed="true"');
+  assert.equal(await complete(),true);
+  assert.equal(notice(),null);
 });
