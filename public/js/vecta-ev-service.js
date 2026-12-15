@@ -121,7 +121,7 @@ function restoreFullServiceOperationRows(sheet){
     before.after(row);before=row;
   }
 }
-function mountServiceSheetSelector(controls,sheet,job){
+function mountServiceSheetSelector(controls,sheet,job,onSwitch){
   if(sheet){
     sizeServicePaper();
     window.addEventListener('resize',sizeServicePaper);
@@ -148,8 +148,7 @@ function mountServiceSheetSelector(controls,sheet,job){
     switchServiceSheet(sheet,job,choice);
     prepareBookedPaperwork(sheet,job);
     sheet.querySelectorAll('[data-optional-tool]').forEach(node=>node.remove());
-    updateServiceHealthScore();watchServiceSheetDraft();persistServiceSheetDraft();
-    if(window.initHaynesServiceSheet)window.initHaynesServiceSheet(sheet,activeServiceRegistration,activeServiceKind);
+    onSwitch(sheet);
   };
 }
 function switchServiceSheet(sheet,job,choice){
