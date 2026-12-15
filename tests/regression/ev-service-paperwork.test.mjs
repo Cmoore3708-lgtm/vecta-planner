@@ -39,3 +39,22 @@ test('EV paperwork retains charge and diagnostic findings across a saved-sheet r
   assert.equal(sheet.querySelector('output').textContent,'100%');
   assert.equal(sheet.querySelector('.ssScanNotes').textContent,'P0123 stored');
 });
+
+test('hybrids recover an old automatic EV sheet without losing notes or overriding a deliberate EV choice',()=>{
+  const scope={};
+  runInNewContext(readFileSync(new URL('../../public/js/vecta-ev-service.js',import.meta.url),'utf8'),scope);
+  const {document}=parseHTML('<div class="servicePrint" data-sheet-type="service"><div class="ssDocumentTitle"></div><div>Oil level</div><div class="ssPreBody"><div class="dipWrap"></div></div><table class="ssOps"></table><div class="ssNotesArea">Keep this note</div></div>');
+  const sheet=document.querySelector('.servicePrint');
+  const hybrid={vehicle:'Nissan Qashqai MHEV',fuel_type:'ELECTRIC',job_type:'Full Service'};
+  scope.applyElectricServiceSheet(sheet,{fuel_type:'Electric'});
+  sheet.querySelector('.ssScanNotes').textContent='Keep the scan';
+  assert.equal(scope.serviceSheetVariant(hybrid,sheet),'full');
+  scope.applyElectricServiceSheet(sheet,hybrid);
+  assert.ok(sheet.querySelector('.dipWrap'));
+  assert.equal(sheet.dataset.electricService,undefined);
+  assert.equal(sheet.querySelector('.ssNotesArea').textContent,'Keep this note');
+  scope.switchServiceSheet(sheet,hybrid,'ev');
+  scope.applyElectricServiceSheet(sheet,hybrid);
+  assert.equal(scope.serviceSheetVariant(hybrid,sheet),'ev');
+  assert.equal(sheet.querySelector('.ssScanNotes').textContent,'Keep the scan');
+});

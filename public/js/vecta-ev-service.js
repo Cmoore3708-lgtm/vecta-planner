@@ -7,7 +7,12 @@ function jobEditorFuel(scope=document){
   if(!fuel||!plate||normalise(plate.value)!==normalise(fuel.dataset.registration??plate.defaultValue))return '';
   return fuel.value;
 }
+function isHybridServiceVehicle(job){
+  const identity=[job?.fuel_type,job?.fuelType,job?.vehicle,job?.model].join(' ');
+  return /\b(?:hybrid|mhev|phev|hev)\b/i.test(identity);
+}
 function isBatteryElectricService(job){
+  if(isHybridServiceVehicle(job))return false;
   const reg=String(job?.registration||'').replace(/\s/g,'').toUpperCase();
   const vehicle=reg&&typeof app!=='undefined'&&(app.vehicles||[]).find(v=>String(v.registration||'').replace(/\s/g,'').toUpperCase()===reg);
   const fuel=[job?.fuel_type,job?.fuelType,vehicle?.fuel_type,vehicle?.fuelType].map(v=>String(v||'').trim()).find(v=>v&&!/^(?:unknown|n\/a|other)$/i.test(v));
@@ -21,7 +26,14 @@ function updateServiceBattery(input){
   battery.querySelector('output').textContent=input.value+'%';
 }
 function applyElectricServiceSheet(sheet,job){
-  if(!sheet||sheet.dataset.sheetType!=='service'||!(sheet.dataset.sheetChoice==='ev'||(sheet.dataset.sheetChoice!=='standard'&&(sheet.dataset.electricService||isBatteryElectricService(job)))))return;
+  if(!sheet||sheet.dataset.sheetType!=='service')return;
+  const choice=sheet.dataset.sheetChoice||'auto';
+  // A recovered Auto sheet can contain EV markup from an older vehicle match.
+  if(choice==='auto'&&isHybridServiceVehicle(job)&&sheet.dataset.electricService==='true'){
+    switchServiceSheet(sheet,job,'auto');
+    return;
+  }
+  if(!(choice==='ev'||(choice==='auto'&&(sheet.dataset.electricService||isBatteryElectricService(job)))))return;
   restoreInterimServicePresentation(sheet);
   restoreFullServicePresentation(sheet);
   sheet.dataset.electricService='true';
@@ -85,7 +97,7 @@ function bookedServiceSheetVariant(job){
 }
 function serviceSheetVariant(job,sheet){
   const choice=sheet?.dataset.sheetChoice;
-  if(choice==='ev'||(choice!=='standard'&&(sheet?.dataset.electricService==='true'||isBatteryElectricService(job))))return 'ev';
+  if(choice==='ev'||(choice!=='standard'&&((!isHybridServiceVehicle(job)&&sheet?.dataset.electricService==='true')||isBatteryElectricService(job))))return 'ev';
   const variant=bookedServiceSheetVariant(job)||sheet?.dataset.serviceVariant;
   return variant==='full'||variant==='interim'?variant:'';
 }
@@ -129,7 +141,7 @@ function mountServiceSheetSelector(controls,sheet,job,onSwitch){
   if(!sheet||sheet.dataset.sheetType!=='service')return;
   const doc=sheet.ownerDocument,select=doc.createElement('select');
   select.setAttribute('aria-label','Service sheet type');
-  const detected=job?.fuel_type||job?.fuelType||job?.registration?isBatteryElectricService(job):!!sheet.dataset.electricService;
+  const detected=isHybridServiceVehicle(job)||job?.fuel_type||job?.fuelType||job?.registration?isBatteryElectricService(job):!!sheet.dataset.electricService;
   const booked=serviceSheetVariant(job,sheet),title=booked==='full'?'Full Service':booked==='interim'?'Interim Service':'Combustion';
   for(const [value,label] of [['auto','Auto · '+(detected?'EV':title)],['ev','EV sheet'],['standard',title+' sheet']]){
     const option=doc.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);
