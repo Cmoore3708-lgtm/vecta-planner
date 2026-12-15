@@ -136,3 +136,25 @@ test('fleet monthly invoices keep the invisible mileage field and do not expose 
   assert.equal(document.getElementById('inv_mileage').type,'hidden');
   assert.ok(document.querySelector('.fleetEomIdentityHidden'));
 });
+
+test('the Open Invoice action fetches only an existing linked invoice and never allows a new one',async()=>{
+  const invoice={id:'saved',job_id:'job',invoice_number:'VECTA-00041',status:'saved'};
+  const job={id:'job',status:'in_progress',visit_billing:'paid'};
+  const events=[],calls=[],server={jobs:[job],invoices:[invoice]};
+  const root={window:{},navigator:{onLine:true},console,alert:text=>events.push(['alert',text])};
+  vm.runInNewContext(fs.readFileSync('public/js/vecta-invoice-rules.js','utf8'),root);
+  const deps={openOnly:true,remoteClient:{from(table){return {select(){return this},eq(key,id){
+    calls.push([table,key,id]);
+    return table==='jobs'?{limit:async()=>({data:server.jobs})}:Promise.resolve({data:server.invoices});
+  }}}},app:{invoices:[]},jobCompletionEvidence:()=>false,vectaInvoiceIsActive:root.window.VectaInvoiceRules.isActive,
+    saveLocal:()=>events.push(['cache']),closeModals:()=>events.push(['close']),openInvoice:id=>events.push(['open',id])};
+  assert.equal(await root.window.VectaInvoiceRules.checkJobInvoiceAction('job',false,deps),false);
+  assert.deepEqual(events,[['cache'],['close'],['open','saved']]);
+  assert.deepEqual(calls,[['jobs','id','job'],['invoices','job_id','job']]);
+  assert.deepEqual(deps.app.invoices,[invoice]);
+  assert.equal(job.status,'in_progress');
+  events.length=0;server.invoices=[{...invoice,status:'void'},{...invoice,status:'draft'}];
+  assert.equal(await root.window.VectaInvoiceRules.checkJobInvoiceAction('job',false,deps),false);
+  assert.equal(events.length,1);
+  assert.match(events[0][1],/saved invoice could not be found/);
+});

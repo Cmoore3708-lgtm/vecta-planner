@@ -14,7 +14,9 @@ function setup(result) {
   return {context, alerts, reads:()=>reads};
 }
 test('new job readiness uses the existing editor ID rather than its unsaved generated ID', async()=>{
-  assert.ok(html.includes('readyButton.onclick=async function(){if(!await vectaCheckInvoiceActionAgainstCloud(id))return;'));
+  const actions=html.slice(html.indexOf('readyButton.onclick=async function()'),html.indexOf('var createInvoiceButton=document.getElementById'));
+  assert.match(actions,/if\(!await vectaCheckInvoiceActionAgainstCloud\(id\)\)return;var draft=gatherJob\(j\.id\)/);
+  assert.doesNotMatch(actions,/vectaCheckInvoiceActionAgainstCloud\(j\.id\)/);
   const x=setup({data:[]});
   assert.equal(await x.context.vectaCheckInvoiceActionAgainstCloud(null),true);
   assert.equal(x.reads(),0);assert.equal(x.alerts.length,0);
