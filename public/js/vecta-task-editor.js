@@ -62,7 +62,7 @@ const workshopRoutine=[
   {id:'fleet',minute:570,end:615,view:'fleet',sub:'[data-fleet-mode="overdue"]',label:'Open overdue fleet work',
     text:'Fleet booking time (9:30–10:15). Book overdue work that has no confirmed slot, then check what is due in the next two weeks.'},
   {id:'parts',minute:660,end:810,view:'parts',label:'Open Parts',
-    text:'Are all the parts ordered for the next working day? Check vehicle fitment and delivery.'},
+    text:'Are all the parts ordered for the next working day?'},
   {id:'invoices',minute:840,end:960,view:'jobs',sub:'[data-jobs-tab="ready"]',label:'Open Ready to Invoice',
     text:'Have you done today’s invoices and sent the payment requests that are due?'}
 ];
@@ -75,6 +75,7 @@ function workshopRoutineDue(now){
   const item=workshopRoutine.find(r=>(r.id!=='fleet'||weekday===1)&&clock>=r.minute&&clock<r.end);
   return item?{...item,day}:null;
 }
+const workshopRoutineShown=new Map();
 function showWorkshopRoutine(now){
   if(document.hidden||document.querySelector('dialog[open], .modal.open'))return;
   const item=workshopRoutineDue(now);
@@ -82,7 +83,9 @@ function showWorkshopRoutine(now){
   const button=document.querySelector('#nav [data-view="'+item.view+'"]');
   if(!button)return;
   const key='vecta:workshop-routine:'+item.id;
-  try{if(localStorage.getItem(key)===item.day)return}catch{return}
+  if(workshopRoutineShown.get(key)===item.day)return;
+  try{if(localStorage.getItem(key)===item.day)return}catch{}
+  try{if(sessionStorage.getItem(key)===item.day)return}catch{}
   const dialog=document.createElement('dialog');
   dialog.style.cssText='width:min(92vw,25rem);box-sizing:border-box;padding:18px;border:0;border-top:5px solid #bb1b24;border-radius:10px;margin:auto';
   dialog.setAttribute('aria-labelledby','workshopRoutineTitle');
@@ -90,7 +93,6 @@ function showWorkshopRoutine(now){
   dialog.querySelector('p').textContent=item.text+(item.id==='parts'&&item.day==='2026-12-22'?' Check Later bookings or the dated Planner for the first jobs after the break.':'');
   dialog.querySelector('[data-routine-open]').textContent=item.label;
   function dismiss(){
-    try{localStorage.setItem(key,item.day)}catch{}
     dialog.remove();
   }
   dialog.querySelector('[data-routine-open]').onclick=()=>{
@@ -113,6 +115,10 @@ function showWorkshopRoutine(now){
   dialog.querySelector('[data-routine-dismiss]').onclick=dismiss;
   dialog.oncancel=e=>{e.preventDefault();dismiss()};
   document.body.append(dialog);dialog.showModal();
+  // Count the reminder once it appears, even if navigation removes it before a click.
+  workshopRoutineShown.set(key,item.day);
+  try{localStorage.setItem(key,item.day)}catch{}
+  try{sessionStorage.setItem(key,item.day)}catch{}
 }
 window.VectaTaskEditor.startReminders=function(getTasks,deleteTask){
   if(window.VECTA_MECHANIC_DEPLOYMENT)return;

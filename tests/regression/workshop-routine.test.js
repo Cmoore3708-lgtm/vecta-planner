@@ -5,16 +5,16 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 
 const source=fs.readFileSync('public/js/vecta-task-editor.js','utf8');
-function fixture({mechanic=false}={}){
+function fixture({mechanic=false,reminders=new Map(),session=new Map(),full=false}={}){
   const {document,window,MutationObserver}=parseHTML('<body><nav id="nav"><button data-view="fleet"></button><button data-view="jobs"></button><button data-view="parts"></button></nav><main id="content"></main></body>');
-  const reminders=new Map();
   let timestamp=0,check;
   window.VECTA_MECHANIC_DEPLOYMENT=mechanic;
   const append=document.body.append.bind(document.body);
   document.body.append=node=>{node.showModal=()=>node.setAttribute('open','');append(node)};
   const ctx=vm.createContext({window,document,Intl,MutationObserver,URL,location:{href:'https://fixture.invalid/'},
     Date:class extends Date{static now(){return timestamp}},
-    localStorage:{setItem:(k,v)=>reminders.set(k,v),getItem:k=>reminders.get(k)},
+    localStorage:{setItem:(k,v)=>{if(full)throw new Error('QuotaExceededError');reminders.set(k,v)},getItem:k=>reminders.get(k)},
+    sessionStorage:{setItem:(k,v)=>session.set(k,v),getItem:k=>session.get(k)},
     setInterval:fn=>{check=fn},setTimeout(){}});
   vm.runInContext(source,ctx);
   window.VectaTaskEditor.startReminders(()=>[],()=>{});
@@ -55,4 +55,24 @@ test('opens Fleet Manager, waits for render, then selects overdue work',async()=
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(opens,1);
   assert.equal(tick('2026-12-21T09:32:00Z'),null);
+});
+
+test('Parts reminder is brief and shows only once across navigation, tabs and reloads',()=>{
+  const reminders=new Map(),{tick,document}=fixture({reminders});
+  const parts=tick('2026-12-15T11:00:00Z');
+  assert.equal(parts.querySelector('p').textContent,'Are all the parts ordered for the next working day?');
+  let opened=0;
+  document.querySelector('[data-view="parts"]').onclick=()=>opened++;
+  parts.querySelector('[data-routine-open]').onclick();
+  assert.equal(opened,1);
+  assert.equal(tick('2026-12-15T11:30:00Z'),null);
+  assert.equal(fixture({reminders}).tick('2026-12-15T11:57:00Z'),null);
+  assert.match(tick('2026-12-15T14:00:00Z').textContent,/payment requests/);
+  assert.ok(fixture({reminders}).tick('2026-12-16T11:00:00Z'));
+});
+test('Parts does not repeat when the dialog disappears or local storage is full',()=>{
+  const session=new Map(),{tick}=fixture({full:true,session});
+  tick('2026-12-15T11:00:00Z').remove();
+  assert.equal(tick('2026-12-15T11:00:01Z'),null);
+  assert.equal(fixture({full:true,session}).tick('2026-12-15T11:05:00Z'),null);
 });
