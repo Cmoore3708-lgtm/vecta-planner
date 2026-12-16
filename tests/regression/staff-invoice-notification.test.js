@@ -11,8 +11,14 @@ const names=['invoiceCustomerCollectionSentence','openInvoiceCustomerEmail','inv
 function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',platform:'Win32',maxTouchPoints:0}){
  const {document}=parseHTML('<html><body><div id="invoiceModal"></div></body></html>');
  const events=[],tab={closed:false,document:{body:{}},location:{replace:url=>events.push(['navigate',url])},close(){this.closed=true;events.push(['close'])}};
- const inv={id:'i',job_id:'j',registration:'AB12 CDE',total:175,customer_phone:'07700123456',customer_email:'customer@example.com'};
+ const inv={invoice_number:'VECTA-123',id:'i',job_id:'j',registration:'AB12 CDE',total:175,customer_phone:'07700123456',customer_email:'customer@example.com'};
  const ctx={navigator,document,console,URL,AbortSignal,render(){},financialSection:'main',view:'planner',app:{jobs:[{id:'j',registration:'AB12CDE',status:'completed',customer_account:'Staff',customer_note:'Contact preference: Email || Other: detail'}],customers:[],websiteRequests:[],invoices:[]},invoiceNotificationSaves:{},invoiceCustomerAccount:()=> 'STAFF',vehicleTaxInvoiceTitle:()=>'',invoiceEmailRecipient:i=>({email:i.customer_email,name:'Jane Smith'}),fleetInvoiceFormatRegistration:()=> 'AB12 CDE',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),closeModals:()=>document.getElementById('invoiceModal').classList.remove('open'),window:{open:()=>{events.push(['open']);return tab}},gatherInvoice:()=>inv,saveInvoice:async()=>{events.push(['save']);ctx.app.invoices=[inv];return true},createInvoiceCustomerLink:async()=>{events.push(['link']);return 'https://workshop.example/invoice?token=secure'}};
+ ctx.openInvoice=id=>{
+  const saved=ctx.app.invoices.find(i=>i.id===id);
+  assert.ok(saved,'Must restore the confirmed invoice, not a new draft');
+  const modal=document.getElementById('invoiceModal');
+  modal.classList.add('open');modal.innerHTML='<h2>'+saved.invoice_number+'</h2><input id="inv_customer_phone" value="'+saved.customer_phone+'">';
+ };
  vm.createContext(ctx);
  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-visit-rules.js',import.meta.url),'utf8'),ctx);
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
@@ -28,7 +34,9 @@ test('Staff Save & Message uses WhatsApp even with an older Email preference; in
 });
 test('reserve on click before asynchronous save; open only with confirmed invoice and PDF link; repeat saves supported',async()=>{
  const {ctx,events,inv}=setup();inv.customer_email='';assert.equal(await ctx.saveInvoiceAndNotify('i'),true);assert.equal(ctx.view,'invoices');assert.equal(ctx.financialSection,'invoiceList');assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate']);assert.match(events[3][1],/^https:\/\/web\.whatsapp\.com\/send\?phone=447700123456&text=/);assert.match(new URL(events[3][1]).searchParams.get('text'),/https:\/\/workshop.example\/invoice\?token=secure/);
- assert.equal(ctx.document.getElementById('invoiceModal').classList.contains('open'),false,'Returning from WhatsApp should reveal the invoice list');
+ assert.ok(ctx.document.getElementById('invoiceModal').classList.contains('open'));
+ assert.equal(ctx.document.getElementById('inv_customer_phone').value,'07700123456');
+ assert.match(ctx.document.getElementById('invoiceModal').textContent,/VECTA-123/);
  events.length=0;assert.equal(await ctx.saveInvoiceAndNotify('i'),true);assert.equal(ctx.view,'invoices');assert.equal(ctx.financialSection,'invoiceList');assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate']);
 });
 test('desktop invoices use WhatsApp Web; phone and iPad invoices retain the app link and identical message',()=>{
@@ -59,7 +67,7 @@ test('invoice preparation logs the same Web URL used by the reserved tab and fal
  await ctx.saveInvoiceAndNotify('i');
  const link=ctx.document.querySelector('a[href^="https://web.whatsapp.com/send?"]');
  assert.equal(link.getAttribute('href'),automaticUrl);
- link.click();assert.equal(records.length,1);assert.equal(records[0].url,automaticUrl);
+ link.click();assert.equal(ctx.document.getElementById('inv_customer_phone').value,'07700123456');assert.equal(records.length,1);assert.equal(records[0].url,automaticUrl);
 });
 test('failed save closes reserved window and never issues invoice link or message',async()=>{
  const {ctx,events,tab}=setup();ctx.saveInvoice=async()=>false;assert.equal(await ctx.saveInvoiceAndNotify('i'),false);assert.equal(tab.closed,true);assert.deepEqual(events.map(e=>e[0]),['open','close']);
