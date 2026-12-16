@@ -76,3 +76,36 @@ test('Parts does not repeat when the dialog disappears or local storage is full'
   assert.equal(tick('2026-12-15T11:00:01Z'),null);
   assert.equal(fixture({full:true,session}).tick('2026-12-15T11:05:00Z'),null);
 });
+
+test('all routine popups offer the action, dismissal and a 20-minute snooze across reloads',()=>{
+  for(const [start,before,due,label] of [
+    ['09:30','09:49:59','09:50:00','Open overdue fleet work'],
+    ['11:00','11:19:59','11:20:00','Open Parts'],
+    ['14:00','14:19:59','14:20:00','Open Ready to Invoice']
+  ]){
+    const reminders=new Map(),day='2026-12-21T',first=fixture({reminders});
+    const dialog=first.tick(day+start+':00Z');
+    assert.deepEqual([...dialog.querySelectorAll('button')].map(x=>x.textContent),[label,'Got it','Remind me in 20 minutes']);
+    dialog.querySelector('[data-routine-snooze]').onclick();
+    const reopened=fixture({reminders});
+    assert.equal(reopened.tick(day+before+'Z'),null);
+    const repeated=reopened.tick(day+due+'Z');
+    assert.equal(repeated.querySelector('[data-routine-open]').textContent,label);
+    repeated.querySelector('[data-routine-dismiss]').onclick();
+    assert.equal(first.tick(day+due+'Z'),null);
+  }
+});
+test('a manual snooze can cross the normal catch-up cutoff but never leaks to another day',()=>{
+  const reminders=new Map(),{tick}=fixture({reminders});
+  tick('2026-12-15T13:25:00Z').querySelector('[data-routine-snooze]').onclick();
+  assert.equal(tick('2026-12-15T13:44:59Z'),null);
+  const parts=tick('2026-12-15T13:45:00Z');
+  assert.match(parts.textContent,/parts ordered/);
+  parts.querySelector('[data-routine-snooze]').onclick();
+  assert.match(tick('2026-12-15T14:00:00Z').textContent,/payment requests/);
+  tick('2026-12-15T14:00:01Z').querySelector('[data-routine-dismiss]').onclick();
+  assert.match(tick('2026-12-15T14:05:00Z').textContent,/parts ordered/);
+  const next=fixture({reminders});
+  assert.equal(next.tick('2026-12-16T08:00:00Z'),null);
+  assert.match(next.tick('2026-12-16T11:00:00Z').textContent,/parts ordered/);
+});
