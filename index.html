@@ -9235,9 +9235,9 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-workshop-access.js"></script>
 <script src="/js/vecta-cloud-reads.js"></script>
 <script src="/js/vecta-paperwork-cache.js"></script>
-<script src="/js/vecta-ev-service.js?v=20261212-service-sheet-types"></script>
+<script src="/js/vecta-ev-service.js?v=20261216-paid-completion"></script>
 <script src="/js/vecta-paperwork-recovery.js"></script>
-<script src="/js/vecta-invoice-save.js"></script>
+<script src="/js/vecta-invoice-save.js?v=20261216-paid-completion"></script>
 <script src="/js/vecta-job-rules.js"></script>
 <script src="/js/vecta-next-time.js"></script>
 <script src="/js/vecta-tyre-booking.js"></script>
@@ -14346,27 +14346,22 @@ function invoicePaymentSummaryHtml(){
   });
   return '<div class="invoicePaymentSummary invoiceSummaryCompact"><button type="button" class="invoiceOutstandingTotal" id="showOutstandingInvoices" aria-controls="invoiceArchiveResults" aria-pressed="'+(invoiceArchiveOutstandingOnly?'true':'false')+'"><div><b>Outstanding invoices</b><span>'+unpaidCount+' unpaid invoice'+(unpaidCount===1?'':'s')+' · all saved invoices</span></div><strong>'+money(totals.unrecorded)+'</strong></button><div><small>Card</small><strong>'+money(totals.card)+'</strong></div><div><small>Cash</small><strong>'+money(totals.cash)+'</strong></div><div><small>BACS Transfer</small><strong>'+money(totals.bacs)+'</strong></div></div>'
 }
-function invoicePaidDate(inv){var line=(inv.lines||[]).find(function(x){return x&&Object.prototype.hasOwnProperty.call(x,'invoice_paid_date')});return String(line&&line.invoice_paid_date||'')}
-function setInvoicePaidDate(inv,date){if(!Array.isArray(inv.lines))inv.lines=[];if(!inv.lines.length)return;inv.lines=inv.lines.map(function(line,i){var copy=Object.assign({},line);delete copy.invoice_paid_date;if(i===0)copy.invoice_paid_date=date||'';return copy})}
-function invoicePaymentDateForChange(inv,next){return next?(String(inv.payment_method||'')?invoicePaidDate(inv):new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())):''}
+function invoicePaidDate(inv){return window.VectaInvoiceSave.paidDate(inv)}
+function setInvoicePaidDate(inv,date){return window.VectaInvoiceSave.setPaidDate(inv,date)}
+function invoicePaymentDateForChange(inv,next){return window.VectaInvoiceSave.dateForChange(inv,next)}
 function invoicePaymentKey(id){return 'invoice-payment:'+String(id||'')}
 async function persistInvoicePaymentMethod(inv){if(!inv||!inv.id||!remoteClient)return false;var value={invoice_id:inv.id,payment_method:String(inv.payment_method||''),paid_date:invoicePaidDate(inv),updated_at:new Date().toISOString()},res=await remoteClient.from('workshop_settings').upsert({id:invoicePaymentKey(inv.id),value:value,updated_at:value.updated_at},{onConflict:'id'});if(res&&res.error)throw res.error;return true}
 async function pullInvoicePaymentMethods(){if(!remoteClient)return;try{var res=await remoteClient.from('workshop_settings').select('id,value,updated_at').like('id','invoice-payment:%').limit(1000);if(res.error)return;(res.data||[]).forEach(function(row){var id=String(row.id||'').replace(/^invoice-payment:/,''),inv=(app.invoices||[]).find(function(x){return String(x.id)===id}),value=row&&row.value||{},rowTime=Date.parse(row.updated_at||value.updated_at||0)||0,invoiceTime=Date.parse(inv&&inv.updated_at||0)||0;if(inv&&value&&typeof value==='object'&&(!String(inv.payment_method||'').trim()||rowTime>invoiceTime)){inv.payment_method=String(value.payment_method||'');if(Object.prototype.hasOwnProperty.call(value,'paid_date'))setInvoicePaidDate(inv,value.paid_date)}})}catch(e){console.warn('Invoice payment method cloud pull failed',e)}}
-var vectaPendingInvoicePayments=new Set();
-async function updateInvoicePaymentMethod(id,method){
-  var inv=(app.invoices||[]).find(function(x){return String(x.id)===String(id)});
-  if(!inv||vectaPendingInvoicePayments.has(String(id)))return false;
-  vectaPendingInvoicePayments.add(String(id));
-  try{
-    if(!remoteClient||!navigator.onLine)throw new Error('Workshop Pro is offline.');
-    var saved=await window.VectaInvoiceSave.payment(remoteClient,inv,method);
-    Object.assign(inv,saved);saveLocal();render();
-    try{await persistInvoicePaymentMethod(inv)}catch(backupError){console.warn('Payment saved; backup needs retry',backupError);alert('Payment is saved, but its backup needs retrying. Do not record the payment again.');}
-    return true;
-  }catch(e){
-    console.error('Invoice payment was not confirmed',e);render();
-    alert('Payment save could not be confirmed. Refresh the invoice list and check the saved payment before retrying.\n\n'+String(e&&e.message||e));return false;
-  }finally{vectaPendingInvoicePayments.delete(String(id));}
+function updateInvoicePaymentMethod(id,method){
+ return window.VectaInvoiceSave.recordPayment((app.invoices||[]).find(x=>String(x.id)===String(id)),method,
+  remoteClient,navigator.onLine,saveLocal,render,persistInvoicePaymentMethod,completePaidJob);
+}
+
+function completePaidJob(previous,paid){
+ return window.VectaInvoiceSave.completePaid(previous,paid,{client:remoteClient,eligible:canCompleteFromInvoice,
+  paperwork:j=>{var c=fleetPlannerJobCategories(j);return !(c.service&&c.mot&&j.mot_completed!==true)&&paperworkAllowsStatus(j,'completed',j.status,true)},
+  complete:async (before,next)=>{var saved=await syncSavedJobBundleInBackground(next,null,before,{requireCloud:true,quickPlannerEdit:true,strict:true});if(saved===true)syncFleetMaintenanceFromJob(next);return saved},
+  notify:alert});
 }
 
 function invoiceArchiveSearchText(inv){
@@ -15796,7 +15791,7 @@ function normaliseCurrentJobMileage(value){var raw=String(value===null||value===
 function confirmedJobMileage(job){var match=String(job&&job.customer_note||'').match(/\[\[VECTA_CURRENT_MILEAGE:(\d+)\]\]/);return match?normaliseCurrentJobMileage(match[1]):''}
 function currentJobMileageUnknown(job){return /\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/.test(String(job&&job.customer_note||''))}
 function noteWithCurrentJobMileage(note,value,unknown){var clean=String(note||'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE:[^\]]*\]\]/g,'').replace(/\s*\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/g,'').trim(),mileage=normaliseCurrentJobMileage(value);return clean+(mileage?'\n[[VECTA_CURRENT_MILEAGE:'+mileage+']]':unknown?'\n[[VECTA_CURRENT_MILEAGE_UNKNOWN]]':'')}
-function paperworkAllowsStatus(job,status,previous){return checkBookedPaperwork(job,status,previous,{currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork:()=>!!remoteClient&&navigator.onLine})}
+function paperworkAllowsStatus(job,status,previous,automatic){return checkBookedPaperwork(job,status,previous,{automatic,currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork:()=>!!remoteClient&&navigator.onLine})}
 function currentJobMileageRequired(job){
   if(job&&(job.no_vehicle||job.card_type==='mini_task'))return false;
   return jobTypeValues(job).some(function(type){
@@ -16447,6 +16442,7 @@ async function syncSavedJobBundleInBackground(j,linked,previous,options){
       if(jobPreflight.check_failed)throw new Error('The workshop server could not check this card for changes. Keep it open and retry.');
       if(jobPreflight.missing)throw new Error('This existing job is missing from the workshop server. It has not been recreated.');
       if(!jobPreflight.allow){
+        if(options?.strict)throw new Error('This job changed on another device. Check it before marking complete.');
         var rebased=vectaRebaseJobDraft(j,previous,jobPreflight.remote);
         if(!rebased)throw new Error('This card is out of date.'+vectaCompletionConflictFields(jobPreflight)+' The cloud copy has been loaded locally; close and reopen this card before retrying.');
         j=rebased;previous=jobPreflight.remote;
@@ -16970,13 +16966,13 @@ async function saveInvoiceBase(id){
     return false;
   }
 
-  var linkedJob=inv.job_id&&app.jobs.find(function(j){return String(j.id)===String(inv.job_id)}),secondaryErrors=[];
+  var previousInvoice=app.invoices[existingIndex],linkedJob=inv.job_id&&app.jobs.find(function(j){return String(j.id)===String(inv.job_id)}),secondaryErrors=[];
   try{
     if(existingIndex<0&&linkedJob&&!jobCompletionEvidence(linkedJob))inv.source='workshop_early';
     await vectaSaveInvoiceRowConfirmed(inv,existingIndex<0);
     if(existingIndex>=0)app.invoices[existingIndex]=inv;else app.invoices.push(inv);
     app.settings.nextInvoiceNumber=nextInvoiceSequence();
-    saveLocal();financeDashboardCache={key:'',html:'',created:0};
+    saveLocal();if(inv.payment_method)await completePaidJob(previousInvoice,inv);financeDashboardCache={key:'',html:'',created:0};
     var updates=await Promise.allSettled([
       persistInvoicePaymentMethod(inv),
       persistMainSettings()

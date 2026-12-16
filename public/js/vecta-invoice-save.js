@@ -166,6 +166,75 @@
   try{return await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('The payment save could not be confirmed. Refresh and check this invoice before retrying.'));},timeoutMs);})]);}
   finally{clearTimeout(timer);controller.abort();}
  }
+function paidDate(inv){var line=(inv.lines||[]).find(function(x){return x&&Object.prototype.hasOwnProperty.call(x,'invoice_paid_date')});return String(line&&line.invoice_paid_date||'')}
+function setPaidDate(inv,date){if(!Array.isArray(inv.lines))inv.lines=[];if(!inv.lines.length)return;inv.lines=inv.lines.map(function(line,i){var copy=Object.assign({},line);delete copy.invoice_paid_date;if(i===0)copy.invoice_paid_date=date||'';return copy})}
+function dateForChange(inv,next){return next?(String(inv.payment_method||'')?paidDate(inv):new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())):''}
+ const pendingPayments=new Set();
+ async function recordPayment(invoice,method,client,online,saveLocal,render,backup,complete){
+  const id=String(invoice?.id||'');
+  if(!id||pendingPayments.has(id))return false;
+  pendingPayments.add(id);
+  try{
+   if(!client||!online)throw Error('Workshop Pro is offline.');
+   const previous={...invoice};
+   const saved=await payment(client,invoice,method);
+   Object.assign(invoice,saved);
+   saveLocal();
+   await complete(previous,invoice);
+   render();
+   try{await backup(invoice)}catch(error){console.warn('Payment saved; backup needs retry',error);root.alert('Payment is saved, but its backup needs retrying. Do not record the payment again.');}
+   return true;
+  }catch(error){
+   console.error('Invoice payment was not confirmed',error);render();
+   root.alert('Payment save could not be confirmed. Refresh the invoice list and check the saved payment before retrying.\n\n'+String(error.message||error));return false;
+  }finally{pendingPayments.delete(id);}
+ }
+ const paidMethods=['card','cash','bacs'];
+ const terminalStatuses=['draft','void','cancelled','canceled','deleted','refunded','part_refunded','part_paid'];
+ const fullPayment=inv=>!!inv&&!terminalStatuses.includes(String(inv.status||'').toLowerCase())&&
+   (String(inv.status).toLowerCase()==='paid'||paidMethods.includes(String(inv.payment_method||'').toLowerCase()))&&
+   Number(inv.total)>0&&Array.isArray(inv.lines)&&/^\d{4}-\d{2}-\d{2}$/.test(String(inv.lines.find(l=>l?.invoice_paid_date)?.invoice_paid_date||''));
+ const groupInvoice=inv=>inv.eom_month||inv.fleet_month||inv.fleet_customer||inv.fleet_job_ids?.length||
+   ['fleet_eom','vehicle_tax_eom'].includes(inv.source);
+ const reg=val=>String(val||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ async function completePaid(previous,paid,{client,eligible,paperwork,complete,notify,now=()=>new Date()}){
+  if(fullPayment(previous)||!fullPayment(paid)||!paid.job_id||!reg(paid.registration)||groupInvoice(paid))return false;
+  try{
+   const check=async()=>{
+    const r=await client.from('invoices').select('*').eq('job_id',paid.job_id).limit(50).abortSignal(AbortSignal.timeout(8000));
+    if(r.error)throw r.error;
+    const live=(r.data||[]).filter(x=>!['void','cancelled','canceled','deleted'].includes(x.status));
+    if(live.length!==1||String(live[0].id)!==String(paid.id)||String(live[0].updated_at)!==String(paid.updated_at)||
+       !fullPayment(live[0])||reg(live[0].registration)!==reg(paid.registration))throw Error('Check the linked invoice before completing this job.');
+   };
+   await check();
+   const r=await client.from('jobs').select('*').eq('id',paid.job_id).single().abortSignal(AbortSignal.timeout(8000));
+   if(r.error)throw r.error;
+   const job=r.data;
+   if(!job||job.id!==paid.job_id||reg(job.registration)!==reg(paid.registration)||
+      (job.invoice_id&&job.invoice_id!==paid.id))throw Error('Check the linked vehicle before completing this job.');
+   if(job.archived||job.completed_at||['completed','invoiced','invoice_created','cancelled','canceled','deleted','quote','provisional'].includes(job.status)||job.visit_presence==='collected')return false;
+   const currentTime=now(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(currentTime);
+   const rawMot=String(job.customer_note||'').match(/\[\[MOT_TIME:([^\]]+)\]\]/i)?.[1]||job.mot_time||'';
+   const motTime=String(rawMot).trim().match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+   const bookedMotLater=job.status==='booked'&&job.booking_date===today&&motTime&&
+     String(job.job_type||'').split(/[,;|]/).some(t=>/^mot(?: test)?$/i.test(t.trim()))&&
+     new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(currentTime)<motTime[1]+':'+motTime[2];
+   if(job.booking_date>today||bookedMotLater||(job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))
+     throw Error('The booking is still due; check it before marking complete.');
+   if(!eligible(paid,job))throw Error('The linked job is not open for completion.');
+   if(!await paperwork(job))throw Error('Save the required paperwork and use Mark complete.');
+   await check();
+   const stamp=now().toISOString();
+   const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION):[^\]]+\]\]/g,'');
+   const next={...job,status:'completed',archived:true,completed_at:stamp,customer_note:note+'\n[[VECTA_WORK_COMPLETED:'+stamp+']]\n[[VECTA_PAID_COMPLETION:'+stamp+']]'};
+   if(await complete(job,next)!==true)throw Error('The workshop server could not confirm completion.');
+   return true;
+  }catch(error){
+   notify('Payment is saved. Do not record it again. The job is still on the planner. '+String(error.message||error));
+   return false;
+  }
+ }
  function prepareMileage(field){
   if(field?.type!=='text'||field.value===field.dataset.originalMileage)return true;
   const raw=field.value.trim(),digits=raw.replace(/[\s,]/g,''),reading=Number(digits);
@@ -179,6 +248,6 @@
   }
   return true;
  }
- root.VectaInvoiceSave={create,payment,edit,prepareMileage};
+ root.VectaInvoiceSave={create,payment,edit,prepareMileage,completePaid,recordPayment,paidDate,setPaidDate,dateForChange};
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);

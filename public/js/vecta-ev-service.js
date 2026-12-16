@@ -505,7 +505,7 @@ function upgradeInspectionFluidChecks(wrap){
   wrap.classList.add('ssInspectionFluids');
   wrap.innerHTML=inspectionFluidRows(checked);
 }
-async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork}) {
+async function checkBookedPaperwork(job, status, previous, {currentJobMileageRequired,isSixMonthSafetyCheck,jobTypeValues,paperworkKindForJob,fetchLatestServiceRecordRemote,serviceRecordJobId,paperworkTitle,normaliseCurrentJobMileage,canVerifySharedPaperwork,automatic}) {
   const showNotice=message=>paperworkCompletionNotice(message,job?.id);
   showNotice('');
   const finished = ['work_complete','completed','ready_to_invoice'];
@@ -515,7 +515,7 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   const mechanic=globalThis.window?.VECTA_MECHANIC_DEPLOYMENT===true;
   const title=paperworkTitle(kind);
   const onSiteService=(kind==='onsite'||kind==='internal')&&!isSixMonthSafetyCheck?.(job);
-  const officeComplete=!mechanic&&status==='completed'&&typeof globalThis.window?.confirm==='function';
+  const officeComplete=!automatic&&!mechanic&&status==='completed'&&typeof globalThis.window?.confirm==='function';
   if(officeComplete&&onSiteService&&canVerifySharedPaperwork?.()!==true){
     showNotice('Reconnect to verify the saved paperwork before marking this job complete.');
     return false;
