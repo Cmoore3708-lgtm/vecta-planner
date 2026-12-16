@@ -21,6 +21,7 @@ function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
   modal.classList.add('open');modal.innerHTML='<h2>'+saved.invoice_number+'</h2><input id="inv_customer_phone" value="'+saved.customer_phone+'">';
  };
  vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-invoice-save.js',import.meta.url),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-visit-rules.js',import.meta.url),'utf8'),ctx);
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
   const ast=parse(match[1],{sourceType:'script'});(traverse.default||traverse)(ast,{FunctionDeclaration(path){if(names.includes(path.node.id.name))vm.runInContext((gen.default||gen)(path.node).code,ctx)}});
@@ -130,4 +131,34 @@ test('Email to Customer also includes collection without a second message',async
  assert.match(new URL(ctx.window.location.href).searchParams.get('body'),/Your car is ready to collect/);
  assert.equal(await ctx.openInvoiceCustomerEmail({...inv,source:'fleet_eom'}),true);
  assert.doesNotMatch(new URL(ctx.window.location.href).searchParams.get('body'),/ready to collect/);
+});
+
+
+test('Save & Message and direct email omit collection when an MOT is still due or its finish was declined',async()=>{
+ for(const early of [true,false]){
+  const {ctx,events,inv}=setup({userAgent:'iPhone'});
+  const local=new Map();
+  ctx.window.localStorage={setItem:(k,v)=>local.set(k,v),getItem:k=>local.get(k)};
+  const job=ctx.app.jobs[0],day='2026-12-16',at=day+'T14:30:00Z';
+  ctx.Date=class extends Date{constructor(...args){super(...(args.length?args:[at]));}};
+  Object.assign(job,{status:'arrived',booking_date:day,job_type:'MOT',customer_note:'[[MOT_TIME:'+(early?'15:00':'14:30')+']]'});
+  Object.assign(inv,{status:'saved',updated_at:at,lines:[{description:'MOT',amount:175}],total:175});
+  const client={from(table){return {select(){return this},eq(){return this},limit(){return this},single(){return this},abortSignal(){return Promise.resolve({data:table==='jobs'?job:[inv]})}}}};
+  let prompts=0;
+  ctx.saveInvoice=async()=>{
+   assert.equal(await ctx.window.VectaInvoiceSave.completeIssued(inv,{client,eligible:()=>true,paperwork:async()=>true,complete:()=>assert.fail('Unfinished job cannot close'),notify(){},confirmMot:()=>{prompts++;return false;}}),false);
+   ctx.app.invoices=[inv];return true;
+  };
+  assert.equal(await ctx.saveInvoiceAndNotify(inv.id),true);
+  assert.equal(prompts,early?0:1);
+  const whatsapp=new URL(events.find(([kind])=>kind==='navigate')[1]).searchParams.get('text');
+  assert.match(whatsapp,/Your invoice is ready/);assert.doesNotMatch(whatsapp,/ready to collect/);
+  if(!early)vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-invoice-save.js',import.meta.url),'utf8'),ctx);
+  ctx.window.location={};await ctx.openInvoiceCustomerEmail(inv);
+  assert.doesNotMatch(new URL(ctx.window.location.href).searchParams.get('body'),/ready to collect/);
+  job.status='completed';
+  assert.match(ctx.invoiceCustomerNotification(inv).body,/Your car is ready to collect/);
+  job.visit_presence='collected';job.visit_presence_date=day;
+  assert.match(ctx.invoiceCustomerNotification(inv).body,/Your car has been collected/);
+ }
 });
