@@ -8,7 +8,7 @@ test('registration lookups only check deletion state for matching jobs and retai
   const start=html.indexOf('function fleetLatestJobForRegistration(');
   const code=html.slice(start,html.indexOf('\nfunction ',start+1));
   const checked=[];
-  const jobs=[{id:'older',registration:'QA12 ABC',updated_at:'2026-12-11'},
+  const jobs=[null,{id:'older',registration:'QA12 ABC',updated_at:'2026-12-11'},
     {id:'deleted',registration:'QA12ABC',updated_at:'2026-12-16',deleted:true},
     {id:'current',registration:'qa12abc',booking_date:'2026-12-15'},
     ...Array.from({length:850},(_,i)=>({id:'history-'+i,registration:'ZZ11ZZZ',booking_date:'2026-12-16'}))
