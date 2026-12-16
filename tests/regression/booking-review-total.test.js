@@ -13,7 +13,7 @@ function browser(form={}) {
   serviceVehicleHtml:()=>'',confirmedEvServiceVehicle:()=>false,esc:s=>s});
  vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),c);c.VectaRetailRates=c.window.VectaRetailRates;
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
- for(const name of ['brakeFluidEligible','brakeFluidChoice','brakeFluidAddedPence','brakeFluidSummary','brakeFluidReviewHtml','nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
+ for(const name of ['brakeFluidEligible','brakeFluidChoice','brakeFluidAddedPence','brakeFluidSummary','brakeFluidReviewHtml','nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','motOnlyBooking','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
   vm.runInContext(html.slice(start,end),c);
  }

@@ -44,6 +44,8 @@ for(const path of ['public/booking.html','website/booking/index.html'])test(`${p
  vm.runInContext("state.form.service_choice='Oil & Filter Change';render()",root);
  const baseEstimate=vm.runInContext('estimateCost()',root);
  const offer=document.querySelector('.mini-valet-offer'),checkbox=offer.querySelector('input');
+ assert.equal(offer.hasAttribute('open'),false,'the optional offer never interrupts Review');
+ document.querySelector('[data-edit-valet]').onclick();
  assert.ok(offer.hasAttribute('open'));assert.equal(checkbox.checked,false);
  assert.equal(offer.querySelector('li:last-child').textContent,'Dashboard & Media screens cleaned');
  checkbox.checked=true;checkbox.onchange();
@@ -63,7 +65,7 @@ for(const path of ['public/booking.html','website/booking/index.html'])test(`${p
  assert.equal(document.querySelector('#next').hasAttribute('disabled'),false);
  await document.querySelector('#next').onclick();
  const reopened=document.querySelector('.mini-valet-offer');
- assert.ok(reopened.hasAttribute('open'));assert.equal(reopened.querySelector('input').checked,true);
+ assert.equal(reopened.hasAttribute('open'),false);assert.equal(reopened.querySelector('input').checked,true);
  const restored=reopened.querySelector('input');
  restored.checked=false;restored.onchange();assert.equal(document.querySelector('[data-valet-summary]').textContent,'');
  restored.checked=true;restored.onchange();assert.equal(reopened.hasAttribute('open'),false);
