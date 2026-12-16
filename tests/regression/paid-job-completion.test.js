@@ -30,6 +30,34 @@ test('re-edits, partial, drafts, group invoices, conflicts and non-active jobs d
   if(options.paperwork===false)assert.match(s.notices[0],/Payment is saved.*Do not record it again.*paperwork/);
  }
 });
+test('same-day MOT payment never substitutes for completed work',async()=>{
+ const base={...open,job_type:'MOT',customer_note:'[[MOT_TIME:14:30]]'};
+ for(const status of ['booked','arrived','in_progress']){
+  for(const [time,asks] of [['14:29',0],['14:30',1],['15:15',1]]){
+   const s=setup({job:{...base,status}}),prompts=[];
+   s.options.now=()=>new Date('2026-12-16T'+time+':00Z');
+   s.options.confirmMot=job=>{prompts.push(job);return false;};
+   assert.equal(await completePaid(unpaid,paid,s.options),false,status+' at '+time);
+   assert.equal(s.writes.length,0);
+   assert.equal(prompts.length,asks);
+   assert.equal(s.notices.length,asks?0:1);
+  }
+ }
+ const oldMorningSlot=setup({job:{...base,status:'arrived',customer_note:'[[MOT_TIME:9:30]]'}});
+ oldMorningSlot.options.now=()=>new Date('2026-12-16T09:29:00Z');
+ oldMorningSlot.options.confirmMot=()=>assert.fail('An unfinished legacy slot must not prompt early');
+ assert.equal(await completePaid(unpaid,paid,oldMorningSlot.options),false);
+ const verified=setup({job:{...base,mot_completion_confirmed:true,mot_completed:true}});
+ verified.options.confirmMot=()=>assert.fail('Recorded test completion must not prompt again');
+ assert.equal(await completePaid(unpaid,paid,verified.options),true);
+ const handover=setup({job:{...base,status:'in_progress'}});
+ handover.options.confirmMot=job=>job.id===paid.job_id;
+ assert.equal(await completePaid(unpaid,paid,handover.options),true);
+ const noPaperwork=setup({job:base,paperwork:false});
+ noPaperwork.options.confirmMot=()=>assert.fail('The handover prompt must not bypass required paperwork');
+ assert.equal(await completePaid(unpaid,paid,noPaperwork.options),false);
+});
+
 test('only matching payment completion notification is suppressed',()=>{
  const completed_at='2026-12-16T15:00:00Z';
  const job={...open,status:'completed',completed_at,customer_note:'[[VECTA_PAID_COMPLETION:'+completed_at+']]'}

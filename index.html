@@ -9237,7 +9237,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-paperwork-cache.js"></script>
 <script src="/js/vecta-ev-service.js?v=20261216-paid-completion"></script>
 <script src="/js/vecta-paperwork-recovery.js"></script>
-<script src="/js/vecta-invoice-save.js?v=20261216-paid-completion"></script>
+<script src="/js/vecta-invoice-save.js?v=20261216-mot-payment"></script>
 <script src="/js/vecta-job-rules.js"></script>
 <script src="/js/vecta-next-time.js"></script>
 <script src="/js/vecta-tyre-booking.js"></script>
@@ -14358,7 +14358,7 @@ function updateInvoicePaymentMethod(id,method){
 }
 
 function completePaidJob(previous,paid){
- return window.VectaInvoiceSave.completePaid(previous,paid,{client:remoteClient,eligible:canCompleteFromInvoice,
+ return window.VectaInvoiceSave.completePaid(previous,paid,{client:remoteClient,eligible:canCompleteFromInvoice,isMot:hasMotJobType,
   paperwork:j=>{var c=fleetPlannerJobCategories(j);return !(c.service&&c.mot&&j.mot_completed!==true)&&paperworkAllowsStatus(j,'completed',j.status,true)},
   complete:async (before,next)=>{var saved=await syncSavedJobBundleInBackground(next,null,before,{requireCloud:true,quickPlannerEdit:true,strict:true});if(saved===true)syncFleetMaintenanceFromJob(next);return saved},
   notify:alert});

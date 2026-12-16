@@ -117,3 +117,27 @@ test('background caching includes optional tools without executing them and cann
  const task=w.run('cacheShell(shell)');await new Promise(resolve=>setImmediate(resolve));await w.run('clearCachedMain()');release();await task;
  assert.equal(await w.run('cachedMain()'),null);
 });
+
+test('paid-invoice helper upgrades with the planner and preserves last-known data',async()=>{
+ const w=worker(),manager=await w.caches.open('vecta-workshop-pro-manager-shell-v1'),data=await w.caches.open('vecta-workshop-pro-data-last-known-v1');
+ const old='/js/vecta-invoice-save.js?v=20261216-paid-completion';
+ const revised=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8').match(/src="(\/js\/vecta-invoice-save\.js\?[^"]+)"/)[1];
+ assert.notEqual(revised,old);
+ assert.ok(w.run('CORE').includes(revised));
+ const page=asset=>new Response('<script src="'+asset+'"></script>',{headers:{'X-Vecta-Manager-Authenticated':'1'}});
+ await manager.put('/index.html',page(old));await manager.put(old,new Response('previous helper'));
+ const offlineJobs='https://example.supabase.co/rest/v1/jobs';
+ await data.put(offlineJobs,new Response('last-known jobs'));
+ w.context.shell=page(revised);
+ w.context.fetch=async req=>req.url.endsWith(revised)?new Response('missing',{status:503}):new Response('asset');
+ await assert.rejects(w.run('cacheShell(shell)'));
+ assert.ok((await (await w.run('cachedMain()')).text()).includes(old));
+ w.context.fetch=async req=>new Response(req.url.endsWith(revised)?'new payment guard':'asset');
+ await w.run('cacheShell(shell)');
+ w.context.self.navigator.onLine=false;w.context.fetch=async()=>{throw Error('offline')};
+ const cached=await w.run("handleMainNavigation(new Request('https://workshop.test/'))");
+ assert.ok((await cached.text()).includes(revised));
+ assert.equal(await (await manager.match(revised)).text(),'new payment guard');
+ assert.equal(await (await manager.match(old)).text(),'previous helper');
+ assert.equal(await (await data.match(offlineJobs)).text(),'last-known jobs');
+});
