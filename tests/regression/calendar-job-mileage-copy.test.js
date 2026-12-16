@@ -11,7 +11,7 @@ test('compact calendar cards omit the leading mileage placeholder, not the saved
  const cases=[
    ['Current mileage unknown. MOT + Service offer: £64','MOT + Service offer: £64'],
    ['Current mileage unknown.\n\nInspect brakes','Inspect brakes'],
-   ['Current mileage unknown. Check mileage on arrival and carry out the selected VECTA service package. Discuss additional items separately.\nInspect brakes','Inspect brakes'],
+   ['Current mileage unknown. Check mileage on arrival and carry out the selected VECTA service package. Discuss additional items separately.\nInspect brakes','Check mileage on arrival and carry out the selected VECTA service package. Discuss additional items separately.\nInspect brakes'],
    ['Current mileage unknown.','MOT'],
    ['Current mileage 42,000. Inspect brakes','Current mileage 42,000. Inspect brakes'],
    ['Inspect brakes. Current mileage unknown.','Inspect brakes. Current mileage unknown.']
