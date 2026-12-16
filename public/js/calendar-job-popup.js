@@ -29,7 +29,7 @@
       mechs.map(function(mech){
         var jobs=calendarDayJobs(date).filter(function(j){return plannerTechnicianLane(j.technician)===plannerTechnicianLane(mech)}).sort(byTime);
         return '<div class="v243PlannerLane" style="height:'+height+'px">'+jobs.map(function(j){
-          const work=String(j.work_required||'').replace(/^\s*Current mileage unknown\.?(?: Check mileage on arrival and carry out the selected (?:VECTA )?service package\. Discuss additional items separately\.)?(?=\s|$)\s*/i,'');
+          const work=String(j.work_required||'').replace(/^\s*Current mileage unknown\.?(?=\s|$)\s*/i,'');
           return '<button type="button" class="v243PlannerJob" data-v243-open-job="'+esc(j.id||'')+'" style="text-align:left;top:'+top(j.drop_time)+'px;height:'+h(j)+'px"><b>'+esc(j.registration||'NO REG')+'</b><span>'+esc(work||jobTitle({...j,work_required:''}))+'</span><small>'+esc(j.drop_time||'08:00')+'</small></button>';
         }).join('')+'</div>';
       }).join('')+'</div>';
