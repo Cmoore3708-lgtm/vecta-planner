@@ -913,3 +913,12 @@
 
 /* Keep date numbers and percentages readable on tinted calendar days. */
 .v243CalendarDay[data-v243-load],.v243CalendarDay[data-v243-load] small{color:#1e293b}
+
+/* Only the new manual job footer: secondary actions stay together and right-aligned. */
+#jobModal .newJobFooter{justify-content:flex-start;align-items:center;flex-wrap:wrap}
+#jobModal .newJobFooter #saveJob{border:2px solid #15803d;box-shadow:0 0 0 1px #bbf7d0}
+#jobModal .newJobFooter #saveJob:focus-visible{outline:2px solid #15803d;outline-offset:3px}
+#jobModal .newJobFooter>.newJobSecondaryActions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:inherit;max-width:100%;margin-left:auto!important}
+@media(max-width:700px){
+ #jobModal .newJobSecondaryActions>button{padding:6px 9px!important;font-size:12px!important}
+}

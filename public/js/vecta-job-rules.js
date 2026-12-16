@@ -370,8 +370,26 @@
       '<div style="margin-top:3px;font-size:14px">Needed by: <strong data-requested-needed-by>'+esc(deadline||'Not specified')+'</strong></div></section>';
   }
 
+  function arrangeNewJobFooter(modal,foot,provisional){
+    const create=foot.querySelector('#saveJob'),cancel=foot.querySelector('#cancelJob');
+    if(!create||!cancel)return;
+    foot.classList.add('newJobFooter');
+    cancel.after(create);
+    const secondary=foot.ownerDocument.createElement('div');
+    secondary.className='newJobSecondaryActions';
+    const print=modal.querySelector('#printJobCard'),quote=foot.querySelector('#createQuote');
+    if(print){
+      print.classList.remove('jobPrintSmall');
+      print.classList.add('dark');
+      secondary.append(print);
+    }
+    secondary.append(provisional);
+    if(quote)secondary.append(quote);
+    foot.append(secondary);
+  }
+
   root.VectaJobRules=Object.freeze({
-    bookingSummary,
+    bookingSummary,arrangeNewJobFooter,
     bindFleetContact,
     motBookingContextHtml,bindMotBookingContext,savedVehicleSpecs,
     motOnly,bindMotTechnician,showSavedBookingDate,createQuickJobSaver,paintQuickJobSaves,showPlannerAvailabilityNotice,pendingQuickEditMessage,returnToMechanic,matchesSavedJob,
