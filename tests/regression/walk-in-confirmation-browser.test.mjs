@@ -74,9 +74,13 @@ test('a saved walk-in booking reuses the existing review and sends only on expli
       assert.match(await email.locator('[data-confirmation-field=portal_button]').getAttribute('href'),/browser=1#synthetic/);
       await email.getByText('Synthetic work',{exact:true}).waitFor();
       assert.deepEqual(requests,[{action:'confirmation-preview',job_id:walkIn.id}]);
+      await start();
+      await dialog.getByText(/To: fixture@example.invalid/).waitFor();
+      await email.getByText('Estimated cost: £95.00 including VAT',{exact:true}).waitFor();
+      assert.deepEqual(requests[1],requests[0]);
       await dialog.getByRole('button',{name:'Send confirmation email'}).click();
       await dialog.waitFor({state:'detached'});
-      assert.deepEqual(requests[1],{action:'confirmation-send',job_id:walkIn.id,edits:{},email_only:true});
+      assert.deepEqual(requests[2],{action:'confirmation-send',job_id:walkIn.id,edits:{},email_only:true});
       await open(noEmail.id);
       let missingEmail='';p.once('dialog',async d=>{missingEmail=d.message();await d.accept();});
       await confirmation.click();
@@ -87,7 +91,7 @@ test('a saved walk-in booking reuses the existing review and sends only on expli
       assert.equal(await confirmation.count(),0);
       await p.evaluate(()=>window.openJobModal(null,{booking_date:'2027-01-15'}));
       assert.equal(await confirmation.count(),0);
-      assert.equal(requests.length,2);
+      assert.equal(requests.length,3);
       assert.deepEqual(errors,[],device);
     }finally{await b.close();}
   }

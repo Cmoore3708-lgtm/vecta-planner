@@ -469,7 +469,7 @@
  function install(){
   if(!document.querySelector('main.main>header.top'))return;
   const interrupted=readConfirmationDraft();
-  if(!mechanic()&&interrupted?.jobId)confirmation({id:interrupted.jobId});
+  if(!mechanic()&&interrupted?.jobId)confirmation({id:interrupted.jobId},{emailOnly:interrupted.emailOnly===true});
   popup=node('aside');popup.className='portalWorkshopPopup';popup.hidden=true;popup.setAttribute('aria-label','Customer portal notification');document.body.append(popup);
   let busy=false;
   refreshQueue=async()=>{
@@ -561,6 +561,8 @@
  async function confirmation(job,{emailOnly=false}={}){
   if(document.querySelector('dialog.portalEmailDialog'))return;
   const draft=prepareConfirmation(job);
+  if(emailOnly)draft.emailOnly=true;else delete draft.emailOnly;
+  storeConfirmationDraft(draft);
   function forget(){try{sessionStorage.removeItem(confirmationKey);}catch{}}
 
   const dialog=node('dialog');dialog.className='portalEmailDialog';
