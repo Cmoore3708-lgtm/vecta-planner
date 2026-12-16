@@ -11,12 +11,14 @@
   }
   function choices(row){
     const {state,staff}=row,early=['missing','waiting','underway'];
-    if(early.includes(state)||state==='checking')return [...(state==='checking'?[state]:early),staff?'create_invoice':'complete'];
+    const invoiceAction=row.invoice?'open_invoice':'check_invoice';
+    if(early.includes(state)||state==='checking')return [...(state==='checking'?[state]:early),staff?(row.invoice||row.invoicePending?invoiceAction:'create_invoice'):'complete'];
+    if(staff&&row.invoicePending&&['due','paid'].includes(state))return [state,invoiceAction];
     if(state==='collected')return ['collected','undo_collection'];
     return [state,...(state==='due'?['record_payment']:[]),'collected'];
   }
   const compact={missing:'Not here',waiting:'Waiting',underway:'Workshop',checking:'Done',due:'Done',paid:'Done',ready:'Done',collected:'Collected',create_invoice:'Done',complete:'Done'};
-  const actions={create_invoice:'Create invoice…',record_payment:'Record payment…',undo_collection:'Undo collection',complete:'Complete job…'};
+  const actions={open_invoice:'Open invoice…',check_invoice:'Check invoices…',create_invoice:'Create invoice…',record_payment:'Record payment…',undo_collection:'Undo collection',complete:'Complete job…'};
   function mount(card,row,context){
     card.dataset.visitState=row.state;
     let select=card.querySelector('.visitSelector');
@@ -28,6 +30,8 @@
       select.onchange=async()=>{
         const {row,context}=select.visitControl,target=select.value,job=row.job;
         select.value=row.state;
+        if(target==='open_invoice'){context.openInvoice(row.invoice.id);return;}
+        if(target==='check_invoice'){context.paymentList();context.refresh();return;}
         if(target==='record_payment'){if(row.invoice)context.openInvoice(row.invoice.id);else context.paymentList();return;}
         if(target==='create_invoice'||target==='complete'){context.finish(job,target);return;}
         if(!navigator.onLine){context.notice('Reconnect to save this vehicle’s status.');return;}
@@ -44,14 +48,16 @@
     }
     const invoiceStatus=String(row.invoice?.status||'').toLowerCase();
     const billingLabels={checking:row.staff?'To invoice':'Final checks',due:invoiceStatus==='sent'?'Invoice sent':invoiceStatus==='part_paid'?'Part paid':'Awaiting payment',paid:'Invoice paid',ready:'Ready to collect'};
-    const options=choices(row),signature=options.join(',')+invoiceStatus+row.staff;
+    if(row.staff&&row.state==='checking')billingLabels.checking=row.invoice?(row.billing==='paid'?billingLabels.paid:invoiceStatus==='sent'||invoiceStatus==='part_paid'?billingLabels.due:'Invoiced'):row.invoicePending?'Checking invoice…':billingLabels.checking;
+    if(row.staff&&row.invoicePending&&['due','paid'].includes(row.state))billingLabels[row.state]='Checking invoice…';
+    const options=choices(row),signature=options.join(',')+billingLabels[row.state]+invoiceStatus+row.staff;
     if(select.dataset.options!==signature){
-      select.replaceChildren(...options.map(value=>new Option(billingLabels[value]||(row.state==='checking'&&actions[value])||compact[value]||actions[value]||rules.labels[value],value)));
+      select.replaceChildren(...options.map(value=>new Option(billingLabels[value]||((row.state==='checking'||value==='open_invoice'||value==='check_invoice')&&actions[value])||compact[value]||actions[value]||rules.labels[value],value)));
       select.dataset.options=signature;
     }
     select.value=row.state;select.disabled=busy.has(row.job.id);select.visitControl={row,context};
     select.setAttribute('aria-label','Vehicle status for '+row.job.registration);
-    select.title=rules.labels[row.state];
+    select.title=billingLabels[row.state]||rules.labels[row.state];
   }
   function paint(container,context){
     if(root.VECTA_MECHANIC_DEPLOYMENT||document.querySelector('meta[name="vecta-mechanic-build"]'))return;
@@ -62,12 +68,15 @@
     const rows=new Map();
     for(const job of context.jobs){
       if(!job.booking_date||job.booking_date>today||job.booking_date<launch||!job.registration||job.no_vehicle||(job.card_type&&job.card_type!=='job')||['quote','provisional','cancelled','canceled','deleted'].includes(job.status)||context.excluded(job))continue;
-      const matches=(invoices.get(job.id)||[]).filter(invoice=>rules.invoiceState(invoice,job));
+      const linked=invoices.get(job.id)||[];
+      const matches=linked.filter(invoice=>invoice.id&&rules.invoiceState(invoice,job));
       const invoice=matches.find(invoice=>rules.invoiceState(invoice,job)==='due')||matches[0];
-      const billing=invoice?rules.invoiceState(invoice,job):job.visit_billing,staff=context.staff(job);
+      // A billing hint covers loading only; a known draft/void or wrong vehicle is not an invoice.
+      const invoicePending=!linked.length&&['due','paid'].includes(job.visit_billing);
+      const billing=invoice?rules.invoiceState(invoice,job):invoicePending?job.visit_billing:null,staff=context.staff(job);
       const state=rules.state(job,{today,billing,staff});
       if(job.booking_date<today&&['missing','collected'].includes(state))continue;
-      rows.set(String(job.id),{job,state,invoice,staff});
+      rows.set(String(job.id),{job,state,invoice,staff,billing,invoicePending});
     }
     for(const card of container.querySelectorAll(selector)){
       const id=card.dataset.jobId||card.dataset.openJob||card.dataset.openUnallocated,row=rows.get(id);

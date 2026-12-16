@@ -18,7 +18,14 @@ test('morning checks, invoice handover and website colours survive reopening acr
   const backlog={...job,id:'11111111-1111-4111-8111-111111111113',registration:'QA12ABE',technician:'Unallocated',booking_date:''};
   const completed={...backlog,id:'11111111-1111-4111-8111-111111111114',registration:'QA12ABF',booking_date:date,status:'completed'};
   const early={...job,id:'11111111-1111-4111-8111-111111111115',registration:'QA12ABG',status:'in_progress',drop_time:'10:00',visit_billing:'paid'};
-  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early]};
+  const invoiced={...job,id:'11111111-1111-4111-8111-111111111116',registration:'QA12ABH',status:'work_complete',visit_billing:'due',drop_time:'11:00'};
+  const pending={...invoiced,id:'11111111-1111-4111-8111-111111111117',registration:'QA12ABJ',drop_time:'12:00'};
+  const draft={...invoiced,id:'11111111-1111-4111-8111-111111111118',registration:'QA12ABK',drop_time:'13:00'};
+  const voided={...invoiced,id:'11111111-1111-4111-8111-111111111119',registration:'QA12ABL',drop_time:'14:00'};
+  const invoice=(j,status,id)=>({id,job_id:j.id,registration:j.registration,invoice_number:'QA-'+id,status,invoice_date:date,lines:[{description:'Test work',amount:189,vat_mode:'inc_vat'}],total:189});
+  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early,invoiced,pending,draft,voided],invoices:[
+    invoice(invoiced,'saved','saved'),invoice(early,'paid','paid'),invoice(draft,'draft','draft'),invoice(voided,'void','void')
+  ]};
   try{
     for(const [device,owner] of [['Desktop Chrome',true],['iPhone 13',true],['iPad (gen 7)',false],['iPhone 13',false]]){
       const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
@@ -46,6 +53,16 @@ test('morning checks, invoice handover and website colours survive reopening acr
         await earlyCard.waitFor({timeout:20000});
         if(owner)assert.equal(await earlyCard.locator('.visitSelector').inputValue(),'underway');
         if(!owner){assert.equal(await page.locator('.visitSelector').count(),0);continue;}
+        const optionsFor=id=>renderedCard(id).locator('.visitSelector option');
+        await optionsFor(invoiced.id).first().waitFor({state:"attached"});
+        assert.deepEqual(await optionsFor(invoiced.id).allTextContents(),['Invoiced','Open invoice…'],device);
+        assert.deepEqual(await optionsFor(pending.id).allTextContents(),['Checking invoice…','Check invoices…'],device);
+        assert.deepEqual(await optionsFor(draft.id).allTextContents(),['To invoice','Create invoice…'],device);
+        assert.deepEqual(await optionsFor(voided.id).allTextContents(),['To invoice','Create invoice…'],device);
+        assert.deepEqual(await optionsFor(early.id).allTextContents(),['Not here','Waiting','Workshop','Open invoice…'],device);
+        await renderedCard(invoiced.id).locator('.visitSelector').selectOption('open_invoice');
+        assert.match(await page.locator('#invoiceModal.open .modalHead h2').textContent(),/QA-saved/);
+        await page.locator('#invoiceModal.open [data-close-modal]').click();
         const select=card.locator('.visitSelector');
         await select.waitFor();
         assert.equal(await select.inputValue(),'waiting',device);
