@@ -51,10 +51,10 @@ test('customer emails stay as links and open in a separate view through refresh,
  newest.querySelector('button').click();assert.equal(shows,2);assert.equal(document.getElementById('portalEmailTitle').textContent,'Booking reminder');assert.match(body.textContent,/booked in tomorrow/);assert.doesNotMatch(body.textContent,/parking instructions/);
  dialog.close();assert.equal(body.children.length,0);
 });
-test('saved job types collapse without losing selected types; new jobs, quotes and provisional bookings stay open',()=>{
+test('saved and incoming website job types collapse without losing selected types; manual drafts stay open',()=>{
  const html=readFileSync('index.html','utf8'),expression=html.split('\n').find(line=>line.startsWith("'<details class=\"jobTypesDisclosure\"" )).replace(/\+$/,'');
- for(const [id,status,open] of [['job-1','booked',false],['job-1','in_progress',false],['job-1','completed',false],[null,'booked',true],['quote-1','quote',true],['provisional-1','provisional',true]]){
-  const content=vm.runInNewContext(expression,{id,j:{status},templateNames:['MOT','Full Service'],templateSource:{},selectedTypes:['MOT'],normaliseJobTypeKey:v=>v.toLowerCase(),jobTypeInlineStyle:()=>'',esc:v=>v});
+ for(const [id,status,open,websiteSummary=''] of [['job-1','booked',false],['job-1','in_progress',false],['job-1','completed',false],[null,'booked',true],['quote-1','quote',true],['provisional-1','provisional',true],[null,'booked',false,'Website request'],['provisional-1','provisional',false,'Website request']]){
+  const content=vm.runInNewContext(expression,{id,j:{status},websiteSummary,templateNames:['MOT','Full Service'],templateSource:{},selectedTypes:['MOT'],normaliseJobTypeKey:v=>v.toLowerCase(),jobTypeInlineStyle:()=>'',esc:v=>v});
   const {document}=parseHTML(content),details=document.querySelector('.jobTypesDisclosure');assert.equal(details.hasAttribute('open'),open,`${id} ${status}`);
   assert.equal(details.querySelector('summary').textContent,'Job Types');assert.equal(details.querySelectorAll('[data-template]').length,2);assert.equal(details.querySelector('.selected').dataset.template,'MOT');
  }

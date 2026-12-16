@@ -351,7 +351,27 @@
     return save(live,{status:'booked',completed_at:null,technician:draft.technician,booking_date:draft.booking_date,drop_time:draft.drop_time,customer_note:note});
   }
 
+  function bookingSummary(j,existingId,rows,isWebsite,esc,niceDate){
+    if(!j||root.VECTA_MECHANIC_DEPLOYMENT===true)return '';
+    var requestId=root.VectaBookingRules.requestIdFromJob(j),jobId=String(j.id||'');
+    var request=(requestId&&rows.find(r=>String(r.id||'')===String(requestId)))||(jobId&&rows.find(r=>String(r.job_id||'')===jobId));
+    if(!request&&!isWebsite)return '';
+    var state=String(j.status||'').toLowerCase(),requestState=String(request?.status||'awaiting_review').toLowerCase();
+    if(existingId&&state!=='provisional'&&!(state==='booked'&&request&&['awaiting_review','contacted'].includes(requestState)))return '';
+    // Display the original request, not the planner date, drop-off time or MOT slot.
+    var note=String(j.customer_note||''),captured=(note.match(/(?:^|\|\|)\s*Website requested date:\s*(\d{4}-\d{2}-\d{2})(?=\s*(?:\|\||$))/i)||[])[1]||'';
+    var legacy=((note.match(/Website booking dates:\s*([^|]*)/i)||[])[1]||'').match(/\d{4}-\d{2}-\d{2}/)?.[0]||'';
+    var date=String(request&&Object.hasOwn(request,'preferred_date_1')?(request.preferred_date_1||''):(captured||legacy)).slice(0,10);
+    var dateValue=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T00:00:00Z'):null;
+    if(!dateValue||!Number.isFinite(dateValue.getTime())||dateValue.toISOString().slice(0,10)!==date)date='';
+    var deadline=root.VectaPickupDeadline.read(j,rows);
+    return '<section class="jobRequestedBooking" aria-label="Customer booking request" style="min-width:0;max-width:100%;box-sizing:border-box;flex:1 1 210px;margin-right:auto;padding:8px 12px;border:1px solid #e5d39d;border-left:4px solid #a76814;border-radius:8px;background:#fff8e5;color:#342415;line-height:1.26;overflow-wrap:anywhere"><span style="display:block;font-size:12px;font-weight:750">Requested booking date</span>'+
+      (date?'<time datetime="'+esc(date)+'" style="display:block;font-size:clamp(17px,4.5vw,23px);font-weight:850">'+esc(niceDate(date))+'</time>':'<strong style="display:block;font-size:17px">Not specified</strong>')+
+      '<div style="margin-top:3px;font-size:14px">Needed by: <strong data-requested-needed-by>'+esc(deadline||'Not specified')+'</strong></div></section>';
+  }
+
   root.VectaJobRules=Object.freeze({
+    bookingSummary,
     bindFleetContact,
     motBookingContextHtml,bindMotBookingContext,savedVehicleSpecs,
     motOnly,bindMotTechnician,showSavedBookingDate,createQuickJobSaver,paintQuickJobSaves,showPlannerAvailabilityNotice,pendingQuickEditMessage,returnToMechanic,matchesSavedJob,
