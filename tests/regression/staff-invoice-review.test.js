@@ -51,11 +51,11 @@ for(const button of ['markReady','createInvoiceFromJob'])test(button+' opens an 
   await Promise.resolve();assert.ok(document.getElementById('saveInvoice'));
 });
 
-test('Save only saves; Save & Message is a separate explicit action',async()=>{
+test('Creating an invoice and Save & Message is a separate explicit action',async()=>{
   const {c,events,document}=setup();c.openInvoiceForJob('job');
-  assert.equal(document.getElementById('saveInvoice').textContent,'Save invoice only');
+  assert.equal(document.getElementById('saveInvoice').textContent,'Save');
   await document.getElementById('saveInvoice').onclick();assert.deepEqual(events,[['save-invoice','invoice']]);
-  events.length=0;await document.getElementById('completeInvoiceJob').onclick();assert.deepEqual(events,[['save-complete','invoice']]);
+  assert.equal(document.getElementById('completeInvoiceJob'),null);
   events.length=0;await document.getElementById('notifyInvoiceCustomer').onclick();assert.deepEqual(events,[['save-message','invoice']]);
 });
 

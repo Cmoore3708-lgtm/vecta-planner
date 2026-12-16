@@ -21,6 +21,7 @@ function setup({status='in_progress',saved=false}={}){
    closeModals:()=>calls.push('close'),invoiceReturnAfterSave:()=>calls.push('return'),
    gatherInvoice:()=>invoice,savedInvoiceForJobId:()=>null,nextInvoiceSequence:()=>2,
    vectaSaveInvoiceRowConfirmed:async(_,isNew)=>{calls.push(isNew?'create':'edit');assert.equal(job.status,status);},
+   completePaidJob:async(before,after,issued)=>{assert.ok(ctx.app.invoices.includes(after));assert.equal(issued,true);calls.push("complete-new");},
    persistInvoicePaymentMethod:async()=>true,persistMainSettings:async()=>true,saveLocal(){},financeDashboardCache:{},console:{error(){}},
    document:{getElementById(id){return {saveInvoice:action,completeInvoiceJob:completeAction,markComplete:{onclick:async(...args)=>{calls.push(args);return true}}}[id]}},
    saveInvoice:id=>ctx.saveInvoiceBase(id)};
@@ -35,26 +36,24 @@ test('only a linked open workshop job gets both buttons, never monthly, deleted,
  assert.match(html,/id="saveInvoice">[^\n]*Save invoice only[^\n]*id="completeInvoiceJob">Save &amp; complete/);
  assert.match(html,/completeInvoiceJob\.onclick=function\(\)\{return saveInvoiceAndComplete\(inv.id\)\}/);
 });
-test('save invoice only leaves a mechanic-finished job exactly as it was',async()=>{
+test('a new invoice attempts completion only after confirmed save',async()=>{
  const {ctx,job,invoice,calls}=setup({status:'work_complete'});
  const before={...job};
  assert.equal(await ctx.saveInvoiceBase(invoice.id),true);
  assert.deepEqual(job,before);
  assert.equal(invoice.source,'workshop_early');
- assert.deepEqual(calls,['create','close','return']);
+ assert.deepEqual(calls,['create','complete-new','close','return']);
 });
 test('save & complete confirms the invoice first, then runs the existing completion flow with cloud required and without messaging',async()=>{
- for(const saved of [false,true]){
-  const {ctx,invoice,calls}=setup({saved});
-  assert.equal(await ctx.saveInvoiceAndComplete(invoice.id),true);
-  assert.deepEqual(calls,[saved?'edit':'create','close','return','read-job','adopt','open:job',[null,false,true]]);
- }
+ const {ctx,invoice,calls}=setup({saved:true});
+ assert.equal(await ctx.saveInvoiceAndComplete(invoice.id),true);
+ assert.deepEqual(calls,['edit','close','return','read-job','adopt','open:job',[null,false,true]]);
  assert.match(html,/arguments\[2\]===true\?completeNmukJobAndNotify\(j.id,false,\{requireCloud:true\}\)/);
 });
 test('failed invoice confirmation cannot complete and both save buttons recover',async()=>{
  const {ctx,invoice,job,action,completeAction,calls}=setup();
  ctx.vectaSaveInvoiceRowConfirmed=async()=>{throw Error('offline')};
- assert.equal(await ctx.saveInvoiceAndComplete(invoice.id),false);
+ assert.equal(await ctx.saveInvoiceBase(invoice.id),false);
  assert.equal(ctx.app.invoices.length,0);
  assert.equal(job.status,'in_progress');
  assert.equal(action.disabled,false);
@@ -64,7 +63,7 @@ test('failed invoice confirmation cannot complete and both save buttons recover'
  assert.match(calls[0],/invoice save could not be confirmed/i);
 });
 test('after a confirmed invoice, changed or blocked jobs are not treated as complete and no second invoice is created',async()=>{
- const {ctx,invoice,job,calls,read}=setup();
+ const {ctx,invoice,job,calls,read}=setup({saved:true});
  read.single=()=>({data:{...job,status:'cancelled'}});
  assert.equal(await ctx.saveInvoiceAndComplete(invoice.id),false);
  assert.equal(ctx.app.invoices.length,1);

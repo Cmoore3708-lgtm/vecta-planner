@@ -197,15 +197,27 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
  const groupInvoice=inv=>inv.eom_month||inv.fleet_month||inv.fleet_customer||inv.fleet_job_ids?.length||
    ['fleet_eom','vehicle_tax_eom'].includes(inv.source);
  const reg=val=>String(val||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
- async function completePaid(previous,paid,{client,eligible,paperwork,complete,notify,isMot,confirmMot=job=>root.confirm("Payment saved. Has the MOT and all booked work for "+job.registration+" been completed? Choose Cancel to leave the job on the planner."),now=()=>new Date()}){
-  if(fullPayment(previous)||!fullPayment(paid)||!paid.job_id||!reg(paid.registration)||groupInvoice(paid))return false;
+ const issuedInvoice=inv=>!!inv&&['saved','sent','paid','part_paid'].includes(String(inv.status||'').toLowerCase())&&
+  !!String(inv.invoice_number||'').trim()&&Array.isArray(inv.lines)&&inv.lines.length>0;
+ async function completePaid(previous,paid,options){
+  if(fullPayment(previous)||!fullPayment(paid))return false;
+  return completeLinked(paid,options,fullPayment,false);
+ }
+ async function completeIssued(invoice,options){
+  if(!issuedInvoice(invoice))return false;
+  return completeLinked(invoice,options,issuedInvoice,true);
+ }
+ async function completeLinked(paid,{client,eligible,paperwork,complete,notify,isMot,confirmMot,now=()=>new Date()},verified,issued){
+  if(!paid.job_id||!reg(paid.registration)||groupInvoice(paid))return false;
+  const saved=issued?'Invoice saved':'Payment saved';
+  confirmMot||=job=>root.confirm(saved+'. Has the MOT and all booked work for '+job.registration+' been completed? Choose Cancel to leave the job on the planner.');
   try{
    const check=async()=>{
     const r=await client.from('invoices').select('*').eq('job_id',paid.job_id).limit(50).abortSignal(AbortSignal.timeout(8000));
     if(r.error)throw r.error;
     const live=(r.data||[]).filter(x=>!['void','cancelled','canceled','deleted'].includes(x.status));
     if(live.length!==1||String(live[0].id)!==String(paid.id)||String(live[0].updated_at)!==String(paid.updated_at)||
-       !fullPayment(live[0])||reg(live[0].registration)!==reg(paid.registration))throw Error('Check the linked invoice before completing this job.');
+       !verified(live[0])||reg(live[0].registration)!==reg(paid.registration))throw Error('Check the linked invoice before completing this job.');
    };
    await check();
    const r=await client.from('jobs').select('*').eq('id',paid.job_id).single().abortSignal(AbortSignal.timeout(8000));
@@ -230,12 +242,12 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
    if(motUnfinished&&confirmMot(job)!==true)return false;
    await check();
    const stamp=now().toISOString();
-   const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION):[^\]]+\]\]/g,'');
-   const next={...job,status:'completed',archived:true,completed_at:stamp,customer_note:note+'\n[[VECTA_WORK_COMPLETED:'+stamp+']]\n[[VECTA_PAID_COMPLETION:'+stamp+']]'};
+   const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION|INVOICE_COMPLETION):[^\]]+\]\]/g,'');
+   const next={...job,status:'completed',archived:true,completed_at:stamp,customer_note:note+'\n[[VECTA_WORK_COMPLETED:'+stamp+']]\n[[VECTA_'+(issued?'INVOICE':'PAID')+'_COMPLETION:'+stamp+']]'};
    if(await complete(job,next)!==true)throw Error('The workshop server could not confirm completion.');
    return true;
   }catch(error){
-   notify('Payment is saved. Do not record it again. The job is still on the planner. '+String(error.message||error));
+   notify((issued?'The invoice is saved. Do not create another. ':'Payment is saved. Do not record it again. ')+'The job is still on the planner. '+String(error.message||error));
    return false;
   }
  }
@@ -252,6 +264,6 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
   }
   return true;
  }
- root.VectaInvoiceSave={create,payment,edit,prepareMileage,completePaid,recordPayment,paidDate,setPaidDate,dateForChange};
+ root.VectaInvoiceSave={create,payment,edit,prepareMileage,completePaid,completeIssued,recordPayment,paidDate,setPaidDate,dateForChange};
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);

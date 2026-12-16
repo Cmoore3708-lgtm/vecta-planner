@@ -42,12 +42,13 @@ test('owner invoicing does not require mechanic sign-off or change an unfinished
  const save=html.slice(html.indexOf('async function saveInvoiceBase'),html.indexOf('async function saveInvoice(id)'))+html.match(/function jobCompletionEvidence\(row\)\{[\s\S]*?\n\}/)[0];
  const now=Date.parse('2026-12-08T12:00:00Z');
  const job={id:'11111111-1111-4111-8111-111111111111',registration:'DE12MOX',booking_date:'2026-12-08',status:'in_progress',source:'staff',archived:false},invoice={id:'invoice',job_id:job.id,registration:job.registration,status:'saved'};
- let writes=0,checks=0,fleetUpdates=0,linkedWrites=0,terminalWrites=0, reject=true;
+ let writes=0,checks=0,fleetUpdates=0,linkedWrites=0,terminalWrites=0, completionAttempts=0, reject=true;
  const ctx={window:{},document:{getElementById:()=>null},app:{invoices:[],jobs:[job],settings:{}},
   gatherInvoice:()=>invoice,savedInvoiceForJobId:id=>ctx.app.invoices.find(i=>i.job_id===id),nextInvoiceSequence:()=>1,
   paperworkAllowsStatus:async()=>{checks++;return false;},
   vectaSaveInvoiceRowConfirmed:async()=>{writes++;assert.equal(job.status,'in_progress');assert.equal(job.archived,false);if(reject)throw Error('offline');},
   syncFleetMaintenanceFromJob(){fleetUpdates++;},saveLocal(){},upsertRemote:async()=>{linkedWrites++;return true;},vectaWriteTerminalJobState:async()=>{terminalWrites++;return true;},openInvoice(){},
+  completePaidJob:async(previous,saved,issued)=>{assert.equal(previous,undefined);assert.equal(saved,invoice);assert.equal(issued,true);completionAttempts++;},
   persistInvoicePaymentMethod:async()=>true,persistMainSettings:async()=>true,closeModals(){},invoiceReturnAfterSave(){},
   alert(){},console:{error(){}},remoteClient:false,
  };
@@ -58,7 +59,7 @@ test('owner invoicing does not require mechanic sign-off or change an unfinished
  assert.equal(await ctx.saveInvoiceBase(invoice.id),false);assert.equal(job.archived,false);assert.equal(ctx.app.invoices.length,0);
  reject=false;
  assert.equal(await ctx.saveInvoiceBase(invoice.id),true);assert.equal(writes,2);
- assert.equal(checks,0);assert.equal(ctx.app.invoices.length,1);assert.equal(invoice.source,'workshop_early');
+ assert.equal(checks,0);assert.equal(completionAttempts,1);assert.equal(ctx.app.invoices.length,1);assert.equal(invoice.source,'workshop_early');
  assert.equal(job.status,'in_progress');assert.equal(job.archived,false);
  assert.equal(job.completed_at,undefined);
  assert.deepEqual([fleetUpdates,linkedWrites,terminalWrites],[0,0,0]);
