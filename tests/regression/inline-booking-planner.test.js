@@ -38,12 +38,14 @@ test('the day planner stays visible without a redundant hide control',()=>{
  assert.equal(preview.querySelector('[data-hide-day-planner]'),null);assert.ok(preview.querySelector('.bookingInlinePlanner'));assert.equal(preview.classList.contains('hasDayPlanner'),true);assert.equal(field.value,'2026-10-19');
 });
 
-test('inline booking dates omit earlier days and continue into next month',()=>{
+test('inline booking dates keep today and the intervening days visible and continue into next month',()=>{
  const {document,window}=setup(),preview=document.querySelector('.bookingAvailabilityWorkspace');
  preview.querySelector('[data-v243-calendar-day="2026-10-20"]').dispatchEvent(new window.Event('click',{bubbles:true}));
  const days=Array.from(preview.querySelectorAll('[data-v243-calendar-day]')).map(el=>el.dataset.v243CalendarDay);
- assert.equal(days[0],'2026-10-20');assert.ok(days.includes('2026-11-02'));
- assert.equal(preview.querySelector('[data-v243-calendar-day="2026-10-19"]'),null);
+ assert.equal(days[0],'2026-10-16');assert.ok(days.includes('2026-11-02'));
+ assert.equal(preview.querySelector('[data-v243-calendar-day="2026-10-20"]').classList.contains('selected'),true);
+ assert.ok(preview.querySelector('[data-v243-calendar-day="2026-10-19"]'));
+ assert.equal(preview.querySelector('[data-v243-calendar-day="2026-10-15"]'),null);
  preview.querySelector('[data-v243-calendar-day="2026-11-02"]').dispatchEvent(new window.Event('click',{bubbles:true}));
  assert.equal(document.getElementById('job_booking_date').value,'2026-11-02');
  preview.querySelector('[data-v243-prev-month]').dispatchEvent(new window.Event('click',{bubbles:true}));
