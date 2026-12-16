@@ -87,40 +87,46 @@ function contextWith(names, extras = {}) {
   assert.equal(invoice.invoice_number,'VECTA-78751');assert.equal(legacyWrites,0);assert.equal(protectedCount,1);
 }
 
-{
-  let persisted = 0;
-  const app = { invoices: [{ id: 'inv-1', payment_method: '', updated_at: '', lines: [{ description: 'Service', amount: 100 }] }] };
-  const cloudRow = { ...app.invoices[0], payment_method: 'bacs', updated_at: '2026-09-09T12:00:00Z', lines:[{description:'Service',amount:100,invoice_paid_date:'2026-10-15'}] };
-  const context = contextWith(['invoicePaidDate','setInvoicePaidDate','invoicePaymentDateForChange','updateInvoicePaymentMethod'], {
-    app,
-    navigator: { onLine: true },
-    remoteClient: {},
-    window: { VectaInvoiceSave: { payment: async () => cloudRow } },
-    vectaPendingInvoicePayments: new Set(),
-    vectaWithTimeout: value => Promise.resolve(value),
-    persistInvoicePaymentMethod: async () => { persisted += 1; },
-    saveLocal: () => {},
-    render: () => {},
-    alert: message => { throw new Error(message); }
-  });
-  assert.equal(await context.updateInvoicePaymentMethod('inv-1', 'bacs'), true);
-  assert.equal(app.invoices[0].payment_method, 'bacs');
-  assert.match(context.invoicePaidDate(app.invoices[0]), /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(app.invoices[0].lines[0].amount, 100);
-  assert.equal(persisted, 1);
+function paymentFixture(inv,{backup,messages=[],completions=[]}={}){
+ let confirmed=structuredClone(inv);
+ const client={from(table){
+  assert.equal(table,'invoices');
+  let changes;
+  return {
+   select(){return this},eq(){return this},single(){return this},maybeSingle(){return this},
+   update(value){changes=value;return this},
+   async abortSignal(){if(changes)confirmed={...confirmed,...changes};return {data:structuredClone(confirmed)}}
+  };
+ }};
+ const context=contextWith(['invoicePaidDate','setInvoicePaidDate','invoicePaymentDateForChange','updateInvoicePaymentMethod'],{
+  app:{invoices:[inv]},navigator:{onLine:true},remoteClient:client,Intl,AbortController,setTimeout,clearTimeout,
+  completePaidJob:async (before,after)=>{completions.push([structuredClone(before),structuredClone(after)]);},
+  saveLocal:()=>{},render:()=>{},persistInvoicePaymentMethod:backup||(()=>{}),alert:message=>messages.push(message)
+ });
+ context.window=context;
+ vm.runInContext(fs.readFileSync(new URL('../public/js/vecta-invoice-save.js',import.meta.url),'utf8'),context);
+ return context;
 }
-
 {
-  const inv={id:'payment-backup',payment_method:'',updated_at:'old',lines:[{description:'Repair',amount:100}]},messages=[];
-  const context=contextWith(['updateInvoicePaymentMethod'],{
-    app:{invoices:[inv]},navigator:{onLine:true},remoteClient:{},vectaPendingInvoicePayments:new Set(),
-    window:{VectaInvoiceSave:{payment:async()=>({...inv,payment_method:'card',updated_at:'confirmed'})}},
-    saveLocal:()=>{},render:()=>{},persistInvoicePaymentMethod:async()=>{throw Error('Backup unavailable');},alert:message=>messages.push(message)
-  });
-  assert.equal(await context.updateInvoicePaymentMethod(inv.id,'card'),true);
-  assert.equal(inv.payment_method,'card');assert.equal(inv.updated_at,'confirmed');
-  assert.equal(messages.length,1);assert.match(messages[0],/Payment is saved/);
-  assert.equal(context.vectaPendingInvoicePayments.size,0);
+ let persisted=0;const completions=[];
+ const inv={id:'inv-1',payment_method:'',updated_at:'2026-09-09T12:00:00Z',subtotal:100,vat:0,total:100,lines:[{description:'Service',amount:100}]};
+ const context=paymentFixture(inv,{backup:async()=>{persisted++},completions});
+ assert.equal(await context.updateInvoicePaymentMethod('inv-1','bacs'),true);
+ assert.equal(inv.payment_method,'bacs');
+ assert.match(context.invoicePaidDate(inv),/^\d{4}-\d{2}-\d{2}$/);
+ assert.equal(inv.lines[0].amount,100);
+ assert.equal(persisted,1);
+ assert.equal(completions.length,1);assert.equal(completions[0][0].payment_method,'');assert.equal(completions[0][1].payment_method,'bacs');
+}
+{
+ const inv={id:'payment-backup',payment_method:'',updated_at:'2026-09-09T12:00:00Z',subtotal:100,vat:0,total:100,lines:[{description:'Repair',amount:100}]},messages=[];
+ const context=paymentFixture(inv,{messages,backup:async()=>{throw Error('Backup unavailable');}});
+ assert.equal(await context.updateInvoicePaymentMethod(inv.id,'card'),true);
+ assert.equal(inv.payment_method,'card');assert.notEqual(inv.updated_at,'2026-09-09T12:00:00Z');
+ assert.equal(messages.length,1);assert.match(messages[0],/Payment is saved/);
+ // A failed secondary backup must release the same invoice's in-flight guard.
+ assert.equal(await context.updateInvoicePaymentMethod(inv.id,'cash'),true);
+ assert.equal(inv.payment_method,'cash');
 }
 
 {
