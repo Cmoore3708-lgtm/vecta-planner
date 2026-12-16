@@ -168,3 +168,26 @@ test('cached shell and older saved sheet still update the overall badge when Rep
  sheet.querySelector('.ssRagDot').dataset.score='50';choose(verdict(sheet),'replace');
  assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'50%');
 });
+
+test('filled battery print fields mirror controls and survive saved-sheet reopen',()=>{
+ let {sheet,root}=sheetFrom();
+ const fields=()=>sheet.querySelector('.ssBatteryPrintFields');
+ const read=()=>fields().querySelector('.ssPrintedBatteryScore').textContent;
+ assert.equal(read(),'Not recorded');
+ for(const value of ['0','100','23']){
+  score(sheet).value=value;score(sheet).oninput();
+  assert.equal(read(),value);
+ }
+ choose(verdict(sheet),'replace');
+ const controls=sheet.querySelector('.ssAlternatorControls'),pass=controls.querySelector('[value=pass]');
+ pass.checked=true;pass.setAttribute('checked','');controls.onchange();
+ ({sheet,root}=sheetFrom(root.VectaServiceSheetRecovery.snapshot(sheet,'')));
+ assert.equal(read(),'23');
+ assert.equal(fields().querySelector('.ssPrintedBatteryVerdict').textContent,'Replace battery');
+ assert.equal(fields().querySelector('.ssPrintedPass').textContent,'✓');
+ assert.equal(fields().querySelector('.ssPrintedFail').textContent,'');
+ sheet.dataset.electricService='true';root.initServiceConditionFindings(sheet);
+ assert.equal(fields().querySelector('.ssPrintedAlternator').hidden,true);
+ const styles=fs.readFileSync('public/js/haynes-service-sheet.css','utf8');
+ assert.match(styles,/ssBatteryTest:has\(\.ssBatteryPrintFields\)\s+:is\(\.ssBatteryVerdictPrint,\.ssAlternatorSummary\)/);
+});

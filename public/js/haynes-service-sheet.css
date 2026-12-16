@@ -816,3 +816,15 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  #printSheet>.servicePrint.ssFullLayout .ssOps td{height:10.6pt!important}
  #printSheet>.servicePrint.ssFullLayout .ssOps td{font-size:8.25pt!important}
 }
+
+/* Print the filled battery controls as stable text, not form widgets. */
+.servicePrint .ssBatteryPrintFields{display:none}
+@media print{
+ .servicePrint .ssBatteryPrintFields{display:grid;grid-template-columns:auto auto 1fr;gap:2px 7px;padding:1px 4px;color:#16212b;font-size:inherit;line-height:1.1}
+ .servicePrint .ssBatteryPrintFields b{display:block;font-weight:700;margin-top:1px;white-space:nowrap}
+ .servicePrint .ssBatteryPrintFields b:not(:has(span)){border:1px solid #677785;border-radius:2px;padding:1px 3px}
+ .servicePrint .ssBatteryPrintFields b:has(span){display:flex;gap:6px;align-items:center}
+ .servicePrint .ssBatteryPrintFields i{display:inline-flex;width:1em;height:1em;justify-content:center;align-items:center;border:1px solid #16212b;color:#16212b;font-style:normal;font-family:Arial,sans-serif}
+ .servicePrint .ssPrintedAlternator[hidden],
+ .servicePrint .ssBatteryTest:has(.ssBatteryPrintFields) :is(.ssBatteryVerdictPrint,.ssAlternatorSummary){display:none!important}
+}

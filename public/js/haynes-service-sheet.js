@@ -393,6 +393,13 @@ function bindBatteryAndAlignment(sheet){
  const title=panel.querySelector('.ssBatteryTitle');
  const alternator=panel.querySelector('.ssAlternatorControls'),alternatorResult=panel.querySelector('.ssAlternatorSummary');
  const testerResult=panel.querySelector('.ssBatteryVerdictPrint');
+ const battery=panel.querySelector('.ssBatteryTest');
+ if(battery&&!battery.querySelector('.ssBatteryPrintFields')){
+  battery.querySelector('.ssBatterySummary')?.insertAdjacentHTML('beforebegin',
+   '<div class="ssBatteryPrintFields"><div>Tester’s health score (%)<b class="ssPrintedBatteryScore"></b></div><div>Tester’s result<b class="ssPrintedBatteryVerdict"></b></div><div class="ssPrintedAlternator">Alternator test result<b><span><i class="ssPrintedPass"></i> Pass</span><span><i class="ssPrintedFail"></i> Fail</span></b></div></div>');
+ }
+ const printFields=battery?.querySelector('.ssBatteryPrintFields');
+
  title.textContent=electric?'12V battery test':'12V battery & alternator test';
  alternator.hidden=electric;
  const badge=panel.querySelector('.ssBatterySummary'),alignment=finding?.querySelector('.ssAlignmentControl input');
@@ -409,6 +416,10 @@ function bindBatteryAndAlignment(sheet){
   badge.textContent=invalid?'Battery health score not recorded':
    valid?'We have fully tested your battery and its overall health is '+Number(value)+'%.':record?'Battery health score not recorded':'Battery test not recorded';
   if(testerResult){testerResult.hidden=!record;testerResult.textContent=record?'Battery tester result: '+(selected==='replace'?'Replace battery':record[1]):'';}
+  if(printFields){
+   printFields.querySelector('.ssPrintedBatteryScore').textContent=valid?String(Number(value)):'Not recorded';
+   printFields.querySelector('.ssPrintedBatteryVerdict').textContent=testerResult?.textContent.replace(/^Battery tester result: /,'')||'Not recorded';
+  }
   if(sheet.isConnected)refreshOverallHealth(sheet);
  }
  function refreshAlternator(){
@@ -416,6 +427,12 @@ function bindBatteryAndAlignment(sheet){
   alternatorResult.hidden=electric||!['pass','fail'].includes(result);
   alternatorResult.textContent=alternatorResult.hidden?'':'Alternator test result: '+(result==='pass'?'Pass':'Fail');
   alternatorResult.dataset.tone=result==='pass'?'green':'red';
+  if(printFields){
+   printFields.querySelector('.ssPrintedAlternator').hidden=electric;
+   printFields.querySelector('.ssPrintedPass').textContent=result==='pass'&&!electric?'✓':'';
+   printFields.querySelector('.ssPrintedFail').textContent=result==='fail'&&!electric?'✓':'';
+  }
+
  }
  function refreshAlignment(){
   if(!alignment||!message)return;
