@@ -337,6 +337,7 @@ const recordedBatteryVerdicts={
  replace:['red','Replace battery',85]
 };
 const noBatteryTest=['neutral','Not tested',null];
+const legacyBatteryNotRecorded=['neutral','Not recorded',null];
 const batteryResultMarkup='<output class="ssBatteryResult" aria-label="Battery tester result">Not tested</output>';
 function savedBatteryResult(value){
  const key=value?.trim().toLowerCase();
@@ -350,10 +351,13 @@ function readBatteryScore(input){
 }
 function batteryAssessment(panel){
  const input=panel?.querySelector('.ssBatteryInputs input');
- const saved=panel?.querySelector('.ssBatteryResult')?.dataset.recordedVerdict||
-   savedBatteryResult(panel?.querySelector('.ssBatteryInputs select')?.value);
+ const result=panel?.querySelector('.ssBatteryResult');
+ const oldSelect=panel?.querySelector('.ssBatteryInputs select');
  const reading=readBatteryScore(input);
- if(!reading.invalid&&Object.hasOwn(recordedBatteryVerdicts,saved))return recordedBatteryVerdicts[saved];
+ if(!reading.invalid&&(oldSelect||result?.hasAttribute('data-recorded-verdict'))){
+  const saved=result?.dataset.recordedVerdict??savedBatteryResult(oldSelect?.value);
+  return Object.hasOwn(recordedBatteryVerdicts,saved)?recordedBatteryVerdicts[saved]:legacyBatteryNotRecorded;
+ }
  if(reading.value===null)return noBatteryTest;
  return reading.value>=80?batteryVerdicts.good:reading.value>60?batteryVerdicts.monitor:batteryVerdicts.replace;
 }
@@ -414,7 +418,7 @@ function bindBatteryAndAlignment(sheet){
  if(oldVerdict){
   const recorded=savedBatteryResult(oldVerdict.value);
   oldVerdict.insertAdjacentHTML('beforebegin',batteryResultMarkup);
-  if(Object.hasOwn(recordedBatteryVerdicts,recorded))oldVerdict.previousElementSibling.dataset.recordedVerdict=recorded;
+  oldVerdict.previousElementSibling.dataset.recordedVerdict=Object.hasOwn(recordedBatteryVerdicts,recorded)?recorded:'';
   oldVerdict.remove();
  }
  const verdict=panel.querySelector('.ssBatteryResult');

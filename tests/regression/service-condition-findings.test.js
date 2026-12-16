@@ -68,6 +68,28 @@ test('old saved judgments are preserved until someone edits the reading',()=>{
   assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,100),90);
  }
 });
+test('reopening and printing a legacy reading without a recorded judgment never adds a replacement recommendation',async()=>{
+ const initial=sheetFrom();
+ enter(initial.sheet,'55');
+ const {document}=parseHTML(initial.root.VectaServiceSheetRecovery.snapshot(initial.sheet,''));
+ const output=document.querySelector('.ssBatteryResult');
+ output.insertAdjacentHTML('beforebegin','<select><option value="" selected>Not recorded</option></select>');
+ output.remove();
+ let {sheet,root}=sheetFrom(document.querySelector('.servicePrint').outerHTML);
+ assert.equal(score(sheet).value,'55');
+ assert.equal(verdict(sheet).textContent,'Not recorded');
+ assert.equal(verdict(sheet).hasAttribute('data-tone'),false);
+ assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,96),96);
+ sheet.dataset.sheetType='service';
+ await root.prepareHaynesServicePrint(sheet.ownerDocument);
+ assert.equal(sheet.querySelector('.ssPrintedBatteryVerdict').textContent,'Not recorded');
+ assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,96),96);
+ ({sheet,root}=sheetFrom(root.VectaServiceSheetRecovery.snapshot(sheet,'')));
+ assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,96),96);
+ enter(sheet,'55');
+ assert.equal(verdict(sheet).textContent,'Replace');
+ assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,96),85);
+});
 test('saved readings and explicit alignment tick reopen, appear on customer paperwork, and can be cleared',async()=>{
  let {sheet,root}=sheetFrom();
  enter(sheet,'37');
