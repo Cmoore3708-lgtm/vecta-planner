@@ -8,7 +8,7 @@ import traverseModule from '@babel/traverse';
 import generateModule from '@babel/generator';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 const main=readFileSync('index.html','utf8');
-const names=new Set(['serviceSheetDraftKey','serviceSheetDraftIdentity','serviceSheetSnapshot','serviceSheetSaveStatus','persistServiceSheetDraft','normaliseCurrentJobMileage','confirmedJobMileage','currentJobMileageUnknown','noteWithCurrentJobMileage','requireCurrentJobMileage','requireServiceSheetMileage','syncServiceSheetMileageToJob','saveServiceSheet','saveServiceSheetAndClose']);
+const names=new Set(['serviceSheetDraftKey','serviceSheetDraftIdentity','serviceSheetSnapshot','serviceSheetSaveStatus','persistServiceSheetDraft','normaliseCurrentJobMileage','confirmedJobMileage','currentJobMileageUnknown','noteWithCurrentJobMileage','requireCurrentJobMileage','requireServiceSheetMileage','syncServiceSheetMileageToJob','saveServiceSheet','saveServiceSheetAndClose','returnToServiceJob','printAndSaveServiceSheet']);
 for(const [variant,html] of [['Main',main],['mechanics',mechanicVariant(main)]]){
  const functions=[];
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)) (traverseModule.default||traverseModule)(parse(match[1],{sourceType:'script'}),{FunctionDeclaration(path){if(names.has(path.node.id.name))functions.push((generateModule.default||generateModule)(path.node).code);}});
@@ -26,6 +26,42 @@ for(const [variant,html] of [['Main',main],['mechanics',mechanicVariant(main)]])
   assert.equal(s.writes[0].row.mileage,54321);assert.equal(s.writes[0].options.expectedRemoteUpdatedAt,s.original.updated_at);assert.match(s.writes[0].row.customer_note,/Customer instructions[\s\S]*PARTS_STATUS:Parts here/);
   for(const key of ['status','booking_date','technician','amount_quoted'])assert.equal(job[key],s.original[key]);assert.equal(job.completed_at,undefined);assert.equal(s.other.mileage,12345);
   assert.deepEqual(s.events,['paperwork','job','local job','close','reopen job-1']);assert.equal(s.alerts.length,0);
+ });
+ test(variant+': Print saves first, then closes the sheet only after native print handoff',async()=>{
+  const s=setup();
+  const sheet=s.document.querySelector('.servicePrint');
+  s.c.printWhenImagesReady=async(_output,begin)=>{s.events.push('prepare print');begin();};
+  s.c.window.print=()=>{assert.equal(sheet.isConnected,true);assert.equal(s.stored.at(-1).mileage,'54321');s.events.push('print');};
+  await s.c.printAndSaveServiceSheet();
+  assert.deepEqual(s.events,['paperwork','job','local job','prepare print','print']);
+  assert.equal(s.c.app.jobs[0].status,'booked');
+  s.c.window.dispatchEvent(new s.c.window.Event('afterprint'));await Promise.resolve();
+  assert.deepEqual(s.events,['paperwork','job','local job','prepare print','print','close','reopen job-1']);
+ });
+ test(variant+': Print leaves the sheet open if shared save fails or the browser cannot print',async()=>{
+  for(const fixture of [{offline:true},{jobFailure:true},{sheetFailure:true},{}]){
+   const s=setup(fixture);
+   const failedSave=Object.keys(fixture).length>0;
+   const sheet=s.document.querySelector('.servicePrint');
+   let attempts=0;
+   s.c.window.print=()=>{attempts++;throw Error('native print unavailable');};
+   s.c.printWhenImagesReady=async(_output,begin)=>begin();
+   await s.c.printAndSaveServiceSheet();
+   assert.equal(attempts,failedSave?0:1);
+   assert.equal(s.events.includes('close'),false);
+   assert.equal(sheet.isConnected,true);
+   assert.equal(sheet.getAttribute('inert'),null);
+   s.c.window.dispatchEvent(new s.c.window.Event('afterprint'));await Promise.resolve();
+   assert.equal(s.events.includes('close'),false);
+   if(failedSave)assert.equal(s.alerts.length,1);
+  }
+ });
+ test(variant+': separate safety paperwork still prints without saving',async()=>{
+  const s=setup();
+  s.c.activeServiceKind='safety';
+  s.c.printWhenImagesReady=async()=>{s.events.push('print only');};
+  await s.c.printAndSaveServiceSheet();
+  assert.deepEqual(s.events,['print only']);
  });
  test(variant+': offline save queues the mileage and keeps the sheet open until shared',async()=>{
   const s=setup({offline:true});assert.equal(await s.c.saveServiceSheetAndClose(),false);assert.deepEqual(s.events,['local paperwork','queue job','local job']);assert.match(s.alerts[0],/device only/);assert.equal(s.c.confirmedJobMileage(s.writes[0].row),'54321');
