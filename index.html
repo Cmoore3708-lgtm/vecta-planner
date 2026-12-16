@@ -9251,7 +9251,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-mobile-planner-drag.js"></script>
 <script src="/js/vecta-finance-rules.js"></script>
 <script src="/js/vecta-billing-integrity.js"></script>
-<script src="/js/vecta-fleet-rules.js?v=due-counts-1"></script>
+<script src="/js/vecta-fleet-rules.js?v=due-counts-2"></script>
 <script src="/js/vecta-fleet-concurrency.js"></script>
 <script src="/js/vecta-booking-rules.js?v=20261214-tyre-confirmation"></script>
 <script src="/js/vecta-pickup-deadline.js?v=20261210-compact"></script>
@@ -11945,8 +11945,9 @@ function fleetCompletedJobForPlanCycle(p){
   var vehicle=(fleetVehicles||[]).find(function(v){return v&&String(v.id)===String(p.vehicleId)});if(!vehicle)return null;
   var reg=normReg(vehicle.registration||''),cat=fleetMaintenanceCategory(p.type),due=String(fleetDate(p)||'').slice(0,10);
   if(!reg||!cat||cat==='mot')return null;
-  var candidates=app.jobs.filter(function(j){
-    if(!j||normReg(j.registration||'')!==reg||!completedJobCanUpdateFleet(j))return false;
+  var jobs=fleetCompletedJobForPlanCycle.jobs;
+  var candidates=(jobs?jobs.get(reg)||[]:app.jobs).filter(function(j){
+    if(!j||(!jobs&&normReg(j.registration||'')!==reg)||!completedJobCanUpdateFleet(j))return false;
     var done=completedJobDateForFleet(j);if(!done||String(done).slice(0,10)>todayIso())return false;
     var cats=fleetPlannerJobCategories(j);
     if(cat==='service')return !!cats.service&&!isSixMonthSafetyCheck(j);
@@ -12659,14 +12660,12 @@ function fleetMaintenanceHtml(){
 function fleetWithRenderCache(build){
   var originalPlans=fleetVehiclePlans,originalBookings=fleetPlannerJobsForVehicle,originalEvidence=fleetLatestCompletedEvidenceDate;
   var plans=new Map(),bookings=new Map(),evidence=new Map(),planIndex=new Map(),jobIndex=new Map(),recordIndex=new Map(),completionIndex=new Map();
-  (fleetPlans||[]).forEach(function(p){if(!p)return;var key=String(p.vehicleId);if(!planIndex.has(key))planIndex.set(key,[]);planIndex.get(key).push(p)});
-  (app.jobs||[]).forEach(function(j){if(!j)return;var key=normReg(j.registration||'');if(!jobIndex.has(key))jobIndex.set(key,[]);jobIndex.get(key).push(j)});
-  (app.serviceRecords||[]).forEach(function(r){if(!r)return;var key=normReg(r.registration||'');if(!recordIndex.has(key))recordIndex.set(key,[]);recordIndex.get(key).push(r)});
-  (fleetCompletions||[]).forEach(function(c){if(!c)return;var key=String(c.vehicleId);if(!completionIndex.has(key))completionIndex.set(key,[]);completionIndex.get(key).push(c)});
+  window.VectaFleetRules.indexRows(normReg,[[fleetPlans,planIndex],[app.jobs,jobIndex,true],[app.serviceRecords,recordIndex,true],[fleetCompletions,completionIndex]]);
   fleetVehiclePlans=function(id){var key=String(id);if(!plans.has(key))plans.set(key,originalPlans(id,planIndex.get(key)||[]));return plans.get(key)};
   fleetPlannerJobsForVehicle=function(reg){var key=normReg(reg||'');if(!bookings.has(key))bookings.set(key,originalBookings(reg,jobIndex.get(key)||[]));return bookings.get(key)};
   fleetLatestCompletedEvidenceDate=function(vehicle,category){var key=JSON.stringify([String(vehicle&&vehicle.id),category]);if(!evidence.has(key))evidence.set(key,originalEvidence(vehicle,category,{jobs:jobIndex.get(normReg(vehicle&&vehicle.registration||''))||[],records:recordIndex.get(normReg(vehicle&&vehicle.registration||''))||[],completions:completionIndex.get(String(vehicle&&vehicle.id))||[]}));return evidence.get(key)};
-  try{return build()}finally{fleetVehiclePlans=originalPlans;fleetPlannerJobsForVehicle=originalBookings;fleetLatestCompletedEvidenceDate=originalEvidence}
+  var previousJobs=fleetCompletedJobForPlanCycle.jobs;fleetCompletedJobForPlanCycle.jobs=jobIndex;
+  try{return build()}finally{fleetCompletedJobForPlanCycle.jobs=previousJobs;fleetVehiclePlans=originalPlans;fleetPlannerJobsForVehicle=originalBookings;fleetLatestCompletedEvidenceDate=originalEvidence}
 }
 function fleetHtml(){return fleetConflictReviewHtml()+(window.VectaMonthlyPool?window.VectaMonthlyPool.reportHtml():'')+fleetAutoRefreshBanner()+(fleetSection==='invoicing'?fleetEomHtml():fleetWithRenderCache(fleetMaintenanceHtml))}
 

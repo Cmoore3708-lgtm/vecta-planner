@@ -85,6 +85,16 @@
   }
 
   root.VectaFleetRules=Object.freeze({
+    indexRows(normalise,groups){
+      for(const [rows,index,byRegistration] of groups){
+        for(const row of rows||[]){
+          if(!row)continue;
+          const key=byRegistration?normalise(row.registration||''):String(row.vehicleId);
+          if(!index.has(key))index.set(key,[]);
+          index.get(key).push(row);
+        }
+      }
+    },
     dpfJob:dpfJob,
     dueTiles:dueTiles,
     completeDpf:completeDpf,

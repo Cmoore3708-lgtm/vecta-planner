@@ -16,7 +16,7 @@ const CORE=[
   '/js/vecta-invoice-rules.js',
   '/js/vecta-planner-rules.js',
   '/js/vecta-finance-rules.js',
-  '/js/vecta-fleet-rules.js?v=due-counts-1',
+  '/js/vecta-fleet-rules.js?v=due-counts-2',
   '/js/vecta-fleet-concurrency.js',
   '/js/vecta-booking-rules.js',
   '/js/vecta-offline-sync-rules.js'
