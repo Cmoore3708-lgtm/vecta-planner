@@ -42,6 +42,8 @@ test('collection requires an explicit choice and retains each quarter-hour throu
   const chosen=select().querySelector('[selected]');
   assert.equal(chosen.value,values[i]);
   assert.equal(chosen.classList.contains('late-collection'),minutes>16*60);
-  assert.equal(chosen.textContent.includes('We will leave the keys in your car.'),minutes>16*60);
+  assert.match(chosen.textContent,/^\d{1,2}:\d{2} pm$/);
+  assert.equal(c.document.querySelectorAll('.collection-key-note').length,1);
+  assert.equal(c.document.querySelector('.collection-key-note').textContent,'After 4 pm, we’ll confirm how to collect your keys.');
  }
 });

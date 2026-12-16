@@ -49,7 +49,7 @@ test('a Full Service hides and clears a Mini Valet previously chosen for an Inte
 });
 test('parts question is immediately below the work description and repair question is on Review',()=>{
  assert.match(html,/<\/textarea><\/label>\$\{partsRangeHtml\(\)\}/);
- assert.match(html,/Review your booking[\s\S]*\$\{seriousRepairChoiceHtml\(\)\}/);
+ assert.match(html,/Review your booking[\s\S]*\$\{motOnlyBooking\(\)\?'':seriousRepairChoiceHtml\(\)\}/);
  const c={state:{form:{job_types:['Other'],parts_preference:'',serious_repair_choice:''}}};vm.createContext(c);load('partsRangeHtml',c);load('seriousRepairChoiceHtml',c);
  const {document}=parseHTML(c.partsRangeHtml()+c.seriousRepairChoiceHtml());
  assert.deepEqual([...document.querySelectorAll('.parts-choice input')].map(input=>document.getElementById(input.getAttribute('aria-describedby')).textContent),['Most common','Better quality','Still under warranty']);

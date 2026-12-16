@@ -32,6 +32,7 @@ for (const path of ['public/booking.html','website/booking/index.html']) {
   const context=vm.createContext({state:{step:2,form},esc:String,prettyMiles:value=>`${value} miles`,recommendationsHtml:()=>'',partsRangeHtml:()=>'',workTypeCardsHtml:()=>'',tyreOptionsHtml:()=>'',serviceOptionsHtml:()=>'',haynesState:{},workDescriptionRequired:()=>false,prettyDate:value=>value});
   vm.runInContext(html.slice(html.indexOf('function lastMotMileageLabel(){'),html.indexOf('function lookupHtml(){')),context);
   vm.runInContext(html.slice(html.indexOf('function otherWorkOptionsHtml(){'),html.indexOf('function workTypeCardsHtml(')),context);
+  for(const name of ['isMotBooking','motOnlyBooking','serviceOfferEligible'])vm.runInContext(html.match(new RegExp('function '+name+'\\(\\)\\{.*\\}'))[0],context);
   vm.runInContext(html.slice(html.indexOf('function stepHtml(){'),html.indexOf('function render(){')),context);
   const {document}=parseHTML(context.stepHtml());
   assert.equal(document.querySelector('[aria-label="Mileage at last MOT"]').value,'110000 miles');
@@ -68,6 +69,7 @@ for(const path of ['public/booking.html','website/booking/index.html']){
   const context=vm.createContext({state:{step:2,mileage_dialog_open:true,form},esc:String,prettyMiles:v=>`${v} miles`,recommendationsHtml:()=>'',partsRangeHtml:()=>'',workTypeCardsHtml:()=>'',tyreOptionsHtml:()=>'',serviceOptionsHtml:()=>'',pricingHtml:()=>'',haynesState:{},workDescriptionRequired:()=>false,prettyDate:v=>v});
   vm.runInContext(html.slice(html.indexOf('function lastMotMileageLabel(){'),html.indexOf('function lookupHtml(){')),context);
   vm.runInContext(html.slice(html.indexOf('function otherWorkOptionsHtml(){'),html.indexOf('function workTypeCardsHtml(')),context);
+  for(const name of ['isMotBooking','motOnlyBooking','serviceOfferEligible'])vm.runInContext(html.match(new RegExp('function '+name+'\\(\\)\\{.*\\}'))[0],context);
   vm.runInContext(html.slice(html.indexOf('function stepHtml(){'),html.indexOf('function serviceMileageValid(){')),context);
   const {document}=parseHTML(context.stepHtml());let opened=0,closed=0,renders=0;
   const dialog=document.querySelector('dialog');dialog.showModal=()=>opened++;dialog.close=()=>closed++;
