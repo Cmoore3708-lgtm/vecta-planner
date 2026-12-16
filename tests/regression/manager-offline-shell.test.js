@@ -180,3 +180,23 @@ test('the new service-sheet validator replaces the old cached one on reopen',asy
  assert.equal(await (await manager.match(revised)).text(),'new validator');
  assert.equal(await (await manager.match(old)).text(),'previous validator');
 });
+
+
+test('a reload picks up the new WhatsApp wording helper without discarding the previous offline shell',async()=>{
+ const w=worker(),manager=await w.caches.open('vecta-workshop-pro-manager-shell-v1');
+ const old='/js/vecta-visit-rules.js?v=20261210-invoice-collection';
+ const revised=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8').match(/src="(\/js\/vecta-visit-rules\.js\?[^"]+)"/)[1];
+ assert.notEqual(old,revised);
+ const page=url=>new Response('<script src="'+url+'"></script>',{headers:{'X-Vecta-Manager-Authenticated':'1'}});
+ await manager.put('/index.html',page(old));await manager.put(old,new Response('previous helper'));
+ w.context.shell=page(revised);
+ w.context.fetch=async req=>req.url.endsWith(revised)?new Response('unavailable',{status:503}):new Response('asset');
+ await assert.rejects(w.run('cacheShell(shell)'));
+ assert.ok((await (await w.run('cachedMain()')).text()).includes(old));
+ w.context.fetch=async req=>new Response(req.url.endsWith(revised)?'updated wording helper':'asset');
+ await w.run('cacheShell(shell)');
+ w.context.self.navigator.onLine=false;w.context.fetch=async()=>{throw Error('offline')};
+ const response=await w.run("handleMainNavigation(new Request('https://workshop.test/'))");
+ assert.ok((await response.text()).includes(revised));
+ assert.equal(await (await manager.match(revised)).text(),'updated wording helper');
+});

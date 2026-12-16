@@ -9270,7 +9270,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-device-notifications.js"></script>
 <script src="/js/vecta-message-summary.js" defer></script><script src="/js/vecta-portal-workshop.js" defer></script>
 <link rel="stylesheet" href="/js/vecta-portal-workshop.css">
-<script src="/js/vecta-visit-rules.js?v=20261210-invoice-collection"></script>
+<script src="/js/vecta-visit-rules.js?v=pay-collection-2"></script>
 <script src="/js/vecta-visit-board.js?v=20261216-invoiced-work" defer></script>
 <link rel="stylesheet" href="/js/vecta-visit-board.css">
 <link rel="stylesheet" href="/js/vecta-parts-reminder.css">
@@ -16801,6 +16801,7 @@ function invoiceCustomerNotification(inv,invoiceUrl){
   var emailBody=account==='STAFF'?body:(typeof appendVectaEmailSignature==='function'?appendVectaEmailSignature(body):body);
   var device=typeof navigator==='undefined'?{}:navigator,useWhatsAppApp=/Android|iPhone|iPad|iPod/i.test(device.userAgent||'')||(device.platform==='MacIntel'&&device.maxTouchPoints>1);
   var whatsappBase=useWhatsAppApp?'https://wa.me/'+phone+'?text=':'https://web.whatsapp.com/send?phone='+phone+'&text=';
+  body=account==='STAFF'?globalThis.VectaVisitRules?.whatsappInvoiceMessage?.(body,inv,job)||body:body;
   var whatsapp=account==='STAFF'&&mobile?whatsappBase+encodeURIComponent(body):'',email=recipient.email?'mailto:'+encodeURIComponent(recipient.email)+'?subject='+encodeURIComponent(reg+(finished?' — work complete':' — invoice'))+'&body='+encodeURIComponent(emailBody):'';
   var channel=account==='STAFF'?'whatsapp':'email';
   return {body:body,whatsapp:whatsapp,whatsappLabel:useWhatsAppApp?'WhatsApp':'WhatsApp Web',email:email,channel:channel,preferredUrl:channel==='whatsapp'?whatsapp:channel==='email'?email:''};

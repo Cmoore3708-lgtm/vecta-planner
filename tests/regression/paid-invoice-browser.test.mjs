@@ -121,6 +121,7 @@ test('recording full payment leaves only eligible jobs off the active planner on
       assert.deepEqual(await page.evaluate(()=>qa.actions),['invoice-confirmed',...(blocked?[]:['job-confirmed']),...(mode==='create-message'?['notice-prepared']:[])]);
       if(mode==='create-message'){
        const [draft]=await page.evaluate(()=>qa.drafts);
+       assert.match(draft,/Please make payment before collecting your vehicle\. Thank you for your custom\.$/);
        if(blocked){assert.match(draft,/Your invoice is ready/);assert.doesNotMatch(draft,/ready to collect/);}
        else assert.match(draft,/Your car is ready to collect/);
       }
