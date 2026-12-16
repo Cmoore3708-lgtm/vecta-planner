@@ -54,14 +54,14 @@ test('morning checks, invoice handover and website colours survive reopening acr
         if(owner)assert.equal(await earlyCard.locator('.visitSelector').inputValue(),'underway');
         if(!owner){assert.equal(await page.locator('.visitSelector').count(),0);continue;}
         const optionsFor=id=>renderedCard(id).locator('.visitSelector option');
-        await optionsFor(invoiced.id).first().waitFor();
+        await optionsFor(invoiced.id).first().waitFor({state:"attached"});
         assert.deepEqual(await optionsFor(invoiced.id).allTextContents(),['Invoiced','Open invoice…'],device);
         assert.deepEqual(await optionsFor(pending.id).allTextContents(),['Checking invoice…','Check invoices…'],device);
         assert.deepEqual(await optionsFor(draft.id).allTextContents(),['To invoice','Create invoice…'],device);
         assert.deepEqual(await optionsFor(voided.id).allTextContents(),['To invoice','Create invoice…'],device);
         assert.deepEqual(await optionsFor(early.id).allTextContents(),['Not here','Waiting','Workshop','Open invoice…'],device);
         await renderedCard(invoiced.id).locator('.visitSelector').selectOption('open_invoice');
-        assert.match(await page.locator('#invoiceModal.open h2').textContent(),/QA-saved/);
+        assert.match(await page.locator('#invoiceModal.open .modalHead h2').textContent(),/QA-saved/);
         await page.locator('#invoiceModal.open [data-close-modal]').click();
         const select=card.locator('.visitSelector');
         await select.waitFor();
