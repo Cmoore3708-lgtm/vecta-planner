@@ -9,6 +9,11 @@ test('MOT progress flips on the London booked time, independently of drop-off or
  assert.equal(at('2026-07-17T13:30:00Z').stage,'waiting');
  assert.equal(at('2026-12-16T14:30:00Z',{booking_date:'2026-12-16'}).stage,'underway');
 });
+test('website NEVOS flag does not stand for extra work',()=>{
+ const now='2026-07-16T14:30:00Z';
+ for(const answer of ['YES','NO'])assert.equal(at(now,{work_required:'NEVOS vehicle: '+answer+'\n\nMOT'}).stage,'underway');
+ assert.equal(at(now,{work_required:'NEVOS vehicle: YES\n\nMOT and fit brake pads'}).stage,'waiting');
+});
 test('no inferred progress for mixed, provisional, absent or unscheduled bookings; later stages win',()=>{
  const now='2026-07-16T14:30:00Z';
  for(const overrides of [{job_type:'MOT || Full Service'},{job_types:['MOT','Full Service']},{work_required:'MOT and fit rear brake pads'},{status:'provisional'},{archived:true},{customer_note:'',drop_time:'08:00'},{customer_note:'[[MOT_TIME:25:00]]'},{visit_presence:'missing',visit_presence_date:base.booking_date}])assert.equal(at(now,overrides).stage,'waiting');
