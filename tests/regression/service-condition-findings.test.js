@@ -18,41 +18,59 @@ function sheetFrom(html='<main class="servicePrint"><table class="ssOps"><tr><th
 }
 const badge=sheet=>sheet.querySelector('.ssBatterySummary');
 const score=sheet=>sheet.querySelector('.ssBatteryControls input');
-const verdict=sheet=>sheet.querySelector('.ssBatteryControls select');
+const verdict=sheet=>sheet.querySelector('.ssBatteryResult');
 const alignment=sheet=>sheet.querySelector('.ssAlignmentControl input');
-function choose(select,value){
- for(const option of select.options){
-  if(option.value===value)option.setAttribute('selected','');
-  else option.removeAttribute('selected');
- }
- select.onchange();
-}
-test('battery score starts unrecorded; explicit tester verdict controls colour including zero and boundaries',()=>{
+function enter(sheet,value){score(sheet).value=value;score(sheet).oninput();}
+test('battery score starts untested and derives the read-only result and colour at the boundaries',()=>{
  const {sheet,root}=sheetFrom();
  assert.equal(badge(sheet).textContent,'Battery test not recorded');
- assert.equal(badge(sheet).dataset.tone,'neutral');
- assert.doesNotMatch(badge(sheet).textContent,/fully tested/);
+ assert.equal(verdict(sheet).textContent,'Not tested');
+ assert.equal(verdict(sheet).hasAttribute('data-tone'),false);
+ assert.equal(sheet.querySelector('.ssBatteryInputs select'),null);
  assert.doesNotMatch(sheet.querySelector('.ssOps').textContent,/Battery condition/);
  assert.match(sheet.querySelector('.ssOps').textContent,/Tyre pressures set/);
- choose(verdict(sheet),'good');score(sheet).value='100';score(sheet).oninput();
- assert.equal(badge(sheet).dataset.tone,'green');
- assert.equal(badge(sheet).textContent,'We have fully tested your battery and its overall health is 100%.');
- choose(verdict(sheet),'recharge');assert.equal(badge(sheet).dataset.tone,'amber');
- assert.match(sheet.querySelector('.ssBatteryVerdictPrint').textContent,/Good — recharge/);
- choose(verdict(sheet),'retest');assert.equal(badge(sheet).dataset.tone,'amber');
- assert.match(sheet.querySelector('.ssBatteryVerdictPrint').textContent,/Charge and retest/);
- choose(verdict(sheet),'replace');score(sheet).value='0';score(sheet).oninput();
- assert.equal(badge(sheet).dataset.tone,'red');assert.match(badge(sheet).textContent,/health is 0%/);
- assert.doesNotMatch(badge(sheet).textContent,/replace/i);
- score(sheet).value='101';score(sheet).oninput();
- assert.equal(badge(sheet).dataset.tone,'neutral');assert.doesNotMatch(badge(sheet).textContent,/101|Replacement/);
+ for(const [value,label,tone,cap] of [['100','Good','green',100],['80','Good','green',100],['79','Monitor','amber',90],['60','Monitor','amber',90],['59','Replace','red',85],['0','Replace','red',85]]){
+  enter(sheet,value);
+  assert.equal(verdict(sheet).textContent,label);
+  assert.equal(verdict(sheet).dataset.tone,tone);
+  assert.equal(badge(sheet).dataset.tone,tone);
+  assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,100),cap);
+  assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,63),63);
+  assert.equal(sheet.querySelector('.ssPrintedBatteryVerdict').textContent,label);
+  assert.match(badge(sheet).textContent,new RegExp('health is '+value+'%'));
+ }
+ for(const bad of ['101','-1','68.5','']){
+  enter(sheet,bad);
+  assert.equal(verdict(sheet).textContent,'Not tested');
+  assert.equal(verdict(sheet).hasAttribute('data-tone'),false);
+  assert.equal(badge(sheet).dataset.tone,'neutral');
+  assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,100),100);
+ }
  root.initServiceConditionFindings(sheet);
  assert.equal(sheet.querySelectorAll('.ssBatteryTest').length,1);
  assert.match(source,/if\(!sheet\|\|kind!==['"]service['"]\)return;\s+root\.initServiceConditionFindings\(sheet\)/);
 });
+test('old saved judgments are preserved until someone edits the reading',()=>{
+ const initial=sheetFrom();
+ enter(initial.sheet,'74');
+ for(const [value,label,cap] of [['replace','Replace battery',85],['recharge','Good — recharge',89],['retest','Charge and retest',89]]){
+  const {document}=parseHTML(initial.root.VectaServiceSheetRecovery.snapshot(initial.sheet,''));
+  const output=document.querySelector('.ssBatteryResult');
+  output.insertAdjacentHTML('beforebegin','<select><option value="'+value+'" selected>'+label+'</option></select>');
+  output.remove();
+  let {sheet,root}=sheetFrom(document.querySelector('.servicePrint').outerHTML);
+  assert.equal(verdict(sheet).textContent,label);
+  assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,100),cap);
+  ({sheet,root}=sheetFrom(root.VectaServiceSheetRecovery.snapshot(sheet,'')));
+  assert.equal(verdict(sheet).textContent,label);
+  enter(sheet,'74');
+  assert.equal(verdict(sheet).textContent,'Monitor');
+  assert.equal(root.capBatteryHealthScore(sheet.ownerDocument,100),90);
+ }
+});
 test('saved readings and explicit alignment tick reopen, appear on customer paperwork, and can be cleared',async()=>{
  let {sheet,root}=sheetFrom();
- score(sheet).value='37';score(sheet).oninput();choose(verdict(sheet),'replace');
+ enter(sheet,'37');
  assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,true);
  assert.ok(!serviceSheetSections({html:sheet.outerHTML}).some(x=>x.title==='Tyre wear'));
  alignment(sheet).checked=true;alignment(sheet).onchange();
@@ -64,7 +82,7 @@ test('saved readings and explicit alignment tick reopen, appear on customer pape
  assert.equal(sheet.querySelector('.ssAlignmentSummary').hidden,false);
  const saved=root.VectaServiceSheetRecovery.snapshot(sheet,''), sections=serviceSheetSections({html:saved});
  assert.equal(sections.find(x=>x.title==='12V battery & alternator test').tone,'red');
- assert.ok(sections.find(x=>x.title==='12V battery & alternator test').lines.includes('Battery tester result: Replace battery'));
+ assert.ok(sections.find(x=>x.title==='12V battery & alternator test').lines.includes('Battery tester result: Replace'));
  assert.ok(sections.find(x=>x.title==='Tyres').lines.includes('Front left'));
  assert.ok(sections.find(x=>x.title==='Previous MOT advisories').lines.includes('Test advisory'));
  assert.equal(sheet.querySelector('.ssMotTable').closest('.ssSection').nextElementSibling,sheet.querySelector('.ssUnifiedNotes'));
@@ -120,9 +138,9 @@ test('customer PDF highlights each alternator result independently of the batter
   highlight=undefined;
   return drawText.call(this,line,options);
  });
- for(const [battery,result] of [['good','fail'],['replace','pass'],['good','']]){
+ for(const [reading,result] of [['90','fail'],['30','pass'],['95','']]){
   const {sheet,root}=sheetFrom();
-  score(sheet).value='70';score(sheet).oninput();choose(verdict(sheet),battery);
+  enter(sheet,reading);
   const controls=sheet.querySelector('.ssAlternatorControls');
   if(result){const input=controls.querySelector('[value='+result+']');input.checked=true;input.setAttribute('checked','');}
   controls.onchange();
@@ -134,17 +152,6 @@ test('customer PDF highlights each alternator result independently of the batter
  ]);
 });
 
-test('battery service outcomes cap the overall score without raising worse findings',()=>{
- const {sheet,root}=sheetFrom();
- const document=sheet.ownerDocument;
- let refreshes=0;root.updateServiceHealthScore=()=>refreshes++;
- for(const [result,expected] of [['good',100],['recharge',89],['retest',89],['replace',85],['',100]]){
-  choose(verdict(sheet),result);
-  assert.equal(root.capBatteryHealthScore(document,100),expected);
-  assert.equal(root.capBatteryHealthScore(document,63),63);
- }
- assert.equal(refreshes,5);
-});
 test('print preparation restores the battery section even before optional sheet enhancements finish',async()=>{
  const {sheet,root}=sheetFrom();
  sheet.dataset.sheetType='service';
@@ -154,18 +161,18 @@ test('print preparation restores the battery section even before optional sheet 
  assert.equal(badge(sheet).textContent,'Battery test not recorded');
 });
 
-test('cached shell and older saved sheet still update the overall badge when Replace battery is selected',()=>{
+test('cached shell still recomputes the overall badge from the entered reading',()=>{
  const html='<main class="servicePrint"><div class="ssLower"><div class="ssHealth scorePass"><span id="serviceHealthPercent">100%</span></div><button class="ssRagDot selected" data-group="brakes" data-score="100"></button></div></main>';
  const {sheet,root}=sheetFrom(html);
  sheet.querySelector('.ssAlignmentFinding').remove();
  root.initServiceConditionFindings(sheet);
- score(sheet).value='23';score(sheet).oninput();choose(verdict(sheet),'replace');
+ enter(sheet,'23');
  assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'85%');
  assert.equal(sheet.querySelector('.ssHealth').classList.contains('scoreAdvisory'),true);
  assert.match(badge(sheet).textContent,/23%/);
- choose(verdict(sheet),'recharge');
- assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'89%');
- sheet.querySelector('.ssRagDot').dataset.score='50';choose(verdict(sheet),'replace');
+ enter(sheet,'74');
+ assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'90%');
+ sheet.querySelector('.ssRagDot').dataset.score='50';enter(sheet,'40');
  assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'50%');
 });
 
@@ -178,12 +185,11 @@ test('filled battery print fields mirror controls and survive saved-sheet reopen
   score(sheet).value=value;score(sheet).oninput();
   assert.equal(read(),value);
  }
- choose(verdict(sheet),'replace');
  const controls=sheet.querySelector('.ssAlternatorControls'),pass=controls.querySelector('[value=pass]');
  pass.checked=true;pass.setAttribute('checked','');controls.onchange();
  ({sheet,root}=sheetFrom(root.VectaServiceSheetRecovery.snapshot(sheet,'')));
  assert.equal(read(),'23');
- assert.equal(fields().querySelector('.ssPrintedBatteryVerdict').textContent,'Replace battery');
+ assert.equal(fields().querySelector('.ssPrintedBatteryVerdict').textContent,'Replace');
  assert.equal(fields().querySelector('.ssPrintedPass').textContent,'✓');
  assert.equal(fields().querySelector('.ssPrintedFail').textContent,'');
  sheet.dataset.electricService='true';root.initServiceConditionFindings(sheet);
