@@ -241,7 +241,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    const spare=loaded.querySelector('.ssTyreMeasure tr:last-child .ssPressure');spare.textContent='';
    saved.replaceWith(loaded);
    await initHaynesServiceSheet(loaded,'WW77 WWW','service');
-   if(getComputedStyle(loaded.querySelector('.ssDocumentTitle')).display!=='none'||loaded.querySelector('.ssFullWorkRequired').textContent!=='Full Service and inspect rear brakes')return false;
+   if(getComputedStyle(loaded.querySelector('.ssDocumentTitle')).display!=='none'||loaded.querySelector('.ssFullWorkRequired').textContent!=='Full Service')return false;
    if(loaded.querySelectorAll('.ssPowerSteeringFluid').length!==1||!loaded.querySelector('.ssPowerSteeringFluid .selected'))return false;
    const mot=loaded.querySelector('.ssMotTable'),cells=[...mot.querySelectorAll('td:first-child')];
    if(mot.classList.contains('ssNoAdvisories'))return false;
@@ -254,7 +254,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    plus.dataset.step='0.1';plus.click();
    if(pressure.querySelector('.ssMeasureValue').textContent!=='36')return false;
    return old.querySelector('.ssMeasureValue').textContent==='4.8'&&spare.querySelector('.ssMeasureValue').textContent===''&&loaded.querySelectorAll('.ssFullScore').length===1;
-  })()`),'reopening retains existing readings and leaves an unmeasured historical spare blank');
+  })()`),'reopening displays only the service type, retains existing readings and leaves an unmeasured historical spare blank');
   await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const chooser=await js(`(async()=>{
    const select=chooseWorkshopServiceSheet();
