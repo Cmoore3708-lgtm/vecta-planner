@@ -61,7 +61,7 @@ test('Interim paperwork shares the Full Service header and stays on one A4 page'
    first.textContent='Example real advisory';first.dispatchEvent(new Event('input',{bubbles:true}));
    if(mot.classList.contains('ssNoAdvisories'))throw Error('placeholder remained with a real advisory');
    for(let i=1;i<mot.rows.length;i++)mot.rows[i].cells[0].textContent='Advisory '+i+' — tyre tread or brake component to monitor; check at the next inspection.';
-   if(sheet.querySelector('.ssDocumentTitle').textContent!=='Interim service sheet'||sheet.querySelector('.ssTechnicianValue')?.textContent!=='Test Technician'||Array.from(sheet.querySelectorAll('.ssPreHead')).some(el=>el.textContent==='Work Required'))throw Error('Header: '+sheet.querySelector('.ssDocumentTitle').textContent+' / '+sheet.querySelector('.ssTechnicianValue')?.textContent);
+   if(sheet.querySelector('.ssDocumentTitle').textContent!=='Interim service sheet'||sheet.querySelector('.ssTechnicianValue')?.textContent!=='Test Technician'||sheet.querySelector('.ssBookedServiceWork')?.textContent!=='Interim Service' || sheet.querySelectorAll('.ssPre>div').length!==4)throw Error('Header: '+sheet.querySelector('.ssDocumentTitle').textContent+' / '+sheet.querySelector('.ssTechnicianValue')?.textContent);
    const logo=sheet.querySelector('.ssWebsiteLogo');
    logo.src=${JSON.stringify(pathToFileURL(join(process.cwd(),'public/assets/vecta-service-logo.webp')).href)};
    const badge=document.createElement('img');badge.className='ssManufacturerLogo';badge.alt='BMW';

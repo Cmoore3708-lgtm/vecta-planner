@@ -359,12 +359,35 @@ function fullRequiredAppearance(label,work){
   return {checked:core||requested,routine:!!routine&&!requested};
 }
 
+function renderBookedServiceWork(sheet,variant){
+  const grid=sheet.querySelector('.ssPre');
+  if(!grid)return;
+  let heading=Array.from(grid.querySelectorAll('.ssPreHead')).find(el=>/^work required$/i.test(el.textContent.trim()));
+  if(variant!=='full'&&variant!=='interim'){
+    if(heading?.nextElementSibling?.classList.contains('ssBookedServiceWork'))heading.parentElement.remove();
+    return;
+  }
+  if(!heading){
+    const cell=sheet.ownerDocument.createElement('div');
+    cell.innerHTML='<div class="ssPreHead">Work Required</div><div class="ssPreBody"></div>';
+    grid.prepend(cell);
+    heading=cell.firstElementChild;
+  }
+  const work=heading.nextElementSibling;
+  if(!work?.classList.contains('ssPreBody'))return;
+  work.classList.add('ssBookedServiceWork');
+  work.classList.toggle('ssFullWorkRequired',variant==='full');
+  work.classList.remove('editable');
+  work.removeAttribute('contenteditable');
+  work.textContent=variant==='full'?'Full Service':'Interim Service';
+}
 function prepareBookedPaperwork(sheet, job) {
   if (!sheet || sheet.dataset.sheetType !== 'service') return;
   globalThis.consolidateServiceNotes?.(sheet);
   const operations = sheet.querySelector('.ssOps');
   const variant=serviceSheetVariant(job,sheet);
   const full=variant==='full',interim=variant==='interim',standard=variant!=='ev';
+  renderBookedServiceWork(sheet,variant);
   if(full){
     if(sheet.classList.contains('ssInterimLayout'))restoreInterimServicePresentation(sheet);
     sheet.classList.remove('interimServicePrint');

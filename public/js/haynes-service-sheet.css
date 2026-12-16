@@ -673,6 +673,7 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
 #printSheet>.servicePrint.ssInterimLayout .ssOps{width:100%!important}
 #printSheet>.servicePrint.ssInterimLayout .ssOps th,#printSheet>.servicePrint.ssInterimLayout .ssOps td{font-size:12px!important;line-height:1.2!important}
 #printSheet>.servicePrint.ssInterimLayout .ssPre{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#printSheet>.servicePrint.ssInterimLayout .ssPre:has(.ssBookedServiceWork){grid-template-columns:repeat(4,minmax(0,1fr))!important}
 #printSheet>.servicePrint.ssInterimLayout .ssSection:has(>.ssOps){width:100%}
 #printSheet>.servicePrint.ssInterimLayout .ssTopGrid{grid-template-columns:minmax(0,1fr)!important}
 #printSheet>.servicePrint:is(.ssInterimLayout,.ssFullLayout) .ssNoAdvisories tr:nth-child(2)>td:first-child:not(:focus)::before{
