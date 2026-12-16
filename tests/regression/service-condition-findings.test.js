@@ -133,3 +133,23 @@ test('customer PDF highlights each alternator result independently of the batter
   ['Alternator test result: Pass',{type:'RGB',red:.8,green:.94,blue:.78}]
  ]);
 });
+
+test('battery service outcomes cap the overall score without raising worse findings',()=>{
+ const {sheet,root}=sheetFrom();
+ const document=sheet.ownerDocument;
+ let refreshes=0;root.updateServiceHealthScore=()=>refreshes++;
+ for(const [result,expected] of [['good',100],['recharge',89],['retest',89],['replace',85],['',100]]){
+  choose(verdict(sheet),result);
+  assert.equal(root.capBatteryHealthScore(document,100),expected);
+  assert.equal(root.capBatteryHealthScore(document,63),63);
+ }
+ assert.equal(refreshes,5);
+});
+test('print preparation restores the battery section even before optional sheet enhancements finish',async()=>{
+ const {sheet,root}=sheetFrom();
+ sheet.dataset.sheetType='service';
+ sheet.querySelector('.ssConditionFindings').remove();
+ await root.prepareHaynesServicePrint(sheet.ownerDocument);
+ assert.equal(sheet.querySelector('.ssBatteryTitle').textContent,'12V battery & alternator test');
+ assert.equal(badge(sheet).textContent,'Battery test not recorded');
+});

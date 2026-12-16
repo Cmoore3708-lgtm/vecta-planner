@@ -235,7 +235,9 @@ root.printJobWithOil=async function(sheet,job,print){
 };
 // Freeze the already personalised screen artwork at print resolution.
 root.prepareHaynesServicePrint=async function(scope){
-const logo=scope?.querySelector('.ssWebsiteLogo');
+ const service=scope?.querySelector('.servicePrint[data-sheet-type=service]');
+ if(service)root.initServiceConditionFindings(service);
+ const logo=scope?.querySelector('.ssWebsiteLogo');
  const badge=scope?.querySelector('.ssManufacturerLogo');
  await Promise.all([logo,badge].filter(image=>typeof image?.decode==='function').map(image=>image.decode().catch(()=>{})));
  const img=scope?.querySelector('.ssHaynesVehicle img, .haynesInvoiceHeaderVehicle img');
@@ -329,6 +331,11 @@ const batteryVerdicts={
  retest:['amber','Charge and retest'],
  replace:['red','Replacement recommended']
 };
+root.capBatteryHealthScore=function(document,score){
+ const verdict=document.querySelector('.servicePrint .ssBatteryInputs select')?.value;
+ const cap=verdict==='replace'?85:verdict==='recharge'||verdict==='retest'?89:null;
+ return cap===null?score:Math.min(score??100,cap);
+};
 const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
 function bindBatteryAndAlignment(sheet){
  const tyreTable=sheet.querySelector('.ssTyreMeasure');
@@ -384,6 +391,7 @@ function bindBatteryAndAlignment(sheet){
    valid?'We have fully tested your battery and its overall health is '+Number(value)+'%.':record?'Battery health score not recorded':'Battery test not recorded';
   testerResult.hidden=!record;
   testerResult.textContent=record?'Battery tester result: '+(verdict.value==='replace'?'Replace battery':record[1]):'';
+  if(sheet.isConnected)root.updateServiceHealthScore?.();
  }
  function refreshAlternator(){
   const result=alternator.querySelector('input:checked')?.value;
