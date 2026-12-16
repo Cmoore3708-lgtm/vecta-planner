@@ -11,7 +11,8 @@ test('morning checks, invoice handover and website colours survive reopening acr
   const browser=await chromium.launch({executablePath:process.env.VECTA_CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox']});
   const main=fs.readFileSync('index.html','utf8'),mechanic=mechanicVariant(main);
   const origin='https://vecta-planner-audit-system-simplification.test',key='vecta_workshop_pro_v41_data';
-  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date());
+  // Exercise the morning handover, not whichever routine reminder is due in CI.
+  const date='2026-12-16',browserTime=new Date(date+'T08:30:00Z');
   const job={id:'11111111-1111-4111-8111-111111111111',customer_account:'Staff',customer_name:'Alex Example',registration:'QA12ABC',technician:'Alfie',booking_date:date,drop_time:'09:00',status:'booked',estimated_hours:1,job_type:'Other',card_type:'job',vehicle:'Nissan Leaf',work_required:'Check brakes',source:'website booking'};
   const paid={...job,id:'11111111-1111-4111-8111-111111111112',registration:'QA12ABD',status:'completed',archived:true,visit_billing:'paid'};
   const backlog={...job,id:'11111111-1111-4111-8111-111111111113',registration:'QA12ABE',technician:'Unallocated',booking_date:''};
@@ -36,10 +37,12 @@ test('morning checks, invoice handover and website colours survive reopening acr
           return route.fulfill({status:404,body:''});
         });
         const page=await context.newPage();
+        await page.clock.setFixedTime(browserTime);
         await page.goto(origin+(owner?'/':'/mechanic.html'),{waitUntil:'domcontentloaded'});
-        const card=page.locator('[data-job-id="'+job.id+'"]:visible,[data-open-job="'+job.id+'"]:visible').first();
+        const renderedCard=id=>page.locator('.job[data-job-id="'+id+'"]:visible,.mobileJob[data-open-job="'+id+'"]:visible').first();
+        const card=renderedCard(job.id);
         await card.waitFor({timeout:20000});
-        const earlyCard=page.locator('[data-job-id="'+early.id+'"]:visible,[data-open-job="'+early.id+'"]:visible').first();
+        const earlyCard=renderedCard(early.id);
         await earlyCard.waitFor({timeout:20000});
         if(owner)assert.equal(await earlyCard.locator('.visitSelector').inputValue(),'underway');
         if(!owner){assert.equal(await page.locator('.visitSelector').count(),0);continue;}
