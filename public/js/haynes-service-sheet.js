@@ -275,20 +275,6 @@ root.openServiceResetProcedure=async function(){
   box.textContent=reason+' Press Reset Guide to retry. Manual route: Maintenance → Service indicator reset → Service indicator reset.';
  }finally{delete box.dataset.loading;}
 };
-function upgradeFullWorkHeading(sheet,job){
- const preGrid=sheet.querySelector('.ssPre');
- if(preGrid&&!Array.from(preGrid.querySelectorAll('.ssPreHead')).some(el=>el.textContent.trim()==='Work Required')){
-  const cell=document.createElement('div');
-  cell.innerHTML='<div class="ssPreHead">Work Required</div><div class="ssPreBody editable" contenteditable="true"></div>';
-  preGrid.prepend(cell);
- }
- const workHeading=Array.from(preGrid?.querySelectorAll('.ssPreHead')||[]).find(el=>el.textContent.trim()==='Work Required');
- const work=workHeading?.nextElementSibling;
- work?.classList.add('ssFullWorkRequired');
- if(work&&(sheet.dataset.newMeasurements==='true'||!work.textContent.trim()||work.textContent.trim()===job?.work_required?.trim()))work.textContent='Full Service';
- const mileageField=sheet.querySelector('.ssMileageEntry');
- if(mileageField)mileageField.setAttribute('inputmode','numeric');
-}
 function upgradeFullServiceFields(sheet){
  const ops=sheet.querySelector('.ssOps');
  if(ops&&!ops.parentElement.querySelector('.ssFilterNote'))ops.insertAdjacentHTML('afterend','<small class="ssFilterNote">Fuel filter / spark plugs when due or authorised.</small>');
@@ -468,16 +454,12 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   if(info&&due)info.after(due);
   const technician=sheet.querySelector('.ssTechnicianValue');
   if(technician&&!technician.textContent.trim())technician.textContent=serviceJob?.technician||'';
-  if(full)upgradeFullWorkHeading(sheet,serviceJob);
-  else{
+  root.renderBookedServiceWork?.(sheet,full?'full':'interim');
+  if(interim){
    const title=sheet.querySelector('.ssDocumentTitle');
    if(title)title.textContent='Interim service sheet';
-   for(const cell of sheet.querySelectorAll('.ssPre>div')){
-    if(cell.querySelector('.ssPreHead')?.textContent.trim()==='Work Required')cell.remove();
-   }
-   const mileageField=sheet.querySelector('.ssMileageEntry');
-   if(mileageField)mileageField.setAttribute('inputmode','numeric');
   }
+  sheet.querySelector('.ssMileageEntry')?.setAttribute('inputmode','numeric');
   root.VectaJobMotAdvisories?.bindPaperworkMot?.(sheet);
   if(full)upgradeFullServiceFields(sheet);
  }

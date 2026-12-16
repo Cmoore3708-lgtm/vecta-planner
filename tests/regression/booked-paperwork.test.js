@@ -244,3 +244,23 @@ test('owner paperwork checks show one inline message and never a browser alert',
   assert.equal(await complete(),true);
   assert.equal(notice(),null);
 });
+
+test('Work Required shows just the booked service type in new, saved and switched sheets',()=>{
+ const ctx={};vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
+ const notes='Full Service\nEngine oil and filter\nAirbag light on\nSlow puncture';
+ const markup='<div class="ssPre"><div><div class="ssPreHead">Work Required</div><div class="ssPreBody editable" contenteditable="true">Legacy notes</div></div><div><div class="ssPreHead">Other observations</div><div class="ssPreBody">Keep this</div></div></div>';
+ for(const [type,label] of [['Full Service || MOT','Full Service'],['Interim Service || Tyres','Interim Service']]){
+  const {document}=parseHTML('<section class="servicePrint" data-sheet-type="service">'+markup+'</section>');
+  const sheet=document.querySelector('.servicePrint'),job={job_type:type,work_required:notes,fuel_type:'DIESEL'};
+  const apply=()=>ctx.prepareBookedPaperwork(sheet,job);
+  const work=()=>sheet.querySelector('.ssBookedServiceWork');
+  apply();assert.equal(work().textContent,label);assert.equal(work().hasAttribute('contenteditable'),false);
+  assert.equal(sheet.querySelector('.ssPre>div:last-child .ssPreBody').textContent,'Keep this');assert.equal(job.work_required,notes);
+  sheet.dataset.sheetChoice='ev';apply();assert.equal(work(),null);
+  sheet.dataset.sheetChoice='standard';apply();assert.equal(work().textContent,label);
+  apply();assert.equal(sheet.querySelectorAll('.ssBookedServiceWork').length,1);
+ }
+ const {document}=parseHTML('<section class="servicePrint" data-sheet-type="safety">'+markup+'</section>');
+ ctx.prepareBookedPaperwork(document.querySelector('.servicePrint'),{job_type:'Full Service'});
+ assert.equal(document.querySelector('.ssPreBody').textContent,'Legacy notes');
+});
