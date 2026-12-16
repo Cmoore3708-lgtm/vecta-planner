@@ -530,11 +530,13 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   const wrap = document.createElement('div');
   wrap.innerHTML = record?.html || '';
   const sheet = wrap.querySelector('.servicePrint');
-  const matching=record&&job.id&&serviceRecordJobId(record)===String(job.id)&&sheet;
+  const sheetKind=sheet?.dataset.sheetType||record?.sheet_type;
+  const matching=record&&job.id&&serviceRecordJobId(record)===String(job.id)&&sheet&&
+    (!['service','safety'].includes(kind)||sheetKind===kind);
   if (!matching) {
-    // An office confirmation records work done, not a missing sheet or mechanic signature.
+    // An office confirmation records work done, not a missing sheet.
     if(!record&&officeComplete&&onSiteService&&job.id&&job.registration){
-      return globalThis.window.confirm('No shared '+title+' sheet was found for this visit. Has the service been carried out? Mark this job complete without mechanic sign-off?');
+      return globalThis.window.confirm('No shared '+title+' sheet was found for this visit. Has the service been carried out? Mark this job complete?');
     }
     showNotice(mechanic?'Open the '+title+' for this job and save the completed checks.':
       'No shared '+title+' was found for this job. Ask the mechanic to save it from the mechanic’s view.');
@@ -542,11 +544,11 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
   }
   // The mechanic validated and saved this visit. Do not re-check the answers at completion.
   if(sheet.dataset.mechanicSigned==='true')return true;
-  if(officeComplete&&onSiteService){
-    return globalThis.window.confirm('The '+title+' sheet is saved. Confirm the service was carried out and mark this job complete without mechanic sign-off?');
-  }
   const missing=paperworkMissingCheck(sheet);
   if (missing) {
+    if(officeComplete&&onSiteService){
+      return globalThis.window.confirm('The '+title+' sheet has incomplete checks. Confirm the service was carried out and mark this job complete?');
+    }
     showNotice(mechanic?'On the '+title+', complete '+missing+', then save.':
       'On the saved '+title+', check '+missing+' before marking the job complete.');
     return false;
@@ -555,14 +557,8 @@ async function checkBookedPaperwork(job, status, previous, {currentJobMileageReq
     showNotice('Enter the current mileage on the service sheet and save it before marking this job complete.');
     return false;
   }
-  // Only the office can explicitly complete a service visit without mechanic sign-off.
-  // The shared sheet is left unchanged; this is a decision about the job only.
-  if(officeComplete&&kind==='service'){
-    return globalThis.window.confirm('The '+title+(onSiteService?' sheet':'')+' is saved but has no mechanic sign-off. Mark this job complete anyway?');
-  }
-  showNotice(mechanic?'Save the completed '+title+' from this view before marking the job complete.':
-    'The '+title+' is filled in, but there is no mechanic sign-off. Ask the mechanic to open and save it from the mechanic’s view.');
-  return false;
+  // A completed shared form is sufficient. Do not manufacture a signature.
+  return true;
 }
 
 function vectaServicePricingAdvisorMarkup(ev,quote,hasService,cc,esc){if(ev)return '<div id="servicePricingAdvisor" hidden></div>';if(!hasService)return '<div class="servicePricingPanel" id="servicePricingAdvisor" style="display:none"></div>';if(!cc)return '<div class="servicePricingPanel" id="servicePricingAdvisor"><strong>Service price estimator</strong><div class="servicePricingMeta"><span class="servicePricingPill">Engine size waiting for registration lookup</span></div><div class="servicePricingNote">Once DVSA returns the engine size, Workshop Pro will select the correct service pricing band.</div></div>';if(!quote)return '<div class="servicePricingPanel" id="servicePricingAdvisor"><strong>Service price estimator</strong><div class="servicePricingNote">No pricing rule matched this vehicle.</div></div>';return '<div class="servicePricingPanel" id="servicePricingAdvisor"><div class="servicePricingActions"><div><strong>'+esc(quote.service_label)+' estimate</strong><div class="servicePricingMeta"><span class="servicePricingPill">'+esc(String(quote.engine_cc))+'cc / '+quote.engine_litres.toFixed(1)+'L</span><span class="servicePricingPill">'+esc(quote.band.label)+'</span></div></div><div class="servicePricingPrice">'+(quote.price==null?'Price individually':'£'+quote.price.toFixed(2))+'</div></div>'+(quote.price==null?'':'<button type="button" class="btn dark" id="applyServicePricingEstimate">Use this service price</button>')+'<div class="servicePricingNote">'+(quote.price==null?'Vehicle is over 3.0L. Check oil quantity, specification and filters before quoting.':'Uses your saved Vecta pricing band. Oil capacity/specification can be added later without changing this calculator.')+'</div></div>'}

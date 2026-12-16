@@ -115,7 +115,7 @@ test('the mechanic sees the actual missing check by the controls, not a modal al
 });
 
 
-test('a mechanic can sign with no service book, and office completion trusts that sign-off', async () => {
+test('a completed sheet with no service-book stamp or separate signature allows completion', async () => {
   const {document}=parseHTML('<html><body><div id="jobModal" class="open"><div class="modalFoot"></div></div></body></html>'), alerts=[];
   const notice=()=>document.querySelector('[data-paperwork-completion-notice]');
   const job={id:'job',registration:'QA12ABC'};
@@ -126,8 +126,8 @@ test('a mechanic can sign with no service book, and office completion trusts tha
   const complete=()=>ctx.checkBookedPaperwork(job,'completed','booked',ctx);
   const wrap=document.createElement('div');wrap.innerHTML=sheet;
   assert.equal(ctx.paperworkFilled(wrap.querySelector('.servicePrint')),true);
-  assert.equal(await complete(),false);
-  assert.match(notice().textContent,/filled in.*no mechanic sign-off/);
+  assert.equal(await complete(),true);
+  assert.equal(notice(),null);
   const signed=sheet.replace('data-sheet-type="service"','data-sheet-type="service" data-mechanic-signed="true"');
   saved.html=signed.replace('>50,811<','><').replace('class="selected"','class="ssCheck"');
   assert.equal(await complete(),true);
@@ -140,7 +140,7 @@ test('a mechanic can sign with no service book, and office completion trusts tha
 });
 
 
-test('an office sign-off override is explicit, visit-specific and never available to mechanics', async () => {
+test('office, invoice automation and mechanics accept a completed matching sheet without a prompt', async () => {
   const {document,window}=parseHTML('<div id="jobModal" class="open"><div class="modalFoot"></div></div>');
   const job={id:'current',registration:'QA12ABC'};
   const html='<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">50,811</span><table class="ssOps"><tr data-booked-required="true"><td>Engine oil and filter change</td><td class="ssDone"><span class="selected"></span></td></tr></table></div>';
@@ -151,17 +151,13 @@ test('an office sign-off override is explicit, visit-specific and never availabl
   const ctx={document,window,alert:message=>notices.push(message),currentJobMileageRequired:()=>true,paperworkKindForJob:()=>kind,paperworkTitle:()=>'Service Sheet',fetchLatestServiceRecordRemote:async()=>{if(unavailable)throw Error('Offline');return record;},serviceRecordJobId:r=>r.job_id,normaliseCurrentJobMileage:value=>String(value||'').replaceAll(',','')};
   vm.runInNewContext(fs.readFileSync('public/js/vecta-ev-service.js','utf8'),ctx);
   const complete=(status='completed')=>ctx.checkBookedPaperwork(job,status,'booked',ctx);
-  assert.equal(await complete(),false);
-  assert.match(confirmations.pop(),/no mechanic sign-off.*complete anyway/);
-  accept=true;
-  assert.equal(await complete(),true);assert.equal(confirmations.length,1);
+  assert.equal(await complete(),true);
+  assert.equal(await ctx.checkBookedPaperwork(job,'completed','booked',{...ctx,automatic:true}),true);
   assert.equal(record.html,html);
-  confirmations=[];
   window.VECTA_MECHANIC_DEPLOYMENT=true;
-  assert.equal(await complete(),false);
-  assert.match(document.querySelector('[data-paperwork-completion-notice]').textContent,/Save the completed/);
+  assert.equal(await complete(),true);
   window.VECTA_MECHANIC_DEPLOYMENT=false;
-  assert.equal(await complete('ready_to_invoice'),false);
+  assert.equal(await complete('ready_to_invoice'),true);
   record={job_id:'other',html};assert.equal(await complete(),false);
   record=null;assert.equal(await complete(),false);
   record={job_id:job.id,html:html.replace('class="selected"','class="ssCheck"')};assert.equal(await complete(),false);
@@ -180,7 +176,7 @@ test('office can confirm on-site work for this visit without creating paperwork 
   let kind='internal',record=null,accept=false,online=true,error=false,safety=false;
   let confirmations=0,reads=0;
   window.VECTA_MECHANIC_DEPLOYMENT=false;
-  window.confirm=message=>{assert.match(message,/On-Site Service.*mechanic sign-off/);confirmations++;return accept;};
+  window.confirm=message=>{assert.match(message,/On-Site Service.*mark this job complete/i);confirmations++;return accept;};
   const ctx={document,window,alert(){},currentJobMileageRequired:()=>true,isSixMonthSafetyCheck:()=>safety,
     paperworkKindForJob:()=>kind,paperworkTitle:()=> 'On-Site Service',canVerifySharedPaperwork:()=>online,
     fetchLatestServiceRecordRemote:async(reg,type,id)=>{reads++;assert.equal(reg,job.registration);assert.equal(type,kind);assert.equal(id,job.id);if(error)throw Error('Cloud unavailable');return record;},
@@ -190,7 +186,7 @@ test('office can confirm on-site work for this visit without creating paperwork 
   assert.equal(await complete(),false);assert.equal(confirmations,1);
   accept=true;assert.equal(await complete(),true);assert.equal(confirmations,2);
   kind='onsite';assert.equal(await complete(),true);assert.equal(confirmations,3);
-  record={job_id:job.id,html};assert.equal(await complete(),true);assert.equal(confirmations,4);
+  record={job_id:job.id,html};assert.equal(await complete(),true);assert.equal(confirmations,3);
   assert.deepEqual(record,{job_id:job.id,html});
   record={job_id:'previous-visit',html};assert.equal(await complete(),false);
   record={job_id:job.id,html:html.replace('ssTickBox selected','ssTickBox')};
@@ -204,7 +200,7 @@ test('office can confirm on-site work for this visit without creating paperwork 
   error=true;assert.equal(await complete(),false);error=false;
   online=false;const before=reads;assert.equal(await complete(),false);assert.equal(reads,before);online=true;
   window.VECTA_MECHANIC_DEPLOYMENT=true;assert.equal(await complete(),false);
-  assert.equal(confirmations,6);
+  assert.equal(confirmations,5);
 });
 
 test('reopening inspection paperwork preserves saved fluid checks',()=>{
