@@ -30,6 +30,11 @@ const fixture=`window.qaPayment=function(job,invoice,failWrite){
   if(previous.id!==job.id||!options?.requireCloud||!options.strict)throw Error('Unsafe job completion');
   actions.push('job-confirmed');vectaAdoptRemoteJob(next,'synthetic');return true;
  };
+ if(job.job_type==='Full Service')fetchLatestServiceRecordRemote=async(reg,kind,id)=>{
+  if(reg!==job.registration||kind!=='service'||id!==job.id)throw Error('Wrong service visit requested');
+  const completed=job.work_required!=='Incomplete Full Service'?'<span class="selected"></span>':'';
+  return {job_id:job.id,html:'<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">24111</span><table class="ssOps"><tr data-booked-required="true"><td>Oil and filter</td><td class="ssDone">'+completed+'</td></tr></table></div>'};
+ };
  reserveInvoiceMessageWindow=()=>null;promptInvoiceCustomerNotification=async()=>{actions.push('notice-prepared');};
  persistInvoicePaymentMethod=async()=>true;persistMainSettings=async()=>true;
  syncFleetMaintenanceFromJob=()=>{};
@@ -60,12 +65,15 @@ test('recording full payment leaves only eligible jobs off the active planner on
    ['Desktop Chrome','create','created','in_progress'],
    ['iPhone 13','create-message','created','in_progress'],
    ['iPhone 13','create','create-rejected','in_progress'],
-   ['Desktop Chrome','create','create-early','arrived','10:01']
+   ['Desktop Chrome','create','create-early','arrived','10:01'],
+   ['iPhone 13','create-service','created','in_progress'],
+   ['Desktop Chrome','create-service','missing-check','in_progress']
   ]){
    const creating=mode.startsWith('create');
-   const job={...baseJob,...(outcome==='created'||outcome==='create-rejected'?{job_type:'Brakes',work_required:'Brakes'}:{}),status,customer_note:'[[MOT_TIME:'+slot+']]'};
-   const rejected=outcome.endsWith('rejected'),blocked=outcome.endsWith('early')||outcome==='decline';
-   const dialogText=rejected?(creating?'invoice save could not be confirmed':'Payment save could not be confirmed'):outcome.endsWith('early')?'booking is still due':'Has the MOT and all booked work';
+   const service=mode==='create-service';
+   const job={...baseJob,...(service?{job_type:'Full Service',work_required:outcome==='missing-check'?'Incomplete Full Service':'Full Service'}:outcome==='created'||outcome==='create-rejected'?{job_type:'Brakes',work_required:'Brakes'}:{}),status,customer_note:'[[MOT_TIME:'+slot+']]'};
+   const rejected=outcome.endsWith('rejected'),blocked=outcome.endsWith('early')||outcome==='decline'||outcome==='missing-check';
+   const dialogText=rejected?(creating?'invoice save could not be confirmed':'Payment save could not be confirmed'):outcome.endsWith('early')?'booking is still due':outcome==='missing-check'?'Save the required paperwork':'Has the MOT and all booked work';
    const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
    try{
     await context.addInitScript(({job,invoice,reminderKey,creating})=>{
@@ -111,6 +119,7 @@ test('recording full payment leaves only eligible jobs off the active planner on
       assert.equal(await page.evaluate(()=>qa.active()),blocked?1:0);
       assert.deepEqual(await page.evaluate(()=>qa.actions),blocked?['invoice-confirmed']:['invoice-confirmed','job-confirmed',...(mode==='create-message'?['notice-prepared']:[])]);
      }
+     if(outcome==='created')assert.deepEqual(messages,[]);
      assert.deepEqual(errors,[]);
      continue;
     }
