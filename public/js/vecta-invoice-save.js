@@ -197,7 +197,7 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
  const groupInvoice=inv=>inv.eom_month||inv.fleet_month||inv.fleet_customer||inv.fleet_job_ids?.length||
    ['fleet_eom','vehicle_tax_eom'].includes(inv.source);
  const reg=val=>String(val||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
- async function completePaid(previous,paid,{client,eligible,paperwork,complete,notify,now=()=>new Date()}){
+ async function completePaid(previous,paid,{client,eligible,paperwork,complete,notify,isMot,confirmMot=job=>root.confirm("Payment saved. Has the MOT and all booked work for "+job.registration+" been completed? Choose Cancel to leave the job on the planner."),now=()=>new Date()}){
   if(fullPayment(previous)||!fullPayment(paid)||!paid.job_id||!reg(paid.registration)||groupInvoice(paid))return false;
   try{
    const check=async()=>{
@@ -216,14 +216,18 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
    if(job.archived||job.completed_at||['completed','invoiced','invoice_created','cancelled','canceled','deleted','quote','provisional'].includes(job.status)||job.visit_presence==='collected')return false;
    const currentTime=now(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(currentTime);
    const rawMot=String(job.customer_note||'').match(/\[\[MOT_TIME:([^\]]+)\]\]/i)?.[1]||job.mot_time||'';
-   const motTime=String(rawMot).trim().match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
-   const bookedMotLater=job.status==='booked'&&job.booking_date===today&&motTime&&
-     String(job.job_type||'').split(/[,;|]/).some(t=>/^mot(?: test)?$/i.test(t.trim()))&&
-     new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(currentTime)<motTime[1]+':'+motTime[2];
-   if(job.booking_date>today||bookedMotLater||(job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))
-     throw Error('The booking is still due; check it before marking complete.');
+   const motTime=String(rawMot).trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+   const todayMot=job.booking_date===today&&(isMot?.(job)||
+     String(job.job_type||'').split(/[,;|]/).some(t=>/^mot(?: test)?$/i.test(t.trim())));
+   const motUnfinished=todayMot&&!(job.mot_completion_confirmed===true&&job.mot_completed===true);
+   const motNotStarted=motUnfinished&&motTime&&
+     new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(currentTime)<motTime[1].padStart(2,'0')+':'+motTime[2];
+   if(job.booking_date>today||motNotStarted||(job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))
+     throw Error('The booking is still due; use Mark complete after the work is done.');
    if(!eligible(paid,job))throw Error('The linked job is not open for completion.');
    if(!await paperwork(job))throw Error('Save the required paperwork and use Mark complete.');
+   // The appointment start and a paid invoice do not prove a test took place.
+   if(motUnfinished&&confirmMot(job)!==true)return false;
    await check();
    const stamp=now().toISOString();
    const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION):[^\]]+\]\]/g,'');

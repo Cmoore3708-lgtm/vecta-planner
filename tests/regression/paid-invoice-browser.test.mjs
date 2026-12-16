@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {motAppointment} from '../../public/js/vecta-mot-reminders.js';
 
 const origin='https://vecta-paid-fixture.test';
 const marker='window.vectaCalendarPopupState=function()';
@@ -45,14 +46,27 @@ test('recording full payment leaves only eligible jobs off the active planner on
  assert.ok(html.includes(marker));
  const pageHtml=html.replace(marker,fixture+marker);
  try{
-  for(const [device,mode,blocked,rejected] of [['Desktop Chrome','list',false],['iPhone 13','editor',false],['Desktop Chrome','list',true],['Desktop Chrome','list',false,true]]){
-   const job=blocked?{...baseJob,customer_note:'[[MOT_TIME:11:30]]'}:baseJob;
+  for(const [device,mode,outcome,status='booked',slot='09:00'] of [
+   ['Desktop Chrome','list','accept'],['iPhone 13','editor','accept'],
+   ['Desktop Chrome','list','early','booked','11:30'],
+   ['iPhone 13','editor','early','arrived','10:01'],
+   ['Desktop Chrome','list','early','in_progress','10:01'],
+   ['Desktop Chrome','list','decline','booked','10:00'],
+   ['iPhone 13','editor','decline','arrived','10:00'],
+   ['Desktop Chrome','list','decline','in_progress','10:00'],
+   ['Desktop Chrome','list','rejected']
+  ]){
+   const job={...baseJob,status,customer_note:'[[MOT_TIME:'+slot+']]'};
+   const rejected=outcome==='rejected',blocked=outcome==='early'||outcome==='decline';
+   const dialogText=rejected?'Payment save could not be confirmed':outcome==='early'?'booking is still due':'Has the MOT and all booked work';
    const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
    try{
-    await context.addInitScript(({job,invoice})=>{
+    await context.addInitScript(({job,invoice,reminderKey})=>{
+     // The synthetic MOT reminder was already seen; test the invoice action.
+     if(reminderKey)localStorage.setItem(reminderKey,'1');
      const key='vecta_workshop_pro_v41_data';
      if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({jobs:[job],invoices:[invoice],settings:{mechanics:['Alfie']}}));
-    },{job,invoice});
+    },{job,invoice,reminderKey:motAppointment(job)?.key});
     await context.route('**/*',async route=>{
      const u=new URL(route.request().url());
      if(u.origin!==origin||route.request().method()!=='GET')return route.abort();
@@ -64,13 +78,16 @@ test('recording full payment leaves only eligible jobs off the active planner on
     });
     const page=await context.newPage(),errors=[],messages=[];
     page.on('pageerror',err=>errors.push(err.message));
-    page.on('dialog',async dialog=>{messages.push(dialog.message());await dialog.dismiss();});
+    page.on('dialog',async dialog=>{
+     messages.push(dialog.message());
+     if(outcome==='accept'&&dialog.type()==='confirm')await dialog.accept();else await dialog.dismiss();
+    });
     await page.clock.setFixedTime(new Date(date+'T10:00:00Z'));
     await page.goto(origin+'/',{waitUntil:'load'});
     await page.waitForFunction(()=>typeof window.qaPayment==='function');
     await page.evaluate(({job,invoice,rejected})=>window.qa=window.qaPayment(job,invoice,rejected),{job,invoice,rejected});
     assert.equal(await page.evaluate(()=>qa.active()),1);
-    const resultDialog=rejected||blocked?page.waitForEvent('dialog',{predicate:d=>d.message().includes(rejected?'Payment save could not be confirmed':'booking is still due'),timeout:5000}):null;
+    const resultDialog=page.waitForEvent('dialog',{predicate:d=>d.message().includes(dialogText),timeout:10000});
     if(mode==='list'){
      await page.locator('[data-view="invoiceArchive"]').click();
      await page.locator('[data-payment-method="'+invoiceId+'"]').selectOption('card');
@@ -89,16 +106,17 @@ test('recording full payment leaves only eligible jobs off the active planner on
      continue;
     }
     await page.waitForFunction(()=>qa.payment()==='card');
-    if(blocked)await resultDialog;
-    else await page.waitForFunction(()=>qa.job().status==='completed');
+    await resultDialog;
+    if(!blocked)await page.waitForFunction(()=>qa.job().status==='completed');
     const state=await page.evaluate(()=>({actions:qa.actions,job:qa.job(),active:qa.active()}));
     assert.deepEqual(state.actions,blocked?['invoice-confirmed']:['invoice-confirmed','job-confirmed']);
-    assert.equal(state.job.status,blocked?'booked':'completed');
+    assert.equal(state.job.status,blocked?status:'completed');
     assert.equal(state.job.booking_date,date);
     assert.equal(state.job.work_required,'MOT');
     assert.equal(state.active,blocked?1:0);
-    if(blocked){assert.match(messages[0],/Payment is saved.*Do not record it again.*still due/);}
-    else{assert.equal(state.job.archived,true);assert.match(state.job.completed_at,/^2026-12-16T10:00:/);assert.deepEqual(messages,[]);}
+    if(outcome==='early'){assert.match(messages[0],/Payment is saved.*Do not record it again.*still due/);}
+    else if(outcome==='decline'){assert.match(messages[0],/Payment saved.*leave the job on the planner/);}
+    else{assert.equal(state.job.archived,true);assert.match(state.job.completed_at,/^2026-12-16T10:00:/);assert.equal(messages.length,1);assert.match(messages[0],/Has the MOT and all booked work/);}
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
