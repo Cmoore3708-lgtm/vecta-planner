@@ -6,7 +6,7 @@ import {parse} from '@babel/parser';
 import {parseHTML} from 'linkedom';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 const main=fs.readFileSync('index.html','utf8');
-const names=new Set(['serviceSheetDraftKey','serviceSheetDraftIdentity','serviceSheetSnapshot','serviceSheetSaveStatus','persistServiceSheetDraft','restoreServiceSheetDraft','watchServiceSheetDraft','serviceRemoteKey','serviceRecordTime','normalisePaperworkKind','vectaSafeApplyAppUpdate','saveServiceSheet','saveServiceSheetAndClose','showServiceSheetFleetWarning','saveServiceRecordRemote']);
+const names=new Set(['serviceSheetDraftKey','serviceSheetDraftIdentity','serviceSheetSnapshot','serviceSheetSaveStatus','persistServiceSheetDraft','restoreServiceSheetDraft','watchServiceSheetDraft','serviceRemoteKey','serviceRecordTime','normalisePaperworkKind','vectaSafeApplyAppUpdate','saveServiceSheet','saveServiceSheetAndClose','returnToServiceJob','showServiceSheetFleetWarning','saveServiceRecordRemote']);
 const markup='<html><body><div id="servicePreviewControls"><button class="savePreview">Save</button><div id="serviceSheetSaveStatus"></div></div><div id="printSheet"><div class="servicePrint" data-job-id="visit-1" data-service-date="2026-11-10"><span class="ssMileageEntry" contenteditable="true">19320</span><span class="ssCheck selected" aria-checked="true"></span><div class="ssNotesArea" contenteditable="true">Front pads checked</div><textarea>old</textarea><input type="range" value="0"><input class="ssDueDateDisplay" value="10/11/2027"><div data-optional-tool="service">Loading</div></div></div></body></html>';
 for(const [variant,html] of [['Main',main],['mechanics',mechanicVariant(main)]]){
  const functions=[];
