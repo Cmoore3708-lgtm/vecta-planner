@@ -22,9 +22,14 @@ test('morning checks, invoice handover and website colours survive reopening acr
   const pending={...invoiced,id:'11111111-1111-4111-8111-111111111117',registration:'QA12ABJ',drop_time:'12:00'};
   const draft={...invoiced,id:'11111111-1111-4111-8111-111111111118',registration:'QA12ABK',drop_time:'13:00'};
   const voided={...invoiced,id:'11111111-1111-4111-8111-111111111119',registration:'QA12ABL',drop_time:'14:00'};
+  const stillOpen={...early,id:'11111111-1111-4111-8111-111111111120',registration:'QA12ABM',visit_billing:null,drop_time:'10:30'};
+  const sent={...stillOpen,id:'11111111-1111-4111-8111-111111111121',registration:'QA12ABN',drop_time:'11:30'};
+  const unmatched={...stillOpen,id:'11111111-1111-4111-8111-111111111122',registration:'QA12ABP',drop_time:'12:30'};
   const invoice=(j,status,id)=>({id,job_id:j.id,registration:j.registration,invoice_number:'QA-'+id,status,invoice_date:date,lines:[{description:'Test work',amount:189,vat_mode:'inc_vat'}],total:189});
-  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early,invoiced,pending,draft,voided],invoices:[
-    invoice(invoiced,'saved','saved'),invoice(early,'paid','paid'),invoice(draft,'draft','draft'),invoice(voided,'void','void')
+  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early,invoiced,pending,draft,voided,stillOpen,sent,unmatched],invoices:[
+    invoice(invoiced,'saved','saved'),invoice(early,'paid','paid'),invoice(draft,'draft','draft'),invoice(voided,'void','void'),
+    {...invoice(stillOpen,'saved','still-open'),source:'workshop_early'},
+    invoice(sent,'sent','sent'),{...invoice(unmatched,'saved','unmatched'),registration:'QA12ABQ'}
   ]};
   try{
     for(const [device,owner] of [['Desktop Chrome',true],['iPhone 13',true],['iPad (gen 7)',false],['iPhone 13',false]]){
@@ -60,6 +65,15 @@ test('morning checks, invoice handover and website colours survive reopening acr
         assert.deepEqual(await optionsFor(draft.id).allTextContents(),['To invoice','Create invoice…'],device);
         assert.deepEqual(await optionsFor(voided.id).allTextContents(),['To invoice','Create invoice…'],device);
         assert.deepEqual(await optionsFor(early.id).allTextContents(),['Not here','Waiting','Workshop','Open invoice…'],device);
+        const savedOpen=renderedCard(stillOpen.id).locator('.visitSelector');
+        assert.deepEqual(await optionsFor(stillOpen.id).allTextContents(),['Not here','Waiting','Invoiced','Open invoice…'],device);
+        assert.equal(await savedOpen.inputValue(),'underway',device);
+        assert.match(await savedOpen.getAttribute('title'),/Work still open/);
+        assert.deepEqual(await optionsFor(sent.id).allTextContents(),['Not here','Waiting','Invoice sent','Open invoice…'],device);
+        assert.equal(await renderedCard(unmatched.id).locator('.visitSelector option:checked').textContent(),'Workshop',device);
+        await savedOpen.selectOption('open_invoice');
+        assert.match(await page.locator('#invoiceModal.open .modalHead h2').textContent(),/QA-still-open/);
+        await page.locator('#invoiceModal.open [data-close-modal]').click();
         await renderedCard(invoiced.id).locator('.visitSelector').selectOption('open_invoice');
         assert.match(await page.locator('#invoiceModal.open .modalHead h2').textContent(),/QA-saved/);
         await page.locator('#invoiceModal.open [data-close-modal]').click();
@@ -81,6 +95,7 @@ test('morning checks, invoice handover and website colours survive reopening acr
         await select.selectOption('missing');await page.waitForFunction(()=>!!document.querySelector('[data-visit-state="missing"]'));
         assert.equal(await page.locator('#jobModal').isVisible(),false,device);
         await page.reload({waitUntil:'domcontentloaded'});await select.waitFor();assert.equal(await select.inputValue(),'missing',device);
+        assert.equal(await savedOpen.locator('option:checked').textContent(),'Invoiced',device);
       }finally{await context.close();}
     }
   }finally{await browser.close();}
