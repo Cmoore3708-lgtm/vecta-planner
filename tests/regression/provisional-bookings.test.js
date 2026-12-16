@@ -57,6 +57,21 @@ test('new manual jobs expose Provisional Booking and historical/website/quote ed
   assert.equal(!!modal.querySelector('#createProvisionalBooking'),kind==='manual');
  }
 });
+test('new manual job footer groups only the secondary controls after Create Job',()=>{
+ const c=setup(),modal=c.document.getElementById('jobModal'),foot=modal.querySelector('.modalFoot');
+ vm.runInContext(fs.readFileSync('public/js/vecta-job-rules.js','utf8'),c);
+ const quote=c.document.createElement('button');quote.id='createQuote';foot.append(quote);
+ const print=modal.querySelector('#printJobCard'),create=foot.querySelector('#saveJob');
+ let printed=0;print.onclick=()=>printed++;
+ c.installProvisionalBookingActions(modal,{...job,status:'booked'},null,false);
+ assert.ok(foot.classList.contains('newJobFooter'));
+ assert.equal(foot.querySelector('#saveJob'),create);
+ assert.deepEqual(Array.from(foot.querySelectorAll('.newJobSecondaryActions button'),button=>button.id),['printJobCard','createProvisionalBooking','createQuote']);
+ print.onclick();assert.equal(printed,1);
+ c.installProvisionalBookingActions(modal,job,job.id,false);
+ assert.equal(foot.querySelector('.newJobSecondaryActions'),null);
+ assert.ok(foot.querySelector('#confirmProvisionalBooking'));
+});
 test('confirmation keeps the same record and requires a confirmed cloud save',async()=>{
  const c=setup();let savedOptions;c.saveJob=async(id,callback,options)=>{savedOptions=options;assert.equal(id,job.id);c.app.jobs[0].status=c.document.getElementById('job_status').value;return true};
  assert.equal(await c.saveProvisionalBooking(job.id,true),true);assert.equal(c.app.jobs.length,1);assert.equal(c.app.jobs[0].status,'booked');assert.equal(savedOptions.requireCloud,true);
