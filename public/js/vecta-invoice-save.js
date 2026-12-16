@@ -214,8 +214,14 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
    if(!job||job.id!==paid.job_id||reg(job.registration)!==reg(paid.registration)||
       (job.invoice_id&&job.invoice_id!==paid.id))throw Error('Check the linked vehicle before completing this job.');
    if(job.archived||job.completed_at||['completed','invoiced','invoice_created','cancelled','canceled','deleted','quote','provisional'].includes(job.status)||job.visit_presence==='collected')return false;
-   if(job.booking_date>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(now())||
-      (job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))throw Error('The booking is still due; check it before marking complete.');
+   const currentTime=now(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(currentTime);
+   const rawMot=String(job.customer_note||'').match(/\[\[MOT_TIME:([^\]]+)\]\]/i)?.[1]||job.mot_time||'';
+   const motTime=String(rawMot).trim().match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+   const bookedMotLater=job.status==='booked'&&job.booking_date===today&&motTime&&
+     String(job.job_type||'').split(/[,;|]/).some(t=>/^mot(?: test)?$/i.test(t.trim()))&&
+     new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(currentTime)<motTime[1]+':'+motTime[2];
+   if(job.booking_date>today||bookedMotLater||(job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))
+     throw Error('The booking is still due; check it before marking complete.');
    if(!eligible(paid,job))throw Error('The linked job is not open for completion.');
    if(!await paperwork(job))throw Error('Save the required paperwork and use Mark complete.');
    await check();

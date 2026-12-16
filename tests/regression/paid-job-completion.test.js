@@ -24,7 +24,7 @@ test('confirmed full payment removes only the linked active job and preserves so
 test('re-edits, partial, drafts, group invoices, conflicts and non-active jobs do not complete',async()=>{
  for(const [before,after,options] of [
   [paid,paid,{}],[unpaid,{...paid,status:'draft'},{}],[paid,unpaid,{}],[unpaid,{...paid,status:'part_paid'},{}],[unpaid,{...paid,fleet_month:'2026-12'},{}],
-  [unpaid,paid,{job:{...open,registration:'QA34ABC'}}],[unpaid,paid,{job:{...open,status:'cancelled'}}],[unpaid,paid,{job:{...open,visit_presence:'collected'}}],[unpaid,paid,{job:{...open,archived:true}}],[unpaid,paid,{job:{...open,booking_date:'9999-01-01'}}],[unpaid,paid,{job:{...open,visit_presence:'missing',visit_presence_date:open.booking_date}}],[unpaid,paid,{invoices:[paid,{...unpaid,id:'duplicate'}]}],[unpaid,paid,{invoices:[unpaid]}],[unpaid,paid,{paperwork:false}]
+  [unpaid,paid,{job:{...open,registration:'QA34ABC'}}],[unpaid,paid,{job:{...open,status:'cancelled'}}],[unpaid,paid,{job:{...open,visit_presence:'collected'}}],[unpaid,paid,{job:{...open,archived:true}}],[unpaid,paid,{job:{...open,booking_date:'9999-01-01'}}],[unpaid,paid,{job:{...open,job_type:'MOT',customer_note:'[[MOT_TIME:16:30]]',drop_time:'09:00'}}],[unpaid,paid,{job:{...open,visit_presence:'missing',visit_presence_date:open.booking_date}}],[unpaid,paid,{invoices:[paid,{...unpaid,id:'duplicate'}]}],[unpaid,paid,{invoices:[unpaid]}],[unpaid,paid,{paperwork:false}]
  ]){
   const s=setup(options);assert.equal(await completePaid(before,after,s.options),false);assert.equal(s.writes.length,0);
   if(options.paperwork===false)assert.match(s.notices[0],/Payment is saved.*Do not record it again.*paperwork/);
