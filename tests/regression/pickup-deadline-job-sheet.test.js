@@ -38,10 +38,10 @@ test('pickup prompt is absent with a placeholder or an unrelated internal note',
   assert.equal(ctx.jobPickupDeadlineHtml({customer_note:'Completion deadline: by lunch'}),'');
 });
 
-test('internal editor and actual print job entry share an escaped, prominent pickup box',()=>{
+test('existing cards and printed job cards keep the escaped pickup box',()=>{
   const ctx=fixture();
   const printSheet=ctx.document.getElementById('printSheet');
-  assert.match(main,/jobPickupDeadlineHtml\(j\)\+\n'<details class="jobTypesDisclosure"/);
+  assert.match(main,/\(websiteSummary\?'':jobPickupDeadlineHtml\(j\)\)\+\n'<details class="jobTypesDisclosure"/);
   const manual={vehicle:'Manual vehicle',work_required:'Test work'};
   assert.equal(ctx.printJob(manual),true);
   assert.equal(printSheet.querySelector('[data-job-pickup-by]'),null);
