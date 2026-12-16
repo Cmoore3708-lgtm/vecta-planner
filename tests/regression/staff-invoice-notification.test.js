@@ -13,6 +13,7 @@ function setup(navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
  const events=[],tab={closed:false,document:{body:{}},location:{replace:url=>events.push(['navigate',url])},close(){this.closed=true;events.push(['close'])}};
  const inv={invoice_number:'VECTA-123',id:'i',job_id:'j',registration:'AB12 CDE',total:175,customer_phone:'07700123456',customer_email:'customer@example.com'};
  const ctx={navigator,document,console,URL,AbortSignal,render(){},financialSection:'main',view:'planner',app:{jobs:[{id:'j',registration:'AB12CDE',status:'completed',customer_account:'Staff',customer_note:'Contact preference: Email || Other: detail'}],customers:[],websiteRequests:[],invoices:[]},invoiceNotificationSaves:{},invoiceCustomerAccount:()=> 'STAFF',vehicleTaxInvoiceTitle:()=>'',invoiceEmailRecipient:i=>({email:i.customer_email,name:'Jane Smith'}),fleetInvoiceFormatRegistration:()=> 'AB12 CDE',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),closeModals:()=>document.getElementById('invoiceModal').classList.remove('open'),window:{open:()=>{events.push(['open']);return tab}},gatherInvoice:()=>inv,saveInvoice:async()=>{events.push(['save']);ctx.app.invoices=[inv];return true},createInvoiceCustomerLink:async()=>{events.push(['link']);return 'https://workshop.example/invoice?token=secure'}};
+ ctx.printInvoice=(invoice,output)=>{assert.equal(invoice,ctx.app.invoices[0]);assert.equal(output,undefined,'Use native print preview, not PDF download');events.push(['preview',invoice.id]);};
  ctx.openInvoice=id=>{
   const saved=ctx.app.invoices.find(i=>i.id===id);
   assert.ok(saved,'Must restore the confirmed invoice, not a new draft');
@@ -33,11 +34,11 @@ test('Staff Save & Message uses WhatsApp even with an older Email preference; in
  ctx.app.jobs[0].customer_note='Contact preference: WhatsApp';const w=ctx.invoiceCustomerNotification(inv,url);assert.equal(w.preferredUrl,w.whatsapp);assert.equal(new URL(w.whatsapp).hostname,'web.whatsapp.com');assert.equal(new URL(w.whatsapp).pathname,'/send');assert.equal(new URL(w.whatsapp).searchParams.get('phone'),'447700123456');
 });
 test('reserve on click before asynchronous save; open only with confirmed invoice and PDF link; repeat saves supported',async()=>{
- const {ctx,events,inv}=setup();inv.customer_email='';assert.equal(await ctx.saveInvoiceAndNotify('i'),true);assert.equal(ctx.view,'invoices');assert.equal(ctx.financialSection,'invoiceList');assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate']);assert.match(events[3][1],/^https:\/\/web\.whatsapp\.com\/send\?phone=447700123456&text=/);assert.match(new URL(events[3][1]).searchParams.get('text'),/https:\/\/workshop.example\/invoice\?token=secure/);
+ const {ctx,events,inv}=setup();inv.customer_email='';assert.equal(await ctx.saveInvoiceAndNotify('i'),true);assert.equal(ctx.view,'invoices');assert.equal(ctx.financialSection,'invoiceList');assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate','preview']);assert.match(events[3][1],/^https:\/\/web\.whatsapp\.com\/send\?phone=447700123456&text=/);assert.match(new URL(events[3][1]).searchParams.get('text'),/https:\/\/workshop.example\/invoice\?token=secure/);
  assert.ok(ctx.document.getElementById('invoiceModal').classList.contains('open'));
  assert.equal(ctx.document.getElementById('inv_customer_phone').value,'07700123456');
  assert.match(ctx.document.getElementById('invoiceModal').textContent,/VECTA-123/);
- events.length=0;assert.equal(await ctx.saveInvoiceAndNotify('i'),true);assert.equal(ctx.view,'invoices');assert.equal(ctx.financialSection,'invoiceList');assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate']);
+ events.length=0;assert.equal(await ctx.saveInvoiceAndNotify('i'),true);assert.equal(ctx.view,'invoices');assert.equal(ctx.financialSection,'invoiceList');assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate','preview']);
 });
 test('desktop invoices use WhatsApp Web; phone and iPad invoices retain the app link and identical message',()=>{
  const invoiceUrl='https://workshop.example/invoice?token=secure&view=pdf',cases=[
@@ -67,7 +68,8 @@ test('invoice preparation logs the same Web URL used by the reserved tab and fal
  await ctx.saveInvoiceAndNotify('i');
  const link=ctx.document.querySelector('a[href^="https://web.whatsapp.com/send?"]');
  assert.equal(link.getAttribute('href'),automaticUrl);
- link.click();assert.equal(ctx.document.getElementById('inv_customer_phone').value,'07700123456');assert.equal(records.length,1);assert.equal(records[0].url,automaticUrl);
+ const before=events.filter(e=>e[0]==='preview').length;
+ link.click();assert.equal(events.filter(e=>e[0]==='preview').length,before+1);assert.equal(ctx.document.getElementById('inv_customer_phone').value,'07700123456');assert.equal(records.length,1);assert.equal(records[0].url,automaticUrl);
 });
 test('failed save closes reserved window and never issues invoice link or message',async()=>{
  const {ctx,events,tab}=setup();ctx.saveInvoice=async()=>false;assert.equal(await ctx.saveInvoiceAndNotify('i'),false);assert.equal(tab.closed,true);assert.deepEqual(events.map(e=>e[0]),['open','close']);
@@ -84,7 +86,7 @@ test('missing mobile leaves invoice open without saving or falling back to email
  assert.equal(await ctx.saveInvoiceAndNotify('i'),false);assert.deepEqual(events,[]);assert.equal(ctx.app.invoices.length,0);assert.equal(modal.firstElementChild,editor);assert.equal(modal.classList.contains('open'),true);assert.match(alerts[0],/mobile number/);
 });
 test('double-click saves and prepares WhatsApp only once',async()=>{
- const {ctx,inv,events}=setup();let resolve;ctx.saveInvoice=()=>new Promise(r=>{resolve=r});const first=ctx.saveInvoiceAndNotify('i');assert.equal(await ctx.saveInvoiceAndNotify('i'),false);ctx.app.invoices=[inv];resolve(true);await first;assert.deepEqual(events.map(e=>e[0]),['open','link','navigate']);
+ const {ctx,inv,events}=setup();let resolve;ctx.saveInvoice=()=>new Promise(r=>{resolve=r});const first=ctx.saveInvoiceAndNotify('i');assert.equal(await ctx.saveInvoiceAndNotify('i'),false);ctx.app.invoices=[inv];resolve(true);await first;assert.deepEqual(events.map(e=>e[0]),['open','link','navigate','preview']);
 });
 test('NMUK Internal and Pool notifications remain email only',()=>{
  const {ctx,inv}=setup();ctx.invoiceCustomerAccount=()=> 'NMUK';
@@ -108,7 +110,7 @@ test('the explicit invoice message announces collection even before the job is m
  assert.equal(new URL(notice.email).searchParams.get('body'),notice.body);
  assert.match(new URL(notice.email).searchParams.get('subject'),/invoice$/);
  assert.equal(await ctx.saveInvoiceAndNotify('i'),true);
- assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate']);
+ assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate','preview']);
  assert.match(new URL(events[3][1]).searchParams.get('text'),/Your car is ready to collect/);
  assert.equal(job.status,'in_progress','preparing the message does not complete the job or mark it sent');
 });
