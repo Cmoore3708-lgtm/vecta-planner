@@ -197,7 +197,7 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
  const groupInvoice=inv=>inv.eom_month||inv.fleet_month||inv.fleet_customer||inv.fleet_job_ids?.length||
    ['fleet_eom','vehicle_tax_eom'].includes(inv.source);
  const reg=val=>String(val||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
- async function completePaid(previous,paid,{client,eligible,paperwork,complete,notify}){
+ async function completePaid(previous,paid,{client,eligible,paperwork,complete,notify,now=()=>new Date()}){
   if(fullPayment(previous)||!fullPayment(paid)||!paid.job_id||!reg(paid.registration)||groupInvoice(paid))return false;
   try{
    const check=async()=>{
@@ -214,10 +214,12 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
    if(!job||job.id!==paid.job_id||reg(job.registration)!==reg(paid.registration)||
       (job.invoice_id&&job.invoice_id!==paid.id))throw Error('Check the linked vehicle before completing this job.');
    if(job.archived||job.completed_at||['completed','invoiced','invoice_created','cancelled','canceled','deleted','quote','provisional'].includes(job.status)||job.visit_presence==='collected')return false;
+   if(job.booking_date>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(now())||
+      (job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))throw Error('The booking is still due; check it before marking complete.');
    if(!eligible(paid,job))throw Error('The linked job is not open for completion.');
    if(!await paperwork(job))throw Error('Save the required paperwork and use Mark complete.');
    await check();
-   const stamp=new Date().toISOString();
+   const stamp=now().toISOString();
    const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION):[^\]]+\]\]/g,'');
    const next={...job,status:'completed',archived:true,completed_at:stamp,customer_note:note+'\n[[VECTA_WORK_COMPLETED:'+stamp+']]\n[[VECTA_PAID_COMPLETION:'+stamp+']]'};
    if(await complete(job,next)!==true)throw Error('The workshop server could not confirm completion.');

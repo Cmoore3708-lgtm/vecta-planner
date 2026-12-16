@@ -14361,7 +14361,7 @@ function updateInvoicePaymentMethod(id,method){
 function completePaidJob(previous,paid){
  return window.VectaInvoiceSave.completePaid(previous,paid,{client:remoteClient,eligible:canCompleteFromInvoice,
   paperwork:j=>{var c=fleetPlannerJobCategories(j);return !(c.service&&c.mot&&j.mot_completed!==true)&&paperworkAllowsStatus(j,'completed',j.status,true)},
-  complete:async (before,next)=>{var saved=await syncSavedJobBundleInBackground(next,null,before,{requireCloud:true,quickPlannerEdit:true});if(saved===true)syncFleetMaintenanceFromJob(next);return saved},
+  complete:async (before,next)=>{var saved=await syncSavedJobBundleInBackground(next,null,before,{requireCloud:true,quickPlannerEdit:true,strict:true});if(saved===true)syncFleetMaintenanceFromJob(next);return saved},
   notify:alert});
 }
 
@@ -16443,6 +16443,7 @@ async function syncSavedJobBundleInBackground(j,linked,previous,options){
       if(jobPreflight.check_failed)throw new Error('The workshop server could not check this card for changes. Keep it open and retry.');
       if(jobPreflight.missing)throw new Error('This existing job is missing from the workshop server. It has not been recreated.');
       if(!jobPreflight.allow){
+        if(options?.strict)throw new Error('This job changed on another device. Check it before marking complete.');
         var rebased=vectaRebaseJobDraft(j,previous,jobPreflight.remote);
         if(!rebased)throw new Error('This card is out of date.'+vectaCompletionConflictFields(jobPreflight)+' The cloud copy has been loaded locally; close and reopen this card before retrying.');
         j=rebased;previous=jobPreflight.remote;
