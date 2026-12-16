@@ -296,11 +296,13 @@ function jobPartRowHtml(p,uid){
 })(window);
 
 window.applyPoolMotPresetPrice = function applyPoolMotPresetPrice(){
-  var account=document.getElementById('job_customer_account'),type=document.getElementById('job_nmuk_vehicle_type');
-  var pool=account&&type&&account.value.toUpperCase()==='NMUK'&&type.value.toUpperCase()==='POOL';
-  document.querySelectorAll('#privatePricingRows [data-mot-preset]').forEach(function(row){
-    var amount=row.querySelector('.privatePriceAmount');
-    if(pool&&Number(amount.value)===65){
+  const value=id=>String(document.getElementById(id)?.value||'').trim().toUpperCase();
+  const pool=value('job_customer_account')==='NMUK'&&value('job_nmuk_vehicle_type')==='POOL';
+  document.querySelectorAll('#privatePricingRows [data-mot-preset]').forEach(row=>{
+    const amount=row.querySelector('.privatePriceAmount');
+    if(!amount||!row.querySelector('.privatePriceDescription')?.value.trim())return;
+    if(pool&&row.dataset.poolMotPrice===undefined){
+      // The row is a generated MOT preset, regardless of the configured tariff.
       row.dataset.poolMotPrice=amount.value;
       amount.value='0';
     }else if(!pool&&row.dataset.poolMotPrice!==undefined){
