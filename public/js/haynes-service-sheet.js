@@ -331,11 +331,29 @@ const batteryVerdicts={
  retest:['amber','Charge and retest'],
  replace:['red','Replacement recommended']
 };
+function batteryVerdict(select){
+ const value=select?.value?.trim().toLowerCase();
+ return ({'replace battery':'replace','replacement recommended':'replace','good — recharge':'recharge','charge and retest':'retest'})[value]||value;
+}
 root.capBatteryHealthScore=function(document,score){
- const verdict=document.querySelector('.servicePrint .ssBatteryInputs select')?.value;
+ const verdict=batteryVerdict(document.querySelector('.servicePrint .ssBatteryInputs select'));
  const cap=verdict==='replace'?85:verdict==='recharge'||verdict==='retest'?89:null;
  return cap===null?score:Math.min(score??100,cap);
 };
+// A cached Workshop shell may have opened before the score bridge was added.
+function refreshOverallHealth(sheet){
+ if(root.updateServiceHealthScore){root.updateServiceHealthScore();return;}
+ const out=sheet.querySelector('#serviceHealthPercent'),panel=out?.closest('.ssHealth');
+ if(!out)return;
+ const groups=new Map([...sheet.querySelectorAll('.ssRagDot.selected')].map(el=>[el.dataset.group,Number(el.dataset.score||0)]));
+ const values=[...groups.values()],base=values.length?Math.round(values.reduce((total,score)=>total+score,0)/values.length):null;
+ const score=root.capBatteryHealthScore(sheet.ownerDocument,base);
+ out.textContent=score===null?'—%':score+'%';
+ if(panel){
+  panel.classList.remove('scorePass','scoreAdvisory','scoreFail');
+  if(score!==null)panel.classList.add(score>=90?'scorePass':score>=60?'scoreAdvisory':'scoreFail');
+ }
+}
 const alignmentWording='We recommend wheel alignment due to uneven tyre wear.';
 function bindBatteryAndAlignment(sheet){
  const tyreTable=sheet.querySelector('.ssTyreMeasure');
@@ -379,19 +397,19 @@ function bindBatteryAndAlignment(sheet){
  alternator.hidden=electric;
  const badge=panel.querySelector('.ssBatterySummary'),alignment=finding?.querySelector('.ssAlignmentControl input');
  const message=finding?.querySelector('.ssAlignmentSummary');
- if(!score||!verdict||!badge||!alignment||!message)return;
+ if(!score||!verdict||!badge)return;
  function refreshBattery(){
   const value=score.value.trim(), valid=/^(?:[0-9]{1,2}|100)$/.test(value);
   const invalid=!!score.validity?.badInput||!!value&&!valid;
-  const record=Object.hasOwn(batteryVerdicts,verdict.value)?batteryVerdicts[verdict.value]:null;
+  const selected=batteryVerdict(verdict);
+  const record=Object.hasOwn(batteryVerdicts,selected)?batteryVerdicts[selected]:null;
   badge.dataset.tone=invalid?'neutral':record?.[0]||'neutral';
   score.setAttribute('aria-invalid',String(invalid));
   score.title=invalid?'Enter a whole percentage from 0 to 100':'';
   badge.textContent=invalid?'Battery health score not recorded':
    valid?'We have fully tested your battery and its overall health is '+Number(value)+'%.':record?'Battery health score not recorded':'Battery test not recorded';
-  testerResult.hidden=!record;
-  testerResult.textContent=record?'Battery tester result: '+(verdict.value==='replace'?'Replace battery':record[1]):'';
-  if(sheet.isConnected)root.updateServiceHealthScore?.();
+  if(testerResult){testerResult.hidden=!record;testerResult.textContent=record?'Battery tester result: '+(selected==='replace'?'Replace battery':record[1]):'';}
+  if(sheet.isConnected)refreshOverallHealth(sheet);
  }
  function refreshAlternator(){
   const result=alternator.querySelector('input:checked')?.value;
@@ -400,10 +418,11 @@ function bindBatteryAndAlignment(sheet){
   alternatorResult.dataset.tone=result==='pass'?'green':'red';
  }
  function refreshAlignment(){
+  if(!alignment||!message)return;
   message.hidden=!alignment.checked;
   message.closest('.ssAlignmentFinding').classList.toggle('hasRecommendation',alignment.checked);
  }
- score.oninput=refreshBattery;verdict.onchange=refreshBattery;alternator.onchange=refreshAlternator;alignment.onchange=refreshAlignment;
+ score.oninput=refreshBattery;verdict.onchange=refreshBattery;alternator.onchange=refreshAlternator;if(alignment)alignment.onchange=refreshAlignment;
  refreshBattery();refreshAlternator();refreshAlignment();
 }
 function consolidateServiceNotes(sheet){

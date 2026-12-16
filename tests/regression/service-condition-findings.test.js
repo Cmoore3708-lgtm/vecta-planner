@@ -153,3 +153,18 @@ test('print preparation restores the battery section even before optional sheet 
  assert.equal(sheet.querySelector('.ssBatteryTitle').textContent,'12V battery & alternator test');
  assert.equal(badge(sheet).textContent,'Battery test not recorded');
 });
+
+test('cached shell and older saved sheet still update the overall badge when Replace battery is selected',()=>{
+ const html='<main class="servicePrint"><div class="ssLower"><div class="ssHealth scorePass"><span id="serviceHealthPercent">100%</span></div><button class="ssRagDot selected" data-group="brakes" data-score="100"></button></div></main>';
+ const {sheet,root}=sheetFrom(html);
+ sheet.querySelector('.ssAlignmentFinding').remove();
+ root.initServiceConditionFindings(sheet);
+ score(sheet).value='23';score(sheet).oninput();choose(verdict(sheet),'replace');
+ assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'85%');
+ assert.equal(sheet.querySelector('.ssHealth').classList.contains('scoreAdvisory'),true);
+ assert.match(badge(sheet).textContent,/23%/);
+ choose(verdict(sheet),'recharge');
+ assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'89%');
+ sheet.querySelector('.ssRagDot').dataset.score='50';choose(verdict(sheet),'replace');
+ assert.equal(sheet.querySelector('#serviceHealthPercent').textContent,'50%');
+});
