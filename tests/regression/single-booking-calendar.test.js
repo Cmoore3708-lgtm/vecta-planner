@@ -44,6 +44,6 @@ test('collection requires an explicit choice and retains each quarter-hour throu
   assert.equal(chosen.classList.contains('late-collection'),minutes>16*60);
   assert.match(chosen.textContent,/^\d{1,2}:\d{2} pm$/);
   assert.equal(c.document.querySelectorAll('.collection-key-note').length,1);
-  assert.equal(c.document.querySelector('.collection-key-note').textContent,'After 4 pm, we’ll confirm how to collect your keys.');
+  assert.equal(c.document.querySelector('.collection-key-note').textContent,'After 4 pm, we will confirm how to collect your keys.');
  }
 });

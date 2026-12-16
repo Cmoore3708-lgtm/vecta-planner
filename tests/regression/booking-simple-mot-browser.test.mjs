@@ -49,7 +49,7 @@ test('MOT-only booking needs no offer dismissal or unrelated repair decision',{
       assert.equal(await note.isVisible(),false,device);
       await time.selectOption('16:30');
       assert.equal(await note.isVisible(),true,device);
-      assert.match(await note.textContent(),/we’ll confirm how to collect your keys/);
+      assert.match(await note.textContent(),/we will confirm how to collect your keys/);
       assert.doesNotMatch(await time.textContent(),/leave the keys/i);
       await page.locator('#next').click();
       for(const [k,v] of [['customer_name','Synthetic Test'],['phone','07700900001'],['email','fixture@example.invalid']])
