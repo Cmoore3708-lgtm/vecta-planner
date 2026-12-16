@@ -49,7 +49,7 @@ test('date and advisory requirements disappear as each is completed',()=>{
 });
 test('loading and empty calendars describe the next possible action',()=>{
  const c=setup(3);c.state.availability_loading=true;assert.match(c.refresh(),/Wait for the available dates/);
- c.state.availability_loading=false;assert.match(c.refresh(),/Contact Vecta Motors/);
+ c.state.availability_loading=false;assert.match(c.refresh(),/Contact us to arrange a date/);
 });
 test('contact guidance updates with each field, and uploading photos cannot silently block Continue',()=>{
  const c=setup(4);assert.match(c.refresh(),/full name/);assert.match(c.refresh(),/telephone/);assert.match(c.refresh(),/email/);
