@@ -117,7 +117,7 @@ test('All Green marks the three top-ups without marking replacements or complete
 });
 
 test('Save closes paperwork and returns to its linked job only after successful persistence',async()=>{
- const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8'),start=html.indexOf('async function saveServiceSheetAndClose()'),source=html.slice(start,html.indexOf('\n',start));
+ const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8'),start=html.indexOf('async function returnToServiceJob('),source=html.slice(start,html.indexOf('function printAndSaveServiceSheet()',start));
  for(const success of [false,true]){const actions=[];const context={activeServiceJobId:'job-1',app:{jobs:[{id:'job-1'}]},saveServiceSheet:async()=>{actions.push('save');return success;},closeServicePreview:()=>actions.push('close'),openJobModal:id=>actions.push(id)};vm.runInNewContext(source,context);await context.saveServiceSheetAndClose();assert.deepEqual(actions,success?['save','close','job-1']:['save']);}
 });
 
