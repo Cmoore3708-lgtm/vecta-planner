@@ -15306,8 +15306,6 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
   allowHistoricalDates=!!allowHistoricalDates;
   if(!field)return;
   var editor=field.closest('.jobModalCard');
-  /* V246: Never allow the phone/browser native date picker to appear.
-     The Workshop Pro workload calendar is the only booking-date chooser. */
   try{field.type='text'}catch(e){}
   field.readOnly=true;
   field.inputMode='none';
@@ -15327,7 +15325,6 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
   if(isNaN(monthDate.getTime()))monthDate=new Date(selectedIso()+'T12:00:00');
 
   function mechanics(){return ((app.settings&&app.settings.mechanics)||['Alfie','Other','Anyone']).filter(Boolean).slice(0,3)}
-  /* V308: booking calendar capacity must use the same active jobs shown in the mini planner. */
   function calendarDayJobs(date){
     return (app.jobs||[]).filter(function(j){
       var st=String(j&&j.status||'').toLowerCase();
@@ -15342,8 +15339,9 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
   function dayPct(date,mech){
     return Math.min(100,Math.round(mechanicHours(calendarDayJobs(date),mech)/8*100));
   }
-  function totalPct(date){
-    var dayJobs=calendarDayJobs(date),alfie=mechanicHours(dayJobs,'Alfie'),other=mechanicHours(dayJobs,'Other');
+  function totalPct(date,dayJobs){
+    dayJobs=dayJobs||calendarDayJobs(date);
+    var alfie=mechanicHours(dayJobs,'Alfie'),other=mechanicHours(dayJobs,'Other');
     return Math.min(100,Math.round((alfie+other)/16*100));
   }
   function isoDate(y,m,d){return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
@@ -15357,15 +15355,16 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
     for(var blank=0;blank<offset;blank++)html+='<span class="v243DayBlank"></span>';
     for(var d=startDay;d<=lastDay;d++){
       var actual=new Date(y,m,d,12),date=isoDate(actual.getFullYear(),actual.getMonth(),actual.getDate()),dow=new Date(date+'T12:00:00').getDay(),past=date<today,weekend=dow===0||dow===6,disabled=dashboardMode?false:(weekend||(!allowHistoricalDates&&past));
-      var total=totalPct(date);
-      html+='<button type="button" class="v243CalendarDay '+(past?'past ':'')+(date===chosen?'selected ':'')+(disabled?'disabled':'')+'" '+(disabled?'disabled':'data-v243-calendar-day="'+date+'"')+'><b>'+actual.getDate()+(rolling&&actual.getDate()===1?' '+actual.toLocaleDateString('en-GB',{month:'short'}):'')+'</b>'+((weekend&&!dashboardMode)?'':('<small>'+total+'%</small>'))+'</button>';
+      var jobs=calendarDayJobs(date),total=totalPct(date,jobs);
+      var heat=date>today&&!weekend?window.VectaCalendarJobPopup.dayHeat?.(mechanicHours(jobs,'Alfie')*12.5,total)||'':'';
+      html+='<button type="button" class="v243CalendarDay '+(past?'past ':'')+(date===chosen?'selected ':'')+(disabled?'disabled':'')+'" '+(disabled?'disabled':'data-v243-calendar-day="'+date+'"')+heat+'><b>'+actual.getDate()+(rolling&&actual.getDate()===1?' '+actual.toLocaleDateString('en-GB',{month:'short'}):'')+'</b>'+((weekend&&!dashboardMode)?'':('<small>'+total+'%</small>'))+'</button>';
     }
-    return html+'</div>';
+    return html+'</div>'+ (window.VectaCalendarJobPopup.heatLegend||'');
   }
   function plannerHtml(date,inlineMode){return window.VectaCalendarJobPopup.plannerHtml(date,inlineMode,{mechanics:mechanics,totalPct:totalPct,dayPct:dayPct,calendarDayJobs:calendarDayJobs,plannerTechnicianLane:plannerTechnicianLane,byTime:byTime,esc:esc,niceDate:niceDate,jobTitle:jobTitle});}
 
   function render(){
-    modal.innerHTML='<div class="modalCard v243CalendarModalCard"><div class="modalHead"><div><h2>Workshop calendar</h2><p class="muted" style="margin:4px 0 0">Select a date to compare the workload.</p></div><button type="button" class="btn" data-v243-close-calendar>Close</button></div><div class="modalBody v243CalendarBody"><div class="v243CalendarPane">'+calendarHtml()+'<div class="v243Legend">Combined workshop loading</div></div><div class="v243PlannerPane">'+plannerHtml(chosen)+'</div></div></div>';
+    modal.innerHTML='<div class="modalCard v243CalendarModalCard"><div class="modalHead"><div><h2>Workshop calendar</h2><p class="muted" style="margin:4px 0 0">Select a date to compare the workload.</p></div><button type="button" class="btn" data-v243-close-calendar>Close</button></div><div class="modalBody v243CalendarBody"><div class="v243CalendarPane">'+calendarHtml()+'</div><div class="v243PlannerPane">'+plannerHtml(chosen)+'</div></div></div>';
     modal.classList.add('open');modal.setAttribute('aria-hidden','false');
   }
   function openCalendar(){
@@ -18599,8 +18598,6 @@ try{var foot=document.querySelector('.sideFoot small');if(foot)foot.textContent=
 })();
 </script>
 
-
-<!-- V318: dashboard Calendar uses Workshop Pro workload percentage calendar on desktop and phone. -->
 
 <!-- V319: Reprotec permanently classified as Contractor Fleet / 30 day account. -->
 

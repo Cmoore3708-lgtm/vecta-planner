@@ -4,6 +4,18 @@
  const doc=root.document,childId=new URLSearchParams(root.location.search).get('calendarJobPopup');
  const isChild=!!childId&&root.parent!==root;
  let active=null,childDirty=false,childOpened=false,closeAfterSave=false;
+  // The number in the square is still the combined workshop percentage.
+  // Colour uses Alfie's existing eight-hour calendar measure, before rounding.
+  const heatLegend='<div class="v243Legend">Numbers: workshop total · Colour: Alfie (red at 70%)</div>';
+  function dayHeat(alfie,total){
+    const pct=Number.isFinite(alfie)?Math.min(100,Math.max(0,alfie)):0;
+    const load=Math.min(pct/35,2);
+    const palette=[[187,247,208],[253,224,138],[252,165,165]];
+    const from=Math.min(Math.floor(load),1);
+    const colour=palette[from].map((channel,i)=>Math.round(channel+(palette[from+1][i]-channel)*(load-from)));
+    const label='Workshop '+total+'% booked; Alfie '+Math.floor(pct)+'% booked';
+    return ' data-v243-load style="background-color:rgb('+colour.join(',')+')" title="'+label+'"';
+  }
   function calendarPlannerHtml(date,inlineMode,context){
     const {mechanics,totalPct,dayPct,calendarDayJobs,plannerTechnicianLane,byTime,esc,niceDate,jobTitle}=context;
     var mechs=mechanics(),start=8,end=17,px=44,height=(end-start)*px;
@@ -72,7 +84,7 @@
   dialog.addEventListener('cancel',event=>{event.preventDefault();closeActive(true);});
   dialog.showModal();
  }
- root.VectaCalendarJobPopup={open,requestClose,mergeQueuedJobs,plannerHtml:calendarPlannerHtml,
+ root.VectaCalendarJobPopup={open,requestClose,mergeQueuedJobs,plannerHtml:calendarPlannerHtml,dayHeat,heatLegend,
   openEditor(id,jobs,isDeleted,openJob){
    if(doc.body.classList.contains('vectaStartupLoading'))return 'loading';
    const job=jobs.find(row=>String(row.id)===String(id)&&!isDeleted(row));
