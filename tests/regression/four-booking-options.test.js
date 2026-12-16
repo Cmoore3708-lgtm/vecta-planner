@@ -91,7 +91,7 @@ test('NEVOS question and required answer apply only to Nissan Qashqai and Juke v
 });
 
 
-test('other work examples show for every work selection with the existing car rule',()=>{
+test('other work examples retain the car rule and are skipped in the standalone MOT path',()=>{
  for(const job_types of [[],['Service'],['MOT'],['Tyres'],['Other'],['Service','Tyres']]){
   const context=vm.createContext({state:{form:{job_types}},haynesState:{vehicle:{make:'Nissan',model:'Juke',imageUrl:'https://www.haynespro-assets.com/workshop/images/123.svg'}},esc});
   vm.runInContext(fn('otherWorkOptionsHtml','workTypeCardsHtml'),context);
@@ -99,7 +99,7 @@ test('other work examples show for every work selection with the existing car ru
   assert.equal(document.querySelector('h3').textContent,'Other work we do');
   assert.equal(document.querySelector('img'),null);
  }
- assert.ok(html.includes('${otherWorkOptionsHtml()}<label>Describe what work'));
+ assert.match(html,/motOnlyBooking\(\)\?`<details class="booking-optional-note"[\s\S]*?:otherWorkOptionsHtml\(\)\+`<label>Describe what work/);
 });
 
 
