@@ -162,3 +162,26 @@ test('Save & Message and direct email omit collection when an MOT is still due o
   assert.match(ctx.invoiceCustomerNotification(inv).body,/Your car has been collected/);
  }
 });
+
+
+test('WhatsApp asks for payment before collection exactly once, immediately before the thank-you',()=>{
+ const {ctx,inv}=setup({userAgent:'iPhone'}), job=ctx.app.jobs[0];
+ const sentence='Please make payment before collecting your vehicle.';
+ const draft=()=>ctx.invoiceCustomerNotification(inv,'https://workshop.example/invoice?token=secure');
+ for(const invoice of [{status:'saved',payment_method:''},{status:'part_paid',payment_method:'card'}]){
+  Object.assign(inv,invoice);
+  const notice=draft(),message=new URL(notice.whatsapp).searchParams.get('text');
+  assert.ok(message.endsWith(sentence+' Thank you for your custom.'));
+  assert.equal(message.split(sentence).length,2);
+  assert.equal(notice.body,message);
+  assert.doesNotMatch(new URL(notice.email).searchParams.get('body'),/before collecting your vehicle/);
+ }
+ for(const invoice of [{status:'paid',payment_method:''},{status:'saved',payment_method:'bacs'},{status:'void',payment_method:''},{status:'saved',payment_method:'',total:0}]){
+  Object.assign(inv,invoice);
+  assert.doesNotMatch(draft().body,/before collecting your vehicle/);
+ }
+ Object.assign(inv,{status:'saved',payment_method:'',total:175});
+ Object.assign(job,{booking_date:'2026-12-16',visit_presence_date:'2026-12-16',visit_presence:'collected'});
+ assert.match(draft().body,/Your car has been collected/);
+ assert.doesNotMatch(draft().body,/before collecting your vehicle/);
+});

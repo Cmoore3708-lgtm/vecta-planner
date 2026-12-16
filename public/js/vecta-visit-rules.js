@@ -26,6 +26,11 @@
     const billing=invoiceState(invoice,job||{id:invoice.job_id,registration:invoice.registration});
     return billing==='paid'?body.replace('We will send a payment link from BeePaid via text message shortly…','Your invoice has been paid.'):body;
   }
+  function whatsappInvoiceMessage(body,invoice,job){
+    const collected=job?.booking_date&&job.visit_presence_date===job.booking_date&&job.visit_presence==='collected';
+    if(collected||!(Number(invoice.total)>0)||invoiceState(invoice,job||{id:invoice.job_id,registration:invoice.registration})!=='due')return body;
+    return body.replace(/ Thank you for your custom\.$/,' Please make payment before collecting your vehicle. Thank you for your custom.');
+  }
   const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'});
-  root.VectaVisitRules={labels,state,finished,invoiceState,invoiceMessage,today:()=>dayFormat.format(new Date())};
+  root.VectaVisitRules={labels,state,finished,invoiceState,invoiceMessage,whatsappInvoiceMessage,today:()=>dayFormat.format(new Date())};
 })(globalThis);
