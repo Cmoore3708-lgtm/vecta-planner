@@ -469,7 +469,7 @@
  function install(){
   if(!document.querySelector('main.main>header.top'))return;
   const interrupted=readConfirmationDraft();
-  if(!mechanic()&&interrupted?.jobId)confirmation({id:interrupted.jobId});
+  if(!mechanic()&&interrupted?.jobId)confirmation({id:interrupted.jobId},{emailOnly:interrupted.emailOnly===true});
   popup=node('aside');popup.className='portalWorkshopPopup';popup.hidden=true;popup.setAttribute('aria-label','Customer portal notification');document.body.append(popup);
   let busy=false;
   refreshQueue=async()=>{
@@ -544,9 +544,25 @@
   const draft={jobId:job.id,edits:{}};
   storeConfirmationDraft(draft);return draft;
  }
- async function confirmation(job){
+ function walkInConfirmationButton(foot,job){
+  if(mechanic()||job.archived||(job.card_type&&job.card_type!=='job')||!job.registration||
+     !['booked','arrived','in_progress'].includes(job.status)||foot.querySelector('#walkInConfirmation'))return;
+  const control=button('Email confirmation',()=>{
+   if(!String(job.customer_email||'').trim()){
+    window.alert('Save a customer email address on the job card first.');
+    return;
+   }
+   return confirmation(job,{emailOnly:true});
+  });
+  control.id='walkInConfirmation';
+  control.title='Review the confirmation email using the saved booking details';
+  foot.append(control);
+ }
+ async function confirmation(job,{emailOnly=false}={}){
   if(document.querySelector('dialog.portalEmailDialog'))return;
   const draft=prepareConfirmation(job);
+  if(emailOnly)draft.emailOnly=true;else delete draft.emailOnly;
+  storeConfirmationDraft(draft);
   function forget(){try{sessionStorage.removeItem(confirmationKey);}catch{}}
 
   const dialog=node('dialog');dialog.className='portalEmailDialog';
@@ -581,7 +597,7 @@
    submittedEdits??=editable?edits():{};
    sending=true;send.disabled=true;lock();status.textContent='Sending…';
    try{
-    const result=await api('confirmation-send',{job_id:job.id,edits:submittedEdits});dirty=false;
+    const result=await api('confirmation-send',{job_id:job.id,edits:submittedEdits,...(emailOnly?{email_only:true}:{})});dirty=false;
     status.textContent=result.audit_pending?'Accepted by the email provider; the delivery record needs checking.':'Confirmation email sent.';
     hint.textContent='The sent wording is recorded in Messages.';
     window.dispatchEvent?.(new Event('vecta-portal-changed'));
@@ -616,6 +632,6 @@
    for(const notification of await registration?.getNotifications?.()||[])if(bookingCount===0&&notification.tag==='vecta-website-bookings')notification.close();
   }).catch(()=>{});
  }
- window.VectaPortalWorkshop={mount,mountInbox,confirmation,prepareConfirmation,clearBookingNotifications,showResponse};
+ window.VectaPortalWorkshop={mount,mountInbox,confirmation,walkInConfirmationButton,prepareConfirmation,clearBookingNotifications,showResponse};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
