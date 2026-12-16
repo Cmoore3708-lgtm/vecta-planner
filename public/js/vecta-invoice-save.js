@@ -199,6 +199,37 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
  const reg=val=>String(val||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const issuedInvoice=inv=>!!inv&&['saved','sent','paid','part_paid'].includes(String(inv.status||'').toLowerCase())&&
   !!String(inv.invoice_number||'').trim()&&Array.isArray(inv.lines)&&inv.lines.length>0;
+ function bookingGuards(job,isMot,currentTime){
+   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(currentTime);
+   const rawMot=String(job.customer_note||'').match(/\[\[MOT_TIME:([^\]]+)\]\]/i)?.[1]||job.mot_time||'';
+   const motTime=String(rawMot).trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+   const todayMot=job.booking_date===today&&(isMot?.(job)||
+     String(job.job_type||'').split(/[,;|]/).some(t=>/^mot(?: test)?$/i.test(t.trim())));
+   const motUnfinished=todayMot&&!(job.mot_completion_confirmed===true&&job.mot_completed===true);
+   const motNotStarted=motUnfinished&&motTime&&
+     new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(currentTime)<motTime[1].padStart(2,'0')+':'+motTime[2];
+   return {motUnfinished,notDue:job.booking_date>today||motNotStarted||(job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date)};
+ }
+ // Keep an explicit unfinished-work decision for this invoice and visit on this device.
+ const collectionHolds=new Set();
+ const holdKey=(inv,job)=>'vecta:invoice-collection-hold:'+inv.id+':'+job.id+':'+job.booking_date;
+ function holdCollection(inv,job){
+  const key=holdKey(inv,job);collectionHolds.add(key);
+  try{root.localStorage?.setItem(key,'1')}catch{}
+ }
+ function collectionHeld(inv,job){
+  const key=holdKey(inv,job);
+  if(collectionHolds.has(key))return true;
+  try{return root.localStorage?.getItem(key)==='1'}catch{return false}
+ }
+ function collectionSentence(inv,job,tax,isMot,now=new Date()){
+  if(!inv?.job_id||!job||String(job.id)!==String(inv.job_id)||groupInvoice(inv)||tax||
+     !reg(inv.registration)||reg(inv.registration)!==reg(job.registration)||
+     /^(?:void|cancelled|canceled|deleted|refunded)$/i.test(inv.status)||/^(?:cancelled|canceled|deleted)$/i.test(job.status))return '';
+  if(job.booking_date&&job.visit_presence==='collected'&&job.visit_presence_date===job.booking_date)return 'Your car has been collected.';
+  if(!['completed','invoiced','invoice_created'].includes(job.status)&&(bookingGuards(job,isMot,now).notDue||collectionHeld(inv,job)))return '';
+  return 'Your car is ready to collect.';
+ }
  async function completePaid(previous,paid,options){
   if(fullPayment(previous)||!fullPayment(paid))return false;
   return completeLinked(paid,options,fullPayment,false);
@@ -226,20 +257,15 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
    if(!job||job.id!==paid.job_id||reg(job.registration)!==reg(paid.registration)||
       (job.invoice_id&&job.invoice_id!==paid.id))throw Error('Check the linked vehicle before completing this job.');
    if(job.archived||job.completed_at||['completed','invoiced','invoice_created','cancelled','canceled','deleted','quote','provisional'].includes(job.status)||job.visit_presence==='collected')return false;
-   const currentTime=now(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(currentTime);
-   const rawMot=String(job.customer_note||'').match(/\[\[MOT_TIME:([^\]]+)\]\]/i)?.[1]||job.mot_time||'';
-   const motTime=String(rawMot).trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
-   const todayMot=job.booking_date===today&&(isMot?.(job)||
-     String(job.job_type||'').split(/[,;|]/).some(t=>/^mot(?: test)?$/i.test(t.trim())));
-   const motUnfinished=todayMot&&!(job.mot_completion_confirmed===true&&job.mot_completed===true);
-   const motNotStarted=motUnfinished&&motTime&&
-     new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(currentTime)<motTime[1].padStart(2,'0')+':'+motTime[2];
-   if(job.booking_date>today||motNotStarted||(job.visit_presence==='missing'&&job.visit_presence_date===job.booking_date))
-     throw Error('The booking is still due; use Mark complete after the work is done.');
+   const {motUnfinished,notDue}=bookingGuards(job,isMot,now());
+   if(notDue){
+    holdCollection(paid,job);
+    throw Error('The booking is still due; use Mark complete after the work is done.');
+   }
    if(!eligible(paid,job))throw Error('The linked job is not open for completion.');
    if(!await paperwork(job))throw Error('Save the required paperwork and use Mark complete.');
    // The appointment start and a paid invoice do not prove a test took place.
-   if(motUnfinished&&confirmMot(job)!==true)return false;
+   if(motUnfinished&&confirmMot(job)!==true){holdCollection(paid,job);return false;}
    await check();
    const stamp=now().toISOString();
    const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION|INVOICE_COMPLETION):[^\]]+\]\]/g,'');
@@ -264,6 +290,6 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
   }
   return true;
  }
- root.VectaInvoiceSave={create,payment,edit,prepareMileage,completePaid,completeIssued,recordPayment,paidDate,setPaidDate,dateForChange};
+ root.VectaInvoiceSave={create,payment,edit,prepareMileage,completePaid,completeIssued,collectionSentence,recordPayment,paidDate,setPaidDate,dateForChange};
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);

@@ -120,7 +120,7 @@ test('background caching includes optional tools without executing them and cann
 
 test('paid-invoice helper upgrades with the planner and preserves last-known data',async()=>{
  const w=worker(),manager=await w.caches.open('vecta-workshop-pro-manager-shell-v1'),data=await w.caches.open('vecta-workshop-pro-data-last-known-v1');
- const old='/js/vecta-invoice-save.js?v=20261216-paid-completion';
+ const old='/js/vecta-invoice-save.js?v=20261216-invoice-completion';
  const revised=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8').match(/src="(\/js\/vecta-invoice-save\.js\?[^"]+)"/)[1];
  assert.notEqual(revised,old);
  assert.ok(w.run('CORE').includes(revised));

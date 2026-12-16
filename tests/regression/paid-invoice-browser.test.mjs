@@ -16,7 +16,7 @@ const invoice={id:invoiceId,job_id:id,registration:baseJob.registration,invoice_
 // Invoice archive uses the real conditional payment writer. Editor and job cloud
 // persistence are already covered by finance-integrity; this test drives their UI wiring.
 const fixture=`window.qaPayment=function(job,invoice,failWrite){
- const actions=[];let saved={...invoice};
+ const actions=[],drafts=[];let saved={...invoice};
  remoteClient={from(table){let many=false,patch;return {
   select(){return this},eq(){return this},single(){return this},maybeSingle(){return this},
   limit(){many=true;return this},update(row){patch=row;return this;},
@@ -35,11 +35,11 @@ const fixture=`window.qaPayment=function(job,invoice,failWrite){
   const completed=job.work_required!=='Incomplete Full Service'?'<span class="selected"></span>':'';
   return {job_id:job.id,html:'<div class="servicePrint" data-sheet-type="service"><span class="ssMileageEntry">24111</span><table class="ssOps"><tr data-booked-required="true"><td>Oil and filter</td><td class="ssDone">'+completed+'</td></tr></table></div>'};
  };
- reserveInvoiceMessageWindow=()=>null;promptInvoiceCustomerNotification=async()=>{actions.push('notice-prepared');};
+ reserveInvoiceMessageWindow=()=>null;promptInvoiceCustomerNotification=async(inv)=>{drafts.push(invoiceCustomerNotification(inv,'https://example.invalid/invoice').body);actions.push('notice-prepared');};
  persistInvoicePaymentMethod=async()=>true;persistMainSettings=async()=>true;
  syncFleetMaintenanceFromJob=()=>{};
  return {
-  actions,open:openInvoice,job:()=>app.jobs.find(x=>x.id===job.id),
+  actions,drafts,open:openInvoice,job:()=>app.jobs.find(x=>x.id===job.id),
   payment:()=>app.invoices.find(x=>x.id===invoice.id)?.payment_method,
   exists:()=>app.invoices.some(x=>x.id===invoice.id),
   active:()=>plannerLaneActiveJobs(job.booking_date,job.technician).length
@@ -65,7 +65,8 @@ test('recording full payment leaves only eligible jobs off the active planner on
    ['Desktop Chrome','create','created','in_progress'],
    ['iPhone 13','create-message','created','in_progress'],
    ['iPhone 13','create','create-rejected','in_progress'],
-   ['Desktop Chrome','create','create-early','arrived','10:01'],
+   ['Desktop Chrome','create-message','create-early','arrived','10:01'],
+   ['iPhone 13','create-message','decline','arrived','10:00'],
    ['iPhone 13','create-service','created','in_progress'],
    ['Desktop Chrome','create-service','missing-check','in_progress']
   ]){
@@ -117,7 +118,12 @@ test('recording full payment leaves only eligible jobs off the active planner on
       if(mode==='create-message')await page.waitForFunction(()=>qa.actions.includes('notice-prepared'));
       assert.equal(await page.evaluate(()=>qa.payment()),'');
       assert.equal(await page.evaluate(()=>qa.active()),blocked?1:0);
-      assert.deepEqual(await page.evaluate(()=>qa.actions),blocked?['invoice-confirmed']:['invoice-confirmed','job-confirmed',...(mode==='create-message'?['notice-prepared']:[])]);
+      assert.deepEqual(await page.evaluate(()=>qa.actions),['invoice-confirmed',...(blocked?[]:['job-confirmed']),...(mode==='create-message'?['notice-prepared']:[])]);
+      if(mode==='create-message'){
+       const [draft]=await page.evaluate(()=>qa.drafts);
+       if(blocked){assert.match(draft,/Your invoice is ready/);assert.doesNotMatch(draft,/ready to collect/);}
+       else assert.match(draft,/Your car is ready to collect/);
+      }
      }
      if(outcome==='created')assert.deepEqual(messages,[]);
      assert.deepEqual(errors,[]);
