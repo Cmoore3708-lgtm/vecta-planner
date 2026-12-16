@@ -11,7 +11,7 @@ test('MOT progress flips on the London booked time, independently of drop-off or
 });
 test('no inferred progress for mixed, provisional, absent or unscheduled bookings; later stages win',()=>{
  const now='2026-07-16T14:30:00Z';
- for(const overrides of [{job_type:'MOT || Full Service'},{status:'provisional'},{archived:true},{customer_note:'',drop_time:'08:00'},{customer_note:'[[MOT_TIME:25:00]]'},{visit_presence:'missing',visit_presence_date:base.booking_date}])assert.equal(at(now,overrides).stage,'waiting');
+ for(const overrides of [{job_type:'MOT || Full Service'},{job_types:['MOT','Full Service']},{work_required:'MOT and fit rear brake pads'},{status:'provisional'},{archived:true},{customer_note:'',drop_time:'08:00'},{customer_note:'[[MOT_TIME:25:00]]'},{visit_presence:'missing',visit_presence_date:base.booking_date}])assert.equal(at(now,overrides).stage,'waiting');
  assert.equal(at(now,{status:'completed'}).stage,'ready');
  assert.equal(at(now,{visit_presence:'collected',visit_presence_date:base.booking_date}).title,'Vehicle collected');
 });
