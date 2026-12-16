@@ -11,7 +11,7 @@ import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 
 const run=promisify(execFile),main=readFileSync('index.html','utf8');
 const popupSource=readFileSync('public/js/calendar-job-popup.js','utf8');
-const planner=popupSource.slice(popupSource.indexOf('  function calendarPlannerHtml('),popupSource.indexOf(' function mergeQueuedJobs('));
+const planner=popupSource.slice(popupSource.indexOf('  const heatLegend='),popupSource.indexOf(' function mergeQueuedJobs('));
 const start=main.indexOf('function installNewJobAvailabilityCalendar(');
 const calendar=main.slice(start,main.indexOf('\n\nfunction previousVehicleWork(',start));
 
@@ -24,14 +24,17 @@ function fixture(mechanic,dashboard){
   `<script>
   const app={settings:{mechanics:['Alfie','Chris','Anyone']},jobs:[
    {id:'short-job',registration:'AB12 CDE',booking_date:'2026-11-18',drop_time:'08:00',technician:'Alfie',status:'booked',work_required:'Full service and front brake inspection',estimated_hours:.5},
-   {id:'long-job',registration:'CD34 EFG',booking_date:'2026-11-18',drop_time:'09:00',technician:'Chris',status:'booked',work_required:'Investigate intermittent engine warning light',estimated_hours:2}
+   {id:'long-job',registration:'CD34 EFG',booking_date:'2026-11-18',drop_time:'09:00',technician:'Chris',status:'booked',work_required:'Investigate intermittent engine warning light',estimated_hours:2},
+   ...[ ['18',0], ['19',2.8], ['20',5.2], ['23',5.6], ['24',8] ].filter(([,hours])=>hours).map(([day,estimated_hours])=>({id:'load-'+day,booking_date:'2026-11-'+day,technician:'Alfie',status:'booked',estimated_hours})),
+   {id:'other-only',booking_date:'2026-11-17',technician:'Other',status:'booked',estimated_hours:8},
+   {id:'cancelled',booking_date:'2026-11-17',technician:'Alfie',status:'cancelled',estimated_hours:8}
   ]};
   const editingJobId='current-job',opened=[];
   const selectedIso=()=> '2026-11-18',todayIso=()=> '2026-11-16',esc=v=>String(v||''),niceDate=v=>v;
-  const isVehicleTaxJob=()=>false,vectaJobIsDeletedForLists=()=>false,isUnallocatedJob=()=>false,plannerTechnicianLane=v=>v,mechanicHours=()=>1,byTime=()=>0,jobTitle=()=> 'Work';
+  const isVehicleTaxJob=()=>false,vectaJobIsDeletedForLists=()=>false,isUnallocatedJob=()=>false,plannerTechnicianLane=v=>v,mechanicHours=(jobs,name)=>jobs.filter(j=>j.technician===name).reduce((sum,j)=>sum+j.estimated_hours,0),byTime=()=>0,jobTitle=()=> 'Work';
   const openJobModal=id=>opened.push(id),confirm=()=>{throw Error('Unexpected discard prompt')};
   ${planner}
-  window.VectaCalendarJobPopup={plannerHtml:calendarPlannerHtml,open:openJobModal};
+  window.VectaCalendarJobPopup={plannerHtml:calendarPlannerHtml,dayHeat,heatLegend,open:openJobModal};
   ${calendar}
   installNewJobAvailabilityCalendar(true,'${field}');
   ${dashboard?"document.getElementById('currentDate').onclick({preventDefault(){}});":"document.querySelector('.bookingDateDisclosure').open=true;"}
@@ -54,8 +57,16 @@ function fixture(mechanic,dashboard){
     previous.remove();
    }
    const fontSize=getComputedStyle(cards[0]).fontSize,registrationSize=getComputedStyle(cards[0].querySelector('b')).fontSize;
+   const day=n=>document.querySelector('[data-v243-calendar-day="2026-11-'+n+'"]');
+   const backgrounds=[17,19,20,23,24].map(n=>day(n)&&getComputedStyle(day(n)).backgroundColor);
+   const legend=document.querySelector('.v243Legend').textContent;
+   const shownTotal=day(17)?.querySelector('small').textContent;
+   const thresholdTitle=day(23)?.title;
+   const weekendTint=!!day(22)?.hasAttribute('data-v243-load');
+   const pastTint=!!day(13)?.hasAttribute('data-v243-load');
+   // Dashboard shows the whole month; the booking picker rolls from the 18th.
    cards[0].click();
-   parent.postMessage({width:innerWidth,mechanic:${mechanic},dashboard:${dashboard},differences,fontSize,registrationSize,opened,cardCount:cards.length},'*');
+   parent.postMessage({width:innerWidth,mechanic:${mechanic},dashboard:${dashboard},differences,fontSize,registrationSize,opened,cardCount:cards.length,backgrounds,legend,shownTotal,thresholdTitle,weekendTint,pastTint},'*');
   });
   </script>`;
 }
@@ -78,6 +89,11 @@ test('clickable calendar cards match the original compact div appearance on Main
   for(const row of rows){
    const context=JSON.stringify(row);assert.deepEqual(row.differences,[],context);
    assert.equal(row.fontSize,'8px',context);assert.equal(row.registrationSize,'9px',context);
+   assert.deepEqual(row.backgrounds,[row.dashboard?'rgb(187, 247, 208)':null,'rgb(253, 224, 138)','rgb(252, 173, 161)','rgb(252, 165, 165)','rgb(252, 165, 165)'],context);
+   if(row.dashboard)assert.equal(row.shownTotal,'50%',context);
+   assert.match(row.legend,/Numbers: workshop total · Colour: Alfie/);
+   assert.equal(row.thresholdTitle,'Workshop 35% booked; Alfie 70% booked',context);
+   assert.equal(row.weekendTint,false,context);assert.equal(row.pastTint,false,context);
    assert.equal(row.cardCount,2,context);assert.deepEqual(row.opened,['short-job'],context);
   }
  }finally{rmSync(dir,{recursive:true,force:true});}

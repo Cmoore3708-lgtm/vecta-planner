@@ -910,3 +910,6 @@
 .jobBookingSection .motDayBookingsList{list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0}
 .jobBookingSection .motDayBookingsList li{overflow-wrap:anywhere}
 @media(max-width:680px){.jobBookingSection .motAppointmentGroup{grid-template-columns:minmax(0,1fr);gap:6px}}
+
+/* Keep date numbers and percentages readable on tinted calendar days. */
+.v243CalendarDay[data-v243-load],.v243CalendarDay[data-v243-load] small{color:#1e293b}
