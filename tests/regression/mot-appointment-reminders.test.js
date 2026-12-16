@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {parseHTML} from 'linkedom';
-import {dispatchMotAppointmentReminders} from '../../lib/mot-appointment-reminders.js';
+import {dispatchMotAppointmentReminders,motReminderPayload} from '../../lib/mot-appointment-reminders.js';
 import {dueMotAppointments,motAppointment,startMotAppointmentReminders} from '../../public/js/vecta-mot-reminders.js';
 
 test('claims only explicit open MOTs within 20 minutes once per manager device, with retries and moved times',async()=>{
@@ -72,7 +72,7 @@ test('background push expires at the appointment, retries independently and neve
  assert.deepEqual(payloads.map(([name])=>name),['phone','pc']);
  for(const [,p,o] of payloads){
   assert.match(p.title,/11:30.*ZZ99 ZZZ/);
-  assert.match(p.body,/Example Hatchback/);assert.doesNotMatch(JSON.stringify(p),/Must not appear/);
+  assert.equal(p.body,'Example Hatchback');assert.equal(p.notification.body,p.body);assert.doesNotMatch(JSON.stringify(p),/Must not appear/);
   assert.equal(p.web_push,8030);assert.equal(p.taskReminder,true);
   assert.equal(p.notification.navigate,'https://vecta-planner.vercel.app/?view=planner&mot_job='+jobId+'&mot_at='+Date.parse('2026-12-08T11:30:00Z'));
   assert.equal(p.notification.silent,false);assert.equal(p.app_badge,undefined);assert.equal(p.notification.app_badge,undefined);
@@ -80,6 +80,15 @@ test('background push expires at the appointment, retries independently and neve
  }
  assert.deepEqual(calls.map(([,options])=>options.method),['POST','GET','PATCH','PATCH','DELETE']);
  assert.match(calls[4][0],/expired-subscription/);
+});
+
+test('a missing vehicle description uses a short MOT-specific fallback in both notifications',()=>{
+ const row={job_id:'11111111-1111-4111-8111-111111111111',appointment_at:'2026-12-16T11:00:00Z',appointment_time:'11:00'};
+ const payload=motReminderPayload(row);
+ assert.equal(payload.title,'MOT at 11:00');
+ assert.equal(payload.body,'MOT appointment');
+ assert.equal(payload.notification.body,payload.body);
+ assert.match(payload.notification.navigate,/mot_job=/);
 });
 
 const sample={id:'test',booking_date:'2026-12-08',job_type:'Full Service || MOT',status:'booked',drop_time:'09:00',customer_note:'[[MOT_TIME:11:30]]',registration:'SAMPLE',vehicle:'Sample hatchback'};
