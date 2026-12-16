@@ -13010,6 +13010,7 @@ function vectaInstallTrackingLink(id,foot){
   var button=document.createElement('button');button.type='button';button.id='customerTrackingLink';button.className='btn';button.textContent='Customer portal link';
   button.onclick=async function(){button.disabled=true;try{var result=await vectaProgressRequest({action:'link',job_id:id});prompt('Private customer tracking link — copy and send to the customer:',result.url);}catch(error){alert(error.message);}finally{button.disabled=false;}};
   foot.appendChild(button);
+  if(!isWebsiteBookingJob(job))window.VectaPortalWorkshop?.walkInConfirmationButton(foot,job);
 }
 function vectaStartCustomerProgress(id){
   if(window.VECTA_MECHANIC_DEPLOYMENT!==true||!navigator.onLine)return;
