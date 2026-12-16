@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {paymentCompletionEvent,paymentCompletionStamp} from '../../lib/paid-job-completion.js';
 import '../../public/js/vecta-invoice-save.js';
-const {completePaid}=globalThis.VectaInvoiceSave;
+const {completePaid,completeIssued}=globalThis.VectaInvoiceSave;
 const unpaid={id:'invoice',job_id:'job',registration:'QA12ABC',status:'saved',total:65,lines:[{}],updated_at:'2026-12-16T14:00:00Z'};
 const paid={...unpaid,payment_method:'card',lines:[{invoice_paid_date:'2026-12-16'}],updated_at:'2026-12-16T15:00:00Z'};
 const open={id:'job',booking_date:'2026-12-16',status:'booked',registration:'QA12 ABC',customer_note:'Documented work',mileage:24111};
@@ -56,6 +56,31 @@ test('same-day MOT payment never substitutes for completed work',async()=>{
  const noPaperwork=setup({job:base,paperwork:false});
  noPaperwork.options.confirmMot=()=>assert.fail('The handover prompt must not bypass required paperwork');
  assert.equal(await completePaid(unpaid,paid,noPaperwork.options),false);
+});
+
+test('creating a verified invoice completes an eligible job without recording payment',async()=>{
+ const issued={...unpaid,invoice_number:'QA-8891',payment_method:'',source:'workshop_early'};
+ const good=setup({invoices:[issued]});
+ assert.equal(await completeIssued(issued,good.options),true);
+ const after=good.writes[0][1];
+ assert.equal(after.status,'completed');
+ assert.equal(paymentCompletionStamp(after),Date.parse(after.completed_at));
+ assert.match(after.customer_note,/VECTA_INVOICE_COMPLETION/);
+ assert.equal(issued.payment_method,'');
+ for(const options of [
+  {job:{...open,booking_date:'2026-12-17'}},{job:{...open,status:'cancelled'}},
+  {job:{...open,visit_presence:'missing',visit_presence_date:open.booking_date}},
+  {job:{...open,job_type:'MOT',customer_note:'[[MOT_TIME:16:30]]'}},{paperwork:false}
+ ]){
+  const s=setup({invoices:[issued],...options});
+  assert.equal(await completeIssued(issued,s.options),false);
+  assert.equal(s.writes.length,0);
+ }
+ for(const inv of [{...issued,status:'draft'},{...issued,status:'void'}, {...issued,invoice_number:''},{...issued,fleet_job_ids:['group']} ]){
+  const s=setup({invoices:[inv]});
+  assert.equal(await completeIssued(inv,s.options),false);
+  assert.equal(s.writes.length,0);
+ }
 });
 
 test('only matching payment completion notification is suppressed',()=>{

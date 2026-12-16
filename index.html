@@ -9237,7 +9237,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-paperwork-cache.js"></script>
 <script src="/js/vecta-ev-service.js?v=20261216-paid-completion"></script>
 <script src="/js/vecta-paperwork-recovery.js"></script>
-<script src="/js/vecta-invoice-save.js?v=20261216-mot-payment"></script>
+<script src="/js/vecta-invoice-save.js?v=20261216-invoice-completion"></script>
 <script src="/js/vecta-job-rules.js"></script>
 <script src="/js/vecta-next-time.js"></script>
 <script src="/js/vecta-tyre-booking.js"></script>
@@ -9271,7 +9271,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-message-summary.js" defer></script><script src="/js/vecta-portal-workshop.js" defer></script>
 <link rel="stylesheet" href="/js/vecta-portal-workshop.css">
 <script src="/js/vecta-visit-rules.js?v=20261210-invoice-collection"></script>
-<script src="/js/vecta-visit-board.js" defer></script>
+<script src="/js/vecta-visit-board.js?v=20261216-invoiced-work" defer></script>
 <link rel="stylesheet" href="/js/vecta-visit-board.css">
 <link rel="stylesheet" href="/js/vecta-parts-reminder.css">
 <script src="/js/vecta-parts-reminder.js" defer></script>
@@ -14357,11 +14357,12 @@ function updateInvoicePaymentMethod(id,method){
   remoteClient,navigator.onLine,saveLocal,render,persistInvoicePaymentMethod,completePaidJob);
 }
 
-function completePaidJob(previous,paid){
- return window.VectaInvoiceSave.completePaid(previous,paid,{client:remoteClient,eligible:canCompleteFromInvoice,isMot:hasMotJobType,
+function completePaidJob(previous,paid,issued){
+ var options={client:remoteClient,eligible:canCompleteFromInvoice,isMot:hasMotJobType,
   paperwork:j=>{var c=fleetPlannerJobCategories(j);return !(c.service&&c.mot&&j.mot_completed!==true)&&paperworkAllowsStatus(j,'completed',j.status,true)},
   complete:async (before,next)=>{var saved=await syncSavedJobBundleInBackground(next,null,before,{requireCloud:true,quickPlannerEdit:true,strict:true});if(saved===true)syncFleetMaintenanceFromJob(next);return saved},
-  notify:alert});
+  notify:alert};
+ return issued?window.VectaInvoiceSave.completeIssued(paid,options):window.VectaInvoiceSave.completePaid(previous,paid,options);
 }
 
 function invoiceArchiveSearchText(inv){
@@ -16888,7 +16889,7 @@ function canCompleteFromInvoice(inv,job){
 async function saveInvoiceAndComplete(id){
   if(window.VECTA_MECHANIC_DEPLOYMENT)return false;
   var button=document.getElementById('completeInvoiceJob');
-  if(!button||button.disabled)return false;
+  if(!button||button.disabled||!app.invoices.some(x=>x.id===id))return false;
   if(await saveInvoice(id)!==true)return false;
   var inv=(app.invoices||[]).find(x=>String(x.id)===String(id));
   try{
@@ -16916,7 +16917,7 @@ function openInvoice(id,preset){
   var isFleetEomInvoice=!!(inv.fleet_customer||inv.fleet_month||inv.eom_month||inv.source==='fleet_eom'||inv.source==='vehicle_tax_eom'||String(inv.registration||'').trim().toUpperCase()==='FLEET ACCOUNT'||String(inv.registration||'').trim().toUpperCase()==='NMUK TAX'||/^Monthly fleet work\s*[—-]/i.test(String(inv.vehicle||''))||/^Vehicle Tax\s*[—-]/i.test(String(inv.vehicle||'')));
   invoiceLineRenderer=staffInvoice?staffInvoiceLineHtml:(isFleetEomInvoice?fleetInvoiceLineHtml:lineHtml);
   var fleetProfileAddress=String(fleetInvoiceCustomerProfile(inv.fleet_customer||inv.customer_name).address||'').trim(),fleetEmbeddedAddress=String((inv.lines&&inv.lines[0]&&inv.lines[0].customer_address)||'').trim(),fleetAddress=String(inv.customer_address||fleetEmbeddedAddress||fleetProfileAddress||'').trim();if(isFleetEomInvoice&&fleetAddress&&!inv.customer_address)inv.customer_address=fleetAddress;var customerTop='<div class="invoiceCustomerTop"><h3>Customer Details</h3>'+fieldInv('Name','customer_name',inv.customer_name)+(isFleetEomInvoice?'<div class="field invoiceFleetAddressEdit"><label>Address</label><textarea id="inv_customer_address" rows="3" placeholder="Customer invoice address">'+esc(fleetAddress)+'</textarea></div>':'')+fieldInv('Phone','customer_phone',inv.customer_phone||'')+'</div>';
-  var canComplete=canCompleteFromInvoice(inv,linkedInvoiceJob);
+  var canComplete=id&&canCompleteFromInvoice(inv,linkedInvoiceJob);
   var html='<div class="modalCard invoiceModalCard"><div class="modalHead"><h2>Invoice '+esc(inv.invoice_number||'Draft')+'</h2><button class="btn" data-close-modal>Close</button></div><div class="modalBody"><div class="invoiceBox professionalInvoice" id="invoicePrintArea"><div class="invoiceTop"><div class="invoiceBusiness">'+invoiceSenderHtml(inv,false)+'</div><div class="right invoiceTitle"><h2>INVOICE</h2>'+vehicleTaxInvoiceHeading(inv)+'<b class="invoiceNumberText">'+esc(inv.invoice_number||'')+'</b><div class="field invoiceDateTop"><label>Invoice date</label><input id="inv_invoice_date" type="date" value="'+esc(inv.invoice_date||todayIso())+'"></div>'+customerTop+'</div></div><div class="invoiceVehicleIdentity invoiceDetails '+(isFleetEomInvoice?'fleetEomIdentityHidden ':'')+(inv.job_id?'invoiceHasJob':'')+'" data-invoice-job-id="'+esc(inv.job_id||'')+'" data-invoice-customer-account="'+esc(invoiceCustomerAccount(inv))+'"><div class="invoiceVehicleBlock"><label>Registration</label><div class="invoiceVehiclePlate">'+(inv.job_id?invoicePlate(inv.registration):'<input id="inv_registration" value="'+esc(inv.registration||'')+'">')+'</div>'+(inv.job_id?'<input type="hidden" id="inv_registration" value="'+esc(inv.registration||'')+'">':'')+'</div><div class="invoiceVehicleInfo"><label>Vehicle</label><div class="invoiceInfoValue" id="invoiceVehicleDisplay">'+esc(inv.vehicle||'')+'</div><input type="hidden" id="inv_vehicle" value="'+esc(inv.vehicle||'')+'"></div><div class="invoiceVehicleInfo"><label for="inv_mileage">Mileage</label>'+(isFleetEomInvoice?'<input type="hidden" id="inv_mileage" value="'+esc(inv.mileage??'')+'">':'<input type="text" id="inv_mileage" inputmode="numeric" placeholder="Not recorded" value="'+esc(inv.mileage??'')+'" data-original-mileage="'+esc(inv.mileage??'')+'">')+'</div><div class="invoiceVehicleInfo"><label for="inv_mot_due">Next MOT due</label>'+(isFleetEomInvoice?'<input type="hidden" id="inv_mot_due" value="'+esc(inv.mot_due||'')+'">':'<input type="date" id="inv_mot_due"'+(inv.mot_due?' required':'')+' value="'+esc(String(inv.mot_due||'').slice(0,10))+'">')+'</div></div><table class="lineTable invoiceWorkTable '+(isFleetEomInvoice?'fleetEomWorkTable':'')+'"><thead><tr><th>Work</th><th>'+(staffInvoice?'Amount (inc VAT)':'Amount')+'</th><th>VAT</th></tr></thead><tbody id="invoiceLines">'+lines.map(invoiceLineRenderer).join('')+'</tbody></table><button class="btn noPrintControl" id="addLine">+ Add Work Line</button><div class="summary" id="invoiceSummary"></div><div class="invoicePaymentMethod noPrintControl"><label for="inv_payment_method">Payment method</label><select id="inv_payment_method">'+invoicePaymentMethodOptions(inv.payment_method)+'</select><small>Leave as Not recorded if the customer has not told you how they will pay.</small></div><div class="payment professionalPayment"><div class="paymentGrid"><span class="payPair"><b>Bank:</b> '+esc(app.settings.bankName||'')+'</span><span class="payPair"><b>Account Name:</b> '+esc(app.settings.accountName||'Vecta Motors')+'</span><span class="payPair"><b>Account Number:</b> '+esc(app.settings.accountNumber||'')+'</span><span class="payPair"><b>Sort Code:</b> '+esc(app.settings.sortCode||'')+'</span><span class="payPair"><b>Reference:</b> '+esc(inv.registration||'Registration number')+'</span></div></div></div></div><div class="modalFoot">'+(id?'<button class="btn danger" id="deleteInvoice">Cancel Invoice</button>':'')+'<button class="btn" id="printInvoice">Print</button><button class="btn" id="downloadInvoicePdf">PDF</button><button class="btn" id="emailInvoice">Email to Customer</button><button class="btn" id="notifyInvoiceCustomer">Save &amp; Message</button><button type="button" class="'+(canComplete?'btn':'primary')+'" id="saveInvoice">'+(canComplete?'Save invoice only':'Save')+'</button>'+(canComplete?'<button type="button" class="primary" id="completeInvoiceJob">Save &amp; complete</button>':'')+'</div></div>';
   var m=document.getElementById('invoiceModal');m.innerHTML=html;m.classList.add('open');m.querySelector('[data-close-modal]').onclick=closeModals;document.getElementById('addLine').onclick=function(){var tb=document.getElementById('invoiceLines');tb.insertAdjacentHTML('beforeend',invoiceLineRenderer({description:'',type:'Work',amount:0,vat_mode:'inc_vat'}));bindInvoiceFields();calcInvoice()};document.getElementById('saveInvoice').onclick=function(){return saveInvoice(inv.id)};var completeInvoiceJob=document.getElementById('completeInvoiceJob');if(completeInvoiceJob)completeInvoiceJob.onclick=function(){return saveInvoiceAndComplete(inv.id)};var notifyButton=document.getElementById('notifyInvoiceCustomer');notifyButton.hidden=!invoiceCustomerNotification(inv);notifyButton.onclick=function(){return saveInvoiceAndNotify(inv.id)};var deleteInvoiceButton=document.getElementById('deleteInvoice');if(deleteInvoiceButton)deleteInvoiceButton.onclick=function(){deleteInvoiceCompletely(inv.id)};document.getElementById('printInvoice').onclick=async function(){var savedOk=await saveInvoice(inv.id);if(savedOk===false)return;var savedInvoice=(app.invoices||[]).find(function(x){return String(x.id)===String(inv.id)});if(savedInvoice){printInvoice(savedInvoice);invoiceReturnAfterSave(savedInvoice,true)}};document.getElementById('downloadInvoicePdf').onclick=async function(){var savedOk=await saveInvoice(inv.id);if(savedOk===false)return;var savedInvoice=(app.invoices||[]).find(function(x){return String(x.id)===String(inv.id)});if(savedInvoice){printInvoice(savedInvoice,'pdf');invoiceReturnAfterSave(savedInvoice,true)}};document.getElementById('emailInvoice').onclick=async function(){var recipient=invoiceEmailRecipient(inv);if(!recipient.email){alert('No customer email address is saved for this invoice. Add it to the customer or job record, then try again.');return}var savedOk=await saveInvoice(inv.id);if(savedOk===false)return;var savedInvoice=(app.invoices||[]).find(function(x){return String(x.id)===String(inv.id)});if(savedInvoice){invoiceReturnAfterSave(savedInvoice,true);openInvoiceCustomerEmail(savedInvoice)}};var vehicleJobBox=document.getElementById('invoiceVehicleDisplay');if(vehicleJobBox&&inv.job_id){vehicleJobBox.classList.add('invoiceVehicleJobLink');vehicleJobBox.title='Open the job card for this vehicle';vehicleJobBox.onclick=function(){closeModals();openJobModal(inv.job_id)}}var sender=document.querySelector('#invoiceModal .invoiceBusiness');if(sender)sender.innerHTML=invoiceSenderHtml(inv,false);bindInvoiceFields();calcInvoice()
 }
@@ -16972,7 +16973,7 @@ async function saveInvoiceBase(id){
     await vectaSaveInvoiceRowConfirmed(inv,existingIndex<0);
     if(existingIndex>=0)app.invoices[existingIndex]=inv;else app.invoices.push(inv);
     app.settings.nextInvoiceNumber=nextInvoiceSequence();
-    saveLocal();if(inv.payment_method)await completePaidJob(previousInvoice,inv);financeDashboardCache={key:'',html:'',created:0};
+    saveLocal();if(inv.job_id&&(inv.payment_method||linkedJob&&!previousInvoice))await completePaidJob(previousInvoice,inv,!previousInvoice);financeDashboardCache={key:'',html:'',created:0};
     var updates=await Promise.allSettled([
       persistInvoicePaymentMethod(inv),
       persistMainSettings()

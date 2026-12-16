@@ -48,6 +48,11 @@
     }
     const invoiceStatus=String(row.invoice?.status||'').toLowerCase();
     const billingLabels={checking:row.staff?'To invoice':'Final checks',due:invoiceStatus==='sent'?'Invoice sent':invoiceStatus==='part_paid'?'Part paid':'Awaiting payment',paid:'Invoice paid',ready:'Ready to collect'};
+    // Billing can be visible without saying the work is finished or ready to collect.
+    if(row.staff&&row.state==='underway'&&row.billing==='due'&&row.invoice?.invoice_number){
+      if(invoiceStatus==='saved')billingLabels.underway='Invoiced';
+      else if(invoiceStatus==='sent'||invoiceStatus==='part_paid')billingLabels.underway=billingLabels.due;
+    }
     if(row.staff&&row.state==='checking')billingLabels.checking=row.invoice?(row.billing==='paid'?billingLabels.paid:invoiceStatus==='sent'||invoiceStatus==='part_paid'?billingLabels.due:'Invoiced'):row.invoicePending?'Checking invoice…':billingLabels.checking;
     if(row.staff&&row.invoicePending&&['due','paid'].includes(row.state))billingLabels[row.state]='Checking invoice…';
     const options=choices(row),signature=options.join(',')+billingLabels[row.state]+invoiceStatus+row.staff;
@@ -57,7 +62,7 @@
     }
     select.value=row.state;select.disabled=busy.has(row.job.id);select.visitControl={row,context};
     select.setAttribute('aria-label','Vehicle status for '+row.job.registration);
-    select.title=billingLabels[row.state]||rules.labels[row.state];
+    select.title=row.state==='underway'&&billingLabels.underway?billingLabels.underway+' · Work still open':billingLabels[row.state]||rules.labels[row.state];
   }
   function paint(container,context){
     if(root.VECTA_MECHANIC_DEPLOYMENT||document.querySelector('meta[name="vecta-mechanic-build"]'))return;

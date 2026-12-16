@@ -25,16 +25,18 @@ const fixture=`window.qaPayment=function(job,invoice,failWrite){
    if(patch){if(failWrite)return Promise.resolve({error:Error('Synthetic payment rejection')});saved={...saved,...patch};actions.push('invoice-confirmed');}
    return Promise.resolve({data:many?[saved]:saved});}
  };}};
- vectaSaveInvoiceRowConfirmed=async(inv)=>{saved={...inv,updated_at:'2026-12-16T10:00:00Z'};Object.assign(inv,saved);actions.push('invoice-confirmed');return saved;};
+ vectaSaveInvoiceRowConfirmed=async(inv)=>{if(failWrite)throw Error('Synthetic invoice rejection');saved={...inv,updated_at:'2026-12-16T10:00:00Z'};Object.assign(inv,saved);actions.push('invoice-confirmed');return saved;};
  syncSavedJobBundleInBackground=async(next,_,previous,options)=>{
   if(previous.id!==job.id||!options?.requireCloud||!options.strict)throw Error('Unsafe job completion');
   actions.push('job-confirmed');vectaAdoptRemoteJob(next,'synthetic');return true;
  };
+ reserveInvoiceMessageWindow=()=>null;promptInvoiceCustomerNotification=async()=>{actions.push('notice-prepared');};
  persistInvoicePaymentMethod=async()=>true;persistMainSettings=async()=>true;
  syncFleetMaintenanceFromJob=()=>{};
  return {
   actions,open:openInvoice,job:()=>app.jobs.find(x=>x.id===job.id),
   payment:()=>app.invoices.find(x=>x.id===invoice.id)?.payment_method,
+  exists:()=>app.invoices.some(x=>x.id===invoice.id),
   active:()=>plannerLaneActiveJobs(job.booking_date,job.technician).length
  };
 };`;
@@ -54,19 +56,24 @@ test('recording full payment leaves only eligible jobs off the active planner on
    ['Desktop Chrome','list','decline','booked','10:00'],
    ['iPhone 13','editor','decline','arrived','10:00'],
    ['Desktop Chrome','list','decline','in_progress','10:00'],
-   ['Desktop Chrome','list','rejected']
+   ['Desktop Chrome','list','rejected'],
+   ['Desktop Chrome','create','created','in_progress'],
+   ['iPhone 13','create-message','created','in_progress'],
+   ['iPhone 13','create','create-rejected','in_progress'],
+   ['Desktop Chrome','create','create-early','arrived','10:01']
   ]){
-   const job={...baseJob,status,customer_note:'[[MOT_TIME:'+slot+']]'};
-   const rejected=outcome==='rejected',blocked=outcome==='early'||outcome==='decline';
-   const dialogText=rejected?'Payment save could not be confirmed':outcome==='early'?'booking is still due':'Has the MOT and all booked work';
+   const creating=mode.startsWith('create');
+   const job={...baseJob,...(outcome==='created'||outcome==='create-rejected'?{job_type:'Brakes',work_required:'Brakes'}:{}),status,customer_note:'[[MOT_TIME:'+slot+']]'};
+   const rejected=outcome.endsWith('rejected'),blocked=outcome.endsWith('early')||outcome==='decline';
+   const dialogText=rejected?(creating?'invoice save could not be confirmed':'Payment save could not be confirmed'):outcome.endsWith('early')?'booking is still due':'Has the MOT and all booked work';
    const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
    try{
-    await context.addInitScript(({job,invoice,reminderKey})=>{
+    await context.addInitScript(({job,invoice,reminderKey,creating})=>{
      // The synthetic MOT reminder was already seen; test the invoice action.
      if(reminderKey)localStorage.setItem(reminderKey,'1');
      const key='vecta_workshop_pro_v41_data';
-     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({jobs:[job],invoices:[invoice],settings:{mechanics:['Alfie']}}));
-    },{job,invoice,reminderKey:motAppointment(job)?.key});
+     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({jobs:[job],invoices:creating?[]:[invoice],settings:{mechanics:['Alfie']}}));
+    },{job,invoice,creating,reminderKey:motAppointment(job)?.key});
     await context.route('**/*',async route=>{
      const u=new URL(route.request().url());
      if(u.origin!==origin||route.request().method()!=='GET')return route.abort();
@@ -87,7 +94,26 @@ test('recording full payment leaves only eligible jobs off the active planner on
     await page.waitForFunction(()=>typeof window.qaPayment==='function');
     await page.evaluate(({job,invoice,rejected})=>window.qa=window.qaPayment(job,invoice,rejected),{job,invoice,rejected});
     assert.equal(await page.evaluate(()=>qa.active()),1);
-    const resultDialog=page.waitForEvent('dialog',{predicate:d=>d.message().includes(dialogText),timeout:10000});
+    const resultDialog=outcome==='created'?null:page.waitForEvent('dialog',{predicate:d=>d.message().includes(dialogText),timeout:10000});
+    if(creating){
+     const draft={...invoice,customer_phone:'07700900123',status:'draft',lines:[{description:job.job_type,amount:65,vat_mode:'no_vat',type:'Work'}]};
+     await page.evaluate(inv=>qa.open(null,inv),draft);
+     await page.locator(mode==='create-message'?'#notifyInvoiceCustomer':'#saveInvoice').click();
+     if(resultDialog)await resultDialog;
+     if(rejected){
+      assert.equal(await page.evaluate(()=>qa.exists()),false);
+      assert.equal(await page.evaluate(()=>qa.active()),1);
+      assert.deepEqual(await page.evaluate(()=>qa.actions),[]);
+     }else {
+      if(!blocked)await page.waitForFunction(()=>qa.job().status==='completed');
+      if(mode==='create-message')await page.waitForFunction(()=>qa.actions.includes('notice-prepared'));
+      assert.equal(await page.evaluate(()=>qa.payment()),'');
+      assert.equal(await page.evaluate(()=>qa.active()),blocked?1:0);
+      assert.deepEqual(await page.evaluate(()=>qa.actions),blocked?['invoice-confirmed']:['invoice-confirmed','job-confirmed',...(mode==='create-message'?['notice-prepared']:[])]);
+     }
+     assert.deepEqual(errors,[]);
+     continue;
+    }
     if(mode==='list'){
      await page.locator('[data-view="invoiceArchive"]').click();
      await page.locator('[data-payment-method="'+invoiceId+'"]').selectOption('card');
