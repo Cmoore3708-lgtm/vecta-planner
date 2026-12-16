@@ -64,7 +64,7 @@ function fixture(mechanic,dashboard){
    const thresholdTitle=day(23)?.title;
    const weekendTint=!!day(22)?.hasAttribute('data-v243-load');
    const pastTint=!!day(13)?.hasAttribute('data-v243-load');
-   // Dashboard shows the whole month; the booking picker rolls from the 18th.
+   // Dashboard shows the whole month; the booking picker rolls from today, the 16th.
    cards[0].click();
    parent.postMessage({width:innerWidth,mechanic:${mechanic},dashboard:${dashboard},differences,fontSize,registrationSize,opened,cardCount:cards.length,backgrounds,legend,shownTotal,thresholdTitle,weekendTint,pastTint},'*');
   });
@@ -89,8 +89,8 @@ test('clickable calendar cards match the original compact div appearance on Main
   for(const row of rows){
    const context=JSON.stringify(row);assert.deepEqual(row.differences,[],context);
    assert.equal(row.fontSize,'8px',context);assert.equal(row.registrationSize,'9px',context);
-   assert.deepEqual(row.backgrounds,[row.dashboard?'rgb(187, 247, 208)':null,'rgb(253, 224, 138)','rgb(252, 173, 161)','rgb(252, 165, 165)','rgb(252, 165, 165)'],context);
-   if(row.dashboard)assert.equal(row.shownTotal,'50%',context);
+   assert.deepEqual(row.backgrounds,['rgb(187, 247, 208)','rgb(253, 224, 138)','rgb(252, 173, 161)','rgb(252, 165, 165)','rgb(252, 165, 165)'],context);
+   assert.equal(row.shownTotal,'50%',context);
    assert.match(row.legend,/Numbers: workshop total · Colour: Alfie/);
    assert.equal(row.thresholdTitle,'Workshop 35% booked; Alfie 70% booked',context);
    assert.equal(row.weekendTint,false,context);assert.equal(row.pastTint,false,context);

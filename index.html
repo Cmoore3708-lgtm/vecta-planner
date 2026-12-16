@@ -15347,9 +15347,9 @@ function installNewJobAvailabilityCalendar(allowHistoricalDates,fieldId){
   function isoDate(y,m,d){return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
   function calendarHtml(inlineMode){
     var y=monthDate.getFullYear(),m=monthDate.getMonth(),first=new Date(y,m,1,12),lastDay=new Date(y,m+1,0,12).getDate(),offset=(first.getDay()+6)%7,today=todayIso();
-    // The inline picker begins at the selected day and fills five weeks forward.
+    // Start at today when the selected booking is later this month, without changing its date.
     var rolling=inlineMode&&!dashboardMode&&chosen.slice(0,7)===isoDate(y,m,1).slice(0,7),startDay=1;
-    if(rolling){var selected=new Date(chosen+'T12:00:00');if(selected.getFullYear()===y&&selected.getMonth()===m)startDay=selected.getDate();first=new Date(y,m,startDay,12);offset=(first.getDay()+6)%7;lastDay=Math.max(new Date(y,m+1,0,12).getDate(),startDay+34-offset);}
+    if(rolling){startDay=+(today>=isoDate(y,m,1)&&today<chosen?today:chosen).slice(8,10);first=new Date(y,m,startDay,12);offset=(first.getDay()+6)%7;lastDay=Math.max(lastDay,startDay+34-offset);}
     var html='<div class="v243MonthHead"><button type="button" class="btn small" data-v243-prev-month>‹</button><strong>'+esc(monthDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'}))+'</strong><button type="button" class="btn small" data-v243-next-month>›</button></div>'+
       '<div class="v243Weekdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="v243MonthGrid">';
     for(var blank=0;blank<offset;blank++)html+='<span class="v243DayBlank"></span>';

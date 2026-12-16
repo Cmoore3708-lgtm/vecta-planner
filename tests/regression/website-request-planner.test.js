@@ -55,3 +55,24 @@ test('the real job-card calendar immediately shows work on the requested date an
   const date=document.getElementById('job_booking_date');date.value='2026-10-26';date.dispatchEvent(new window.Event('change'));
   assert.match(document.querySelector('.bookingInlinePlanner').textContent,/2026-10-26/);assert.doesNotMatch(document.querySelector('.bookingInlinePlanner').textContent,/AB12 CDE/);
 });
+
+test('a saved future booking shows today and intervening days without moving the selected booking',()=>{
+  const {document,window}=parseHTML('<div class="jobSectionGrid"><input id="job_booking_date" value="2026-12-18"></div>');
+  const context={document,window,Event:window.Event,editingJobId:'test-job',app:{settings:{},jobs:[]},selectedIso:()=> '2026-12-18',todayIso:()=> '2026-12-16',esc:String,niceDate:String,isVehicleTaxJob:()=>false,vectaJobIsDeletedForLists:()=>false,isUnallocatedJob:()=>false,mechanicHours:()=>0,plannerTechnicianLane:String,byTime:()=>0,jobTitle:()=>''};
+  window.VectaCalendarJobPopup={plannerHtml:helpers.calendarPlannerHtml};
+  vm.createContext(context);
+  vm.runInContext(html.slice(html.indexOf('function installNewJobAvailabilityCalendar('),html.indexOf('function previousVehicleWork(')),context);
+  context.installNewJobAvailabilityCalendar(false);
+  const disclosure=document.querySelector('.bookingDateDisclosure');
+  assert.equal(disclosure.hasAttribute('open'),false);
+  disclosure.setAttribute('open','');disclosure.ontoggle();
+  const tile=day=>document.querySelector('[data-v243-calendar-day="2026-12-'+day+'"]');
+  for(const day of ['16','17','18']) assert.ok(tile(day));
+  assert.equal(tile('18').classList.contains('selected'),true);
+  assert.match(document.querySelector('.bookingInlinePlanner').textContent,/2026-12-18/);
+  tile('16').dispatchEvent(new window.Event('click',{bubbles:true}));
+  assert.equal(document.getElementById('job_booking_date').value,'2026-12-16');
+  assert.equal(tile('16').classList.contains('selected'),true);
+  assert.match(document.querySelector('.bookingInlinePlanner').textContent,/2026-12-16/);
+  assert.equal(tile('15'),null);
+});
