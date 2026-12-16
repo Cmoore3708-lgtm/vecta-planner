@@ -355,7 +355,7 @@ function batteryAssessment(panel){
  const reading=readBatteryScore(input);
  if(!reading.invalid&&Object.hasOwn(recordedBatteryVerdicts,saved))return recordedBatteryVerdicts[saved];
  if(reading.value===null)return noBatteryTest;
- return reading.value>=80?batteryVerdicts.good:reading.value>=60?batteryVerdicts.monitor:batteryVerdicts.replace;
+ return reading.value>=80?batteryVerdicts.good:reading.value>60?batteryVerdicts.monitor:batteryVerdicts.replace;
 }
 root.capBatteryHealthScore=function(document,score){
  const cap=batteryAssessment(document.querySelector('.servicePrint .ssBatteryTest'))[2];

@@ -29,7 +29,7 @@ test('battery score starts untested and derives the read-only result and colour 
  assert.equal(sheet.querySelector('.ssBatteryInputs select'),null);
  assert.doesNotMatch(sheet.querySelector('.ssOps').textContent,/Battery condition/);
  assert.match(sheet.querySelector('.ssOps').textContent,/Tyre pressures set/);
- for(const [value,label,tone,cap] of [['100','Good','green',100],['80','Good','green',100],['79','Monitor','amber',90],['60','Monitor','amber',90],['59','Replace','red',85],['0','Replace','red',85]]){
+ for(const [value,label,tone,cap] of [['100','Good','green',100],['80','Good','green',100],['79','Monitor','amber',90],['61','Monitor','amber',90],['60','Replace','red',85],['59','Replace','red',85],['0','Replace','red',85]]){
   enter(sheet,value);
   assert.equal(verdict(sheet).textContent,label);
   assert.equal(verdict(sheet).dataset.tone,tone);
