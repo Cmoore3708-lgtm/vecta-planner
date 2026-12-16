@@ -72,24 +72,40 @@ function workshopRoutineDue(now){
   const weekday=new Date(day+'T12:00:00Z').getUTCDay();
   if(weekday===0||weekday===6)return null;
   const [hour,minute]=time.split(':').map(Number),clock=hour*60+minute;
-  const item=workshopRoutine.find(r=>(r.id!=='fleet'||weekday===1)&&clock>=r.minute&&clock<r.end);
-  return item?{...item,day}:null;
+  for(const item of workshopRoutine){
+    if(item.id==='fleet'&&weekday!==1)continue;
+    const key='vecta:workshop-routine:'+item.id;
+    const state=workshopRoutineState(key);
+    if(state===day)continue;
+    if(state.startsWith(day+':')){
+      const due=Number(state.slice(day.length+1));
+      // Honour a snooze near the end of its window, but don't show it hours later.
+      if(+now>=due&&(clock<item.end||+now<due+workshopSnoozeMs))return {...item,day,key};
+    }else if(clock>=item.minute&&clock<item.end)return {...item,day,key};
+  }
+  return null;
 }
-const workshopRoutineShown=new Map();
+const workshopRoutineShown=new Map(),workshopRoutineLocalFailed=new Set(),workshopSnoozeMs=20*60*1000;
+function workshopRoutineState(key){
+  if(workshopRoutineLocalFailed.has(key))return workshopRoutineShown.get(key)||'';
+  try{const value=localStorage.getItem(key);if(value&&!sessionStorage.getItem(key+':local-failed'))return value}catch{}
+  try{const value=sessionStorage.getItem(key);if(value)return value}catch{}
+  return workshopRoutineShown.get(key)||'';
+}
+function setWorkshopRoutineState(key,value){
+  workshopRoutineShown.set(key,value);
+  let localFailed=false;
+  try{localStorage.setItem(key,value);workshopRoutineLocalFailed.delete(key)}catch{localFailed=true;workshopRoutineLocalFailed.add(key)}
+  try{sessionStorage.setItem(key,value);sessionStorage.setItem(key+':local-failed',localFailed?'1':'')}catch{}
+}
 function showWorkshopRoutine(now){
   if(document.hidden||document.querySelector('dialog[open], .modal.open'))return;
   const item=workshopRoutineDue(now);
-  if(!item)return;
-  const button=document.querySelector('#nav [data-view="'+item.view+'"]');
-  if(!button)return;
-  const key='vecta:workshop-routine:'+item.id;
-  if(workshopRoutineShown.get(key)===item.day)return;
-  try{if(localStorage.getItem(key)===item.day)return}catch{}
-  try{if(sessionStorage.getItem(key)===item.day)return}catch{}
+  if(!item||!document.querySelector('#nav [data-view="'+item.view+'"]'))return;
   const dialog=document.createElement('dialog');
   dialog.style.cssText='width:min(92vw,25rem);box-sizing:border-box;padding:18px;border:0;border-top:5px solid #bb1b24;border-radius:10px;margin:auto';
   dialog.setAttribute('aria-labelledby','workshopRoutineTitle');
-  dialog.innerHTML='<h2 id="workshopRoutineTitle">Workshop reminder</h2><p></p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-routine-open></button><button type="button" class="btn" data-routine-dismiss>Got it</button></div>';
+  dialog.innerHTML='<h2 id="workshopRoutineTitle">Workshop reminder</h2><p></p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-routine-open></button><button type="button" class="btn" data-routine-dismiss>Got it</button><button type="button" class="btn" data-routine-snooze>Remind me in 20 minutes</button></div>';
   dialog.querySelector('p').textContent=item.text+(item.id==='parts'&&item.day==='2026-12-22'?' Check Later bookings or the dated Planner for the first jobs after the break.':'');
   dialog.querySelector('[data-routine-open]').textContent=item.label;
   function dismiss(){
@@ -113,12 +129,14 @@ function showWorkshopRoutine(now){
     setTimeout(()=>observer.disconnect(),2000);
   };
   dialog.querySelector('[data-routine-dismiss]').onclick=dismiss;
+  dialog.querySelector('[data-routine-snooze]').onclick=()=>{
+    setWorkshopRoutineState(item.key,item.day+':'+(Date.now()+workshopSnoozeMs));
+    dismiss();
+  };
   dialog.oncancel=e=>{e.preventDefault();dismiss()};
   document.body.append(dialog);dialog.showModal();
   // Count the reminder once it appears, even if navigation removes it before a click.
-  workshopRoutineShown.set(key,item.day);
-  try{localStorage.setItem(key,item.day)}catch{}
-  try{sessionStorage.setItem(key,item.day)}catch{}
+  setWorkshopRoutineState(item.key,item.day);
 }
 window.VectaTaskEditor.startReminders=function(getTasks,deleteTask){
   if(window.VECTA_MECHANIC_DEPLOYMENT)return;
