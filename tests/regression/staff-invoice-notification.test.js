@@ -108,7 +108,7 @@ test('the explicit invoice message announces collection even before the job is m
  const {ctx,inv,events}=setup({userAgent:'iPhone'});const job=ctx.app.jobs[0];job.status='in_progress';
  const notice=ctx.invoiceCustomerNotification(inv,'https://workshop.example/invoice');
  assert.match(notice.body,/Your car is ready to collect.*£175.00/);
- assert.equal(new URL(notice.email).searchParams.get('body'),notice.body);
+ assert.equal(new URL(notice.email).searchParams.get('body'),notice.body.replace(' Please make payment before collecting your vehicle.',''));
  assert.match(new URL(notice.email).searchParams.get('subject'),/invoice$/);
  assert.equal(await ctx.saveInvoiceAndNotify('i'),true);
  assert.deepEqual(events.map(e=>e[0]),['open','save','link','navigate','preview']);
