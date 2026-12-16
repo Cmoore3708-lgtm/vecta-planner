@@ -64,7 +64,7 @@ function fixture(mechanic,dashboard){
    const thresholdTitle=day(23)?.title;
    const weekendTint=!!day(22)?.hasAttribute('data-v243-load');
    const pastTint=!!day(13)?.hasAttribute('data-v243-load');
-   // Dashboard shows the whole month; the booking picker rolls from today, the 16th.
+   // Both the dashboard and job-card picker show the whole month.
    cards[0].click();
    parent.postMessage({width:innerWidth,mechanic:${mechanic},dashboard:${dashboard},differences,fontSize,registrationSize,opened,cardCount:cards.length,backgrounds,legend,shownTotal,thresholdTitle,weekendTint,pastTint},'*');
   });

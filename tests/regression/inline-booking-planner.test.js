@@ -38,27 +38,33 @@ test('the day planner stays visible without a redundant hide control',()=>{
  assert.equal(preview.querySelector('[data-hide-day-planner]'),null);assert.ok(preview.querySelector('.bookingInlinePlanner'));assert.equal(preview.classList.contains('hasDayPlanner'),true);assert.equal(field.value,'2026-10-19');
 });
 
-test('inline booking dates keep today and the intervening days visible and continue into next month',()=>{
+test('inline booking dates show the full month and navigate before selecting the next month',()=>{
  const {document,window}=setup(),preview=document.querySelector('.bookingAvailabilityWorkspace');
  preview.querySelector('[data-v243-calendar-day="2026-10-20"]').dispatchEvent(new window.Event('click',{bubbles:true}));
  const days=Array.from(preview.querySelectorAll('[data-v243-calendar-day]')).map(el=>el.dataset.v243CalendarDay);
- assert.equal(days[0],'2026-10-16');assert.ok(days.includes('2026-11-02'));
+ assert.equal(days[0],'2026-10-01');assert.equal(days.at(-1),'2026-10-30');assert.ok(!days.includes('2026-11-02'));
+ assert.equal(preview.querySelectorAll('.v243CalendarDay').length,31);
  assert.equal(preview.querySelector('[data-v243-calendar-day="2026-10-20"]').classList.contains('selected'),true);
  assert.ok(preview.querySelector('[data-v243-calendar-day="2026-10-19"]'));
- assert.equal(preview.querySelector('[data-v243-calendar-day="2026-10-15"]'),null);
+ assert.ok(preview.querySelector('[data-v243-calendar-day="2026-10-15"]'));
+ preview.querySelector('[data-v243-next-month]').dispatchEvent(new window.Event('click',{bubbles:true}));
  preview.querySelector('[data-v243-calendar-day="2026-11-02"]').dispatchEvent(new window.Event('click',{bubbles:true}));
  assert.equal(document.getElementById('job_booking_date').value,'2026-11-02');
  preview.querySelector('[data-v243-prev-month]').dispatchEvent(new window.Event('click',{bubbles:true}));
  assert.ok(preview.querySelector('[data-v243-calendar-day="2026-10-01"]'));
 });
 
-test('rolling dates cross year and leap-month boundaries correctly',()=>{
+test('month navigation respects year and leap-month boundaries',()=>{
  const {document,window}=setup(),field=document.getElementById('job_booking_date'),preview=document.querySelector('.bookingAvailabilityWorkspace');
  for(const [start,next] of [['2026-12-29','2027-01-04'],['2028-02-28','2028-03-01']]){
   field.value=start;field.dispatchEvent(new window.Event('change'));
+  assert.equal(preview.querySelector('[data-v243-calendar-day="'+next+'"]'),null);
+  const currentMonth=preview.querySelector('.v243MonthGrid').textContent;
+  assert.ok(currentMonth.includes(start.endsWith('-29')?'31':'29'));
+  preview.querySelector('[data-v243-next-month]').dispatchEvent(new window.Event('click',{bubbles:true}));
   assert.ok(preview.querySelector('[data-v243-calendar-day="'+next+'"]'));
  }
- assert.ok(preview.querySelector('[data-v243-calendar-day="2028-02-29"]'));
+
 });
 
 
