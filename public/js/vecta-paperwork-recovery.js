@@ -114,5 +114,33 @@ async function finishSave(sheet,document,completed,persistDraft,status){
  setSaving(sheet,document,false);
  if(!completed)status(await persistDraft()?'Save did not finish. Draft kept on this device — press Save to retry.':'Save did not finish. Keep this sheet open and retry.');
 }
-root.VectaServiceSheetRecovery={createDraftStore,clearDraft,snapshot,persistCurrent,restore,watch,saveRemote,setSaving,finishSave};
+async function printSaved(document,save,preparePrint,status,close){
+ const sheet=document.querySelector('#printSheet .servicePrint');
+ if(!sheet||await save()!==true||!sheet.isConnected)return;
+ const controls=document.getElementById('servicePreviewControls');
+ setSaving(sheet,document,true);
+ if(controls)controls.setAttribute('inert','');
+ function ready(){
+  if(!sheet.isConnected)return false;
+  setSaving(sheet,document,false);
+  if(controls)controls.removeAttribute('inert');
+  return true;
+ }
+ function failed(){
+  if(ready())status('Sheet saved. The print dialog could not open. Try Print again.');
+ }
+ try{
+  await preparePrint(null,()=>{
+   if(!ready())return;
+   status('Service sheet saved.');
+   // Keep the print DOM until the browser has captured it, even if print() returns early.
+   function finish(){
+    if(sheet.isConnected&&sheet.getAttribute('data-saving')!=='true')void close();
+   }
+   root.addEventListener('afterprint',finish,{once:true});
+   try{root.print()}catch(error){root.removeEventListener('afterprint',finish);failed()}
+  });
+ }catch(error){failed()}
+}
+root.VectaServiceSheetRecovery={createDraftStore,clearDraft,snapshot,persistCurrent,restore,watch,saveRemote,setSaving,finishSave,printSaved};
 })(typeof window!=='undefined'?window:globalThis);

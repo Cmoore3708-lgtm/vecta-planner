@@ -6,9 +6,11 @@ import {createRequire} from 'node:module';
 import {mechanicVariant} from '../../scripts/mechanic-variant.mjs';
 
 const origin='https://vecta-job-context.test',storeKey='vecta_workshop_pro_v41_data';
-const date=new Date(Date.now()+86400000).toISOString().slice(0,10);
-const next=new Date(Date.now()+172800000).toISOString().slice(0,10);
-const later=new Date(Date.now()+259200000).toISOString().slice(0,10);
+// This booking fixture must not open the weekday Workshop routine reminder.
+const browserTime=new Date('2026-12-16T08:30:00Z');
+const date=new Date(browserTime.getTime()+86400000).toISOString().slice(0,10);
+const next=new Date(browserTime.getTime()+172800000).toISOString().slice(0,10);
+const later=new Date(browserTime.getTime()+259200000).toISOString().slice(0,10);
 const job=(number,registration,fields={})=>({id:'98c12951-734d-4091-b513-d9d563389'+String(number).padStart(3,'0'),registration,vehicle:'Example car',
  booking_date:date,drop_time:'08:00',technician:'Alfie',status:'booked',card_type:'job',estimated_hours:1,job_type:'MOT',customer_account:'Staff',...fields});
 const current=job(1,'AB12CDE',{make:'Ford',model:'Focus',fuel_type:'DIESEL',engine_size:'1560',mot_time:'12:30'});
@@ -44,6 +46,7 @@ test('job card shows same-day MOTs and real vehicle specs without changing the b
      return route.fulfill({status:404,body:''});
     });
     const page=await context.newPage(),errors=[];page.on('pageerror',err=>errors.push(err.message));
+    await page.clock.setFixedTime(browserTime);
     await page.goto(origin+(mechanic?'/mechanic.html':'/'),{waitUntil:'load'});
     await page.waitForFunction(()=>typeof window.initHaynesJobTools==='function'&&typeof window.openJobModal==='function');
     await page.evaluate(id=>window.openJobModal(id),current.id);
