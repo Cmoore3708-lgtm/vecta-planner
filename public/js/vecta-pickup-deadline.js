@@ -45,6 +45,11 @@
     return time?clean+(clean?'\n':'')+'[[VECTA_COLLECTION_TIME:'+time+']]':clean;
   }
 
+  function editorHtml(job,hidden,esc){
+    if(hidden)return '';
+    return '<div class="field"><label for="job_collection_time">Collection time</label><input id="job_collection_time" type="time" value="'+esc(manualCollectionTime(job))+'"></div>';
+  }
+
   function displayedPickupDeadline(job,requests){
     return requestedPickupDeadline(job,requests)||manualCollectionTime(job);
   }
@@ -65,5 +70,5 @@
     return '<span class="dashboardPickupBadge" title="'+esc(deadline).replace(/"/g,'&quot;')+'">Collection'+(time?' '+esc(time):'')+'</span>';
   }
 
-  root.VectaPickupDeadline={read:requestedPickupDeadline,manualCollectionTime,withManualCollectionTime,dashboardBadgeHtml,requestedPickupBannerHtml:requestedPickupBannerHtml};
+  root.VectaPickupDeadline={read:requestedPickupDeadline,manualCollectionTime,withManualCollectionTime,editorHtml,dashboardBadgeHtml,requestedPickupBannerHtml:requestedPickupBannerHtml};
 })(typeof window!=='undefined'?window:globalThis);
