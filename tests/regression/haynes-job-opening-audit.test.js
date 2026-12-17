@@ -26,7 +26,7 @@ test('a drawing and a saved technical match restore independently on Main and me
   const s=setup({mechanic,storage:new Map([['vecta_haynes_artwork_v1',JSON.stringify([{...vehicle,generic:true}])],['vecta_haynes_vehicle_identity_v1',JSON.stringify([{...vehicle,imageUrl:''}])]])});
   for(let reopen=0;reopen<2;reopen++){
    const modal=s.open({automatic});modal.querySelector('#job_registration').dispatchEvent(new s.Event('blur'));await tick();
-   assert.match(modal.querySelector('.jobCardHeaderVehicle img').src,/haynes-image/);
+   assert.equal(modal.querySelector('.jobCardHeaderVehicle img').dataset.vehicleSource,vehicle.imageUrl);assert.equal(modal.querySelector('.jobCardHeaderVehicle img').getAttribute('src'),null);
    assert.match(modal.querySelector('.haynesJobVehicle strong').textContent,/Toyota Yaris 1.0/);
   }
   assert.equal(s.requests.length,0);

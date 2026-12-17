@@ -89,14 +89,14 @@ test('placeholder registrations never trigger decorative government colour looku
  assert.equal(calls(),0);
 });
 
-test('dashboard personalisation uses a local image until stored supplier artwork has been checked',()=>{
+test('dashboard waits for the renderer’s stored artwork without a second image request',()=>{
  const {root,document,tools}=setup();let mounted;
  root.VectaVehicleImage.mount=target=>{mounted=target.querySelector('img');};
  tools.remember(vehicle);
  document.body.innerHTML='<div class="unallocatedSideJob" data-open-unallocated="1"></div><div class="unallocatedSideJob quoteCard" data-open-job="2"></div>';
  root.enrichHaynesDashboard(document,[{...vehicle,id:'1',colour:'Blue'},{...vehicle,id:'2',colour:'Blue',status:'quote'}]);
  const images=[...document.querySelectorAll('img')];assert.equal(images.length,2);
- for(const img of images){assert.equal(img.dataset.vehicleSource,asset);assert.match(img.src,/^\/api\/haynes-image\?asset=/);assert.equal(img.dataset.registration,vehicle.registration);}
+ for(const img of images){assert.equal(img.dataset.vehicleSource,asset);assert.equal(img.getAttribute('src'),null);assert.equal(img.dataset.registration,vehicle.registration);}
  assert.equal(mounted,images[1]);
 });
 
@@ -105,7 +105,7 @@ test('job header personalisation also avoids a direct supplier image request',()
  root.VectaVehicleImage.mount=target=>{mounted=target.querySelector('img');};tools.remember(vehicle);
  document.body.innerHTML='<div id="modal"><div class="jobModalHead"><h2>Edit job</h2></div><section class="jobVehicleSection"><input id="job_registration" value="AB12CDE"><input id="job_make" value="Nissan"><input id="job_model" value="Navara"></section></div>';
  root.initHaynesJobTools(document.querySelector('#modal'));
- assert.equal(mounted.dataset.vehicleSource,asset);assert.match(mounted.src,/^\/api\/haynes-image\?asset=/);
+ assert.equal(mounted.dataset.vehicleSource,asset);assert.equal(mounted.getAttribute('src'),null);
 });
 
 
@@ -139,14 +139,14 @@ test('opening a job reuses artwork even when its technical identity has no image
  const {root,document,calls}=setup(values);
  root.initHaynesJobTools(jobModal(document));
  await new Promise(resolve=>setTimeout(resolve,200));
- assert.equal(calls(),0);assert.match(document.querySelector('.jobCardHeaderVehicle img').src,/haynes-image/);
+ assert.equal(calls(),0);assert.equal(document.querySelector('.jobCardHeaderVehicle img').dataset.vehicleSource,asset);assert.equal(document.querySelector('.jobCardHeaderVehicle img').getAttribute('src'),null);
 });
 
 test('a new booking retains existing artwork without requesting its missing technical identity',async()=>{
  const {root,document,calls}=setup(new Map([['vecta_haynes_artwork_v1',JSON.stringify([vehicle])]]));
  root.initHaynesJobTools(jobModal(document),{automatic:true});
  await new Promise(resolve=>setTimeout(resolve,200));assert.equal(calls(),0);
- assert.match(document.querySelector('.jobCardHeaderVehicle img').src,/haynes-image/);
+ assert.equal(document.querySelector('.jobCardHeaderVehicle img').dataset.vehicleSource,asset);assert.equal(document.querySelector('.jobCardHeaderVehicle img').getAttribute('src'),null);
 });
 
 test('opening a job waits for shared artwork before starting image recovery',async()=>{
@@ -157,5 +157,5 @@ test('opening a job waits for shared artwork before starting image recovery',asy
  await new Promise(resolve=>setTimeout(resolve,200));assert.equal(calls(),0);
  finish({data:[{id:'vehicle_artwork:'+vehicle.registration,value:vehicle}]});
  await new Promise(resolve=>setTimeout(resolve,20));assert.equal(calls(),0);
- assert.match(document.querySelector('.jobCardHeaderVehicle img').src,/haynes-image/);
+ assert.equal(document.querySelector('.jobCardHeaderVehicle img').dataset.vehicleSource,asset);assert.equal(document.querySelector('.jobCardHeaderVehicle img').getAttribute('src'),null);
 });
