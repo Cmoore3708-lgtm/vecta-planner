@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
 import {invoiceBonusPence} from '../../lib/loyalty-earning.js';
 import {PGlite} from '@electric-sql/pglite';
 
@@ -52,6 +54,35 @@ test('SQL tyre rewards split the amounts actually paid, round once, and preserve
   assert.equal(await earn(100,newRate,[line('Tyres','-20'),line('Tyres','invalid'),line('Service',100)]),500);
   assert.equal(await earn(100,newRate,{},'Tyres',''),250);
   assert.equal(await earn(100,newRate,{},'Tyres || Service',''),500);
+
+  // Run the actual manual invoice form serializer. No invoice or ledger writes.
+  const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+  const functions=['lineHtml','gatherInvoice','invoiceEditorLineValue','invoiceTotals'].map(name=>{
+   const start=html.indexOf('function '+name+'(');assert.ok(start>=0);
+   const end=html.slice(start+1).search(/\n(?:async )?function /);assert.ok(end>=0);
+   return html.slice(start,start+1+end);
+  }).join('\n');
+  const c={app:{invoices:[],settings:{vatRate:20}},invoicePaidDate:()=>null,invoicePaymentDateForChange:()=>newRate,
+   invoiceCustomerAccount:()=> 'STAFF',todayIso:()=>newRate,nextInvoiceNumberText:()=> 'TEST-MIX',
+   setInvoicePaidDate:(inv,day)=>{inv.lines[0].invoice_paid_date=day;},
+   esc:v=>String(v).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')};
+  c.window=c;vm.createContext(c);vm.runInContext(functions,c);
+  const editorRows=[line('Interim service',95),line('Front-right tyre',64)];
+  c.document=parseHTML('<table><tbody id="invoiceLines">'+editorRows.map(c.lineHtml).join('')+'</tbody></table>').document;
+  const captured=JSON.parse(JSON.stringify(c.gatherInvoice('manual-invoice')));
+  assert.deepEqual(captured.lines.map(x=>[x.description,x.amount]),[['Interim service',95],['Front-right tyre',64]]);
+  assert.equal(captured.total,159);
+  // The pre-cutover financial behavior must not change. Both implementations
+  // agree after the position-only migration, including edge and exclusion cases.
+  await pg.exec(migration('20261217145100_loyalty_positioned_tyres'));
+  assert.equal(await earn(captured.total,old,captured.lines,'Interim Service || Tyres'),795);
+  assert.equal(await earn(captured.total,newRate,captured.lines,'Interim Service || Tyres'),635);
+  for(const title of ['2 rear tyres','Offside front tyre','N/S/R tyre','Front‑right tyre','Rear tyre.','Front passenger tyre']){
+   assert.equal(await earn(64,newRate,[line(title,64)]),160,title);
+  }
+  for(const title of ['Front-right puncture repair','Front-right tyre pressure sensor','Alignment and front-right tyre','Full service + front-right tyre','Rear tyre check']){
+   assert.equal(await earn(64,newRate,[line(title,64)]),320,title);
+  }
 
   const account='11111111-1111-4111-8111-111111111111',job='22222222-2222-4222-8222-222222222222',invoice='33333333-3333-4333-8333-333333333333';
   await pg.query("insert into customer_garage_accounts values($1,'a@example.invalid')",[account]);
