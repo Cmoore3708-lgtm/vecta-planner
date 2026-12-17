@@ -11,7 +11,7 @@ import {parseHTML} from 'linkedom';
 const job={id:'11111111-1111-4111-8111-111111111111',registration:'TEST001',booking_date:new Date().toISOString().slice(0,10),status:'booked',customer_email:'driver@example.invalid',work_required:'One premium tyre'};
 const id='portal-confirmation:'+createHash('sha256').update(job.id+':'+job.booking_date+':'+job.customer_email).digest('hex');
 const rejection='The vectamotors.co.uk domain is not verified. Please, add and verify your domain on https://resend.com/domains';
-async function setup(t,{fresh=false}={}){
+async function setup(t,{fresh=false,withImage=false}={}){
  const vars={VERCEL_ENV:'production',VERCEL_PROJECT_NAME:'planner',VERCEL_PROJECT_PRODUCTION_URL:'planner.example',VITE_SUPABASE_URL:'https://database.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-db',RESEND_API_KEY:'test-key',VECTA_TEST_SUPABASE_SERVICE_ROLE_KEY:'test-db'};
  const old=Object.fromEntries(Object.keys(vars).map(k=>[k,process.env[k]])),fetch=globalThis.fetch;Object.assign(process.env,vars);
  const db=new PGlite();await db.exec('create table ledger (error text, message_payload jsonb)');
@@ -24,7 +24,13 @@ async function setup(t,{fresh=false}={}){
  const stored=(await db.query('select * from ledger')).rows[0];
  const s={record:{id,job_id:job.id,status:'failed',created_at:new Date().toISOString(),...stored},sends:[],providerStatus:200};
  s.db=async(path,options={})=>{
-  if(path.startsWith('workshop_settings?'))return [];
+  if(path.startsWith('workshop_settings?')){
+   const lookup=new URLSearchParams(path.split('?')[1]).get('id');
+   if(!withImage)return [];
+   if(lookup==='eq.vehicle_image_source:123456.svg')return [{value:{svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g id="transparant_colour"><path fill="#ffffff" d="M4 3H96V47H4Z"/></g></svg>'}}];
+   assert.equal(lookup,'in.(vehicle_artwork:TEST001,vehicle_identity:TEST001,vehicle_colour:TEST001)');
+   return [{id:'vehicle_artwork:TEST001',value:{registration:job.registration,make:'ALFA ROMEO',model:'GIULIA',colour:'Red',imageUrl:'https://www.haynespro-assets.com/workshop/images/123456.svg'}}];
+  }
   assert.match(path,/^nmuk_service_reminder_sends/);
   if(!options.method)return s.record?[structuredClone(s.record)]:[];
   if(options.method==='POST'){s.record={...JSON.parse(options.body),created_at:new Date().toISOString()};return [];}
@@ -103,4 +109,27 @@ test('the submitted edits are sent, stored for Messages, and replayed unchanged 
  await assert.rejects(bookingConfirmation(s.db,job,true,{work:'Changed after sending'}),/already been submitted/);assert.equal(s.sends.length,1);
  s.providerStatus=200;await bookingConfirmation(s.db,job,true,edits);
  assert.equal(s.sends[1].body,s.sends[0].body);assert.equal(s.record.status,'sent');
+});
+
+test('an unsent confirmation uses the same booked Alfa PNG in both places in preview and send',async t=>{
+ const s=await setup(t,{fresh:true,withImage:true}),alfa={...job,make:'ALFA ROMEO',model:'GIULIA',vehicle:'Alfa Romeo Giulia'};
+ const images=html=>{
+  assert.doesNotMatch(html,/your-garage-email-qashqai/);
+  const {document}=parseHTML(html);
+  const inGarage=document.querySelector('[data-vecta-garage-email] img');
+  const main=[...document.querySelectorAll('img')].find(node=>node!==inGarage&&node.getAttribute('alt')===alfa.vehicle);
+  assert.ok(inGarage);assert.ok(main);
+  assert.equal(inGarage.getAttribute('alt'),alfa.vehicle);
+  assert.equal(inGarage.getAttribute('src'),main.getAttribute('src'));
+  return main.getAttribute('src');
+ };
+ const preview=await bookingConfirmation(s.db,alfa);
+ assert.equal(preview.status,'unsent');assert.equal(preview.has_image,true);
+ const src=images(preview.html);
+ assert.match(src,/^data:image\/png;base64,iVBOR/);
+ assert.equal(s.sends.length,0);
+ assert.equal((await bookingConfirmation(s.db,alfa,true)).accepted,true);
+ const payload=JSON.parse(s.sends[0].body);
+ assert.equal(images(payload.html),'cid:booking-vehicle');
+ assert.deepEqual(payload.attachments.filter(a=>a.content_id==='booking-vehicle').map(a=>a.content),[src.split(',')[1]]);
 });

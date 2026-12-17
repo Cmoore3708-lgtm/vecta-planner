@@ -29,9 +29,8 @@ test('confirmed-booking preview has a readable garage tile with one signed insta
  const {document}=parseHTML(preview.html),tile=document.querySelector('[data-vecta-garage-email]');
  assert.ok(tile);assert.equal(tile.querySelector('h2').textContent,'Your Garage');
  assert.match(tile.textContent,/Example balance\s*£15\.50/);
- assert.equal(tile.querySelectorAll('img').length,1);
- assert.equal(tile.querySelector('img').getAttribute('src'),'https://www.vectamotors.co.uk/assets/your-garage-email-qashqai.png');
- assert.match(tile.querySelector('img').getAttribute('alt'),/Example.*green Nissan Qashqai/);
+ assert.equal(tile.querySelectorAll('img').length,0,'if no saved car, omit artwork instead of showing the demonstrator');
+ assert.doesNotMatch(preview.html,/your-garage-email-qashqai|2 vehicles/);
  assert.doesNotMatch(tile.outerHTML,/cid:|CM\s*14\s*KEL/i);
  for(const item of benefits){assert.ok(tile.textContent.includes(item));assert.ok(preview.text.includes(item));}
  const buttons=[...document.querySelectorAll('a')],browser=document.querySelector('[data-confirmation-field=portal_button]'),app=tile.querySelector('a');
