@@ -215,7 +215,7 @@ function genericImage(description){
  return null;
 }
 async function lookup(registration,expectedMake,{requireImage=false,force=false,background=true}={}){
- const requested=reg(registration);if(!lookupRegistration(requested)){failStatus.set(requested,'INVALID_REGISTRATION');return null;}const hit=identitySnapshot(requested,expectedMake)||snapshot(requested,expectedMake);if(hit&&!force)return hit;
+ const requested=reg(registration);if(root.VectaFleetImages?.siteOnly?.(requested)||!lookupRegistration(requested)){failStatus.set(requested,'INVALID_REGISTRATION');return null;}const hit=identitySnapshot(requested,expectedMake)||snapshot(requested,expectedMake);if(hit&&!force)return hit;
  if(Date.now()<dailyBlockedUntil){failStatus.set(requested,'DAILY_LIMIT');return null;}
  if(!/^[A-Z0-9]{2,8}$/.test(requested)||root.navigator?.onLine===false||!force&&(background&&pausedStatuses.includes(failStatus.get(requested))||Date.now()-(failed.get(requested)||0)<(transientStatuses.includes(failStatus.get(requested))?(background?60000:0):(background?TTL:300000))))return null;
  if(!pending.has(requested)){
@@ -259,7 +259,7 @@ function savedArtworkReadKey(job){
 }
 function readBookingDrawing(job){
  const registration=reg(job.registration),model=job.model||job.vehicle||'';
- if(root.VECTA_AUDIT_PREVIEW||root.location?.protocol==='file:'||root.navigator?.onLine===false||!lookupRegistration(registration)||job.no_vehicle||job.card_type==='mini_task')return null;
+ if(root.VectaFleetImages?.siteOnly?.(registration)||root.VECTA_AUDIT_PREVIEW||root.location?.protocol==='file:'||root.navigator?.onLine===false||!lookupRegistration(registration)||job.no_vehicle||job.card_type==='mini_task')return null;
  const cached=artworkSnapshot(registration,job.make,model);
  // Keep a cached guess visible, but let an actual saved registration drawing
  // replace it. Once confirmed, the planner never needs this read again.
@@ -375,7 +375,7 @@ function rememberLookupColour(data,expectedMake){
 }
 async function lookupDashboardColour(job){
  const registration=reg(job.registration);
- if(!root.VectaVehicleImage||root.VectaVehicleImage.colourHex(dashboardColour(job))||!lookupRegistration(registration)||! /^[A-Z0-9]{5,8}$/.test(registration)||root.navigator?.onLine===false||Date.now()-(colourFailures.get(registration)||0)<COLOUR_RETRY)return;
+ if(root.VectaFleetImages?.siteOnly?.(registration)||!root.VectaVehicleImage||root.VectaVehicleImage.colourHex(dashboardColour(job))||!lookupRegistration(registration)||! /^[A-Z0-9]{5,8}$/.test(registration)||root.navigator?.onLine===false||Date.now()-(colourFailures.get(registration)||0)<COLOUR_RETRY)return;
  if(colourPending.has(registration))return colourPending.get(registration);
  const task=(async()=>{try{
   const response=await root.fetch('/api/vehicle-lookup?reg='+encodeURIComponent(registration),{cache:'no-store',signal:AbortSignal.timeout(15000)}),data=await response.json();
@@ -682,7 +682,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
  const initialSpecRegistration=reg(input.value);
  const savedSpecs=new Map(),lookupSpecs=new Map();
  function refreshHeaderSpec(){
-  const registration=reg(input.value),valid=lookupRegistration(registration);
+  const registration=reg(input.value),valid=lookupRegistration(registration)&&!siteOnly(registration);
   vehicleSpec.hidden=!valid||!!modal.querySelector('#job_no_vehicle')?.checked;
   if(vehicleSpec.hidden){vehicleSpec.textContent='';return;}
   if(!savedSpecs.has(registration))savedSpecs.set(registration,savedVehicleSpecs(registration));
@@ -878,15 +878,16 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
  let sequence=0,refreshTimer;
  function showGeneric(){if(root.VectaVehicleImage?.mount||noVehicle?.checked)return;const v=genericImage({make:modal.querySelector('#job_make')?.value,model:modal.querySelector('#job_model')?.value,vehicle:modal.querySelector('#job_vehicle')?.value}),img=thumbnail(v,'haynesJobGenericImage',{registration:current()});if(img){body.replaceChildren(img);return true;}return false;}
  const current=()=>reg(input.value);
+ function siteOnly(value){return root.VectaFleetImages?.siteOnly?.(value);}
  function clear({skipArtworkWait=false}={}){
-  const pendingArtwork=!skipArtworkWait&&/^https?:$/.test(root.location?.protocol||'')&&root.navigator?.onLine!==false&&!root.VECTA_AUDIT_PREVIEW&&!modal.dataset.websiteRequestId&&lookupRegistration(current())&&(automatic||recoverImage);
+  const pendingArtwork=!skipArtworkWait&&/^https?:$/.test(root.location?.protocol||'')&&root.navigator?.onLine!==false&&!root.VECTA_AUDIT_PREVIEW&&!modal.dataset.websiteRequestId&&lookupRegistration(current())&&!siteOnly(current())&&(automatic||recoverImage);
   const noVehicleControl=noVehicle?.closest('.noVehicleToggle')||noVehicle;
   if(noVehicleControl){const selected=!!current()||!!String(modal.querySelector('#job_vehicle')?.value||'').trim().replace(/^No Vehicle$/i,'');noVehicleControl.hidden=selected&&!noVehicle.checked;}
-  showHeaderVehicle(undefined,{pendingArtwork});sequence++;clearTimeout(refreshTimer);body.replaceChildren();status.textContent='';button.disabled=!!noVehicle?.checked;button.textContent='Haynes Pro';showGeneric();}
+  showHeaderVehicle(undefined,{pendingArtwork});sequence++;clearTimeout(refreshTimer);body.replaceChildren();status.textContent='';button.hidden=!!siteOnly(current());button.disabled=button.hidden||!!noVehicle?.checked;button.textContent='Haynes Pro';if(!button.hidden)showGeneric();}
  function fillVehicleFields(v){if(automatic)for(const [id,value] of Object.entries({make:v.make,model:v.model,vehicle:[v.make,v.model].join(' ')})){const field=modal.querySelector('#job_'+id);if(field&&!field.value.trim())field.value=value;}}
  function savedMatch(){
   const d=currentDescription();
-  return !noVehicle?.checked&&identitySnapshot(d.registration,d.make,d.model);
+  return !noVehicle?.checked&&!siteOnly(d.registration)&&identitySnapshot(d.registration,d.make,d.model);
  }
  function showMatch(v){
   fillVehicleFields(v);
@@ -901,7 +902,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
  function active(requested,run){return run===sequence&&modal.getAttribute('aria-hidden')!=='true'&&panel.isConnected&&current()===requested&&!noVehicle?.checked&&!modal.dataset.websiteRequestId;}
  async function matchVehicle(event){
   const requested=current(),run=sequence,description=currentDescription();
-  if(noVehicle?.checked||!lookupRegistration(requested)){status.textContent='Enter the actual vehicle registration first. Placeholder names cannot be looked up.';return;}
+  if(noVehicle?.checked||siteOnly(requested)||!lookupRegistration(requested)){status.textContent='Enter the actual vehicle registration first. Placeholder names cannot be looked up.';return;}
   const saved=savedMatch();
   if(saved){showMatch(saved);return;}
   // A normal lookup reads the shared permanent identity first. Only retry a
@@ -935,11 +936,11 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
    if(read)read.then(found=>{if(found&&active(requested,run))showHeaderVehicle();});
    return;
   }
-  if(noVehicle?.checked||!lookupRegistration(current())||!panel.isConnected||(!automatic&&!recoverImage))return;
+  if(noVehicle?.checked||siteOnly(current())||!lookupRegistration(current())||!panel.isConnected||(!automatic&&!recoverImage))return;
   const requested=current(),run=sequence,description=currentDescription();
   refreshTimer=setTimeout(async()=>{
    const hydrated=hasAssignedArtwork(description)?null:await hydrateSharedArtwork();
-   if(!active(requested,run)||hydrated===false||Date.now()<sharedRetryAt)return;
+   if(!active(requested,run)||siteOnly(requested)||hydrated===false||Date.now()<sharedRetryAt)return;
    const useSavedRecord=/^https?:$/.test(root.location?.protocol||'');
    if(useSavedRecord&&!hasAssignedArtwork(description)){
     const savedRead=readBookingDrawing(description);
@@ -1015,7 +1016,7 @@ const normalise=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const messages={UNAVAILABLE:'HaynesPro could not complete this lookup. Please retry shortly.',SERVICE_TIMEOUT:'The service request timed out. Check the workshop worker and retry.',TimeoutError:'The connection timed out. Please retry.',OFFLINE:'The workshop HaynesPro worker is offline.',LOGIN_REQUIRED:'Renew the HaynesPro login on the workshop PC.',VERIFICATION_REQUIRED:'HaynesPro needs verification on the workshop PC.',NOT_CONFIGURED:'HaynesPro is not configured.',BUSY:'HaynesPro is busy. Please retry.',DAILY_LIMIT:'The workshop’s internal daily lookup allowance has been reached. Cached vehicles may still be available.',AMBIGUOUS:'HaynesPro could not identify a unique vehicle.',SCHEDULE_REQUIRED:'Select a service schedule in HaynesPro.',WORKER_UPDATE_REQUIRED:'The workshop HaynesPro worker needs updating.'};
 let active=null;
 async function openTechnical(registration,bookingContext){
- const reg=normalise(registration);if(!/^[A-Z0-9]{2,8}$/.test(reg))return;
+ const reg=normalise(registration);if(root.VectaFleetImages?.siteOnly?.(reg))return openBooking(reg);if(!/^[A-Z0-9]{2,8}$/.test(reg))return;
  active?.abort();const controller=new AbortController();active=controller;
  document.getElementById('haynesLookupPage')?.remove();
  const page=document.createElement('dialog');page.id='haynesLookupPage';page.className='haynesLookupPage';

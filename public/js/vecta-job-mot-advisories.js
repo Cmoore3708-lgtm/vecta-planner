@@ -67,7 +67,8 @@
    storedMileage.closest('.field')?.querySelector('label')?.setAttribute('for',motMileage.id);
   }
   let timer,lastRegistration=plate(job.registration);
-  const matches=reg=>panel.isConnected&&!noVehicle?.checked&&plate(regField.value)===reg;
+  const siteOnly=reg=>root.VectaFleetImages?.siteOnly?.(reg);
+  const matches=reg=>panel.isConnected&&!noVehicle?.checked&&!siteOnly(reg)&&plate(regField.value)===reg;
   function draw(info,status=''){
    if(motMileage){
     motMileage.value=info?.mileage||'';
@@ -92,7 +93,7 @@
      if(input)input.value=['mot_advisories','dvsa_mot_tests'].includes(field)?'[]':'';
     }
    }
-   panel.hidden=!!noVehicle?.checked||!reg||job.card_type==='mini_task';
+   panel.hidden=!!noVehicle?.checked||!reg||!!siteOnly(reg)||job.card_type==='mini_task';
    if(panel.hidden){body.replaceChildren();if(motMileage){motMileage.value='';motMileage.placeholder='';}return}
    const records=[job,...(localRecords||[]).filter(v=>v!==job&&plate(v.registration)===reg)];
    const snapshots=[cached[reg],...records.filter(v=>plate(v.registration)===reg).map(snapshot)].filter(Boolean).sort((a,b)=>b.checked-a.checked);
