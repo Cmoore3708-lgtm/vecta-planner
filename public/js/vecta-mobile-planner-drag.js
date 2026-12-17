@@ -4,11 +4,43 @@ window.bindMobilePlannerDrag = function (planner, actions) {
   planner.dataset.touchReorder = '1';
   const cardSelector = '.mobileJob[data-open-job]';
   planner.style.webkitTouchCallout = 'none';
-  planner.querySelectorAll(cardSelector).forEach(card => { card.style.webkitUserSelect = 'none'; });
   let drag, timer, frame, marker, destination;
   function lane(group) {
     return group?.querySelector('.mobileGroupHead span')?.textContent.trim();
   }
+  function canMove(card) {
+    const name = lane(card?.closest('.mobileGroup'));
+    return !!card && (actions.lanes.includes(name) || name === 'Unallocated Jobs');
+  }
+  function addGrip(card) {
+    card.style.webkitUserSelect = 'none';
+    const assignment = card.querySelector('.mobileJobAssignment');
+    if (!canMove(card) || !assignment || assignment.querySelector('[data-planner-drag-handle]')) return;
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.dataset.plannerDragHandle = '';
+    handle.title = 'Drag to move · Tap to open job';
+    handle.setAttribute('aria-label', handle.title);
+    handle.textContent = '↕';
+    // Declare touch-action before the gesture starts, so the phone does not
+    // claim this grip for scrolling. Leave the rest of the card scrollable.
+    Object.assign(handle.style, {
+      touchAction:'none', webkitUserSelect:'none', webkitTouchCallout:'none', cursor:'grab',
+      marginInlineStart:'8px', minWidth:'36px', minHeight:'28px', border:'1px solid #94a3b8',
+      borderRadius:'6px', background:'#f8fafc', color:'#0f172a', font:'800 16px/1 system-ui',
+      verticalAlign:'middle'
+    });
+    handle.addEventListener('click', e => { e.stopPropagation(); card.click(); });
+    assignment.appendChild(handle);
+  }
+  planner.querySelectorAll(cardSelector).forEach(addGrip);
+  new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType !== 1) continue;
+      if (node.matches(cardSelector)) addGrip(node);
+      else node.querySelectorAll(cardSelector).forEach(addGrip);
+    }
+  }).observe(planner, {childList:true, subtree:true});
   function reset() {
     clearTimeout(timer);
     cancelAnimationFrame(frame);
@@ -42,29 +74,35 @@ window.bindMobilePlannerDrag = function (planner, actions) {
     paint();
     frame = requestAnimationFrame(tick);
   }
+  function activate() {
+    if (!drag?.card.isConnected) { reset(); return; }
+    drag.active = true;
+    drag.card.style.opacity = '0.55';
+    marker = document.createElement('div');
+    marker.style.cssText = 'position:fixed;height:4px;background:#ce1628;border-radius:3px;pointer-events:none;z-index:99999';
+    document.body.appendChild(marker);
+    tick();
+  }
   planner.addEventListener('touchstart', e => {
     if (drag || e.touches.length !== 1) { reset(); return; }
     const card = e.target.closest(cardSelector);
-    if (!card || e.target.closest('button,input,select,textarea,a,[role="button"]')) return;
-    const source = card.closest('.mobileGroup');
-    if (!actions.lanes.includes(lane(source)) && lane(source) !== 'Unallocated Jobs') return;
+    const grip = !!e.target.closest('[data-planner-drag-handle]');
+    if (!canMove(card) || (!grip && e.target.closest('button,input,select,textarea,a,[role="button"]'))) return;
     const touch = e.touches[0];
-    drag = {card, x:touch.clientX, y:touch.clientY, active:false, moved:false};
+    drag = {card, grip, x:touch.clientX, y:touch.clientY, active:false, moved:false};
     actions.busy(true);
-    timer = setTimeout(() => {
-      drag.active = true;
-      card.style.opacity = '0.55';
-      marker = document.createElement('div');
-      marker.style.cssText = 'position:fixed;height:4px;background:#ce1628;border-radius:3px;pointer-events:none;z-index:99999';
-      document.body.appendChild(marker);
-      tick();
-    }, 2000);
+    // Keep the existing long-press away from controls as a second way to move.
+    if (!grip) timer = setTimeout(activate, 2000);
   }, {passive:true});
   planner.addEventListener('touchmove', e => {
     if (!drag) return;
+    if (e.touches.length !== 1) { reset(); return; }
     const t = e.touches[0], distance = Math.hypot(t.clientX-drag.x,t.clientY-drag.y);
-    if (e.touches.length !== 1 || (!drag.active && distance > 8)) { reset(); return; }
-    if (!drag.active) return;
+    if (!drag.active && distance > 8) {
+      if (!drag.grip) { reset(); return; }
+      activate();
+    }
+    if (!drag?.active) return;
     if (!e.cancelable) { reset(); return; }
     e.preventDefault();
     drag.moved ||= distance > 3;
@@ -73,6 +111,7 @@ window.bindMobilePlannerDrag = function (planner, actions) {
   }, {passive:false});
   planner.addEventListener('touchend', e => {
     if (!drag) return;
+    if (!planner.contains(drag.card)) { reset(); return; }
     let move, id = drag.card.dataset.openJob;
     if (drag.active) {
       e.preventDefault();
