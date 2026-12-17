@@ -73,12 +73,13 @@ test('the same booking bonus carries from a website request to a job and moves t
  const request={id:randomUUID(),email:account.email,status:'awaiting_review',registration:vehicle.registration,preferred_date_1:'2026-11-16',approximate_cost:166,work_required:'Fully fitted price: £59 per tyre; £118 total including VAT.'};
  const store=database({jobs:[],website_booking_requests:[request],workshop_settings:[{id:'customer_loyalty_v1',value:{starts_on:'2026-11-01'}}]});
  const get=()=>garageRewards(store.db,account,{now});
- const pending=async()=>assert.deepEqual((await get()).pending_bookings.map(b=>b.bonus_pence),[1420]);
+ const pending=async()=>assert.deepEqual((await get()).pending_bookings.map(b=>b.bonus_pence),[1125]);
  await pending();
  store.tables.jobs.push({...job,booking_date:request.preferred_date_1,source:'website booking',status:'provisional',amount_quoted:120});
  store.tables.website_booking_requests[0].job_id=job.id;
  await pending();
  store.tables.jobs[0].status='booked';
+ store.tables.jobs[0].amount_quoted=284;
  store.tables.website_booking_requests[0].status='confirmed';
  await pending();
  store.tables.jobs[0].status='completed';
@@ -101,7 +102,7 @@ test('loyalty offer is visible without signing in and sign-out removes the priva
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  const guest=boot();await flush();
  assert.equal(guest.$('loyaltyBox').closest('[hidden]'),null);
- assert.equal(guest.$('loyaltyAmount').textContent,'5%');
+ assert.equal(guest.$('loyaltyAmount').textContent,'Up to 5%');
  assert.equal(guest.$('accountFooter').hidden,true);
  guest.$('viewLoyalty').onclick({currentTarget:guest.$('viewLoyalty')});
  assert.equal(guest.focused(),true);assert.deepEqual(guest.requests,[]);
@@ -113,7 +114,7 @@ test('loyalty offer is visible without signing in and sign-out removes the priva
  assert.equal(customer.$('loyaltyBox').hidden,false);assert.equal(customer.$('viewLoyalty').hidden,true);
  customer.$('signout').onclick({currentTarget:customer.$('signout')});await flush();
  assert.equal(customer.$('loyaltyBox').closest('[hidden]'),null);
- assert.equal(customer.$('loyaltyAmount').textContent,'5%');
+ assert.equal(customer.$('loyaltyAmount').textContent,'Up to 5%');
  assert.equal(customer.$('accountFooter').hidden,true);
  assert.doesNotMatch(customer.document.body.textContent,/£12\.50/);
  const pending=boot(true,[{bonus_pence:800},{bonus_pence:250}]);await flush();

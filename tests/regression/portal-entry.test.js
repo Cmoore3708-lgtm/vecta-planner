@@ -155,7 +155,7 @@ test('new booking email opens before acceptance and still opens after confirmati
   assert.ok(document.querySelector('img[src="cid:booking-logo"]'));
   assert.equal(document.querySelectorAll('li').length,0);
   for(const body of [document.body.textContent,sent[1]]){
-   assert.match(body,/Your loyalty bonus/);assert.match(body,/earn 5% back/);assert.match(body,/No app needed/);assert.match(body,/Added to your balance after payment/);assert.doesNotMatch(body,/Keep this link private|£0.00|Towards your next booking/);
+   assert.match(body,/Your loyalty bonus/);assert.match(body,/Earn up to 5% back on eligible paid work, including 2\.5% on tyres/);assert.match(body,/No app needed/);assert.match(body,/Added to your balance after payment/);assert.doesNotMatch(body,/Keep this link private|£0.00|Towards your next booking/);
   }
   assert.ok(document.querySelector('img[src="cid:booking-bonus-phone"]'));
   assert.ok(sent[4].attachments.find(a=>a.content_id==='booking-bonus-phone')?.content);

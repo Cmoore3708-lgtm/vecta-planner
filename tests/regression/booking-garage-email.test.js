@@ -8,7 +8,7 @@ const job={id:'11111111-1111-4111-8111-111111111111',registration:'DEMO01',vehic
 const benefits=[
  'Receive updates and live notifications about your booking',
  'Make bookings and request changes',
- 'Keep track of your Vecta loyalty bonus',
+ 'Earn up to 5% back on eligible paid work, including 2.5% on tyres',
  'Upload insurance documents',
  'View invoices and service sheets',
  'Get MOT and tax reminders'

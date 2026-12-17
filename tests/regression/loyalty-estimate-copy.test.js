@@ -40,3 +40,12 @@ test('homepage drop-off card uses the approved short wording and heading',()=>{
  assert.equal(step.querySelector('h3').textContent,'Leave your car');
  assert.equal(step.querySelector('p').textContent,'Drop your car off before you start your shift');
 });
+
+test('mixed booking uses the fitted-tyre quote and calculates its share after a credit',()=>{
+ const mixed=quote(10000,['Full Service','Tyres'],{work_required:'Service price agreed: £100 including VAT.\nFully fitted price: £100 per tyre; £100 total including VAT.'});
+ assert.deepEqual(estimatedBookingBonus(mixed),{bonus_pence:750,basis:'before_credit',credit_pence:0});
+ assert.deepEqual(estimatedBookingBonus(mixed,{heldPence:2000}),{bonus_pence:675,basis:'after_credit',credit_pence:2000});
+ assert.equal(estimatedBookingBonus(quote(10000,['Full Service','Tyres'])).bonus_pence,null,'do not promise a rate on unpriced mixed work');
+ assert.equal(estimatedBookingBonus({job:{job_type:'Tyres',work_required:'Fit two new tyres',amount_quoted:100}}).bonus_pence,250);
+ assert.equal(estimatedBookingBonus({job:{job_type:'Tyres',amount_quoted:100}},{invoice:{total:100,lines:[{description:'1 × 205/55 R16',amount:100}]}}).bonus_pence,250);
+});

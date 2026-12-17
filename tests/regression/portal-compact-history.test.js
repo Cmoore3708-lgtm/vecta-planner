@@ -25,7 +25,7 @@ test('customer history shows five newest entries, pages backwards and keeps the 
 test('booking bonus includes saved tyre prices and other priced work before payment',async()=>{
  const {bookingBonusPence}=await import('../../lib/customer-portal.js');
  const work_required='Tyre quantity: 2\nSaved guide price: £59 per tyre; £118 total including VAT.\nTyre: MASSIMO OTTP 91V.';
- for(const [approximate_cost,expected] of [[null,590],[30,740],[180,1490]]){
+ for(const [approximate_cost,expected] of [[null,295],[30,445],[180,1195]]){
   assert.equal(bookingBonusPence({request:{approximate_cost,work_required}}),expected);
  }
  assert.equal(bookingBonusPence({request:{approximate_cost:null}}),null);
