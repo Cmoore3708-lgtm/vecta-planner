@@ -15787,7 +15787,7 @@ function vectaApplyRestoredJobState(job){
   try{localStorage.setItem(VECTA_DELETED_JOB_IDS_KEY,JSON.stringify(tombstones))}catch(e){}
   return true;
 }
-async function restoreSoftDeletedJob(id){return window.VectaJobRecovery.restore(id)}
+async function restoreSoftDeletedJob(id){return window.VectaJobRecovery.restore(id,{getClient:window.__vectaWorkshopClient,app,vectaSoftDeleteMeta,jobVehicleLabel,vectaStripSoftDeleteMeta,fromRemote,isSoftDeletedJob,vectaSetTerminalJobStateLocal,vectaWriteTerminalJobState,vectaApplyRestoredJobState,vectaPendingSync,vectaNormaliseQueuedItem,vectaArchiveSyncItems,vectaSavePendingSync,invalidateFinanceDashboardCache,saveLocal,render})}
 function normaliseCurrentJobMileage(value){var raw=String(value===null||value===undefined?'':value).trim().replace(/[\s,]/g,'');return /^\d+$/.test(raw)&&Number(raw)>0&&Number(raw)<=2000000?String(Number(raw)):''}
 function confirmedJobMileage(job){var match=String(job&&job.customer_note||'').match(/\[\[VECTA_CURRENT_MILEAGE:(\d+)\]\]/);return match?normaliseCurrentJobMileage(match[1]):''}
 function currentJobMileageUnknown(job){return /\[\[VECTA_CURRENT_MILEAGE_UNKNOWN\]\]/.test(String(job&&job.customer_note||''))}
