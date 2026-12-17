@@ -24,14 +24,44 @@
     return usablePickupDeadline(matches.at(-1)?.[1]);
   }
 
+  // Office-entered collection is a display preference, not an instruction to
+  // reschedule work or overwrite a customer's linked website request.
+  function normaliseCollectionTime(value){
+    var time=String(value??'').trim();
+    return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)?time:'';
+  }
+
+  function manualCollectionTime(job){
+    var matches=String(job?.customer_note||'').matchAll(/\[\[VECTA_COLLECTION_TIME:([^\]]*)\]\]/g);
+    return normaliseCollectionTime(Array.from(matches).at(-1)?.[1]);
+  }
+
+  function withManualCollectionTime(note,value){
+    var existing=String(note||'');
+    var time=normaliseCollectionTime(value);
+    if(String(value??"").trim()&&!time)return existing;
+    if(time===manualCollectionTime({customer_note:existing}))return existing;
+    var clean=existing.replace(/\n?\[\[VECTA_COLLECTION_TIME:[^\]]*\]\]/g,'');
+    return time?clean+(clean?'\n':'')+'[[VECTA_COLLECTION_TIME:'+time+']]':clean;
+  }
+
+  function editorHtml(job,hidden,esc){
+    if(hidden)return '';
+    return '<div class="field"><label for="job_collection_time">Collection time</label><input id="job_collection_time" type="time" value="'+esc(manualCollectionTime(job))+'"></div>';
+  }
+
+  function displayedPickupDeadline(job,requests){
+    return requestedPickupDeadline(job,requests)||manualCollectionTime(job);
+  }
+
   function requestedPickupBannerHtml(job,requests,esc){
-    var deadline=requestedPickupDeadline(job,requests);
+    var deadline=displayedPickupDeadline(job,requests);
     if(!deadline)return '';
     return '<div data-job-pickup-by="" style="box-sizing:border-box;margin:0 0 10px;padding:9px 12px;border:2px solid #991b1b;border-left-width:6px;border-radius:6px;background:#fff5f5;color:#681818;overflow-wrap:anywhere;break-inside:avoid"><strong style="font-size:1.1em">Requested pickup by:</strong> <strong style="font-size:1.15em">'+esc(deadline)+'</strong></div>';
   }
 
   function dashboardBadgeHtml(job,requests,esc){
-    var deadline=requestedPickupDeadline(job,requests).replace(/\s+/g,' ');
+    var deadline=displayedPickupDeadline(job,requests).replace(/\s+/g,' ');
     if(!deadline||job.card_type==='mini_task')return '';
     // Compact display only. Keep the original request on the job and don't
     // turn a range, a different day or an "after" request into a deadline.
@@ -40,5 +70,5 @@
     return '<span class="dashboardPickupBadge" title="'+esc(deadline).replace(/"/g,'&quot;')+'">Collection'+(time?' '+esc(time):'')+'</span>';
   }
 
-  root.VectaPickupDeadline={read:requestedPickupDeadline,dashboardBadgeHtml,requestedPickupBannerHtml:requestedPickupBannerHtml};
+  root.VectaPickupDeadline={read:requestedPickupDeadline,manualCollectionTime,withManualCollectionTime,editorHtml,dashboardBadgeHtml,requestedPickupBannerHtml:requestedPickupBannerHtml};
 })(typeof window!=='undefined'?window:globalThis);

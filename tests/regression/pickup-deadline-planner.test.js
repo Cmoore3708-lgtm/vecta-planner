@@ -203,3 +203,21 @@ test('MOT with other work retains the 60-minute test allowance and 15-minute han
   assert.equal(later.mot_time,'14:30');
  }
 });
+
+test('office collection time round-trips in job notes, can be cleared, and is display-only',()=>{
+ const {VectaPickupDeadline:p}=newRules();
+ const note='Keep the note\n[[MOT_TIME:11:00]]\n[[CUSTOM_TAG:value]]';
+ const job={id:'office-1',registration:'AA12AAA',source:'manual'};
+ assert.equal(p.withManualCollectionTime(note,''),note);
+ for(const invalid of ['25:30','15:70','3pm','<script>'])assert.equal(p.withManualCollectionTime(note,invalid),note);
+ job.customer_note=p.withManualCollectionTime(note,'15:45');
+ assert.equal(p.manualCollectionTime(JSON.parse(JSON.stringify(job))),'15:45');
+ assert.equal(p.read(job,[]),'','staff collection does not become an auto-reordering constraint');
+ assert.match(p.dashboardBadgeHtml(job,[],String),/>Collection 15:45</);
+ assert.match(p.requestedPickupBannerHtml(job,[],String),/15:45/);
+ assert.equal(p.withManualCollectionTime(job.customer_note,'15:45'),job.customer_note);
+ assert.equal(p.withManualCollectionTime(job.customer_note,'16:30'),note+'\n[[VECTA_COLLECTION_TIME:16:30]]');
+ assert.equal(p.withManualCollectionTime(job.customer_note,''),note);
+ assert.match(p.dashboardBadgeHtml(job,[{job_id:'different',registration:job.registration,completion_deadline:'17:30'}],String),/>Collection 15:45</);
+ assert.match(p.dashboardBadgeHtml({...job,source:'website booking'},[{job_id:job.id,completion_deadline:'13:30'}],String),/>Collection 13:30</);
+});
