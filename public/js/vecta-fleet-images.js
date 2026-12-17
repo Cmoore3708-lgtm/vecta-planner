@@ -120,6 +120,30 @@ function mount(){
 }
 async function saveColour(id,colour){const v=vehicle(id);if(!v||!palette[colour])throw Error('Choose a valid vehicle colour.');await persistChoice(v,{colour});refreshImages(v);return v;}
 function forJob(job){const all=(state().vehicles||[]).filter(v=>v.fleetGroup==='Nissan Internal'||v.artwork),id=job.fleet_vehicle_id||job.vehicle_id,registration=String(job.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const ids=id?all.filter(v=>String(v.id)===String(id)):[],matches=ids.length?ids:all.filter(v=>registration&&String(v.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===registration);if(matches.length!==1)return null;const v=matches[0];return {vehicle:{...v,colour:displayColour(v)},drawing:v.artwork?{...v.artwork,manual:true}:drawingFor(v)};}
+const registrationKey=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function siteOnly(registration){
+ const key=registrationKey(registration);
+ if(!key)return null;
+ const matches=(state().vehicles||[]).filter(v=>registrationKey(v.registration)===key);
+ return matches.length===1&&matches[0].fleetGroup==='Nissan Internal'&&matches[0].roadGoing===false?matches[0]:null;
+}
+function siteOnlyJob(job,fleet=siteOnly(job.registration)){
+ if(!fleet||job.no_vehicle)return job;
+ const model=String(fleet.model||'').trim(),drawing=drawingFor(fleet);
+ const make=String(fleet.make||(model&&drawing?.model&&registrationKey(drawing.model).includes(registrationKey(model))?drawing.make:'')||'').trim();
+ const vehicle=[make&&!(model.toUpperCase()===make.toUpperCase()||model.toUpperCase().startsWith(make.toUpperCase()+' '))?make:'',model].filter(Boolean).join(' ');
+ const sameModel=!!model&&registrationKey(job.model||job.vehicle).includes(registrationKey(model))&&(!make||!job.make||registrationKey(job.make)===registrationKey(make));
+ return {...job,registration:fleet.registration,vehicle,make,model,customer_account:'NMUK',nmuk_vehicle_type:'Internal',colour:fleet.colour||fleet.color||'',
+  fuel_type:sameModel?job.fuel_type||'':'',engine_size:sameModel?job.engine_size||'':'',
+  mileage:sameModel?job.mileage||'':'',mot_due:'',mot_status:'',mot_advisories:[],dvsa_mot_tests:[],dvsa_last_checked:''};
+}
+function applySiteOnlyFields(found){
+ for(const key of ['vehicle','make','model','fuel_type','engine_size','colour','mileage','mot_due','mot_status','mot_advisories','dvsa_mot_tests','dvsa_last_checked']){
+  const field=document.getElementById('job_'+key);
+  if(field)field.value=Array.isArray(found[key])?JSON.stringify(found[key]):found[key]||'';
+ }
+}
+function autofillKnownRegistration(regValue,found,fleetIsContractorIncome){if(!found)return false;var site=siteOnly(regValue);if(site)applySiteOnlyFields(found);var reg=document.getElementById('job_registration');if(reg&&found.registration)reg.value=found.registration;[['vehicle',found.vehicle],['customer_id',found.customer_id],['customer_name',found.customer_name],['customer_phone',found.customer_phone],['customer_email',found.customer_email],['mileage',found.mileage],['nmuk_vehicle_type',found.nmuk_vehicle_type]].forEach(function(pair){var el=document.getElementById('job_'+pair[0]);if(el&&pair[1]!==null&&pair[1]!==undefined&&String(pair[1]).trim()!=='')el.value=pair[1]});var account=document.getElementById('job_customer_account');if(account&&found.customer_account){var wanted=String(found.customer_account||'').trim(),options=Array.from(account.options||[]),exact=options.find(function(o){return String(o.value||'').toUpperCase()===wanted.toUpperCase()});if(exact)account.value=exact.value;else if(wanted.toUpperCase()==='STAFF')account.value='Staff';else if(wanted.toUpperCase()==='NMUK')account.value='NMUK';else if(wanted.toUpperCase()==='CONTRACTOR'||fleetIsContractorIncome(wanted))account.value='CONTRACTOR';account.dispatchEvent(new Event('change',{bubbles:true}))}var email=document.getElementById('job_customer_email');if(email)email.dispatchEvent(new Event('change',{bubbles:true}));if(site)document.getElementById('job_vehicle')?.dispatchEvent(new Event('change'));return true}
 function storedChoices(includeModelLibrary=false){const entries=[...(root.VectaHaynesJobTools?.storedArtwork?.({includeModelLibrary})||[]),...catalog.values(),...nissanCatalogue,{make:'Nissan',model:'LEAF (new generation, turquoise)',imageUrl:'/assets/vehicles/nissan-leaf-new-turquoise.webp'}];const unique=new Map();for(const entry of entries)if(root.VectaHaynesJobTools?.safeImage(entry.imageUrl))unique.set(entry.imageUrl,entry);return [...unique.values()];}
 async function saveArtwork(id,drawing,colour){
  const v=vehicle(id);if(!v||!palette[colour]||!root.VectaHaynesJobTools?.safeImage(drawing?.imageUrl))throw Error('Choose a stored vehicle image and colour.');
@@ -161,5 +185,5 @@ function accessibleImages(){for(const img of document.querySelectorAll('[data-ve
 let scheduled=false;function schedule(){if(scheduled)return;scheduled=true;setTimeout(()=>{scheduled=false;mount();},100);}
 new MutationObserver(records=>{if(records.some(record=>!record.target.closest?.('[data-fleet-image],.fleetColourPreview')&&Array.from(record.addedNodes||[]).some(node=>node.nodeType===1&&(node.matches?.('[data-fleet-image],[data-vehicle-picker],img[data-registration],img[data-fleet-artwork-id]')||node.querySelector?.('[data-fleet-image],[data-vehicle-picker],img[data-registration],img[data-fleet-artwork-id]')))))schedule();}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('scroll',schedule,{capture:true,passive:true});root.addEventListener?.('resize',schedule,{passive:true});document.addEventListener('visibilitychange',schedule);mount();
-root.VectaFleetImages={bindJobArtwork,imageVehicle,refreshImages,forJob,storedChoices,saveArtwork,openArtwork,kind,artwork,modelKey,modelArtwork,drawingFor,saveColour,mount};
+root.VectaFleetImages={siteOnly,siteOnlyJob,autofillKnownRegistration,bindJobArtwork,imageVehicle,refreshImages,forJob,storedChoices,saveArtwork,openArtwork,kind,artwork,modelKey,modelArtwork,drawingFor,saveColour,mount};
 })(window);
