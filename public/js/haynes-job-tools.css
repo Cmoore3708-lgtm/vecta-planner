@@ -589,8 +589,13 @@
 .jobPreviousWorkList>.jobPreviousWorkBody{padding:9px 0;border-top:1px solid #ccd5e1;overflow-wrap:anywhere}
 
 /* Show the customer's request, not their drop-off time or a guessed deadline. */
-#content .mobileJob .dashboardPickupBadge{display:block;width:fit-content;box-sizing:border-box;max-width:100%;min-width:0;padding:1px 4px;border:1px solid #a12424;border-radius:4px;background:#fff4f4;color:#721616;font:700 10px/1.2 system-ui;white-space:nowrap}
+#content :is(.mobileJob,.job) .dashboardPickupBadge{display:block;width:fit-content;box-sizing:border-box;max-width:100%;min-width:0;padding:1px 4px;border:1px solid #a12424;border-radius:4px;background:#fff4f4;color:#721616;font:700 10px/1.2 system-ui;white-space:nowrap}
 #content .mechanicQueueCard .dashboardPickupBadge{margin:3px 0 6px}
+@media screen and (min-width:769px){
+ #content .plannerGrid .lane .job>.dashboardPickupBadge{position:absolute;z-index:3;left:7px;bottom:5px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+ #content .plannerGrid .lane .job:has(>.dashboardPickupBadge) .plannerWorkRequired{padding-bottom:16px}
+}
+
 @media screen and (max-width:768px){
  #content .mobilePlanner .mobileJob>.dashboardPickupBadge{grid-column:1/-1;justify-self:start}
  #content .mobilePlanner .mobileJob.hasHaynesDashboardImage>.dashboardPickupBadge{grid-column:1/-1;grid-row:1;justify-self:end;align-self:start;margin-top:98px}
