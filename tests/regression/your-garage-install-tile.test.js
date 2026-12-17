@@ -11,7 +11,7 @@ test('the lower public tile and top portal tile use the same approved copy',()=>
  assert.deepEqual(benefits(publicTile),[
   'Receive updates and live notifications about your booking',
   'Make bookings and request changes',
-  'Keep track of your Vecta loyalty bonus',
+  'Earn up to 5% back on eligible paid work, including 2.5% on tyres',
   'Upload insurance documents',
   'View invoices and service sheets',
   'Get MOT and tax reminders'

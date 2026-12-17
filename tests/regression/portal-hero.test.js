@@ -52,7 +52,7 @@ test('portal artwork persists above booking details and only reflects a car on t
  assert.equal(art.firstElementChild,null,'sign-out clears private artwork');
  assert.equal(installArt.firstElementChild,null);
  assert.equal($('garageInstallPreview').hidden,true);
- assert.equal($('loyaltyAmount').textContent,'5%');
+ assert.equal($('loyaltyAmount').textContent,'Up to 5%');
 });
 
 test('new portal script works with an older cached HTML shell lacking the artwork slot',async()=>{

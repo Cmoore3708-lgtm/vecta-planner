@@ -62,8 +62,12 @@ test('MOT-only booking needs no offer dismissal or unrelated repair decision',{
       await page.getByRole('button',{name:'Mini valet · £30 (optional)'}).click();
       await page.locator('.mini-valet-offer[open] [data-mini-valet]').check();
       assert.equal(await page.locator('.booking-total-amount').textContent(),'£99');
+      assert.match(await page.locator('[data-booking-bonus] .bonusInstall').textContent(),/up to 5% back.*Tyres earn 2\.5%/);
+      assert.equal(await page.locator('[data-booking-bonus] .bonusAmount').textContent(),'£4.95');
       await send.click();
       await page.getByText('Booking request received',{exact:true}).waitFor();
+      assert.match(await page.locator('.receipt-install .bonusInstall').textContent(),/up to 5% back.*Tyres earn 2\.5%/);
+      assert.equal(await page.locator('.receipt-install .bonusAmount').textContent(),'£4.95');
       assert.equal(payloads.length,1);
       assert.equal(payloads[0].customer_preferences.serious_repairs,'book_later');
       assert.equal(payloads[0].completion_deadline,'16:30');

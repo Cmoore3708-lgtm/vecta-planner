@@ -12,6 +12,7 @@ function browser(form={}) {
   window:{},servicePriceState:{status:'unavailable'},serviceExtraSelection:()=>'',serviceExtraOffer:()=>null,
   serviceVehicleHtml:()=>'',confirmedEvServiceVehicle:()=>false,esc:s=>s});
  vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),c);c.VectaRetailRates=c.window.VectaRetailRates;
+ vm.runInContext(fs.readFileSync('public/js/vecta-loyalty-rates.js','utf8'),c);
  vm.runInContext(fs.readFileSync('public/js/vecta-booking-bonus.js','utf8'),c);
  for(const name of ['brakeFluidEligible','brakeFluidChoice','brakeFluidAddedPence','brakeFluidSummary','brakeFluidReviewHtml','nevosServiceMenu','serviceEstimatePence','guideServicePence','fullServiceSelected','motOnlyBooking','miniValetReviewHtml','bookingTotal','bookingBonusContent','bookingTotalContent','updatePriceNode','updatePriceContent','refreshBookingTotal','bindMiniValetReview','estimateCost','bookingServicePence','bookingMotPence','recommendationsHtml','tyreMoney','serviceChoicePrice','serviceGuideFallback','pricingHtml']){
   const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);
@@ -152,16 +153,16 @@ test('both booking entry points contain the same accessible total after the vale
 });
 
 
-test('booking bonus uses the entire inclusive total with discounts and rounds once to pennies',()=>{
+test('booking bonus uses 2.5% on tyres and 5% on other inclusive work, rounded once',()=>{
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£429.99');
- assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£21.50/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£17.50/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
- assert.equal(card.querySelector('.bonusInstall').textContent,'Earn 5% back on eligible paid work.');
+ assert.equal(card.querySelector('.bonusInstall').textContent,'Earn up to 5% back on eligible paid work. Tyres earn 2.5%.');
  assert.doesNotMatch(card.toString(),/Before any loyalty credit is used|No app needed/);
- assert.ok(card.toString().indexOf('Earn <strong>5% back</strong>')<card.toString().indexOf('Estimated loyalty bonus'));
+ assert.ok(card.toString().indexOf('Earn <strong>up to 5% back</strong>')<card.toString().indexOf('Estimated loyalty bonus'));
  assert.equal(card.querySelector('.bonusDestination').textContent,'Added to your balance after payment');
  const guide=card.querySelector('.bonusInstructions a');
  assert.match(guide.textContent,/How to install the VECTA app/);
@@ -169,7 +170,7 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.equal(guide.getAttribute('target'),'_blank');
  assert.equal(guide.getAttribute('rel'),'noopener');
  c.state.form.mini_valet=false;
- assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£20.00/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£16.00/);
  assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£3.45/);
  assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£8.50/);
 });
@@ -192,6 +193,9 @@ test('price updates refresh the visible bonus and publish the same overall total
  c.refreshBookingTotal();
  assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£8.50/);
  assert.equal(sent.at(-1).pence,17000);
+ c.selectedTyreGuide=()=>({totalPence:16000});c.state.form.job_types.push('Tyres');c.refreshBookingTotal();
+ assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£12.50/);
+ assert.equal(sent.at(-1).tyre_pence,16000);c.state.form.job_types.pop();
  c.state.form.mini_valet=false;c.refreshBookingTotal();
  assert.match(c.document.querySelector('[data-booking-bonus]').textContent,/Estimated loyalty bonus\s+£7.00/);
  assert.equal(sent.at(-1).pence,14000);
