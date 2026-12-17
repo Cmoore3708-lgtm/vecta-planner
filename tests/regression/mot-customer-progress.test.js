@@ -20,3 +20,12 @@ test('no inferred progress for mixed, provisional, absent or unscheduled booking
  assert.equal(at(now,{status:'completed'}).stage,'ready');
  assert.equal(at(now,{visit_presence:'collected',visit_presence_date:base.booking_date}).title,'Vehicle collected');
 });
+
+test('an explicit same-day Waiting overrides inference without carrying to another date',()=>{
+ const now='2026-07-16T14:30:00Z';
+ assert.equal(at(now,{visit_presence:'waiting',visit_presence_date:base.booking_date}).stage,'waiting');
+ assert.equal(at(now,{visit_presence:'waiting',visit_presence_date:'2026-07-15'}).stage,'underway');
+ const rules=globalThis.VectaVisitRules;
+ assert.equal(rules.state(base,{today:base.booking_date}),'waiting');
+ assert.equal(rules.state(base,{today:base.booking_date,now:Date.parse(now)}),'underway');
+});

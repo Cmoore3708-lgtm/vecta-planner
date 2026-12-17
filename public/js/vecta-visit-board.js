@@ -38,7 +38,7 @@
         if(busy.has(job.id))return;
         busy.add(job.id);select.disabled=true;
         try{
-          const response=await fetch('/api/job-progress',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit-status',job_id:job.id,booking_date:job.booking_date,previous_state:row.state,visit_state:target}),signal:AbortSignal.timeout(15000)});
+          const response=await fetch('/api/job-progress',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit-status',job_id:job.id,booking_date:job.booking_date,previous_state:row.savedState,visit_state:target}),signal:AbortSignal.timeout(15000)});
           const data=await response.json();
           if(!response.ok||data.job?.id!==job.id)throw Error(data.error||'The workshop did not confirm the change.');
           context.apply(data.job);
@@ -64,9 +64,11 @@
     select.setAttribute('aria-label','Vehicle status for '+row.job.registration);
     select.title=row.state==='underway'&&billingLabels.underway?billingLabels.underway+' · Work still open':billingLabels[row.state]||rules.labels[row.state];
   }
+  let repaintTimer, active;
   function paint(container,context){
+    clearTimeout(repaintTimer);
     if(root.VECTA_MECHANIC_DEPLOYMENT||document.querySelector('meta[name="vecta-mechanic-build"]'))return;
-    const today=rules.today(),existing=container.querySelector('.visitOverflow');
+    const now=Date.now(),today=rules.today(),existing=container.querySelector('.visitOverflow');
     if(context.date!==today){existing?.remove();for(const card of container.querySelectorAll('[data-visit-state]')){delete card.dataset.visitState;card.querySelector('.visitSelector')?.remove();}return;}
     const invoices=new Map();
     for(const invoice of context.invoices){if(!invoice.job_id)continue;const group=invoices.get(invoice.job_id)||[];group.push(invoice);invoices.set(invoice.job_id,group);}
@@ -79,19 +81,26 @@
       // A billing hint covers loading only; a known draft/void or wrong vehicle is not an invoice.
       const invoicePending=!linked.length&&['due','paid'].includes(job.visit_billing);
       const billing=invoice?rules.invoiceState(invoice,job):invoicePending?job.visit_billing:null,staff=context.staff(job);
-      const state=rules.state(job,{today,billing,staff});
+      const savedState=rules.state(job,{today,billing,staff});
+      const delay=savedState==='waiting'?rules.motDelay(job,today,now):null;
+      const state=delay===0?'underway':savedState;
       if(job.booking_date<today&&['missing','collected'].includes(state))continue;
-      rows.set(String(job.id),{job,state,invoice,staff,billing,invoicePending});
+      rows.set(String(job.id),{job,state,savedState,delay,invoice,staff,billing,invoicePending});
     }
+    let next=Infinity;
     for(const card of container.querySelectorAll(selector)){
       const id=card.dataset.jobId||card.dataset.openJob||card.dataset.openUnallocated,row=rows.get(id);
-      if(row)mount(card,row,context);
+      if(row){mount(card,row,context);if(row.delay>0)next=Math.min(next,row.delay);}
       else if(card.dataset.visitState){delete card.dataset.visitState;card.querySelector('.visitSelector')?.remove();}
     }
+    if(Number.isFinite(next))repaintTimer=setTimeout(()=>paint(container,context),next);
   }
+  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'&&active?.container.isConnected)paint(active.container,active.context);
+  });
   function update(container,date,app,ui){
     if(root.VECTA_MECHANIC_DEPLOYMENT||document.querySelector('meta[name="vecta-mechanic-build"]'))return;
-    paint(container,{
+    const context={
       date,jobs:app.jobs||[],invoices:app.invoices||[],website:ui.isWebsiteBookingJob,
       excluded:job=>ui.vectaJobIsDeletedForLists(job)||ui.isVehicleTaxJob(job),
       staff:job=>String(ui.fleetIncomeCustomerForJob(job)||job.customer_account||'Staff').toUpperCase()==='STAFF',
@@ -104,7 +113,9 @@
       openJob:ui.openJobModal,openInvoice:ui.openInvoice,paymentList:ui.openFinancialInvoiceList,notice:ui.showPlannerAvailabilityNotice,
       apply(saved){const job=app.jobs.find(job=>job.id===saved.id);if(job)Object.assign(job,saved);ui.saveLocal();},
       refresh:ui.scheduleCloudRefresh,render:()=>ui.render({fromCloud:true})
-    });
+    };
+    active={container,context};
+    paint(container,context);
   }
   root.VectaVisitBoard={update};
 })(globalThis);
