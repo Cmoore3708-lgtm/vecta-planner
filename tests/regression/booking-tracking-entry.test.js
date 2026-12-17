@@ -16,8 +16,8 @@ test('confirmation HERE opens its signed booking receipt and never accepts an ex
  const {document}=parseHTML('<body><main>'+context.receiptPortalAction(d,false)+context.receiptLoyaltyHtml(d,'',false)+'</main></body>');
  const [browser,install]=document.querySelectorAll('a');
  assert.equal(browser.getAttribute('href'),'/app/home?browser=1'+path.slice(6));
- assert.equal(browser.textContent,'View my booking in browser');
- assert.match(document.getElementById(browser.getAttribute('aria-describedby')).textContent,/No app needed/);
+ assert.equal(browser.textContent,'View in your Customer Portal');
+ assert.doesNotMatch(document.querySelector('main').textContent,/No app needed/);
  assert.equal(install.getAttribute('href'),'/app/home?setup=1'+path.slice(6));
  assert.equal(install.textContent,'Install the app (optional)');
  assert.match(context.receiptPortalAction(d,true),/href="\/app\/home#request\..*Return to Customer Portal/);
@@ -43,7 +43,7 @@ test('today booking panel is a safe registration-specific link beneath the vehic
  vm.runInNewContext(html.slice(html.indexOf('function updateTodayTracking(){'),html.indexOf('const haynesLookup=')),context);context.updateTodayTracking();const link=document.querySelector('a');assert.equal(link.getAttribute('href'),'/track?reg=H16CKK');assert.equal(link.textContent,'Your car is booked in today.Click here to track its progress');assert.equal(document.getElementById('todayTracking').hidden,false);
  context.state.form.registration='AB12CDE';context.updateTodayTracking();assert.equal(document.querySelector('a'),null);assert.equal(document.getElementById('todayTracking').hidden,true);
  assert.match(html,/state.step===1&&valid\(\)&&todayTracking.canAdvance\(\)/);
- assert.match(html,/View my booking/);assert.match(html,/receiptPortalAction\(d,!!garageBookingBridge\)/);
+ assert.match(html,/View in your Customer Portal/);assert.match(html,/receiptPortalAction\(d,!!garageBookingBridge\)/);
  const index=fs.readFileSync('index.html','utf8');const email=index.slice(index.indexOf('async function openWebsiteBookingConfirmationEmail('),index.indexOf('async function openWebsiteBookingConfirmationEmail(')+2500);assert.doesNotMatch(email,/You can track the progress|revisiting VectaMotors/);assert.match(email,/VectaPortalWorkshop.confirmation/);
 });
 test('an exact submitted same-day registration opens public tracking directly once',()=>{

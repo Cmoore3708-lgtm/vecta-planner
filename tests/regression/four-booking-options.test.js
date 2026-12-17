@@ -40,6 +40,14 @@ test('receipt preserves the already rendered vehicle image, chosen service, tyre
  let receipt=parseHTML(context.bookingConfirmationSummaryHtml()).document;
  assert.equal(receipt.querySelector('img').getAttribute('src'),'data:image/svg+xml,coloured-car');assert.match(receipt.textContent||receipt.toString(),/AB12 CDE/);assert.match(receipt.toString(),/Full Service, MOT, Tyres, Something else/);assert.match(receipt.toString(),/225\/45 R18/);assert.match(receipt.toString(),/Premium/);assert.equal(receipt.querySelector('script'),null);assert.match(receipt.toString(),/Brake pads worn/);
  document.querySelector('figure').remove();receipt=parseHTML(context.bookingConfirmationSummaryHtml()).document;assert.equal(receipt.querySelector('img'),null);assert.match(receipt.toString(),/Nissan Qashqai/);
+ context.VectaVehicleImage={studioImageFor:reg=>reg==='CM14KEL'?'<img src="/assets/cm14kel-cutout.webp">':''};
+ form.registration='CM14KEL';
+ receipt=parseHTML(context.bookingConfirmationSummaryHtml()).document;
+ assert.equal(receipt.querySelector('img').getAttribute('src'),'/assets/cm14kel-cutout.webp');
+ context.prettyDate=date=>date;
+ assert.match(context.bookingReceiptDateHtml('2027-01-05','15:30'),/Requested collection<\/dt><dd>15:30/);
+ assert.doesNotMatch(context.bookingReceiptDateHtml('2027-01-05','25:99'),/Requested collection/);
+
 });
 
 test('Something else shows the service examples without the vehicle picture or NEVOS link',()=>{

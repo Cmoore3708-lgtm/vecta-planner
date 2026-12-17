@@ -1,6 +1,6 @@
 .booking-bonus {
  clear:both; display:grid; grid-template-columns:minmax(0,1fr) minmax(72px,29%);
- align-items:center; gap:12px; margin-top:24px; padding:clamp(14px,3vw,24px);
+ align-items:center; column-gap:12px; row-gap:8px; margin-top:24px; padding:clamp(14px,3vw,24px);
  border:1px solid #8f3039; border-radius:14px; color:white; text-align:left;
  background:linear-gradient(155deg,#0c0c0d 42%,#281014 73%,#090909 90%);
 }
@@ -10,7 +10,9 @@
 .booking-bonus .bonusDestination,.booking-bonus .bonusInstructions {margin:0; font-size:14px; line-height:1.4; color:#e2dbdd}
 .booking-bonus .bonusPhoneImage {display:block; justify-self:end; width:100%; max-width:145px; height:auto; margin:0; border-radius:8px}
 .booking-bonus .bonusInstall,.booking-bonus .bonusInstructions {grid-column:1/-1; border-top:1px solid #673139; padding-top:10px}
-.booking-bonus .bonusInstall {margin:0; font-size:17px; line-height:1.35; color:white}
+.booking-bonus .bonusDetails {grid-column:1/-1}
+.booking-bonus .bonusDestination {font-size:clamp(13px,3.7vw,15px); overflow-wrap:normal}
+.booking-bonus .bonusInstall {margin:0; border-top:0; padding-top:0; border-bottom:1px solid #673139; padding-bottom:8px; font-size:17px; line-height:1.35; color:white}
 .booking-bonus .bonusInstall strong:first-child {color:#ff6872}
 .booking-bonus .bonusInstructions {text-align:center}
 .booking-bonus .bonusInstructions a {color:inherit; text-decoration:underline; text-underline-offset:.2em}
@@ -25,7 +27,7 @@
 .portalLoyalty .bonusInstall strong {display:inline; font:inherit; font-weight:700}
 /* The receipt provides its own booking-specific install link. */
 .receipt-install .booking-bonus .bonusInstructions {display:none}
-.vecta-installed .booking-bonus :is(.bonusInstall,.bonusInstructions,.bonusPhoneImage) {display:none}
+.vecta-installed .booking-bonus :is(.bonusInstructions,.bonusPhoneImage) {display:none}
 .vecta-installed .booking-bonus .bonusCopy {grid-column:1/-1}
 .portalLoyalty a.booking-bonus {text-decoration:none}
 .booking-bonus .bonusLinkText {grid-column:1/-1;margin:0;padding-top:10px;border-top:1px solid #673139;text-align:center;text-decoration:underline}
