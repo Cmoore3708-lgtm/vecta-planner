@@ -757,8 +757,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   const linked=(root.app?.jobs||[]).find(j=>String(j.id)===String(root.editingJobId));
   return {...linked,registration:reg(input.value),make:modal.querySelector('#job_make')?.value,model:modal.querySelector('#job_model')?.value,vehicle:modal.querySelector('#job_vehicle')?.value};
  }
- let headerArtworkRead;
- function showHeaderVehicle(drawing,{afterSavedRead=false}={}){
+ function showHeaderVehicle(drawing,{pendingArtwork=false}={}){
   updateCustomerCaption();picture.hidden=!!modal.querySelector('#job_no_vehicle')?.checked;
   const value=reg(input.value);plate.hidden=picture.hidden;vehicleTitle.hidden=picture.hidden;refreshHeaderSpec();if(picture.hidden){picture.replaceChildren();return;}
   const description=currentDescription(),registration=description.registration;
@@ -777,17 +776,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   const v=draft||drawing||storedDrawing(description),src=image(v?.imageUrl);
   const manufacturer=String(description.make||(!draft&&v?.make)||'').trim(),model=String(description.model||description.vehicle||(!draft&&v?.model)||'').trim();
   vehicleName.textContent=manufacturer&&model&&!model.toUpperCase().startsWith(manufacturer.toUpperCase()+' ')&&model.toUpperCase()!==manufacturer.toUpperCase()?manufacturer+' '+model:model||manufacturer;
-  if(!afterSavedRead&&(!src||v?.generic)&&!draft&&!drawing&&!modal.dataset.websiteRequestId){
-   const reading=readBookingDrawing(description);
-   if(reading){
-    const run=sequence;
-    if(headerArtworkRead?.promise!==reading||headerArtworkRead.run!==run){
-     headerArtworkRead={promise:reading,run};
-     reading.then(()=>{if(active(registration,run))showHeaderVehicle(undefined,{afterSavedRead:true});});
-    }
-    picture.replaceChildren();picture.title='';return;
-   }
-  }
+  if(pendingArtwork&&(!src||v?.generic)){picture.replaceChildren();picture.title='';return;}
   if(!src){fallback();if(draftEligible&&root.VectaFleetImages?.bindJobArtwork)picture.title='Choose a vehicle image';return;}
   const key=JSON.stringify([src,registration,colour,name]);
   if(picture.firstElementChild?.dataset?.jobVehicleArtwork===key)return;
@@ -879,12 +868,13 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
  }
 
  let sequence=0,refreshTimer;
- function showGeneric(){if(header||noVehicle?.checked)return;const v=genericImage({make:modal.querySelector('#job_make')?.value,model:modal.querySelector('#job_model')?.value,vehicle:modal.querySelector('#job_vehicle')?.value}),img=thumbnail(v,'haynesJobGenericImage',{registration:current()});if(img){img.src=artworkUrl(v.imageUrl);body.replaceChildren(img);return true;}return false;}
+ function showGeneric(){if(root.VectaVehicleImage?.mount||noVehicle?.checked)return;const v=genericImage({make:modal.querySelector('#job_make')?.value,model:modal.querySelector('#job_model')?.value,vehicle:modal.querySelector('#job_vehicle')?.value}),img=thumbnail(v,'haynesJobGenericImage',{registration:current()});if(img){body.replaceChildren(img);return true;}return false;}
  const current=()=>reg(input.value);
- function clear({skipArtworkRead=false}={}){
+ function clear({skipArtworkWait=false}={}){
+  const pendingArtwork=!skipArtworkWait&&/^https?:$/.test(root.location?.protocol||'')&&root.navigator?.onLine!==false&&!root.VECTA_AUDIT_PREVIEW&&!modal.dataset.websiteRequestId&&lookupRegistration(current())&&(automatic||recoverImage);
   const noVehicleControl=noVehicle?.closest('.noVehicleToggle')||noVehicle;
   if(noVehicleControl){const selected=!!current()||!!String(modal.querySelector('#job_vehicle')?.value||'').trim().replace(/^No Vehicle$/i,'');noVehicleControl.hidden=selected&&!noVehicle.checked;}
-  sequence++;showHeaderVehicle(undefined,{afterSavedRead:skipArtworkRead});clearTimeout(refreshTimer);body.replaceChildren();status.textContent='';button.disabled=!!noVehicle?.checked;button.textContent='Haynes Pro';showGeneric();}
+  showHeaderVehicle(undefined,{pendingArtwork});sequence++;clearTimeout(refreshTimer);body.replaceChildren();status.textContent='';button.disabled=!!noVehicle?.checked;button.textContent='Haynes Pro';showGeneric();}
  function fillVehicleFields(v){if(automatic)for(const [id,value] of Object.entries({make:v.make,model:v.model,vehicle:[v.make,v.model].join(' ')})){const field=modal.querySelector('#job_'+id);if(field&&!field.value.trim())field.value=value;}}
  function savedMatch(){
   const d=currentDescription();
@@ -895,7 +885,7 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
    showHeaderVehicle();const link=document.createElement('a');link.className='btn dark';link.href=vehicleLink(v);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open this vehicle in HaynesPro';
    const details=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('small');
    title.textContent=[v.make,v.model,v.variant].join(' ');note.textContent=[v.engineCode,v.modelYears].filter(Boolean).join(' · ');details.append(title,note);
-   body.replaceChildren();const src=image(v.imageUrl);if(src&&!header){const img=document.createElement('img');img.src=artworkUrl(src);img.alt=(v.generic?'Generic model image: ':'Representative ')+v.make+' '+v.model;img.title=v.generic?'Generic model image — appearance may differ':img.alt;img.dataset.generic=String(!!v.generic);img.dataset.vehicleMake=v.make||'';img.dataset.registration=v.registration;img.dataset.vehicleName=[v.make,v.model].join(' ');img.onerror=()=>img.remove();body.appendChild(img);}
+   body.replaceChildren();const src=image(v.imageUrl);if(src&&!root.VectaVehicleImage?.mount){const img=document.createElement('img');img.src=artworkUrl(src);img.alt=(v.generic?'Generic model image: ':'Representative ')+v.make+' '+v.model;img.title=v.generic?'Generic model image — appearance may differ':img.alt;img.dataset.generic=String(!!v.generic);img.dataset.vehicleMake=v.make||'';img.dataset.registration=v.registration;img.dataset.vehicleName=[v.make,v.model].join(' ');img.onerror=()=>img.remove();body.appendChild(img);}
    const times=document.createElement('a');times.className='btn';times.href='https://www.workshopdata.com/touch/site/layout/repairTimes?typeId='+encodeURIComponent(v.typeId)+'&groupId=QUICKGUIDES';times.target='_blank';times.rel='noopener noreferrer';times.textContent='Repair times';
    const service=document.createElement('button');service.type='button';service.className='btn';service.textContent='View service data';service.onclick=()=>root.VectaHaynesDashboardLookup.openTechnical(v.registration,true);
    if(!src)showGeneric();body.append(details,service,link,times);status.textContent='Matched vehicle — check the variant before using technical data.';button.textContent='Haynes Pro';
@@ -940,28 +930,21 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   if(noVehicle?.checked||!lookupRegistration(current())||!panel.isConnected||(!automatic&&!recoverImage))return;
   const requested=current(),run=sequence,description=currentDescription();
   refreshTimer=setTimeout(async()=>{
-   // For an existing registration, give the workshop's saved drawing priority.
-   // On a warm device this is already local; no image catalogue request is needed.
-   if(!hasAssignedArtwork(description)){
-    const read=readBookingDrawing(description);
-    if(read)await read;
-   }
-   if(!active(requested,run))return;
    const hydrated=hasAssignedArtwork(description)?null:await hydrateSharedArtwork();
    if(!active(requested,run)||hydrated===false||Date.now()<sharedRetryAt)return;
    const model=description.model||description.vehicle;
    // Recover saved artwork independently; a model drawing never identifies an engine.
    if(!image(storedDrawing(description)?.imageUrl)&&description.make&&model){
     try{
-     const url='/api/vehicle-artwork?reg='+encodeURIComponent(requested)+'&make='+encodeURIComponent(description.make)+'&model='+encodeURIComponent(model);
+     const url='/api/vehicle-artwork?reg='+encodeURIComponent(requested)+'&make='+encodeURIComponent(description.make)+'&model='+encodeURIComponent(model)+(/^https?:$/.test(root.location?.protocol||'')?'&saved=1':'');
      const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)}),data=await response.json();
      if(!active(requested,run))return;
      if(response.ok&&data.status==='ARTWORK'&&reg(data.vehicle?.registration)===requested&&image(data.vehicle?.imageUrl)&&(data.vehicle.manual||compatibleArtwork(data.vehicle,description))){
       rememberArtwork(data.vehicle,false);
       try{root.localStorage?.setItem(ART_KEY,JSON.stringify([...artwork.values()]));}catch{}
       showHeaderVehicle();
-     }else if(!response.ok||data.status!=='NOT_FOUND')return;
-    }catch{return;}
+     }else if(!response.ok||data.status!=='NOT_FOUND'){showHeaderVehicle();return;}
+    }catch{if(active(requested,run))showHeaderVehicle();return;}
    }
    // An assigned drawing is enough to open the card. Restore technical details
    // from workshop storage when available, leaving supplier lookup to the button.
@@ -973,14 +956,14 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
     }
     return;
    }
-   if(active(requested,run))await matchVehicle();
+   if(active(requested,run)){showHeaderVehicle();await matchVehicle();}
   },150);
  }
  // A website lookup may have saved the colour since this workshop session began.
  // Recheck stored artwork on opening, retaining the one-minute read limit.
- const shared=hasAssignedArtwork(currentDescription())?null:hydrateSharedArtwork();if(shared)shared.then(()=>{if(panel.isConnected)showHeaderVehicle();});
+ const shared=hydrateSharedArtwork({refresh:true});if(shared)shared.then(()=>{if(panel.isConnected&&hasAssignedArtwork(currentDescription()))showHeaderVehicle();});
  function changed(){clear();automaticLookup();}
- input.addEventListener('input',()=>clear({skipArtworkRead:true}));input.addEventListener('change',changed);input.addEventListener('blur',automaticLookup);
+ input.addEventListener('input',()=>clear({skipArtworkWait:true}));input.addEventListener('change',changed);input.addEventListener('blur',automaticLookup);
  for(const selector of ['#job_vehicle','#job_model','#job_make'])modal.querySelector(selector)?.addEventListener('change',changed);
  noVehicle?.addEventListener('change',changed);clear();
  button.onclick=event=>{clearTimeout(refreshTimer);return matchVehicle(event);};
