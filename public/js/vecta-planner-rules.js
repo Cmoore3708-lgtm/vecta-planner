@@ -99,7 +99,8 @@ function updateContent(container,markup){
               ready.clear();
             });
           }).catch(function(){});
-          if(!tools.hasAssignedArtwork(job))waiting.add(job.id);
+          // A confirmed local image never starts this read. Avoid flashing a generic guess while it resolves.
+          waiting.add(job.id);
         }
       }
       var drawing=tools&&tools.storedDrawing?tools.storedDrawing(job):null;
