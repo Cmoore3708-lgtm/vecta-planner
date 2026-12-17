@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
-import {estimatedBookingBonus} from '../../lib/customer-portal.js';
+import {bookingIsTyreOnly,estimatedBookingBonus,bookingBonusPence,portalSnapshot} from '../../lib/customer-portal.js';
 
 const quote=(pence,types=['Full Service'],extras={})=>({request:{approximate_cost:pence/100,job_types:types,work_required:'Service price agreed: £200 including VAT.',...extras}});
 test('bonus estimate uses verified credit against the amount expected to be paid',()=>{
@@ -48,4 +48,17 @@ test('mixed booking uses the fitted-tyre quote and calculates its share after a 
  assert.equal(estimatedBookingBonus(quote(10000,['Full Service','Tyres'])).bonus_pence,null,'do not promise a rate on unpriced mixed work');
  assert.equal(estimatedBookingBonus({job:{job_type:'Tyres',work_required:'Fit two new tyres',amount_quoted:100}}).bonus_pence,250);
  assert.equal(estimatedBookingBonus({job:{job_type:'Tyres',amount_quoted:100}},{invoice:{total:100,lines:[{description:'1 × 205/55 R16',amount:100}]}}).bonus_pence,250);
+});
+
+test('an accepted website tyre booking with a missing quote shows its rate but no cash estimate',async()=>{
+ const job={id:'12345678-1234-4234-8234-123456789012',registration:'QA12ABC',booking_date:'2027-01-07',status:'booked',job_type:'Tyres',amount_quoted:0,vat_mode:'inc_vat',work_required:'Tyre quantity: 2\nPrice to be confirmed.\n\nQuoted as £205 a corner.'};
+ const request={job_types:['Tyres'],approximate_cost:null,work_required:job.work_required};
+ assert.equal(bookingIsTyreOnly({job,request}),true);
+ assert.equal(bookingBonusPence({job,request}),null);
+ const portal=await portalSnapshot(async()=>[],{job,request});
+ assert.equal(portal.booking.bonus_rate_percent,2.5);
+ assert.equal(portal.booking.bonus_pence,null);
+ assert.equal(portal.booking.estimate,'To be confirmed');
+ assert.equal(bookingBonusPence({job:{...job,amount_quoted:410},request}),1025);
+ assert.equal(bookingIsTyreOnly({job:{...job,job_type:'Tyres || Full Service'},request}),false);
 });

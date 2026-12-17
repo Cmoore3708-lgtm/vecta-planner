@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {bookingConfirmation} from '../../lib/portal-email.js';
+import {bookingConfirmation,confirmationContent} from '../../lib/portal-email.js';
 import {claimMatchesJob,progressSecret,verifyProgressToken} from '../../lib/job-progress.js';
 
 const job={id:'11111111-1111-4111-8111-111111111111',registration:'DEMO01',vehicle:'Synthetic car',status:'booked',booking_date:new Date().toISOString().slice(0,10),customer_email:'driver@example.invalid',work_required:'Please check the tyres.'};
@@ -28,7 +28,8 @@ test('confirmed-booking preview has a readable garage tile with one signed insta
  assert.equal(preview.status,'unsent');assert.equal(preview.test,true);assert.equal(preview.editable,true);assert.equal(reads.length,2);
  const {document}=parseHTML(preview.html),tile=document.querySelector('[data-vecta-garage-email]');
  assert.ok(tile);assert.equal(tile.querySelector('h2').textContent,'Your Garage');
- assert.match(tile.textContent,/Example balance\s*£15\.50/);
+ assert.doesNotMatch(tile.textContent,/Example balance|£15\.50/);
+ assert.match(tile.textContent,/Earn up to 5% back/);
  assert.equal(tile.querySelectorAll('img').length,0,'if no saved car, omit artwork instead of showing the demonstrator');
  assert.doesNotMatch(preview.html,/your-garage-email-qashqai|2 vehicles/);
  assert.doesNotMatch(tile.outerHTML,/cid:|CM\s*14\s*KEL/i);
@@ -56,4 +57,23 @@ test('a previously submitted durable confirmation is still shown without alterin
  const preview=await bookingConfirmation(async()=>[{status:'pending',message_payload:old}],job);
  assert.equal(preview.editable,false);assert.equal(preview.status,'pending');
  assert.equal(preview.html,old.html);assert.equal(preview.text,old.text);
+});
+
+test('a tyre-only confirmation uses its own rate, not a worked example or unverified note',()=>{
+ const tyre={...job,job_type:'Tyres',vehicle:'Alfa Romeo Giulia',work_required:'Tyre quantity: 2\nPrice to be confirmed.\n\nQuoted as £205 a corner.',amount_quoted:0,vat_mode:'inc_vat'};
+ const link='https://www.vectamotors.co.uk/track#synthetic';
+ const pending=confirmationContent(tyre,link);
+ assert.match(pending.text,/Estimated cost: To be confirmed/);
+ assert.match(pending.text,/Earn 2\.5% back on this tyre booking/);
+ assert.doesNotMatch(pending.text+pending.html,/£15\.50|£10\.25|Earn up to 5%/);
+ const priced=confirmationContent({...tyre,amount_quoted:410},link);
+ assert.match(priced.text,/Estimated loyalty bonus: £10\.25/);
+ const {document}=parseHTML(priced.html);
+ const plate=document.querySelector('[data-booking-registration-plate]');
+ assert.equal(plate.getAttribute('width'),'126');
+ assert.equal(plate.querySelector('[data-confirmation-field="country"]').getAttribute('nowrap'),'');
+ assert.equal(plate.querySelector('[data-confirmation-field="registration"]').textContent,job.registration);
+ assert.match(document.querySelector('[data-vecta-garage-email]').textContent,/Estimated loyalty bonus: £10\.25/);
+ const mixed=confirmationContent({...tyre,amount_quoted:410,job_type:'Tyres || Full Service'},link);
+ assert.doesNotMatch(mixed.text,/Earn 2\.5% back on this tyre booking/);
 });
