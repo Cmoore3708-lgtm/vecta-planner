@@ -25,8 +25,12 @@ test('morning checks, invoice handover and website colours survive reopening acr
   const stillOpen={...early,id:'11111111-1111-4111-8111-111111111120',registration:'QA12ABM',visit_billing:null,drop_time:'10:30'};
   const sent={...stillOpen,id:'11111111-1111-4111-8111-111111111121',registration:'QA12ABN',drop_time:'11:30'};
   const unmatched={...stillOpen,id:'11111111-1111-4111-8111-111111111122',registration:'QA12ABP',drop_time:'12:30'};
+  const mot={...job,id:'11111111-1111-4111-8111-111111111123',registration:'QA12ABR',technician:'Chris',source:'manual',job_type:'MOT',work_required:'MOT test',customer_note:'[[MOT_TIME:12:30]]',drop_time:'11:00'};
+  const laterMot={...mot,id:'11111111-1111-4111-8111-111111111124',registration:'QA12ABS',customer_note:'[[MOT_TIME:14:00]]'};
+  const noShow={...mot,id:'11111111-1111-4111-8111-111111111125',registration:'QA12ABT',visit_presence:'missing',visit_presence_date:date};
+  const mixed={...mot,id:'11111111-1111-4111-8111-111111111126',registration:'QA12ABU',job_type:'MOT || Brakes',work_required:'MOT and fit brake pads'};
   const invoice=(j,status,id)=>({id,job_id:j.id,registration:j.registration,invoice_number:'QA-'+id,status,invoice_date:date,lines:[{description:'Test work',amount:189,vat_mode:'inc_vat'}],total:189});
-  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early,invoiced,pending,draft,voided,stillOpen,sent,unmatched],invoices:[
+  const seed={settings:{mechanics:['Alfie','Chris']},jobs:[job,paid,backlog,completed,early,invoiced,pending,draft,voided,stillOpen,sent,unmatched,mot,laterMot,noShow,mixed],invoices:[
     invoice(invoiced,'saved','saved'),invoice(early,'paid','paid'),invoice(draft,'draft','draft'),invoice(voided,'void','void'),
     {...invoice(stillOpen,'saved','still-open'),source:'workshop_early'},
     invoice(sent,'sent','sent'),{...invoice(unmatched,'saved','unmatched'),registration:'QA12ABQ'}
@@ -36,12 +40,13 @@ test('morning checks, invoice handover and website colours survive reopening acr
       const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
       try{
         await context.addInitScript(({key,seed})=>{if(!localStorage.getItem('visit-test')){localStorage.setItem(key,JSON.stringify(seed));localStorage.setItem('visit-test','1');}},{key,seed});
+        const updates=[];
         await context.route('**/*',async route=>{
           const url=new URL(route.request().url());
           if(url.origin!==origin)return route.abort();
           if(url.pathname==='/'||url.pathname==='/mechanic.html')return route.fulfill({contentType:'text/html',body:owner?main:mechanic});
           if(url.pathname==='/api/job-progress'&&route.request().postDataJSON()?.action==='visit-status'){
-            const body=route.request().postDataJSON();return route.fulfill({json:{job:{id:body.job_id,status:'booked',visit_presence:body.visit_state,visit_presence_date:date}}});
+            const body=route.request().postDataJSON();updates.push(body);return route.fulfill({json:{job:{id:body.job_id,status:'booked',visit_presence:body.visit_state,visit_presence_date:date}}});
           }
           if(url.pathname.startsWith('/api/'))return route.fulfill({json:url.pathname==='/api/supabase-config'?{auditPreview:true}:{}});
           const file=path.resolve('public','.'+url.pathname);
@@ -96,6 +101,24 @@ test('morning checks, invoice handover and website colours survive reopening acr
         assert.equal(await page.locator('#jobModal').isVisible(),false,device);
         await page.reload({waitUntil:'domcontentloaded'});await select.waitFor();assert.equal(await select.inputValue(),'missing',device);
         assert.equal(await savedOpen.locator('option:checked').textContent(),'Invoiced',device);
+        await page.clock.setFixedTime(new Date(date+'T12:29:56Z'));
+        await page.reload({waitUntil:'domcontentloaded'});
+        const motState=j=>renderedCard(j.id).locator('.visitSelector');
+        await motState(mot).waitFor();
+        assert.equal(await motState(mot).inputValue(),'waiting',device);
+        assert.equal(await motState(noShow).inputValue(),'missing',device);
+        await page.clock.setFixedTime(new Date(date+'T12:30:00Z'));
+        await page.waitForFunction(()=>document.querySelector('[aria-label="Vehicle status for QA12ABR"]')?.value==='underway',{},{timeout:6500});
+        assert.equal(await motState(mot).inputValue(),'underway',device);
+        assert.equal(await motState(laterMot).inputValue(),'waiting',device);
+        assert.equal(await motState(mixed).inputValue(),'waiting',device);
+        assert.equal(updates.length,1,'automatic display must not write');
+        await page.reload({waitUntil:'domcontentloaded'});
+        await motState(mot).waitFor();
+        assert.equal(await motState(mot).inputValue(),'underway',device);
+        await motState(mot).selectOption('waiting');
+        await page.waitForFunction(()=>document.querySelector('[aria-label="Vehicle status for QA12ABR"]')?.value==='waiting');
+        assert.equal(updates[1].previous_state,'waiting','send recorded, not inferred status for concurrency checks');
       }finally{await context.close();}
     }
   }finally{await browser.close();}
