@@ -1,6 +1,10 @@
 (function(root){
 'use strict';
-async function restoreSoftDeletedJob(id){
+async function restoreSoftDeletedJob(id,api){
+  const {getClient,app,vectaSoftDeleteMeta,jobVehicleLabel,vectaStripSoftDeleteMeta,fromRemote,isSoftDeletedJob,
+    vectaSetTerminalJobStateLocal,vectaWriteTerminalJobState,vectaApplyRestoredJobState,vectaPendingSync,
+    vectaNormaliseQueuedItem,vectaArchiveSyncItems,vectaSavePendingSync,invalidateFinanceDashboardCache,saveLocal,render}=api||{};
+  const remoteClient=getClient?.();
   if(!remoteClient||!navigator.onLine){alert('Connect to the workshop server before restoring a job.');return false;}
   var busy=window.__vectaRestoringJobs||(window.__vectaRestoringJobs={});if(busy[String(id)])return false;
   busy[String(id)]=true;window.__vectaJobSaveFenceUntil=Date.now()+30000;

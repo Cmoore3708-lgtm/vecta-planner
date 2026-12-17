@@ -49,8 +49,8 @@
   try{await load('tracker');return root.VectaMonthlyTracker.download(...args);}
   catch(error){root.alert('The monthly spreadsheet could not be downloaded. '+error.message);}
  }
- async function restoreJob(id){
-  try{await load('recovery');return await root.VectaJobRecovery.restore(id);}
+ async function restoreJob(...args){
+  try{await load('recovery');return await root.VectaJobRecovery.restore(...args);}
   catch(error){root.alert('Could not load job recovery. '+error.message);return false;}
  }
  root.VectaJobRecovery={restore:restoreJob};
