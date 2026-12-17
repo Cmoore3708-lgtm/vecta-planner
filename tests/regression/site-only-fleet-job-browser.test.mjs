@@ -36,7 +36,7 @@ test('saved site-only fleet booking wins over a conflicting plate lookup',{skip:
     if(u.pathname.startsWith('/api/')){
      if(/\/(haynes-vehicle|vehicle-lookup|vehicle-artwork)$/.test(u.pathname)){
       lookups.push([u.pathname,u.searchParams.get('reg')]);
-      if(u.pathname==='/api/vehicle-lookup')return route.fulfill({json:{registration:roadPlate,vehicle:'Ford Focus',make:'Ford',model:'Focus',motTests:[],advisories:[]}});
+      if(u.pathname==='/api/vehicle-lookup')return route.fulfill({json:{registration:roadPlate,vehicle:'Ford Focus',make:'Ford',model:'Focus',motExpiryDate:'2027-06-17',motTests:[],advisories:[]}});
      }
      return route.fulfill({json:u.pathname==='/api/supabase-config'?{auditPreview:true}:{}});
     }
@@ -47,6 +47,15 @@ test('saved site-only fleet booking wins over a conflicting plate lookup',{skip:
    await page.clock.setFixedTime(new Date(day+'T09:17:00Z'));
    await page.goto(origin);
    await page.waitForFunction(()=>typeof window.openJobModal==='function');
+   // Run the road-going positive control on a fresh editor before the site-only
+   // cases; those cases can leave asynchronous form work from the old card.
+   if(!mechanic){
+    await page.evaluate(reg=>window.openJobModal(null,{registration:reg}),roadPlate);
+    await page.waitForFunction(()=>document.getElementById('job_mot_due')?.value==='2027-06-17',null,{timeout:12000});
+    assert.equal(await page.locator('#job_vehicle').inputValue(),'Ford Focus');
+    assert.ok(lookups.some(([route,reg])=>route==='/api/vehicle-lookup'&&reg===roadPlate));
+    await page.locator('#cancelJob').click();
+   }
    const check=async()=>{
     assert.equal(await page.locator('#job_vehicle').inputValue(),'Nissan Qashqai');
     assert.match(await page.locator('.jobCardHeaderVehicle img').getAttribute('alt'),/Nissan Qashqai/i);
@@ -74,10 +83,7 @@ test('saved site-only fleet booking wins over a conflicting plate lookup',{skip:
     await page.locator('#job_registration').fill('FM 1');
     await page.locator('#job_registration').blur();
     await check();
-    await page.locator('#cancelJob').click();
-    await page.evaluate(reg=>window.openJobModal(null,{registration:reg}),roadPlate);
-    await page.waitForResponse(r=>r.url().includes('/api/vehicle-lookup?reg='+roadPlate),{timeout:2500}).catch(()=>{});
-    assert.ok(lookups.some(([route,reg])=>route==='/api/vehicle-lookup'&&reg===roadPlate));
+
    }
    assert.ok(!lookups.some(([,reg])=>reg?.replace(/\s/g,'')==='FM1'),JSON.stringify(lookups));
    assert.deepEqual(errors,[]);

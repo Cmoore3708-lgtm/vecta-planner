@@ -61,3 +61,20 @@ test('email paint palette matches the existing website and planner palette',()=>
   const palette=vm.runInNewContext('('+helper.match(/const colours = (\{[^;]+\});/)[1]+')');
   assert.deepEqual(JSON.parse(JSON.stringify(palette)),vehiclePaintColours);
 });
+
+test('confirmation uses one tightly cropped transparent PNG and preserves white paint in both placements',async()=>{
+  const whiteFixture='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 70"><g id="transparant_colour"><path fill="#ffffff" d="M25 25H75V42H25Z M35 15H60V25H35Z"/></g></svg>';
+  const image=await savedBookingImage(async()=>[row('vehicle_artwork',{...art,colour:'White'})],job,async()=>whiteFixture);
+  assert.ok(image);
+  const {data,info}=await sharp(Buffer.from(image,'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  assert.ok(info.width>=350&&info.width<=370,'transparent side margins are cropped');
+  assert.ok(info.height>=185&&info.height<=205,'transparent top and bottom margins are cropped');
+  const rgba=(x,y)=>[...data.subarray((info.width*y+x)*4,(info.width*y+x)*4+4)];
+  assert.equal(rgba(3,3)[3],0,'empty canvas must remain transparent around the vehicle');
+  assert.deepEqual(rgba(180,90),[245,245,242,255],'the white vehicle panel remains opaque');
+  const mail=confirmationContent(job,'https://example.invalid/portal',image);
+  const doc=new DOMParser().parseFromString(mail.html,'text/html');
+  assert.equal(doc.querySelectorAll('img[src="cid:booking-vehicle"]').length,2);
+  assert.equal(doc.querySelector('[data-vecta-garage-email] img').getAttribute('src'),'cid:booking-vehicle');
+  assert.deepEqual(mail.attachments.filter(a=>a.content_id==='booking-vehicle').map(a=>a.content),[image]);
+});
