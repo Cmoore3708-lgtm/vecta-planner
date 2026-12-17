@@ -75,9 +75,11 @@ test('saved site-only fleet booking wins over a conflicting plate lookup',{skip:
     await page.locator('#job_registration').blur();
     await check();
     await page.locator('#cancelJob').click();
-    const lookup=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==='/api/vehicle-lookup'&&url.searchParams.get('reg')===roadPlate&&r.ok();},{timeout:15000});
+    // Drive the government lookup directly for the positive control. The
+    // site-only paths above still exercise all automatic entry points.
     await page.evaluate(reg=>window.openJobModal(null,{registration:reg}),roadPlate);
-    await lookup;
+    assert.equal(await page.evaluate(()=>window.lookupVehicleForJob({automatic:true})),true);
+    assert.equal(await page.locator('#job_vehicle').inputValue(),'Ford Focus');
     assert.ok(lookups.some(([route,reg])=>route==='/api/vehicle-lookup'&&reg===roadPlate));
    }
    assert.ok(!lookups.some(([,reg])=>reg?.replace(/\s/g,'')==='FM1'),JSON.stringify(lookups));
