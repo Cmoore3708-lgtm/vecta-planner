@@ -222,7 +222,7 @@
   const card=$('portalBonusCard');
   if(!card||typeof vectaBookingBonusContent!=='function')return;
   const value=verifiedBonus?verifiedBonus.bonus_pence:current?.booking?.bonus_pence;
-  card.innerHTML=vectaBookingBonusContent(value,{inPortal:true,basis:verifiedBonus?.basis,creditPence:verifiedBonus?.credit_pence});
+  card.innerHTML=vectaBookingBonusContent(value,{inPortal:true,basis:verifiedBonus?.basis,creditPence:verifiedBonus?.credit_pence,tyreOnly:current?.booking?.bonus_rate_percent===2.5});
  }
  async function showSpendBonus(){
   if(cancelled){if(bonusPanel)bonusPanel.hidden=true;return;}

@@ -126,7 +126,7 @@
 .success .receipt-actions .receipt-browser-link{background:#b9182a;border-color:#b9182a;color:#fff}
 .receipt-browser-help{margin:10px 0 0}
 .receipt-app-link{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-underline-offset:3px}
-</style><link rel="stylesheet" href="/js/vecta-booking-bonus.css"><script src="/js/vecta-loyalty-rates.js"></script><script src="/js/vecta-booking-bonus.js?v=tyre-loyalty"></script><link rel="stylesheet" href="/assets/booking-photo-tiles.css">
+</style><link rel="stylesheet" href="/js/vecta-booking-bonus.css"><script src="/js/vecta-loyalty-rates.js"></script><script src="/js/vecta-booking-bonus.js?v=booking-specific-rate"></script><link rel="stylesheet" href="/assets/booking-photo-tiles.css">
 <link rel="stylesheet" href="/assets/workshop-theme.css?v=vehicle-header-1" media="screen">
 </head><body><div class="shell"><div class="bookingHeader"><img src="assets/vecta-header.png" alt="VECTA Vehicle Servicing and repairs"><div class="bookingHeaderTagline">For all employees of <strong>NMUK</strong></div></div><div class="card" id="app"></div></div><script src="/js/vecta-retail-rates.js?v=20261208-rounding"></script><script src="/js/vecta-tyre-booking.js?v=20261123-all-season"></script><script src="/js/vecta-tyre-positions.js?v=20261202-real-wheel-shapes"></script><script src="/js/vecta-tyre-photo.js"></script><script src="/js/vecta-install-guide.js"></script><script src="/js/vecta-booking-transfer.js"></script><script src="/js/vecta-haynes-booking.js"></script><script src="/js/vecta-garage-booking.js?v=tyre-loyalty"></script><script src="/js/vecta-booking-tracking.js"></script><script src="/js/vecta-guide-prices.js"></script><script src="/js/vecta-service-pricing.js?v=gsf-1"></script><script src="/js/vecta-vehicle-image.js"></script><script src="/js/vecta-booking-updates.js?v=20261028-stock-limit"></script><script>
 
@@ -791,7 +791,7 @@ function bookingTotal(){
 function bookingBonusContent(bonusPence){
  if(bonusPence===undefined){const {pence,tyre_pence}=bookingTotal();bonusPence=globalThis.VectaLoyaltyRates?.bonusPence(pence,tyre_pence);}
  if(typeof vectaBookingBonusContent!=='function')return bonusPence>0?'Estimated loyalty bonus · £'+(bonusPence/100).toFixed(2):'Awaiting price';
- return vectaBookingBonusContent(bonusPence);
+ return vectaBookingBonusContent(bonusPence,{tyreOnly:state.form.job_types.length===1&&state.form.job_types[0]==='Tyres'});
 }
 function bookingTotalContent(){
  const {pence,pending}=bookingTotal();
