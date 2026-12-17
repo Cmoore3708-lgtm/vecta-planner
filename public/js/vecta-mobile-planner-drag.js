@@ -13,6 +13,7 @@ window.bindMobilePlannerDrag = function (planner, actions) {
     return !!card && (actions.lanes.includes(name) || name === 'Unallocated Jobs');
   }
   function addGrip(card) {
+    card.style.webkitUserSelect = 'none';
     const assignment = card.querySelector('.mobileJobAssignment');
     if (!canMove(card) || !assignment || assignment.querySelector('[data-planner-drag-handle]')) return;
     const handle = document.createElement('button');
