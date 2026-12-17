@@ -35,8 +35,7 @@ test('request calendar link exports the selected registration, work and date',()
   vm.runInContext(source.slice(source.indexOf('function calendarEscape('),source.indexOf('async function submit(')),c);
   const html=c.bookingReceiptActionsHtml('2026-12-31','booking-request');
   assert.match(html,/> Add to Calendar<\/a>/);
-  assert.match(html,/aria-describedby="booking-calendar-help"/);
-  assert.match(html,/This does not confirm your booking/);
+  assert.doesNotMatch(html,/booking-calendar-help|This does not confirm your booking/);
   const url=new URL(html.match(/class="receipt-calendar"[^>]*href="([^"]+)"/)[1],'https://vectamotors.co.uk');
   const r=response();handler({method:'GET',query:Object.fromEntries(url.searchParams)},r);
   assert.equal(r.code,200);assert.match(r.body,/DTSTART;VALUE=DATE:20261231/);

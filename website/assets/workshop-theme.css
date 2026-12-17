@@ -318,9 +318,45 @@
     border-color: #54575c;
     box-shadow: var(--workshop-rim);
   }
-  .shell .success .receipt-vehicle {
-    background: linear-gradient(105deg, #101318ee, #15171cdc), var(--workshop-bay) center / cover;
+  .shell .success .booking-receipt {
+    margin-block: 14px;
+    background: transparent;
+    box-shadow: none;
   }
+  .shell .success .receipt-vehicle {
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 1.38fr);
+    gap: 8px;
+    padding-block: 6px;
+    background: transparent;
+  }
+  .shell .success .receipt-vehicle:not(:has(.receipt-image)) { grid-template-columns: 1fr; }
+  .shell .success .receipt-image img {
+    height: auto;
+    max-height: clamp(104px, 34vw, 215px);
+    object-fit: contain;
+  }
+  .shell .success .receipt-vehicle .summary-plate { margin-bottom: 7px; }
+  .shell .success .receipt-vehicle .summary-plate-reg {
+    font-size: clamp(12px, 4.1vw, 18px);
+    padding: 6px;
+    letter-spacing: .4px;
+  }
+  .shell .success .receipt-vehicle .summary-plate-gb { flex-basis: 24px; width: 24px; font-size: 9px !important; }
+  .shell .success .receipt-work { padding-block: 9px; border-top: 1px solid #393d43; }
+  .shell .success > .receipt-facts {
+    display: grid;
+    gap: 8px;
+    padding: 14px 16px;
+    margin: 18px 0 0;
+    background: #24272b;
+    border: 1px solid #515966;
+    border-radius: 12px;
+    color: #fff;
+    text-align: left;
+  }
+  .shell .success .receipt-facts > div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .shell .success .receipt-facts dd { margin: 0; font-weight: 750; }
+  .shell .success .receipt-facts dt { font-size: 14px; }
   .shell .success .receipt-work :is(p, li), .shell .success .booking-receipt small,
   .shell .slot:not(.selected) span, .shell .work-photos > p,
   .shell .availability-box > p, .shell .returning-box > p {

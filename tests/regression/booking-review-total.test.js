@@ -156,10 +156,12 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  const c=browser({job_types:['Service','MOT','Tyres'],mini_valet:true});
  c.liveServiceQuote=()=>({totalPence:13099});c.serviceExtraAddedPence=()=>3500;c.selectedTyreGuide=()=>({totalPence:16000});
  assert.equal(amount(c),'£429.99');
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£21.50/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£21.50/);
  assert.doesNotMatch(c.bookingBonusContent(),/Based on|remain estimates/);
  const card=parseHTML(c.bookingBonusContent()).document;
- assert.match(card.querySelector('.bonusInstall').textContent,/Earn 5% back on eligible paid work. No app needed/);
+ assert.equal(card.querySelector('.bonusInstall').textContent,'Earn 5% back on eligible paid work.');
+ assert.doesNotMatch(card.toString(),/Before any loyalty credit is used|No app needed/);
+ assert.ok(card.toString().indexOf('Earn <strong>5% back</strong>')<card.toString().indexOf('Estimated loyalty bonus'));
  assert.equal(card.querySelector('.bonusDestination').textContent,'Added to your balance after payment');
  const guide=card.querySelector('.bonusInstructions a');
  assert.match(guide.textContent,/How to install the VECTA app/);
@@ -167,14 +169,14 @@ test('booking bonus uses the entire inclusive total with discounts and rounds on
  assert.equal(guide.getAttribute('target'),'_blank');
  assert.equal(guide.getAttribute('rel'),'noopener');
  c.state.form.mini_valet=false;
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£20.00/);
- assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.45/);
- assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£8.50/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£20.00/);
+ assert.match(parseHTML(browser({job_types:['MOT']}).bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£3.45/);
+ assert.match(parseHTML(browser({mini_valet:true}).bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£8.50/);
 });
 
 test('incomplete prices show an estimate, never a guaranteed full bonus or a zero reward',()=>{
  const c=browser({job_types:['MOT','Tyres'],tyre_size_unknown:true});
- assert.match(parseHTML(c.bookingBonusContent()).document.documentElement.textContent,/Estimated loyalty bonus\s+£3.45/);
+ assert.match(parseHTML(c.bookingBonusContent()).document.querySelector('.bonusCopy').textContent,/Estimated loyalty bonus\s+£3.45/);
  assert.doesNotMatch(c.bookingBonusContent(),/You will earn/);
  c.state.form.job_types=['Other'];
  assert.match(c.bookingBonusContent(),/Added to your balance after payment/);
@@ -212,9 +214,10 @@ test('receipt shows the booking reward before the install link and handles outst
  const c=browser({job_types:['Other']});
  assert.match(c.bookingBonusContent(590),/£5.90/);
  assert.match(html,/receiptBonus=bookingBonusContent\(d.bonus_pence\?\?submittedBonus\)/);
- assert.match(html,/Booking reference:[^\n]*receiptLoyaltyHtml\(d,receiptBonus,!!garageBookingBridge\)/);
+ assert.match(html,/bookingConfirmationSummaryHtml\(\)\}\$\{bookingReceiptDateHtml[^\n]*?bookingReceiptActionsHtml[^\n]*?receiptLoyaltyHtml/);
+ assert.doesNotMatch(html,/Booking reference:/);
  assert.match(html,/Install the app \(optional\)/);
- assert.match(html,/showReceiptCalendarPrompt\(d.date\|\|f.appointment_date\)/);
+ assert.doesNotMatch(html,/showReceiptCalendarPrompt/);
 });
 
 test('fixed-price NEVOS selections earn their bonus and tyre guide minimums are excluded',()=>{
