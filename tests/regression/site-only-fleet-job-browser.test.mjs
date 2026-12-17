@@ -75,8 +75,9 @@ test('saved site-only fleet booking wins over a conflicting plate lookup',{skip:
     await page.locator('#job_registration').blur();
     await check();
     await page.locator('#cancelJob').click();
+    const lookup=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==='/api/vehicle-lookup'&&url.searchParams.get('reg')===roadPlate&&r.ok();},{timeout:15000});
     await page.evaluate(reg=>window.openJobModal(null,{registration:reg}),roadPlate);
-    await page.waitForResponse(r=>r.url().includes('/api/vehicle-lookup?reg='+roadPlate),{timeout:2500}).catch(()=>{});
+    await lookup;
     assert.ok(lookups.some(([route,reg])=>route==='/api/vehicle-lookup'&&reg===roadPlate));
    }
    assert.ok(!lookups.some(([,reg])=>reg?.replace(/\s/g,'')==='FM1'),JSON.stringify(lookups));
