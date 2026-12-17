@@ -250,7 +250,13 @@ function hasAssignedArtwork(description){
  return !!image(fleet?.drawing?.imageUrl||assignedArtworkForRegistration(description.registration)?.imageUrl||artworkSnapshot(description.registration,description.make,description.model||description.vehicle)?.imageUrl);
 }
 // A dashboard miss must not depend on downloading every registration first.
-const artworkRequests=new Map(),artworkRetryAfter=new Map();
+const artworkRequests=new Map(),artworkRetryAfter=new Map(),artworkMisses=new Set();
+function savedArtworkReadKey(job){
+ const registration=reg(job.registration);
+ // A standard road plate identifies the same saved record on the planner
+ // and in the editor, even when their display names are formatted differently.
+ return /^(?:[A-Z]{2}\d{2}[A-Z]{3}|[A-Z]\d{1,3}[A-Z]{3}|[A-Z]{3}\d{1,3}[A-Z])$/.test(registration)?registration:[registration,make(job.make),words(job.model||job.vehicle)].join('|');
+}
 function readBookingDrawing(job){
  const registration=reg(job.registration),model=job.model||job.vehicle||'';
  if(root.VECTA_AUDIT_PREVIEW||root.location?.protocol==='file:'||root.navigator?.onLine===false||!lookupRegistration(registration)||job.no_vehicle||job.card_type==='mini_task')return null;
@@ -258,15 +264,17 @@ function readBookingDrawing(job){
  // Keep a cached guess visible, but let an actual saved registration drawing
  // replace it. Once confirmed, the planner never needs this read again.
  if(assignedArtworkForRegistration(registration)||cached&&!cached.generic||root.VectaFleetImages?.forJob?.(job)?.drawing?.imageUrl)return null;
- const key=[registration,make(job.make),words(model)].join('|');
+ const key=savedArtworkReadKey(job);
  if(artworkRequests.has(key))return artworkRequests.get(key);
  if(Date.now()<(artworkRetryAfter.get(key)||0))return null;
+ artworkMisses.delete(key);
  const url='/api/vehicle-artwork?reg='+encodeURIComponent(registration)+'&make='+encodeURIComponent(job.make||'')+'&model='+encodeURIComponent(model)+'&saved=1';
  const request=(async()=>{
   try{
    const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)return false;
    const data=await response.json(),choice=cleanArtwork(data.vehicle);
+   if(data.status==='NOT_FOUND')artworkMisses.add(key);
    if(data.status!=='ARTWORK'||!choice||choice.registration!==registration||(!choice.manual&&data.vehicle.assigned!==true&&!compatibleArtwork(choice,job)))return false;
    // A manual selection made while this read was pending is authoritative.
    const current=assignedArtworkForRegistration(registration)||artworkSnapshot(registration,job.make,model);
@@ -278,7 +286,7 @@ function readBookingDrawing(job){
  })().finally(()=>{
   artworkRequests.delete(key);
   artworkRetryAfter.set(key,Date.now()+60000);
-  if(artworkRetryAfter.size>500)artworkRetryAfter.delete(artworkRetryAfter.keys().next().value);
+  if(artworkRetryAfter.size>500){const oldest=artworkRetryAfter.keys().next().value;artworkRetryAfter.delete(oldest);artworkMisses.delete(oldest);}
  });
  artworkRequests.set(key,request);
  return request;
@@ -932,11 +940,20 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   refreshTimer=setTimeout(async()=>{
    const hydrated=hasAssignedArtwork(description)?null:await hydrateSharedArtwork();
    if(!active(requested,run)||hydrated===false||Date.now()<sharedRetryAt)return;
+   const useSavedRecord=/^https?:$/.test(root.location?.protocol||'');
+   if(useSavedRecord&&!hasAssignedArtwork(description)){
+    const savedRead=readBookingDrawing(description);
+    if(savedRead)await savedRead;
+    if(!active(requested,run))return;
+    if(!hasAssignedArtwork(description)&&!artworkMisses.has(savedArtworkReadKey(description))){
+     showHeaderVehicle();return;
+    }
+   }
    const model=description.model||description.vehicle;
    // Recover saved artwork independently; a model drawing never identifies an engine.
-   if(!image(storedDrawing(description)?.imageUrl)&&description.make&&model){
+   if(!useSavedRecord&&!image(storedDrawing(description)?.imageUrl)&&description.make&&model){
     try{
-     const url='/api/vehicle-artwork?reg='+encodeURIComponent(requested)+'&make='+encodeURIComponent(description.make)+'&model='+encodeURIComponent(model)+(/^https?:$/.test(root.location?.protocol||'')?'&saved=1':'');
+     const url='/api/vehicle-artwork?reg='+encodeURIComponent(requested)+'&make='+encodeURIComponent(description.make)+'&model='+encodeURIComponent(model);
      const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)}),data=await response.json();
      if(!active(requested,run))return;
      if(response.ok&&data.status==='ARTWORK'&&reg(data.vehicle?.registration)===requested&&image(data.vehicle?.imageUrl)&&(data.vehicle.manual||compatibleArtwork(data.vehicle,description))){

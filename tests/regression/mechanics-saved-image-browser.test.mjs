@@ -46,25 +46,31 @@ test('mechanics use registration artwork once, then reopen the saved drawing wit
   await p.clock.setFixedTime(new Date('2026-12-17T08:30:00Z'));
   await p.goto(origin);
   await p.waitForFunction(()=>typeof window.openJobModal==="function");
-  await p.evaluate(id=>{window.VECTA_AUDIT_PREVIEW=false;window.openJobModal(id);},job.id);
+  await p.evaluate(({id,registration})=>{
+   window.VECTA_AUDIT_PREVIEW=false;
+   // The planner’s abbreviated label and the editor’s fuller model both
+   // resolve the single saved registration record.
+   window.VectaHaynesJobTools.readBookingDrawing({registration,make:'Mercedes',model:'Citan Van'});
+   window.openJobModal(id);
+  },{id:job.id,registration});
   const picture=p.locator('.jobCardHeaderVehicle');
   await picture.waitFor();
   assert.equal(await picture.locator('svg').count(),0,'no generic placeholder while saved registration is loading');
   release();
   await picture.locator('img[data-vehicle-ready="1"]').waitFor();
   assert.equal(await picture.locator('img').getAttribute('data-vehicle-source'),image.imageUrl);
-  assert.equal(reads,1);assert.equal(bytes,1);assert.equal(raw,0);assert.equal(vendor,0);
+  assert.equal(reads,1,'planner and editor share the saved-record read');assert.equal(bytes,1,'the image bytes are fetched once');assert.equal(raw,0,'no raw image request before the cache check');assert.equal(vendor,0,'no supplier lookup for an assigned image');
   await p.reload();
   await p.evaluate(id=>{window.VECTA_AUDIT_PREVIEW=false;window.openJobModal(id);},job.id);
   await picture.locator('img[data-vehicle-ready="1"]').waitFor();
   assert.equal(await picture.locator('svg').count(),0);
   assert.equal(await picture.locator('img').getAttribute('data-vehicle-source'),image.imageUrl);
-  assert.equal(reads,1);assert.equal(bytes,1);assert.equal(raw,0);assert.equal(vendor,0);
+  assert.equal(reads,1,'planner and editor share the saved-record read');assert.equal(bytes,1,'the image bytes are fetched once');assert.equal(raw,0,'no raw image request before the cache check');assert.equal(vendor,0,'no supplier lookup for an assigned image');
   await c.setOffline(true);
   await p.evaluate(id=>window.openJobModal(id),job.id);
   await picture.locator('img[data-vehicle-ready="1"]').waitFor();
   assert.equal(await picture.locator('img').getAttribute('data-vehicle-source'),image.imageUrl);
-  assert.equal(reads,1);assert.equal(bytes,1);assert.equal(raw,0);assert.equal(vendor,0);
+  assert.equal(reads,1,'planner and editor share the saved-record read');assert.equal(bytes,1,'the image bytes are fetched once');assert.equal(raw,0,'no raw image request before the cache check');assert.equal(vendor,0,'no supplier lookup for an assigned image');
   await c.close();
  }finally{await browser.close();}
 });
