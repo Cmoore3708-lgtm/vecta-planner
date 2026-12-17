@@ -54,7 +54,7 @@ test('morning checks, invoice handover and website colours survive reopening acr
           return route.fulfill({status:404,body:''});
         });
         const page=await context.newPage();
-        await page.clock.install({time:browserTime});
+        await page.clock.setFixedTime(browserTime);
         await page.goto(origin+(owner?'/':'/mechanic.html'),{waitUntil:'domcontentloaded'});
         const renderedCard=id=>page.locator('.job[data-job-id="'+id+'"]:visible,.mobileJob[data-open-job="'+id+'"]:visible').first();
         const card=renderedCard(job.id);
@@ -101,13 +101,14 @@ test('morning checks, invoice handover and website colours survive reopening acr
         assert.equal(await page.locator('#jobModal').isVisible(),false,device);
         await page.reload({waitUntil:'domcontentloaded'});await select.waitFor();assert.equal(await select.inputValue(),'missing',device);
         assert.equal(await savedOpen.locator('option:checked').textContent(),'Invoiced',device);
-        await page.clock.setSystemTime(new Date(date+'T12:29:45Z'));
+        await page.clock.setFixedTime(new Date(date+'T12:29:56Z'));
         await page.reload({waitUntil:'domcontentloaded'});
         const motState=j=>renderedCard(j.id).locator('.visitSelector');
         await motState(mot).waitFor();
         assert.equal(await motState(mot).inputValue(),'waiting',device);
         assert.equal(await motState(noShow).inputValue(),'missing',device);
-        await page.clock.fastForward(15000);
+        await page.clock.setFixedTime(new Date(date+'T12:30:00Z'));
+        await page.waitForFunction(()=>document.querySelector('[aria-label="Vehicle status for QA12ABR"]')?.value==='underway',{},{timeout:6500});
         assert.equal(await motState(mot).inputValue(),'underway',device);
         assert.equal(await motState(laterMot).inputValue(),'waiting',device);
         assert.equal(await motState(mixed).inputValue(),'waiting',device);
