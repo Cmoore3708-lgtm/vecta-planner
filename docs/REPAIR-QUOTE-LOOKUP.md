@@ -392,3 +392,14 @@ handled by approved bounded selectors and data contracts, not category names
 invented by the worker, unattended downloads of executable updates, or repeated
 test installs on the workshop PC. Exercise new mappings against captured,
 sanitised fixtures before a single consolidated workshop pilot.
+
+The draft supplier evidence reader (`supplier-evidence.mjs`) is read-only and
+uses calibrated selectors scoped to a unique selected-vehicle panel and unique
+results panel. Its test layout exercises nested groups, incomplete or hidden
+alternatives, exact net price and stock, and a precisely scoped Haynes operation.
+It expects positive completion and fitment evidence rather than deducing them
+from an empty paginator. The current exact text labels and selectors are fixture
+contracts, not confirmed selectors or proof that either live provider offers
+the same accepted evidence. Do not enable this reader in production until
+calibrated on authorised, authenticated provider results. The reusable unit
+under calibration is the supplier page layout, not a new part name.
