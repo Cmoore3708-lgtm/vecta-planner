@@ -122,7 +122,7 @@ test('the homepage registration forms have no separate tracking action to click 
  const links=[...document.querySelectorAll('a.trackingRegLink')];
  assert.equal(links.length,1);
  assert.equal(document.querySelectorAll('.bookingRegForm .trackingPrompt a').length,0);
- assert.deepEqual([...document.querySelectorAll('.bookingRegForm .trackingPrompt span')].map(x=>x.textContent),Array(2).fill('Enter your registration number to track its progress.'));
+ assert.deepEqual([...document.querySelectorAll('.bookingRegForm .trackingPrompt span')].map(x=>x.textContent),Array(2).fill('Enter your reg to track your car.'));
  for(const link of links)assert.equal(link.getAttribute('href'),'/track');
  assert.equal(document.querySelectorAll('form.bookingRegForm').length,2);
 });
