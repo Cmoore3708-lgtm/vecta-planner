@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const source=fs.readFileSync('website/booking/index.html','utf8');
 function fn(name){const start=source.indexOf('function '+name+'('),end=source.indexOf('\nfunction ',start+1);return source.slice(start,end);}
-function setup(types){const {document}=parseHTML('<html><body></body></html>');const context={document,state:{step:3,lookup:'success',mot_calendar_month:'',form:{job_types:types,mot_advisories:['Tyre worn'],inspect_mot_advisories:'',completion_deadline:'',available_slots:[{date:'2026-10-23',time:'08:00',technician:'Alfie'},{date:'2026-11-03',time:'09:00',technician:'Chris'}]}},esc:x=>x,prettyDate:x=>x,isMotBooking:()=>types.includes('MOT')};vm.createContext(context);vm.runInContext(['monthKey','calendarMonthLabel','shiftMonth','motCalendarHtml','hasBookingMotAdvisories','advisoryListHtml','advisoryQuestionHtml','collectionTimeOptions','stepHtml','bindV137'].map(fn).join('\n'),context);context.render=()=>{document.body.innerHTML=context.stepHtml();context.bindV137()};context.render();return context;}
+function setup(types){const {document}=parseHTML('<html><body></body></html>');const context={document,state:{step:3,lookup:'success',mot_calendar_month:'',form:{job_types:types,mot_advisories:['Tyre worn'],inspect_mot_advisories:'',completion_deadline:'',available_slots:[{date:'2026-10-23',time:'08:00',technician:'Alfie'},{date:'2026-11-03',time:'09:00',technician:'Chris'}]}},esc:x=>x,prettyDate:x=>x,isMotBooking:()=>types.includes('MOT')};vm.createContext(context);vm.runInContext(['monthKey','calendarMonthLabel','shiftMonth','motCalendarHtml','hasBookingMotAdvisories','advisoryListHtml','advisoryQuestionHtml','collectionTimeOptions','stepHtml','clearBookingDate','bindV137'].map(fn).join('\n'),context);context.render=()=>{document.body.innerHTML=context.stepHtml();context.bindV137()};context.availabilityRefreshes=0;context.fetchAvailability=()=>{context.availabilityRefreshes++;context.render();};context.render();return context;}
 test('every work type uses one calendar and no appointment list or later calendar',()=>{
  for(const types of [['Service'],['Tyres'],['Other'],['MOT'],['MOT','Service']]){
   const c=setup(types),doc=c.document;
@@ -17,7 +17,7 @@ test('every work type uses one calendar and no appointment list or later calenda
   assert.equal(doc.querySelectorAll('[data-mot-date]').length,1);
   const day=doc.querySelector('[data-mot-date]');day.onclick();
   assert.equal(c.state.form.appointment_date,'2026-10-23');assert.equal(c.state.form.technician,'Alfie');assert.equal(c.state.form.appointment_time,'08:00');
-  doc.querySelector('[data-change-mot-date]').onclick();assert.equal(c.state.form.appointment_date,'');
+  doc.querySelector('[data-change-mot-date]').onclick();assert.equal(c.state.form.appointment_date,'');assert.equal(c.availabilityRefreshes,1,'changing a date requests fresh capacity');
   doc.querySelector('[data-mot-month="2026-11"]').onclick();doc.querySelector('[data-mot-date]').onclick();
   assert.equal(c.state.form.appointment_date,'2026-11-03');assert.equal(c.state.form.technician,'Chris');
  }
