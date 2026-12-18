@@ -303,3 +303,18 @@ test('a verified booking customer gets the approval alert without adding a garag
   assert.deepEqual(sent,['Good news, your booking is confirmed! Open VECTA for the details.']);
  }finally{restore();}
 });
+
+test('the insurance date action changes only the selected owned car’s renewal date',async()=>{
+ const other={...vehicle,id:randomUUID(),account_id:randomUUID(),insurance_due:'2027-08-01'},own={...vehicle,mot_due:'2027-07-01',tax_due:'2027-05-02',service_due:'2027-04-03',nickname:'Daily',insurance_uploaded_at:'2026-11-01T12:00:00Z'};
+ const {db,tables,session,writes}=signedDatabase({customer_garage_vehicles:[own,other]});
+ const update=(insurance_due,vehicle_id=own.id)=>customerGarageAction(db,{action:'garage-insurance-date',session,vehicle_id,insurance_due},{now});
+ await assert.rejects(update('2027-02-30'),/valid due date/);
+ await assert.rejects(update(null),/valid due date/);
+ await assert.rejects(update('2027-01-04',other.id),/not in your garage/);
+ assert.deepEqual(writes,[]);
+ assert.deepEqual(await update('2027-01-04'),{ok:true,insurance_due:'2027-01-04'});
+ assert.deepEqual(writes,[{table:'customer_garage_vehicles',method:'PATCH',body:{insurance_due:'2027-01-04'}}]);
+ assert.deepEqual(tables.customer_garage_vehicles,[{...own,insurance_due:'2027-01-04'},other]);
+ assert.deepEqual(await update(''),{ok:true,insurance_due:null});
+ assert.deepEqual(tables.customer_garage_vehicles,[{...own,insurance_due:null},other]);
+});
