@@ -1,6 +1,6 @@
 (function(){
  'use strict';
- var messages={SETUP_REQUIRED:'Automatic parts and labour lookup needs its PC setup completing.',SETTINGS_REQUIRED:'The GSF and Haynes repair lookup needs calibrating on the PC.',OFFLINE:'The repair lookup worker is offline. Start it on the workshop PC, then try again.',LOGIN_REQUIRED:'Sign in to GSF or Haynes in the repair worker’s browser on the workshop PC.',REVIEW_REQUIRED:'The vehicle variant or compatible alternators need checking. No automatic price has been added.',LABOUR_REVIEW_REQUIRED:'The Haynes replacement operation or labour time needs checking. No fitting time has been assumed.',OUT_OF_STOCK:'No confirmed compatible alternator is currently in stock.',UNSUPPORTED_OPERATION:'Start with “Supply and fit alternator”. Other repairs need their own parts and labour setup.',BUSY:'The PC is checking other quotes. Please try again shortly.',DAILY_LIMIT:'The lookup limit has been reached. Please price this quote manually.',INVALID_REQUEST:'Enter the registration and “Supply and fit alternator”.',UNAVAILABLE:'The lookup could not be completed. Please try again or price the quote manually.'};
+ var messages={SETUP_REQUIRED:'Automatic parts and labour lookup needs its PC setup completing.',SETTINGS_REQUIRED:'The GSF and Haynes repair lookup needs calibrating on the PC.',OFFLINE:'The repair lookup worker is offline. Start it on the workshop PC, then try again.',LOGIN_REQUIRED:'Sign in to GSF or Haynes in the repair worker’s browser on the workshop PC.',REVIEW_REQUIRED:'The vehicle variant or compatible parts need checking. No automatic price has been added.',LABOUR_REVIEW_REQUIRED:'The Haynes replacement operation or labour time needs checking. No fitting time has been assumed.',OUT_OF_STOCK:'No confirmed compatible part is currently in stock.',UNSUPPORTED_OPERATION:'This work does not have a confirmed automatic lookup. Price it manually; no estimate was added.',BUSY:'The PC is checking other quotes. Please try again shortly.',DAILY_LIMIT:'The lookup limit has been reached. Please price this quote manually.',INVALID_REQUEST:'Enter the registration and one specific replacement job.',UNAVAILABLE:'The lookup could not be completed. Please try again or price the quote manually.'};
  var money=function(p){return '£'+(p/100).toFixed(2);};
  var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
  function mount(job){
@@ -8,7 +8,7 @@
   var modal=document.getElementById('jobModal'),work=document.getElementById('job_work_required'),status=document.getElementById('job_status');
   if(!modal||!work||!status||status.value!=='quote'||!document.getElementById('privatePricingRows')||document.getElementById('vectaRepairQuote'))return;
   var panel=document.createElement('section');panel.id='vectaRepairQuote';
-  panel.innerHTML='<h3>Parts &amp; labour lookup</h3><p class="rqIntro">Sliding parts markup · Labour £50/hour · Final prices include VAT</p><div class="rqActions"><button type="button" class="btn" data-rq-find>Find parts &amp; labour</button><button type="button" class="btn" data-rq-replay hidden>Test captured FV65 JTY quote</button><button type="button" class="btn" data-rq-cancel hidden>Cancel lookup</button></div><p class="rqStatus" role="status" aria-live="polite">Enter “Supply and fit alternator” in Work required.</p><div data-rq-result></div>';
+  panel.innerHTML='<h3>Parts &amp; labour lookup</h3><p class="rqIntro">Sliding parts markup · Labour £50/hour · Final prices include VAT</p><div class="rqActions"><button type="button" class="btn" data-rq-find>Find parts &amp; labour</button><button type="button" class="btn" data-rq-replay hidden>Test captured FV65 JTY quote</button><button type="button" class="btn" data-rq-cancel hidden>Cancel lookup</button></div><p class="rqStatus" role="status" aria-live="polite">Enter one specific repair in Work required, such as “Supply and fit alternator”.</p><div data-rq-result></div>';
   var sections=modal.querySelector('.jobCardSections');if(sections)sections.prepend(panel);else work.closest('.jobWorkSection').appendChild(panel);
   var find=panel.querySelector('[data-rq-find]'),cancel=panel.querySelector('[data-rq-cancel]'),message=panel.querySelector('.rqStatus'),result=panel.querySelector('[data-rq-result]'),generation=0,controller=null,timer=null,quote=null,lastKey='',appliedKey='',additionalDrafts=[];
   var read=function(){return {registration:String((document.getElementById('job_registration')||{}).value||'').toUpperCase().replace(/\s/g,''),work:work.value.trim().replace(/\s+/g,' ')};};
@@ -103,17 +103,25 @@
    }
    poll();
   }
-  var replayButton=panel.querySelector('[data-rq-replay]');
-  fetch('/api/repair-quote',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(data){if(panel.isConnected&&data.replayAvailable===true)replayButton.hidden=false;}).catch(function(){});
+  var extendedAvailable=false,replayButton=panel.querySelector('[data-rq-replay]');
+  fetch('/api/repair-quote',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(data){if(panel.isConnected){extendedAvailable=data.extendedAvailable===true;if(data.replayAvailable===true)replayButton.hidden=false;if(extendedAvailable&&!lastKey)message.textContent='Enter one specific repair, for example “Supply and fit front brake pads”.';}}).catch(function(){});
   replayButton.onclick=function(){if(read().registration!=='FV65JTY'){message.textContent='This captured test is for FV65 JTY. Enter that registration first.';return;}lookup(true);};
   var observer=new MutationObserver(function(){if(!modal.classList.contains('open')){stop();observer.disconnect();}});observer.observe(modal,{attributes:true,attributeFilter:['class']});
-  find.onclick=function(){lookup(false);};cancel.onclick=function(){stop();message.textContent='Lookup cancelled.';};
+  find.onclick=function(){lookup(false);};cancel.onclick=function(){clearTimeout(automatic);stop();message.textContent='Lookup cancelled.';};
   if(job&&job.customer_note&&typeof window.privatePricingItemsFromNote==='function'){var saved=window.privatePricingItemsFromNote(job.customer_note).map(function(line){return line.repair_quote;}).find(function(meta){return meta&&Array.isArray(meta.items)&&meta.items.length&&meta.request&&meta.request.registration===read().registration;});if(saved){lastKey=key();show(Object.assign({},saved,{variant:saved.part.variant||'',partsPence:saved.part.costPence,chargedHoursMilli:Math.ceil(saved.labour.hoursMilli/500)*500}),saved.items);message.textContent=(saved.previewOnly?'SAVED TEST REPLAY — not a live supplier quote. ':'')+'Saved parts and labour breakdown. Refresh supplier prices before reusing an expired lookup.';}}
   work.addEventListener('input',invalidate);var reg=document.getElementById('job_registration');if(reg){reg.addEventListener('input',function(){additionalDrafts=[];invalidate();});reg.addEventListener('change',function(){additionalDrafts=[];invalidate();});}
   // Auto lookup after a complete supported instruction; no background lookups
   // while editing an existing saved quote or after a failed request.
   var automatic;
-  work.addEventListener('input',function(){clearTimeout(automatic);automatic=setTimeout(function(){if(panel.isConnected&&/^(?:supply\s+(?:and|&)\s+fit|replace|fit|renew)\s+(?:an?\s+)?alternator[.!]?$/i.test(work.value.trim())&&read().registration.length>=2)lookup();},1000);});
+  work.addEventListener('input',function(){
+   clearTimeout(automatic);
+   if(job&&job.customer_note)return;
+   automatic=setTimeout(function(){
+    var input=read(),legacy=/^(?:supply\s+(?:and|&)\s+fit|replace|fit|renew)\s+(?:an?\s+)?alternator[.!]?$/i.test(input.work);
+    var replacement=extendedAvailable&&/^(?:supply\s*(?:and|&)\s*fit|replace|fit|renew)\s+[^;\n]{3,120}$/i.test(work.value.trim());
+    if(panel.isConnected&&(legacy||replacement)&&/^[A-Z0-9]{2,8}$/.test(input.registration)&&key()!==lastKey)lookup();
+   },extendedAvailable?1600:1000);
+  });
  }
  window.VectaRepairQuote={mount:mount};
 })();

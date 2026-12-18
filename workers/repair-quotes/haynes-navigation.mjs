@@ -44,7 +44,7 @@ export async function navigateHaynesRepair(page,request,mapping,{timeoutMs=12000
  stage='OPEN_REPAIR_TIMES';
  await page.goto(url,{waitUntil:'domcontentloaded',timeout:15000});originOK();
  if(new URL(page.url()).pathname!=='/touch/site/layout/repairTimes'||new URL(page.url()).searchParams.get('typeId')!==typeId)fail('LABOUR_REVIEW_REQUIRED');
- stage='EXPAND_ALTERNATOR';
+ stage=mapping.haynesHeading?'EXPAND_REVIEWED_OPERATION':'EXPAND_ALTERNATOR';
  await openAlternatorOperation(page,mapping,{timeoutMs});
  return {registration:request.registration,typeId};
  }catch(error){error.stage=stage;throw error;}
@@ -61,7 +61,7 @@ export async function readRepairVehicle(page,{timeoutMs=12000}={}){
 }
 
 export async function openAlternatorOperation(page,mapping,{timeoutMs=12000}={}){
- const heading=page.getByText('Alternator',{exact:true});
+ const heading=page.getByText(mapping.haynesHeading||'Alternator',{exact:true});
  if(await heading.count()!==1)fail('LABOUR_REVIEW_REQUIRED');
  // Outer menu lists also contain an operation's text. Match only leaf LI rows.
  const rows=page.locator('li:not(:has(li))').filter({hasText:mapping.haynesOperationId});

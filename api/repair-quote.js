@@ -15,7 +15,8 @@ export function repairQuoteHandler({env=process.env,authenticate=requireQuoteMan
   if(!['GET','POST'].includes(req.method))return res.status(405).json({status:'METHOD_NOT_ALLOWED'});
   if(!await authenticate(req,res))return;
   if(!sameOriginRequest(req))return res.status(403).json({status:'FORBIDDEN'});
-  if(req.method==='GET')return res.status(200).json({status:env.REPAIR_QUOTING_ENABLED==='true'?'READY':'SETUP_REQUIRED',replayAvailable:repairReplayAvailable(env)});
+  const extended=env.REPAIR_QUOTING_ENABLED==='true'&&env.REPAIR_QUOTE_EXTENDED_ENABLED==='true';
+  if(req.method==='GET')return res.status(200).json({status:env.REPAIR_QUOTING_ENABLED==='true'?'READY':'SETUP_REQUIRED',replayAvailable:repairReplayAvailable(env),extendedAvailable:extended});
   if(req.body?.previewReplay===true){
    if(!repairReplayAvailable(env))return res.status(403).json({status:'FORBIDDEN'});
    try{return res.status(200).json({status:'MATCHED',quote:repairReplayQuote(req.body,{now:now()})});}
@@ -25,13 +26,14 @@ export function repairQuoteHandler({env=process.env,authenticate=requireQuoteMan
   try {
    if(Buffer.byteLength(JSON.stringify(req.body||{}))>2000)return res.status(413).json({status:'INVALID_REQUEST'});
    const request=repairRequest(req.body);
+   if(request.operation!=='alternator-replacement'&&!extended)return res.status(200).json({status:'SETTINGS_REQUIRED'});
    const scope=String(env.REPAIR_QUOTE_ALLOWED_REGISTRATIONS||'').split(',').map(s=>s.trim()).filter(Boolean);
    if(scope.length&&!scope.includes(request.registration))return res.status(200).json({status:'SETTINGS_REQUIRED'});
    // Shared manager account, no customer contact details or raw cookies in DB.
    const actor=createHash('sha256').update('repair-quotes|'+String(env.VECTA_MAIN_USER||'manager')).digest('hex');
    const result=await queue('enqueue',{request,actor});
    if(result.status==='MATCHED')return res.status(200).json({status:'MATCHED',quote:calculateRepairQuote(result.result,request,{now:now()})});
-   const allowed=['PENDING','OFFLINE','BUSY','LOGIN_REQUIRED','REVIEW_REQUIRED','LABOUR_REVIEW_REQUIRED','SETTINGS_REQUIRED','OUT_OF_STOCK','UNAVAILABLE','DAILY_LIMIT'];
+   const allowed=['PENDING','OFFLINE','BUSY','LOGIN_REQUIRED','REVIEW_REQUIRED','LABOUR_REVIEW_REQUIRED','SETTINGS_REQUIRED','OUT_OF_STOCK','UNAVAILABLE','DAILY_LIMIT','INVALID_REQUEST'];
    return res.status(200).json({status:allowed.includes(result.status)?result.status:'UNAVAILABLE'});
   }catch(e){return res.status(e.code==='INVALID_REQUEST'||e.code==='UNSUPPORTED_OPERATION'?400:200).json({status:['INVALID_REQUEST','UNSUPPORTED_OPERATION','REVIEW_REQUIRED','LABOUR_REVIEW_REQUIRED','OUT_OF_STOCK'].includes(e.code)?e.code:'UNAVAILABLE'});}
  };

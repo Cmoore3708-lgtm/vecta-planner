@@ -14,7 +14,7 @@ function fixture(){const part=(sku,costPence,inStock=true,corePence=0)=>({source
 function response(){return {code:200,setHeader(){},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};}
 test('select cheapest stocked part; sliding markup and fractional labour at £50 without VAT',()=>{const q=calculateRepairQuote(fixture(),request,{now});assert.equal(q.part.sku,'AVAILABLE');assert.equal(q.partsPence,13501);assert.equal(q.labourPence,7500);assert.equal(q.netPence,21250);assert.equal(q.vatBasis,'EX_VAT');});
 test('exchange deposit is excluded from the quote for now',()=>{const r=fixture();r.parts[1].corePence=3000;const q=calculateRepairQuote(r,request,{now});assert.equal(q.netPence,21250);assert.equal(q.payableNetPence,21250);assert.equal(q.corePence,0);assert.equal(q.surchargeExcluded,true);});
-test('do not price multi-part or unsupported requests as one alternator',()=>{for(const work of ['alternator and belt','Supply and fit alternator and battery','diagnose alternator','fit starter motor'])assert.throws(()=>repairRequest({...request,work}),/UNSUPPORTED_OPERATION/);});
+test('do not price multi-part or unsupported requests as one alternator',()=>{for(const work of ['alternator and belt','Supply and fit alternator and battery','diagnose alternator','fit brake pads'])assert.throws(()=>repairRequest({...request,work}),/UNSUPPORTED_OPERATION/);});
 test('reject stale/wrong vehicle, uncertain VAT, partial catalogue and ambiguous labour',()=>{for(const mutate of [r=>r.parts[1].registration='WRONG',r=>r.parts[1].variant='other engine',r=>r.parts[1].vatBasis='INC_VAT',r=>r.catalogueComplete=false,r=>r.labour.unit='minutes',r=>r.labour.scopeConfirmed=false,r=>r.labour.hoursMilli=0,r=>r.labour.hoursMilli=NaN,r=>r.checkedAt='2020-01-01',r=>r.parts[1].costPence=-1]){const r=fixture();mutate(r);assert.throws(()=>calculateRepairQuote(r,request,{now}));}const r=fixture();r.parts.forEach(p=>p.inStock=false);assert.throws(()=>calculateRepairQuote(r,request,{now}),/OUT_OF_STOCK/);});
 test('expiry uses oldest source; unsafe images stripped',()=>{const r=fixture();r.parts[1].checkedAt=new Date(now-240000).toISOString();r.parts[1].imageUrl='javascript:alert(1)';const q=calculateRepairQuote(r,request,{now});assert.equal(q.part.imageUrl,'');assert.equal(Date.parse(q.expiresAt),now+660000);});
 test('strict currency and hours parsers; no unapproved PC calibration',()=>{assert.equal(parsePence('£1,234.56'),123456);assert.equal(parseHours('1.25','hours'),1250);for(const s of ['£15.00 £18.00','15','£0.001','RRP £15.00'])assert.throws(()=>parsePence(s));assert.throws(()=>parseHours('90','minutes'));assert.throws(()=>reviewedMapping({calibrationApproved:false},request));});
@@ -117,4 +117,31 @@ test('initial activation scope rejects other registrations before any queue oper
  let calls=0;const h=repairQuoteHandler({env:{REPAIR_QUOTING_ENABLED:'true',REPAIR_QUOTE_ALLOWED_REGISTRATIONS:'FV65JTY'},authenticate:async()=>true,queue:async()=>{calls++;return {status:'PENDING'};}});
  let res=response();await h({method:'POST',body:request},res);assert.equal(res.body.status,'SETTINGS_REQUIRED');assert.equal(calls,0);
  res=response();await h({method:'POST',body:{registration:'FV65 JTY',work:'Supply and fit alternator'}},res);assert.equal(res.body.status,'PENDING');assert.equal(calls,1);
+});
+
+test('new repair runs from the quote editor; changing work mid-lookup cannot apply an old result',async()=>{
+ const e=editor(),typed=e.document.getElementById('job_work_required');
+ const find=e.document.querySelector('[data-rq-find]');
+ typed.value='Supply and fit front brake pads';
+ const requested=repairRequest({registration:request.registration,work:typed.value});
+ const raw=fixture();raw.request=requested;
+ for(const part of raw.parts)part.description='Front brake pad set';
+ raw.labour={...raw.labour,operation:requested.operation,operationLabel:'Renew front brake pads'};
+ const quote=calculateRepairQuote(raw,requested,{now});
+ let release;
+ e.ctx.fetch=async(_,options)=>{
+  assert.deepEqual(JSON.parse(options.body),{registration:requested.registration,work:requested.work});
+  await new Promise(r=>{release=r;});return {status:200,json:async()=>({status:'MATCHED',quote})};
+ };
+ find.click();
+ typed.value='Supply and fit rear brake pads';typed.dispatchEvent(new e.window.Event('input'));
+ release();await new Promise(r=>setImmediate(r));
+ assert.equal(e.document.querySelector('[data-rq-apply]'),null);
+ typed.value=requested.work;typed.dispatchEvent(new e.window.Event('input'));
+ find.click();release();await new Promise(r=>setImmediate(r));
+ assert.match(e.document.querySelector('[data-rq-result]').textContent,/Renew front brake pads/);
+ assert.equal(e.ctx.gatherPrivatePricingItems().length,0);
+ e.document.querySelector('[data-rq-apply]').click();
+ assert.match(e.ctx.gatherPrivatePricingItems()[0].description,/Front brake pad set/);
+ assert.equal(e.ctx.gatherPrivatePricingItems()[0].repair_quote.request.operation,'front-brake-pads-replacement');
 });

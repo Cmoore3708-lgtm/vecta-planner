@@ -334,3 +334,39 @@ cost/sale/hours/labour/VAT amounts. previewOnly:true and readyForAutomaticQuote:
 remain explicit: this does not bypass production fitment/completeness review or
 write an invoice/quote to Workshop Pro. The next PC check verifies these existing
 components together; it is not another navigation-calibration task.
+
+## Extended repair pilot
+
+The extension accepts a complete, single replacement instruction such as
+“Supply and fit front brake pads”, “Supply and fit rear coil spring” or
+“Supply and fit starter motor”. An omitted axle, plural spring request,
+ambiguous side, diagnostic work or a mixed job does not produce an automatic
+total. A brake pad set is one priced part line; a single spring does not mean
+an axle pair. The existing markup, VAT, rounding, 30-minute steps and approval
+before adding quote lines are unchanged. Captured alternator replay is still
+alternator-only.
+
+The operation vocabulary is not proof of live supplier coverage. For each
+non-alternator operation, a reviewed local recipe at
+`repairOperations[operation].gsf` uses the existing scoped registration
+lookup and exact result selectors plus a specific `searchTerm`. Recipes are
+reviewed from authenticated supplier surfaces, not inferred from public retail
+pages. For the selected registration, `vehicles[].repairOperations[operation]`
+must include `approved`, `reviewedAt`, `fitmentEvidence`, the exact
+`haynesHeading`, `haynesOperationId`, `haynesOperationLabel` and the
+complete set of `gsfParts` as `{sku, description}`. Do not approve sample
+or incomplete matches. Positive explicit stock, exact EX VAT price, exact
+vehicle and variant, a complete uniquely matched catalogue and reviewed
+Haynes replacement labour in hours are mandatory. A change to SKU, quantity,
+variant, operation or the number of results requires review. A grouped GSF
+layout that cannot prove these facts is not validated by the flat-results
+fixture.
+
+Keep `REPAIR_QUOTE_EXTENDED_ENABLED` unset until the matching worker is
+installed and tested with approved GSF and Haynes access and the queue upgrade
+has been verified. Before activation, use a paired test environment, check
+the three requested repair paths plus the classic alternator and unchanged
+service worker, and confirm that no result is applied without the manager
+choosing Add to quote. Do not import the example fixtures into the workshop
+or infer real part or labour prices from them. This engineering pilot needs
+real supplier validation before a wider rollout.
