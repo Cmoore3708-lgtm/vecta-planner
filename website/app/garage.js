@@ -124,7 +124,13 @@
  function carCard(v,mode='garage'){
   const label=v.nickname||v.vehicle_data?.vehicle||v.registration;
   let html='<article class="vehicleCard"><div class="carTop"><div class="carLabels">'+plate(v.registration)+'<span class="carTag">My car</span></div>'+carArt(v)+'<h2>'+esc(label)+'</h2><p>'+esc(v.nickname?v.vehicle_data?.vehicle||'':'Your Vecta vehicle record')+'</p></div>';
-  if(mode==='garage')html+='<div class="dueGrid">'+[['mot','MOT'],['tax','Tax'],['service','Annual service'],['insurance','Insurance · optional']].map(([k,n])=>k==='insurance'?'<div class="insuranceDueCell"><button type="button" data-insurance-date="'+esc(v.id)+'" aria-label="'+(v.insurance_due?'Edit':'Add')+' insurance renewal date for '+esc(v.registration)+'"><small>'+n+'</small><strong class="'+dueClass(v.insurance_due)+'">'+date(v.insurance_due)+'</strong></button></div>':'<div><small>'+(k==='service'&&v.service_booked?'Service booked':n)+'</small><strong class="'+dueClass(v[k+'_due'])+'">'+esc(k==='tax'&&/sorn/i.test(v.vehicle_data?.tax_status||'')&&!v.tax_manual?'SORN':date(v[k+'_due']))+'</strong></div>').join('')+'</div>'+(v.upcoming||[]).map(b=>'<div class="upcoming">'+esc(date(b.date))+' · '+esc(b.work)+(b.visit_label?' · '+esc(b.visit_label):'')+(b.portal_url?'<a href="'+esc(b.portal_url)+'">Track booking & messages →</a>':'')+'</div>').join('');
+  if(mode==='garage')html+='<div class="dueGrid">'+[['mot','MOT'],['tax','Tax'],['service','Annual service'],['insurance','Insurance · optional']].map(([k,n])=>{
+  if(k==='insurance')return '<div class="insuranceDueCell"><button type="button" data-insurance-date="'+esc(v.id)+'" aria-label="'+(v.insurance_due?'Edit':'Add')+' insurance renewal date for '+esc(v.registration)+'"><small>'+n+'</small><strong class="'+dueClass(v.insurance_due)+'">'+date(v.insurance_due)+'</strong></button></div>';
+  const due=v[k+'_due'],label=k==='service'&&v.service_booked?'Service booked':n;
+  const sorn=k==='tax'&&/sorn/i.test(v.vehicle_data?.tax_status||'')&&!v.tax_manual;
+  if(!sorn&&date(due)==='Add date')return '<div class="missingDueCell"><button type="button" data-detail="'+esc(v.id)+'" data-due-field="'+k+'" aria-label="Add '+n+' date for '+esc(v.registration)+'"><small>'+label+'</small><strong>Add date</strong></button></div>';
+  return '<div><small>'+label+'</small><strong class="'+dueClass(due)+'">'+esc(sorn?'SORN':date(due))+'</strong></div>';
+ }).join('')+'</div>'+(v.upcoming||[]).map(b=>'<div class="upcoming">'+esc(date(b.date))+' · '+esc(b.work)+(b.visit_label?' · '+esc(b.visit_label):'')+(b.portal_url?'<a href="'+esc(b.portal_url)+'">Track booking & messages →</a>':'')+'</div>').join('');
   return html+'<div class="cardActions">'+(mode==='garage'?'<button class="quiet" data-detail="'+v.id+'">Manage car</button><button class="primary" data-book="'+v.id+'">Book this car →</button>':mode==='book'?'<button class="primary" data-book="'+v.id+'">Select this car →</button>':'<button class="quiet" data-history="'+v.id+'">History & documents →</button>')+'</div></article>';
  }
  function mountImages(){document.querySelectorAll('.carArt img').forEach(img=>{img.onerror=()=>{img.onerror=null;img.src='/app/car-placeholder.svg';img.alt='Vehicle illustration';};});window.VectaVehicleImage?.mount?.().catch(()=>{});}
@@ -172,9 +178,12 @@
   $('insuranceDateForm').onsubmit=e=>{e.preventDefault();const field=$('insuranceRenewalDate');if(!field.reportValidity())return;const due=field.value;
    run(e.submitter,async()=>{const saved=await api('garage-insurance-date',{vehicle_id:id,insurance_due:due});const car=garage?.vehicles.find(car=>car.id===id);if(!car)return;car.insurance_due=saved.insurance_due;render();if(modalVersion===version&&$('modal').open){$('modal').close();message('Insurance renewal date saved.');$('vehicleGrid').querySelectorAll('[data-insurance-date]').forEach(b=>{if(b.dataset.insuranceDate===id)b.focus({preventScroll:true});});}},{modal:true});};
  }
- function details(id){const v=garage.vehicles.find(v=>v.id===id);if(!v)return;
+ function details(id,dueField){const v=garage.vehicles.find(v=>v.id===id);if(!v)return;
   modal(plate(v.registration)+'<h2 style="margin-top:16px">'+esc(v.nickname||v.vehicle_data?.vehicle||'Your car')+'</h2>'+carArt(v)+'<div class="detailActions"><button class="primary" data-book="'+v.id+'">New booking</button><button class="quiet" data-history="'+v.id+'">History & documents</button></div><form id="vehicleForm" class="formGrid"><label>Nickname<input name="nickname" value="'+esc(v.nickname)+'" maxlength="60"></label>'+'<label>NEVOS vehicle<select name="nevos_vehicle"><option value="" '+(!v.nevos_vehicle?'selected':'')+'>Not set</option><option value="yes" '+(v.nevos_vehicle==='yes'?'selected':'')+'>Yes</option><option value="no" '+(v.nevos_vehicle==='no'?'selected':'')+'>No</option></select></label>'+[['mot','MOT due'],['tax','Tax due'],['service',v.service_booked?'Service booked':'Annual service due'],['insurance','Insurance due (optional)']].map(([k,n])=>'<label>'+n+'<input type="date" name="'+k+'_due" value="'+esc(v[k+'_due']||'')+'" min="1900-01-01" max="2200-12-31"'+(k==='service'&&v.service_automatic?' readonly':'')+'></label>').join('')+'<label class="fullRow"><input id="serviceAutomatic" name="service_automatic" type="checkbox" '+(v.service_automatic?'checked':'')+'> Use my Vecta service bookings automatically</label><p class="small">Your booked service date appears here. Once completed, your next annual reminder is 12 months after that visit. Untick above to enter a date for servicing elsewhere. Your manufacturer’s mileage schedule still applies.</p><label class="fullRow"><input name="reminders" type="checkbox" '+(v.reminders?'checked':'')+'> Remind me about this car</label><p class="small">Reminders at 30 days, 7 days, 1 day and when due. MOT/tax last checked: '+esc(v.checked_at?date(v.checked_at):'Not yet available')+'.'+(v.vehicle_data?.mot_date_source&&!v.mot_manual?' MOT: '+esc(v.vehicle_data.mot_date_source)+'.':'')+'</p><button class="primary fullRow" type="submit">Save dates & preferences</button></form><section id="insurancePanel" class="insurancePanel" aria-label="Insurance document"></section><div class="detailActions"><button class="quiet" id="refreshCar">Refresh MOT & tax</button><button class="textButton danger" id="removeCar">Remove from my garage</button></div>');
-  $('serviceAutomatic').onchange=e=>{$('vehicleForm').elements.service_due.readOnly=e.target.checked;};
+  const form=$('vehicleForm'),automatic=$('serviceAutomatic');
+  const focusDate=field=>{field.focus({preventScroll:true});field.closest('label')?.scrollIntoView({block:'center'});};
+  automatic.onchange=e=>{form.elements.service_due.readOnly=e.target.checked;if(dueField==='service'&&!e.target.checked)focusDate(form.elements.service_due);};
+  if(['mot','tax','service'].includes(dueField))focusDate(dueField==='service'&&automatic.checked?automatic:form.elements[dueField+'_due']);
   $('vehicleForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{const f=new FormData(e.target);await api('garage-save',{vehicle_id:id,...Object.fromEntries(f),reminders:f.has('reminders'),service_automatic:f.has('service_automatic')});await refresh();details(id);message('Your dates and preferences are saved.',true);},{modal:true});};
   insurancePanel(v);
   $('refreshCar').onclick=e=>run(e.currentTarget,async()=>{await api('garage-refresh',{vehicle_id:id});await refresh();details(id);message('MOT and tax information refreshed. Dates you entered yourself are preserved.',true);},{modal:true});
@@ -220,33 +229,42 @@
   async function show(){
    const v=garage.vehicles.find(car=>car.id===select.value);
    if(!v)return;
-   body.innerHTML='<section class="panel"><h2>Road tax</h2><p>'+esc(/sorn/i.test(v.vehicle_data?.tax_status||'')&&!v.tax_manual?'SORN':v.tax_due?'Due '+date(v.tax_due):'Date unavailable')+'</p></section><section class="panel"><h2>Insurance document</h2><button class="quiet" id="documentInsurance">'+(v.insurance_uploaded_at?'View or replace photo':'Upload insurance photo')+'</button></section><section class="panel"><h2>Invoices and service sheets</h2><div id="documentList"></div><button class="quiet" id="loadPaperwork">Show paperwork</button></section><section class="panel">'+motHistory(v)+'</section>';
+   body.innerHTML='<section class="panel"><h2>Road tax</h2><p>'+esc(/sorn/i.test(v.vehicle_data?.tax_status||'')&&!v.tax_manual?'SORN':v.tax_due?'Due '+date(v.tax_due):'Date unavailable')+'</p></section><section class="panel"><h2>Insurance document</h2><button class="quiet" id="documentInsurance">'+(v.insurance_uploaded_at?'View or replace photo':'Upload insurance photo')+'</button></section><section class="panel"><h2>Invoices and service sheets</h2><div id="documentList"></div><p id="paperworkStatus" class="status" role="status" aria-live="polite"></p><button class="quiet" id="loadPaperwork">Show paperwork</button></section><section class="panel">'+motHistory(v)+'</section>';
    $('documentInsurance').onclick=()=>{
     modal(plate(v.registration)+'<section id="insurancePanel"></section>');
     insurancePanel(garage.vehicles.find(car=>car.id===v.id));
    };
-   const list=$('documentList'),more=$('loadPaperwork');
+   const list=$('documentList'),more=$('loadPaperwork'),status=$('paperworkStatus');
    let offset=0,found=false;
    async function load(){
-    const result=await api('garage-history',{vehicle_id:v.id,offset});
-    if(!list.isConnected)return;
-    for(const booking of result.bookings||[]){
-     for(const doc of booking.documents||[]){
-      found=true;
-      const button=document.createElement('button');
-      button.className='quiet';button.textContent=doc.label+' · '+date(doc.date||booking.date);
-      button.onclick=()=>run(button,async()=>savePdf(await api('garage-document',{vehicle_id:v.id,document_id:doc.id,type:doc.type}),false));
-      list.append(button);
+    if(more.disabled||!list.isConnected)return;
+    more.disabled=true;status.textContent='';
+    more.textContent=offset?'Loading older visits…':'Loading paperwork…';
+    try{
+     const result=await api('garage-history',{vehicle_id:v.id,offset});
+     if(!list.isConnected)return;
+     for(const booking of result.bookings||[]){
+      for(const doc of booking.documents||[]){
+       found=true;
+       const button=document.createElement('button');
+       button.className='quiet';button.textContent=doc.label+' · '+date(doc.date||booking.date);
+       button.onclick=()=>run(button,async()=>savePdf(await api('garage-document',{vehicle_id:v.id,document_id:doc.id,type:doc.type}),false));
+       list.append(button);
+      }
      }
-    }
-    offset=result.next_offset;
-    more.hidden=offset==null;
-    more.textContent='Load older visits';
-    if(!found)list.textContent=more.hidden?'No invoices or service sheets available.':'No paperwork in these visits.';
-    else if(list.firstChild?.nodeType===3)list.firstChild.remove();
+     offset=result.next_offset;
+     more.hidden=offset==null;
+     more.textContent='Load older visits';
+     if(!found)list.textContent=more.hidden?'No invoices or service sheets available.':'No paperwork in these visits.';
+     else if(list.firstChild?.nodeType===3)list.firstChild.remove();
+    }catch(error){
+     if(!list.isConnected)return;
+     status.textContent=error.name==='TimeoutError'?'Loading paperwork took too long.':!navigator.onLine?'Connect to the internet to load your paperwork.':offset?'We couldn’t load older visits.':'We couldn’t load your paperwork.';
+     more.textContent='Try again';
+    }finally{more.disabled=false;}
    }
-   more.onclick=()=>run(more,load);
-   await run(more,load);
+   more.onclick=load;
+   await load();
   }
   select.onchange=()=>run(null,show);
   await show();
@@ -280,7 +298,13 @@
   if(event.source===bookingFrame.contentWindow&&event.data?.type==='vecta-loyalty-updated'){
    void refreshLoyalty().catch(()=>{});return;
   }
-  if(event.source!==$('bookingFrame').contentWindow||!prefill)return;if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending,tyres:Number.isSafeInteger(data.tyre_pence)&&data.tyre_pence>=0&&data.tyre_pence<=data.pence?data.tyre_pence:null,eligible:Number.isSafeInteger(data.eligible_pence)&&data.eligible_pence>=0&&data.eligible_pence<=data.pence?data.eligible_pence:null};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
+  if(event.source!==$('bookingFrame').contentWindow||!prefill)return;
+  if(event.data?.type==='vecta-booking-back-to-vehicles'&&currentTab==='book'){
+   if(!confirm('Return to your vehicles? Any unfinished booking on this page will be discarded.'))return;
+   resetBooking();
+   void tab('garage').then(()=>$('vehicleGrid').focus({preventScroll:true}));return;
+  }
+  if(event.data?.type==='vecta-nevos-choice')void rememberNevos(event.data);if(event.data?.type==='vecta-booking-ready')event.source.postMessage({type:'vecta-garage-prefill',...prefill},location.origin);if(event.data?.type==='vecta-booking-total'){const data=event.data,reg=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(reg(data.registration)===reg(prefill.registration)&&Number.isSafeInteger(data.pence)&&data.pence>=0&&typeof data.pending==='boolean'){bookingTotal={pence:data.pence,pending:data.pending,tyres:Number.isSafeInteger(data.tyre_pence)&&data.tyre_pence>=0&&data.tyre_pence<=data.pence?data.tyre_pence:null,eligible:Number.isSafeInteger(data.eligible_pence)&&data.eligible_pence>=0&&data.eligible_pence<=data.pence?data.eligible_pence:null};renderLoyalty();}}if(event.data?.type==='vecta-booking-confirmed'){
   const selected=bookingCreditIneligible()?0:requestedCredit,request_id=event.data.request_id;requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';
   message('Booking request received. We’ll email you when the workshop confirms.');
   void (async()=>{
@@ -291,7 +315,8 @@
    await refresh();
   })().catch(()=>{});
  }});
- $('bookingChange').onclick=()=>{if(!confirm('Change car? This will discard the unfinished booking in this page.'))return;prefill=null;bookingTotal=null;requestedCredit=0;renderLoyalty();$('bookingFrame').removeAttribute('src');$('bookingCars').hidden=false;$('bookingHost').hidden=true;$('bookingChange').hidden=true;$('bookingIntro').textContent='Choose your car. We’ll fill in your saved details.';};
+ function resetBooking(){prefill=null;bookingTotal=null;requestedCredit=0;renderLoyalty();$('bookingFrame').removeAttribute('src');$('bookingCars').hidden=false;$('bookingHost').hidden=true;$('bookingChange').hidden=true;$('bookingIntro').textContent='Choose your car. We’ll fill in your saved details.';}
+ $('bookingChange').onclick=()=>{if(confirm('Change car? This will discard the unfinished booking in this page.'))resetBooking();};
  const money=pence=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(pence/100);
  function loyaltyNote(data){if(data.redemption_enabled)return money(data.reserved_pence)+' reserved · '+money(data.spent_pence)+' used';return data.active?'Bonus on eligible paid work since '+date(data.starts_on)+'. Bonus redemption is not enabled yet.':data.starts_on?'Earning starts '+date(data.starts_on)+'.':'Earning starts when the app launches. Previous spending is not included.';}
  // The form owns scrolling while booking. Keep its viewport stable and leave
@@ -444,7 +469,7 @@
  $('profileForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('garage-profile-save',{name:$('profileName').value,phone:$('profilePhone').value,contact_preference:$('profileContact')?.value});await refresh();message('Your details are saved for new bookings.');});};
  $('viewLoyalty').onclick=e=>{if(garage)run(e.currentTarget,()=>{const opened=tab('rewards');$('rewardsTitle')?.focus({preventScroll:true});return opened;});else{$('signin').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('email').focus({preventScroll:true});}};
  $('addCar').onclick=()=>addCar();
- document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.carIndex!==undefined)scrollCar(Number(b.dataset.carIndex));if(b.dataset.tab)run(b,()=>tab(b.dataset.tab));if(b.dataset.add!==undefined)addCar();if(b.dataset.suggest)addCar(b.dataset.suggest);if(b.dataset.detail)details(b.dataset.detail);if(b.dataset.insuranceDate)editInsuranceDate(b.dataset.insuranceDate);if(b.dataset.book)run(b,()=>startBooking(b.dataset.book),{modal:$('modal').open});if(b.dataset.history)run(b,()=>history(b.dataset.history),{modal:true});if(b.dataset.document)run(b,()=>download(b),{modal:true});});
+ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.carIndex!==undefined)scrollCar(Number(b.dataset.carIndex));if(b.dataset.tab)run(b,()=>tab(b.dataset.tab));if(b.dataset.add!==undefined)addCar();if(b.dataset.suggest)addCar(b.dataset.suggest);if(b.dataset.detail)details(b.dataset.detail,b.dataset.dueField);if(b.dataset.insuranceDate)editInsuranceDate(b.dataset.insuranceDate);if(b.dataset.book)run(b,()=>startBooking(b.dataset.book),{modal:$('modal').open});if(b.dataset.history)run(b,()=>history(b.dataset.history),{modal:true});if(b.dataset.document)run(b,()=>download(b),{modal:true});});
  function connectivity(){$('offline').hidden=navigator.onLine;}
  window.addEventListener('online',()=>{connectivity();if(session)run(null,refresh);});window.addEventListener('offline',connectivity);connectivity();
  const installLink=$('install'),installTile=$('garageInstallTile');

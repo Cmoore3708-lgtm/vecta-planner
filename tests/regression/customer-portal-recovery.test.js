@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+const js=fs.readFileSync('public/app/garage.js','utf8');
+const fn=(start,next)=>js.slice(js.indexOf(start),js.indexOf(next,js.indexOf(start)+1));
+test('missing dates are actual controls while saved dates and SORN are not placeholders',()=>{
+ const c={date:x=>x||'Add date',esc:x=>String(x),plate:x=>x,carArt:()=>'',dueClass:()=>''};
+ vm.runInNewContext(fn('function carCard(','function mountImages('),c);
+ const vehicle={id:'one',registration:'QA12ABC',vehicle_data:{},service_automatic:true};
+ const page=car=>parseHTML(c.carCard(car)).document;
+ assert.deepEqual([...page(vehicle).querySelectorAll('[data-due-field]')].map(x=>[x.tagName,x.dataset.dueField]),[['BUTTON','mot'],['BUTTON','tax'],['BUTTON','service']]);
+ assert.equal(page(vehicle).querySelector('[data-insurance-date]').tagName,'BUTTON');
+ const saved=page({...vehicle,vehicle_data:{tax_status:'SORN'},mot_due:'2027-02-01',service_due:'2027-01-05',service_booked:true});
+ assert.equal(saved.querySelectorAll('[data-due-field]').length,0);assert.match(saved.toString(),/SORN/);
+});
+test('documents show and retry failure in-place without dropping loaded invoices or paging cursor',async()=>{
+ const {document}=parseHTML('<html><body><div id="documentCars"></div><div id="vehicleDocuments"></div></body></html>');
+ Object.defineProperty(document.defaultView.HTMLSelectElement.prototype,"value",{configurable:true,get(){return this.querySelector("option[selected],option")?.getAttribute("value")||"";}});
+ const calls=[];let error=true;
+ const c={document,$:id=>document.getElementById(id),garage:{vehicles:[{id:'one',registration:'QA12ABC',vehicle_data:{}}]},esc:String,date:String,navigator:{onLine:true},motHistory:()=>'',modal(){},run(){},savePdf(){},api:async(action,{vehicle_id,offset})=>{assert.equal(action,'garage-history');assert.equal(vehicle_id,'one');calls.push(offset);if(error)throw Error('temporarily unavailable');return {bookings:[{date:'2026-12-18',documents:[{id:'invoice'+offset,type:'invoice',label:'Invoice '+offset}]}],next_offset:offset?null:30};}};
+ vm.runInNewContext(fn('async function documentsPage(','async function history('),c);
+ await c.documentsPage();
+ const more=c.$('loadPaperwork'),status=c.$('paperworkStatus'),list=c.$('documentList');
+ assert.equal(more.previousElementSibling,status);assert.match(status.textContent,/couldn’t load your paperwork/);assert.equal(more.textContent,'Try again');
+ error=false;await more.onclick();assert.match(list.textContent,/Invoice 0/);assert.equal(status.textContent,'');
+ error=true;await more.onclick();assert.match(list.textContent,/Invoice 0/);assert.match(status.textContent,/older visits/);assert.equal(more.textContent,'Try again');
+ error=false;await more.onclick();assert.equal(list.querySelectorAll('button').length,2);assert.equal(more.hidden,true);assert.deepEqual(calls,[0,0,30,30]);
+});
