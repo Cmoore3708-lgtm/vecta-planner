@@ -71,7 +71,7 @@ export default async function handler(req,res){
   const types=bookingTypes(b);
   const extra=bookingServiceExtra(b),brakeFluid=bookingBrakeFluid(b,types);
   let servicePrice;
-  try {servicePrice=bookingServicePrice(b,types);}catch{return res.status(409).json({error:'Your service price has expired or the service details have changed. Please review the service price and try again.'});}
+  try {servicePrice=bookingServicePrice(b,types);}catch{return res.status(409).json({code:'BOOKING_SERVICE_PRICE_CHANGED',error:'Your service price has expired or the service details have changed. Please review the service price and try again.'});}
   let tyreParts;
   try{tyreParts=bookingTyreParts(b,types);}catch{return res.status(409).json({error:'Your tyre selection has changed or expired. Please refresh the tyre prices and try again.'});}
   const appointment=String(b.appointment_date||b.preferred_date_1||'');

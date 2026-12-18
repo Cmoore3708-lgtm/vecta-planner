@@ -28,3 +28,19 @@ test('documents show and retry failure in-place without dropping loaded invoices
  error=true;await more.onclick();assert.match(list.textContent,/Invoice 0/);assert.match(status.textContent,/older visits/);assert.equal(more.textContent,'Try again');
  error=false;await more.onclick();assert.equal(list.querySelectorAll('button').length,2);assert.equal(more.hidden,true);assert.deepEqual(calls,[0,0,30,30]);
 });
+test('a PDF failure and retry stay with the affected document and do not fetch history again',async()=>{
+ const {document}=parseHTML('<html><body><div id="documentCars"></div><div id="vehicleDocuments"></div></body></html>');
+ Object.defineProperty(document.defaultView.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this.querySelector('option')?.getAttribute('value')||'';}});
+ const calls=[];let fail=true, saved=0, resolveDownload;
+ const c={document,$:id=>document.getElementById(id),garage:{vehicles:[{id:'one',registration:'QA12ABC',vehicle_data:{}}]},esc:String,date:String,navigator:{onLine:true},motHistory:()=>'',modal(){},run(){},
+ savePdf(pdf,inModal,feedback){assert.equal(inModal,false);assert.equal(pdf.filename,'example.pdf');saved++;feedback.textContent='Ready';},
+ api:async(action,payload)=>{calls.push(action);if(action==='garage-history')return {bookings:[{date:'2026-12-18',documents:[{id:'invoice',type:'invoice',label:'Invoice'}]}],next_offset:null};
+ assert.deepEqual({...payload},{vehicle_id:'one',document_id:'invoice',type:'invoice'});if(fail)throw Error('Temporary issue');return new Promise(r=>{resolveDownload=r;});}};
+ vm.runInNewContext(fn('async function documentsPage(','async function history('),c);await c.documentsPage();
+ const row=c.$('documentList').firstElementChild,button=row.querySelector('button'),feedback=row.querySelector('[role=status]');
+ await button.onclick();assert.match(feedback.textContent,/couldn’t download this PDF/);assert.match(button.textContent,/^Try again: Invoice/);assert.equal(c.$('paperworkStatus').textContent,'');
+ fail=false;const retry=button.onclick();assert.equal(button.disabled,true);resolveDownload({filename:'example.pdf'});await retry;
+ assert.equal(saved,1);assert.equal(feedback.textContent,'Ready');assert.doesNotMatch(button.textContent,/Try again/);
+ const stale=button.onclick();row.remove();resolveDownload({filename:'example.pdf'});await stale;
+ assert.equal(saved,1);assert.deepEqual(calls,['garage-history','garage-document','garage-document','garage-document']);
+});
