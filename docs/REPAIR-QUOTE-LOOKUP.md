@@ -370,3 +370,25 @@ service worker, and confirm that no result is applied without the manager
 choosing Add to quote. Do not import the example fixtures into the workshop
 or infer real part or labour prices from them. This engineering pilot needs
 real supplier validation before a wider rollout.
+
+### Discovery beyond the preset pilot
+
+The goal is not to add entries one by one. The experimental evidence matcher
+in `workers/repair-quotes/discovered-repair.mjs` is not wired to live pricing:
+it can reconcile previously unlisted part names when supplied with independent
+selected-vehicle, exact part and replacement evidence. It refuses incomplete
+lists, ambiguous operations, wrong vehicle or position, unverified pack
+quantity, stale reads and uncertain stock/VAT. A single-piece result does not
+stand in for a multi-part job. The selected VIN comparison is in memory only;
+do not log, return or persist VINs. Tests supply fictional evidence, not proof
+that today's signed-in GSF and Haynes pages expose those fields in stable ways.
+
+Next: calibrate the evidence adapters, not another list of part aliases. A
+positive fitment signal and complete stock/pricing results are required on
+GSF's actual grouped catalogue, as is a unique correctly scoped repair-time row
+from Haynes. Where the providers expose a shared stable variant key instead of
+VIN, corroborate equivalence before trusting it. Future variation should be
+handled by approved bounded selectors and data contracts, not category names
+invented by the worker, unattended downloads of executable updates, or repeated
+test installs on the workshop PC. Exercise new mappings against captured,
+sanitised fixtures before a single consolidated workshop pilot.
