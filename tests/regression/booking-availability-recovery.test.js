@@ -63,3 +63,11 @@ test('Continue stays blocked while dates are rechecked, and a failed read clears
  const pending=c.fetchAvailability();assert.equal(c.valid(),false);assert.match(c.bookingMissingRequirements().join(' '),/Wait for the available dates/);
  resolve(reply(400,{}));await pending;assert.equal(c.valid(),false);assert.equal(c.state.form.appointment_date,'');
 });
+test('only genuine empty non-MOT dates add a direct workshop contact option',async()=>{
+ let response=reply(200,{slots:[]});
+ const c=setup(async()=>response);c.state.form.job_types=['Brakes'];await c.fetchAvailability();
+ const whatsapp=()=>c.document.querySelector('a[href="https://wa.me/447721722622"]');
+ assert.ok(whatsapp());assert.ok(c.document.querySelector('[data-retry-availability]'));
+ response=reply(503,{});await c.fetchAvailability();assert.equal(whatsapp(),null);
+ response=reply(200,{slots});await c.fetchAvailability();assert.equal(whatsapp(),null);
+});

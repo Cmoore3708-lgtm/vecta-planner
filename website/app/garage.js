@@ -248,8 +248,24 @@
        found=true;
        const button=document.createElement('button');
        button.className='quiet';button.textContent=doc.label+' · '+date(doc.date||booking.date);
-       button.onclick=()=>run(button,async()=>savePdf(await api('garage-document',{vehicle_id:v.id,document_id:doc.id,type:doc.type}),false));
-       list.append(button);
+       const row=document.createElement('div'),feedback=document.createElement('p');
+       row.className='documentDownload';feedback.className='status';feedback.setAttribute('role','status');
+       const label=button.textContent;
+       button.onclick=async()=>{
+        if(button.disabled||!row.isConnected)return;
+        button.disabled=true;feedback.textContent='';button.textContent='Preparing PDF…';
+        let retry=false;
+        try{
+         const pdf=await api('garage-document',{vehicle_id:v.id,document_id:doc.id,type:doc.type});
+         if(!row.isConnected)return;
+         savePdf(pdf,false,feedback);
+        }catch(error){
+         if(!row.isConnected)return;
+         retry=true;
+         feedback.textContent=error.name==='TimeoutError'?'Preparing this PDF took too long.':!navigator.onLine?'Connect to the internet to download this PDF.':'We couldn’t download this PDF.';
+        }finally{button.textContent=retry?'Try again: '+label:label;button.disabled=false;}
+       };
+       row.append(button,feedback);list.append(row);
       }
      }
      offset=result.next_offset;
@@ -275,7 +291,7 @@
   $('olderHistory').onclick=e=>run(e.currentTarget,async()=>{const old=await api('garage-history',{vehicle_id:id,offset:historyOffset});$('bookingsHistory').insertAdjacentHTML('beforeend',bookingRows(old.bookings));historyOffset=old.next_offset;$('olderHistory').hidden=historyOffset===null;},{modal:true});
  }
  async function download(button){const data=await api('garage-document',{vehicle_id:historyVehicle.id,document_id:button.dataset.document,type:button.dataset.type});savePdf(data);}
- function savePdf(data,inModal=true){const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=data.filename;a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);message('Your PDF is ready. Check your phone’s downloads or share menu.',inModal);}
+ function savePdf(data,inModal=true,feedback=null){const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=data.filename;a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);const ready='Your PDF is ready. Check your phone’s downloads or share menu.';if(feedback)feedback.textContent=ready;else message(ready,inModal);}
  async function startBooking(id){const v=garage.vehicles.find(v=>v.id===id);if(!v)return;
   if(prefill&&!confirm('Start a new booking for this car? Any unfinished booking in this page will be discarded.'))return;
   const data=await api('garage-booking-prefill',{vehicle_id:id});prefill=data;bookingTotal=null;requestedCredit=0;$('modal').close();await tab('book');$('bookingCars').hidden=true;$('bookingHost').hidden=false;$('bookingChange').hidden=false;$('bookingSelected').innerHTML=plate(v.registration)+' '+esc(v.nickname||v.vehicle_data?.vehicle||'Your car');$('bookingIntro').textContent='Choose your work and date. We’ve filled in your details.';
