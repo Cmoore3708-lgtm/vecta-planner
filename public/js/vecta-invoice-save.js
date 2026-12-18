@@ -309,6 +309,7 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
   section.style.cssText='padding:10px 16px;border-top:1px solid #8885;display:flex;align-items:center;flex-wrap:wrap;gap:8px';
   section.innerHTML='<button class="btn" type="button" data-fresh-invoice-link>Copy invoice link</button><span role="status" style="flex:1;min-width:180px"></span><input type="text" aria-label="New invoice link" readonly hidden style="width:100%">';
   foot.before(section);
+  modal.setAttribute('aria-hidden','false');
   const button=section.querySelector('button'), status=section.querySelector('[role="status"]'), field=section.querySelector('input');
   let pending=false, hadChanges=false;
   const dirty=()=>linkSnapshot(gather())!==initial;

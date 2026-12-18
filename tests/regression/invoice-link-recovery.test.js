@@ -19,6 +19,7 @@ test('an amended saved invoice explains stale links and requires save before cop
  const copied=[],f=fixture({writeText:async url=>copied.push(url)}),panel=f.mount();
  const button=panel.querySelector('button'),status=panel.querySelector('[role="status"]');
  assert.equal(status.textContent,'');assert.equal(f.issued,0);
+ assert.equal(f.modal.getAttribute('aria-hidden'),'false');
  f.change({payment_method:'card'});assert.equal(button.disabled,false);assert.equal(status.textContent,'');
  f.change({lines:[{description:'Replace rear pads',amount:140}]});
  assert.equal(button.disabled,true);assert.match(status.textContent,/previously shared invoice links/);
