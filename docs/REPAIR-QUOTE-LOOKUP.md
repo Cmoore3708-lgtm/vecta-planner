@@ -403,3 +403,19 @@ contracts, not confirmed selectors or proof that either live provider offers
 the same accepted evidence. Do not enable this reader in production until
 calibrated on authorised, authenticated provider results. The reusable unit
 under calibration is the supplier page layout, not a new part name.
+
+### Combined front brakes (offline contract only)
+
+`lib/repair-brake-bundle.js` deliberately has no caller in the booking site or
+quote API. It tests how to keep both parts on the same verified front brake
+setup and charge one documented combined Haynes operation. It needs two
+physical discs (two single packs or one pair), one front-axle pad set, and
+positive stock counts sufficient for the chosen pack quantities. A generic
+“In stock” label is not a count. It rejects conflicting or stale identity,
+mixed setups, standalone labour rows, and ambiguous or incomplete evidence
+instead of showing a reduced or guessed price. Package alternatives are
+compared using the draft's existing marginal markup per supplier pack and
+existing labour steps, VAT and total rounding. Validate real pack/stock
+evidence and the combined operation against authenticated sources before any
+manager or public rollout. Do not expose these internal results directly to
+the booking browser.
