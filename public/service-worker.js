@@ -12,7 +12,7 @@ const CORE=[
   '/js/vecta-job-rules.js',
   '/js/vecta-workshop-access.js',
   '/js/vecta-cloud-reads.js',
-  '/js/vecta-invoice-save.js?v=invoice-draft-2',
+  '/js/vecta-invoice-save.js?v=invoice-link-copy-1',
   '/js/vecta-invoice-rules.js',
   '/js/vecta-planner-rules.js',
   '/js/vecta-finance-rules.js',

@@ -290,6 +290,78 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
   }
   return true;
  }
- root.VectaInvoiceSave={create,payment,edit,prepareMileage,completePaid,completeIssued,collectionSentence,recordPayment,paidDate,setPaidDate,dateForChange};
+ async function customerLink(inv,requireCurrent,request=root.fetch){
+  if(requireCurrent&&!inv.updated_at)throw new Error('Reopen the saved invoice before copying a link.');
+  var response=await request('/api/additional-work?invoicePdf=1',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({invoice_id:inv.id,compact:true,expected_updated_at:requireCurrent?inv.updated_at:undefined,presentation:root.invoiceVehiclePresentation?root.invoiceVehiclePresentation(inv):{}}),signal:AbortSignal.timeout(25000)});
+  var data=await response.json();if(!response.ok||!data.url)throw new Error(data.error||'Invoice PDF link unavailable');
+  var link=new URL(data.url);if(link.protocol!=='https:'||link.host!==root.location.host||(!/^\/i\/[A-Za-z0-9_-]{24}$/.test(link.pathname)&&!(link.pathname==='/invoice'&&link.searchParams.get('token')))||link.username||link.password)throw new Error('Unexpected invoice address');return link.href;
+}
+ // Match the customer link's signed fields, ignoring object key ordering in the
+ // editor. The server still verifies the complete live invoice fingerprint.
+ const linkFields=['id','invoice_number','invoice_date','job_id','customer_name','customer_phone','customer_address','registration','vehicle','mileage','mot_due','lines','subtotal','vat','total'];
+ const linkSnapshot=invoice=>canonical(linkFields.map(field=>invoice[field]??null));
+ function mountCustomerLink({modal,invoice,gather,issue}){
+  const foot=modal?.querySelector('.modalFoot'), doc=modal?.ownerDocument;
+  if(!foot||!doc||!invoice?.id||!invoice.invoice_number||['draft','void','cancelled','canceled','deleted'].includes(String(invoice.status||'').toLowerCase()))return;
+  const initial=linkSnapshot(gather());
+  const section=doc.createElement('div');
+  section.className='noPrintControl';
+  section.style.cssText='padding:10px 16px;border-top:1px solid #8885;display:flex;align-items:center;flex-wrap:wrap;gap:8px';
+  section.innerHTML='<button class="btn" type="button" data-fresh-invoice-link>Copy invoice link</button><span role="status" style="flex:1;min-width:180px"></span><input type="text" aria-label="New invoice link" readonly hidden style="width:100%">';
+  foot.before(section);
+  modal.setAttribute('aria-hidden','false');
+  const button=section.querySelector('button'), status=section.querySelector('[role="status"]'), field=section.querySelector('input');
+  let pending=false, hadChanges=false;
+  const dirty=()=>linkSnapshot(gather())!==initial;
+  function refresh(){
+   if(!section.isConnected)return;
+   const changed=dirty();
+   button.disabled=pending||changed;
+   if(changed){
+    field.value='';field.hidden=true;
+    status.textContent='Changing invoice details stops previously shared invoice links from opening. Save first, then share a fresh link.';
+   }else if(hadChanges&&!pending){status.textContent='';}
+   hadChanges=changed;
+  }
+  const card=foot.parentElement;
+  card.addEventListener('input',refresh);
+  card.addEventListener('change',refresh);
+  if(root.MutationObserver){
+   const lines=modal.querySelector('#invoiceLines');
+   if(lines){
+    const observer=new root.MutationObserver(function(){
+     if(!section.isConnected){observer.disconnect();return;}
+     refresh();
+    });
+    observer.observe(lines,{childList:true});
+   }
+  }
+  button.onclick=async function(){
+   if(pending||dirty())return;
+   pending=true;button.disabled=true;field.value='';field.hidden=true;
+   status.textContent='Preparing a fresh link…';
+   try{
+    const url=await issue(invoice);
+    if(!section.isConnected||dirty())return;
+    field.value=url;
+    try{
+     if(!root.navigator?.clipboard?.writeText)throw Error('Clipboard unavailable');
+     await root.navigator.clipboard.writeText(url);
+     if(section.isConnected&&!dirty())status.textContent='Fresh invoice link copied. Nothing was sent.';
+    }catch{
+     if(!section.isConnected||dirty())return;
+     field.hidden=false;field.focus();field.select();
+     status.textContent='Copy the fresh link below. Nothing was sent.';
+    }
+   }catch(error){
+    if(section.isConnected&&!dirty())status.textContent=error?.message?.includes('Reopen')?'The saved invoice changed. Reopen it before copying a fresh link.':'Couldn’t make a fresh link. Try again when Workshop Pro is online.';
+   }finally{
+    pending=false;
+    if(section.isConnected){button.disabled=dirty();if(button.disabled)refresh();}
+   }
+  };
+  return section;
+ }
+ root.VectaInvoiceSave={create,payment,edit,prepareMileage,customerLink,mountCustomerLink,completePaid,completeIssued,collectionSentence,recordPayment,paidDate,setPaidDate,dateForChange};
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);
