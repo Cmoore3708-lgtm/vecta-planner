@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
@@ -307,5 +307,43 @@ test('linked website arrival wins over planner fallback; non-website appointment
   const [moved]=(await db.query("update jobs set drop_time='10:30' where id=$1 returning booking_date::text,drop_time::text,website_arrival_time,status,customer_note",[manual.id])).rows;
   assert.equal(moved.website_arrival_time,null);
   assert.equal(bookingRules({job:moved},Date.now()).booking_time,'10:30');
+ }finally{await db.close();}
+});
+
+test('a manager can reply on a cancelled job without changing the job, request, or customer write permissions',async()=>{
+ const db=await database();try{
+  await db.exec(separateWebsiteArrival);
+  const migrationPath=new URL('../../supabase/migrations/',import.meta.url);
+  const migrationName=readdirSync(migrationPath).find(name=>name.endsWith('_cancelled_booking_manager_reply.sql'));
+  assert.ok(migrationName);
+  await db.exec(readFileSync(new URL(migrationName,migrationPath),'utf8'));
+  const q=(sql,...args)=>db.query(sql,args);
+  const getJob=async()=> (await q('select status,archived,booking_date::text,updated_at from jobs where id=$1',id)).rows[0];
+  const getRequest=async()=> (await q('select status,confirmed_date::text from website_booking_requests where id=$1',rid)).rows[0];
+  const reply='44444444-4444-4444-8444-444444444444',draft='No problem. Let us know when you want to book again.';
+  const call=async({actor='workshop',kind='message',eventId=reply,details={cancelled_booking_reply:true},expected}={})=>{
+   const current=await getJob();
+   return (await q('select vecta_customer_portal_write($1,$2,$3,$4,$5,$6,$7,$8) result',id,rid,eventId,actor,kind,draft,JSON.stringify(details),
+    JSON.stringify({registration:'TEST001',email:'driver@example.invalid',booking_date:current.booking_date,...expected}))).rows[0].result;
+  };
+  assert.equal((await write(db,'cancelled','Plans changed')).code,200);
+  const jobBefore=await getJob(),requestBefore=await getRequest();
+  assert.equal((await call({actor:'customer'})).code,409);
+  assert.equal((await call({kind:'amendment'})).code,409);
+  assert.equal((await call({details:{}})).code,409,'older queued messages cannot be submitted as cancellation replies');
+  assert.equal((await call({expected:{email:'someone-else@example.invalid'}})).code,409);
+  assert.equal((await call()).code,200);
+  assert.equal((await call()).replayed,true);
+  assert.deepEqual(await getJob(),jobBefore);assert.deepEqual(await getRequest(),requestBefore);
+  assert.equal((await q('select count(*)::int n from customer_portal_events where id=$1 and actor=\'workshop\' and kind=\'message\'',reply)).rows[0].n,1);
+  const next='55555555-5555-4555-8555-555555555555';
+  await q("update jobs set customer_note='[[vecta_soft_delete:test]]' where id=$1",id);
+  assert.equal((await call({eventId:next})).code,409);
+  await q("update jobs set customer_note='', card_type='quote' where id=$1",id);
+  assert.equal((await call({eventId:next})).code,409);
+  await q("update jobs set card_type='job', status='booked' where id=$1",id);
+  assert.equal((await call({eventId:next})).code,409,'the stale close marker cannot be attached to an active booking');
+  const perms=(await q("select has_function_privilege('anon','vecta_customer_portal_write(uuid,uuid,uuid,text,text,text,jsonb,jsonb)','execute') anon, has_function_privilege('authenticated','vecta_customer_portal_write(uuid,uuid,uuid,text,text,text,jsonb,jsonb)','execute') customer")).rows[0];
+  assert.deepEqual(perms,{anon:false,customer:false});
  }finally{await db.close();}
 });

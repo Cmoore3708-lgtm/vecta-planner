@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import {PGlite} from '@electric-sql/pglite';
-import {portalWrite,portalSnapshot} from '../../lib/customer-portal.js';
+import {portalWrite,portalSnapshot,portalAccess} from '../../lib/customer-portal.js';
 import {sendCustomerPortalAlerts,retryCustomerPortalAlerts,portalAlertReceipts} from '../../lib/portal-message-alerts.js';
 import handler from '../../lib/job-progress-handler.js';
 const jobId='11111111-1111-4111-8111-111111111111',eventId='22222222-2222-4222-8222-222222222222';
@@ -26,7 +26,7 @@ function setup(t,preview=false){
  s.db=async(path,opts={})=>{
   const u=new URL(path,'https://database.example'),p=u.searchParams,data=opts.body&&JSON.parse(opts.body);
   if(u.pathname==='/rpc/vecta_customer_portal_write'){
-   const replayed=!!s.events.length;if(!replayed)s.events.push({id:data.p_id,job_id:data.p_job_id,actor:data.p_actor,kind:data.p_kind,message:data.p_message,details:{},created_at:new Date().toISOString(),seq:1});s.enqueue();return {code:200,event_id:data.p_id,replayed};
+   const replayed=!!s.events.length;if(!replayed)s.events.push({id:data.p_id,job_id:data.p_job_id,actor:data.p_actor,kind:data.p_kind,message:data.p_message,details:data.p_details,created_at:new Date().toISOString(),seq:1});s.enqueue();return {code:200,event_id:data.p_id,replayed};
   }
   if(u.pathname==='/customer_portal_alerts'){
    if(!s.alert)return [];
@@ -51,7 +51,12 @@ function setup(t,preview=false){
   const u=new URL(url),data=opts.body&&JSON.parse(opts.body);
   if(u.hostname==='api.resend.com'){assert.ok(s.alert,'message must be durably queued before delivery');s.emails.push(data);if(s.emailTimeout)throw Error('network timeout');return s.emailResponse||Response.json({id:'email-receipt'});}
   if(u.hostname==='graph.facebook.com'){assert.ok(s.alert);s.whatsapps.push(data);if(s.waTimeout)throw Error('network timeout');return s.waResponse||Response.json({messages:[{id:'wamid.receipt'}]});}
-  assert.equal(u.pathname,'/rest/v1/nmuk_service_reminder_sends');
+  assert.equal(u.hostname,'database.example');
+  if(u.pathname!=='/rest/v1/nmuk_service_reminder_sends'){
+   assert.ok(u.pathname.startsWith('/rest/v1/'));
+   const result=await s.db(u.pathname.slice('/rest/v1/'.length)+u.search,opts);
+   return Response.json(result);
+  }
   try{return Response.json(ledger(u.searchParams,opts,data));}catch{return Response.json({error:'duplicate'},{status:409});}
  };
  return s;
@@ -108,6 +113,38 @@ test('contact replacement, wrong job IDs and cancelled bookings cannot send old 
  for(const changes of [{customer_email:'other@example.invalid'},{customer_phone:'07700 900999'},{registration:'OTHER'}]){Object.assign(s.job,job,changes);const r=await sendCustomerPortalAlerts(s.db,eventId,{retry:true});assert.equal(r.channels.email,'contact_changed');assert.equal(s.alert.email_status,'contact_changed');assert.equal(s.alert.whatsapp_status,'contact_changed');}
  Object.assign(s.job,job,{status:'cancelled'});assert.equal((await sendCustomerPortalAlerts(s.db,eventId)).channels.email,'closed');assert.equal(s.emails.length+s.whatsapps.length,0);
  assert.equal(s.alert.email_status,'closed');assert.equal(s.alert.whatsapp_status,'closed');
+});
+test('saved cancellation replies have a private readable link but do not make the booking trackable',async t=>{
+ const s=setup(t);s.job.status='cancelled';s.job.archived=true;
+ const {document:workshop}=parseHTML('<html><body><div id="job"><section class="jobWorkSection"></section></div></body></html>');
+ workshop.hidden=false;
+ const window={addEventListener(){}};
+ const browserFetch=async(_url,{body})=>{
+  const data=JSON.parse(body),res={setHeader(){},status(n){this.code=n;return this;},json(value){this.data=value;}};
+  const headers={host:'planner.example',origin:'https://planner.example','content-type':'application/json',
+   authorization:'Basic '+Buffer.from('manager:test-password').toString('base64')};
+  await handler({method:'POST',headers,body:data},res);
+  return {ok:res.code===200,status:res.code,json:async()=>res.data};
+ };
+ vm.runInNewContext(readFileSync('public/js/vecta-portal-workshop.js','utf8'),{window,document:workshop,location:{search:''},
+  navigator:{onLine:true},crypto:{randomUUID:()=>eventId},fetch:browserFetch,AbortSignal,URLSearchParams,Intl,Date,Event});
+ window.VectaPortalWorkshop.mount(workshop.getElementById('job'),s.job,true);
+ const form=workshop.querySelector('form');form.querySelector('textarea').value='Thanks for letting us know.';
+ await form.onsubmit({preventDefault(){}});
+ assert.match(form.textContent,/Message saved in the customer portal/);
+ assert.equal(s.events[0].details.cancelled_booking_reply,true);
+ assert.deepEqual([s.alert.email_status,s.alert.whatsapp_status],['sent','sent']);
+ const {document}=parseHTML(s.emails[0].html);
+ const token=new URL(document.querySelector('a').href).hash.slice(1);
+ const privateContext=await portalAccess(s.db,token);
+ const snapshot=await portalSnapshot(s.db,privateContext);
+ assert.equal(snapshot.booking.cancelled,true);assert.equal(snapshot.booking.can_message,false);
+ assert.equal(snapshot.events[0].message,'Thanks for letting us know.');
+ assert.equal(s.job.status,'cancelled');assert.equal(s.job.archived,true);
+ const {trackable}=await import('../../lib/job-progress.js');
+ assert.equal(trackable(s.job),false);
+ await sendCustomerPortalAlerts(s.db,eventId,{retry:true});
+ assert.equal(s.emails.length,1);assert.equal(s.whatsapps.length,1);
 });
 test('the scheduled retry recovers a saved message when its original request did not send alerts',async t=>{
  const s=setup(t);s.enqueue();await retryCustomerPortalAlerts(s.db);assert.equal(s.emails.length,1);assert.equal(s.whatsapps.length,1);
