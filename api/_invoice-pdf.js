@@ -214,6 +214,9 @@ export default async function invoicePdfHandler(req, res) {
     const invoice = (await rows(config, 'invoices?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1'))[0];
     if (!active(invoice) || (claim && ![invoiceFingerprint(invoice), invoiceFingerprint(invoice, true), invoiceFingerprint({ ...invoice, status: 'saved' }, true)].includes(claim.hash))) return res.status(404).json({ error: 'Invoice link is unavailable or has expired' });
     if (req.method === 'POST') {
+      if (req.body?.expected_updated_at !== undefined && req.body.expected_updated_at !== invoice.updated_at) {
+        return res.status(409).json({ error: 'The saved invoice changed. Reopen it before copying a fresh link.' });
+      }
       const token = issueInvoiceToken(invoice, secret, Date.now(), req.body?.presentation || {});
       let url = 'https://' + req.headers.host + '/invoice?token=' + token;
       if (req.body?.compact === true) {

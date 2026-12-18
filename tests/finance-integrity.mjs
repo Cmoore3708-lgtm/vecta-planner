@@ -27,7 +27,7 @@ function functionSource(name) {
 function contextWith(names, extras = {}) {
   const context = vm.createContext({ console, Date, JSON, Math, Number, String, Array, Object, RegExp, ...extras });
   for (const name of names) vm.runInContext(functionSource(name), context);
-  if(names.includes('invoiceCustomerCollectionSentence')){
+  if(names.includes('invoiceCustomerCollectionSentence')||names.includes('createInvoiceCustomerLink')){
     context.window||=context;
     vm.runInContext(fs.readFileSync(new URL('../public/js/vecta-invoice-save.js',import.meta.url),'utf8'),context);
   }
