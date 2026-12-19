@@ -46,3 +46,17 @@ test('job recovery loads only on Restore, shares downloads and retries after loa
  const a=c.window.VectaJobRecovery.restore('job-1'),b=c.window.VectaJobRecovery.restore('job-2'),calls=[];assert.equal(c.scripts().length,1);
  c.window.VectaJobRecovery={restore:async id=>{calls.push(id);return true}};c.scripts()[0].onload();assert.deepEqual(await Promise.all([a,b]),[true,true]);assert.deepEqual(calls,['job-1','job-2']);
 });
+
+test('lazy repair mount and network retry pass the editor’s private pricing callbacks',async()=>{
+ const c=setup(quoteMarkup()),helpers={rowHtml(){},bind(){},syncTotal(){},itemsFromNote(){}};
+ const job={id:'quote-test'};
+ c.window.VectaRepairQuote.mount(job,helpers);
+ c.scripts()[0].onerror();
+ await settle();
+ c.document.querySelector('[data-optional-tool="repair"] button').click();
+ let seen;
+ c.window.VectaRepairQuote={mount:(...args)=>{seen=args;}};
+ c.scripts()[0].onload();
+ await settle();
+ assert.deepEqual(seen,[job,helpers]);
+});

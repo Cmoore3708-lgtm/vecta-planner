@@ -17,8 +17,29 @@ export function reviewedMapping(config,request,now=Date.now()){
  if(config?.calibrationApproved!==true||!Array.isArray(config.vehicles))fail('SETTINGS_REQUIRED');
  const matches=config.vehicles.filter(v=>v.registration===request.registration);
  if(matches.length!==1)fail('REVIEW_REQUIRED');const m=matches[0],date=Date.parse(m.reviewedAt);
- if(m.approved!==true||!m.variant||!m.fitmentEvidence||!m.gsfIdentity||!m.haynesIdentity||!m.haynesOperationId||!m.haynesOperationLabel||!Number.isFinite(date)||date>now||now-date>30*86400000)fail('REVIEW_REQUIRED');
- return m;
+ if(m.approved!==true||!m.variant||!m.fitmentEvidence||!m.gsfIdentity||!m.haynesIdentity||!Number.isFinite(date)||date>now||now-date>30*86400000)fail('REVIEW_REQUIRED');
+ if(request.operation==='alternator-replacement'){
+  if(!m.haynesOperationId||!m.haynesOperationLabel)fail('REVIEW_REQUIRED');return m;
+ }
+ const recipe=config.repairOperations?.[request.operation],scope=m.repairOperations?.[request.operation];
+ const age=Date.parse(scope?.reviewedAt);
+ if(!recipe?.gsf||typeof recipe.gsf.searchTerm!=='string'||!recipe.gsf.searchTerm.trim()||recipe.gsf.searchTerm.length>80||!recipe.gsf.searchInput
+  ||(recipe.gsf.navigation!==undefined&&(!Array.isArray(recipe.gsf.navigation)||!recipe.gsf.navigation.every(s=>typeof s==='string'&&s.length<=250)))
+  ||recipe.gsf.readerMode||recipe.gsf.navigationMode)fail('SETTINGS_REQUIRED');
+ if(scope?.approved!==true||!Number.isFinite(age)||age>now||now-age>30*86400000
+  ||typeof scope.fitmentEvidence!=='string'||!scope.fitmentEvidence.trim()||!/^t_\d+$/.test(m.haynesTypeId||'')
+  ||typeof scope.haynesHeading!=='string'||!scope.haynesHeading.trim()||scope.haynesHeading.length>100
+  ||!/^[0-9][A-Z0-9]{9,23}$/.test(scope.haynesOperationId||'')||typeof scope.haynesOperationLabel!=='string'
+  ||!/^(?:Renew|Replace)\b/i.test(scope.haynesOperationLabel)||scope.haynesOperationLabel.length>150
+  ||!Array.isArray(scope.gsfParts)||!scope.gsfParts.length||scope.gsfParts.length>100)fail('REVIEW_REQUIRED');
+ const partKeys=new Set();
+ for(const part of scope.gsfParts){
+  if(!part||typeof part.sku!=='string'||!part.sku.trim()||part.sku.length>80||typeof part.description!=='string'
+   ||!part.description.trim()||part.description.length>250||partKeys.has(normal(part.sku)))fail('REVIEW_REQUIRED');
+  partKeys.add(normal(part.sku));
+ }
+ return {...m,fitmentEvidence:scope.fitmentEvidence,haynesHeading:scope.haynesHeading,haynesOperationId:scope.haynesOperationId,
+  haynesOperationLabel:scope.haynesOperationLabel,gsfParts:scope.gsfParts};
 }
 const normal=s=>String(s).trim().replace(/\s+/g,' ').toUpperCase();
 async function unique(loc,code='REVIEW_REQUIRED'){
@@ -35,9 +56,11 @@ async function navigate(page,config,request,origin){
  for(const selector of config.navigation||[]){
   // Reviewed configuration can navigate catalogue/repair menus, never purchase.
   if(/basket|checkout|order|buy|cart|delete|remove-account/i.test(selector))fail('SETTINGS_REQUIRED');
+  await checkOrigin(page,origin);
   const loc=page.locator(selector);await loc.waitFor({state:'visible',timeout:10000});await (await unique(loc)).click({timeout:10000});
  }
- if(config.searchInput){await (await unique(page.locator(config.searchInput))).fill('alternator');await (await unique(page.locator(config.searchInput))).press('Enter');}
+ await checkOrigin(page,origin);
+ if(config.searchInput){await (await unique(page.locator(config.searchInput))).fill(config.searchTerm||'alternator');await (await unique(page.locator(config.searchInput))).press('Enter');}
  await checkOrigin(page,origin);
  if(config.ready){await page.locator(config.ready).waitFor({state:'visible',timeout:15000});}
 }
@@ -51,17 +74,17 @@ export async function readReviewedHaynesOperation(page,mapping,origin){
   for(const frame of page.frames()){
    let url;try{url=new URL(frame.url());}catch{continue;}
    if(url.origin!==origin)continue;
-   try{captures.push(await frame.evaluate(readAlternatorTime,{operationId:mapping.haynesOperationId}));}
+   try{captures.push(await frame.evaluate(readAlternatorTime,{operationId:mapping.haynesOperationId,...(mapping.haynesHeading?{operationLabel:mapping.haynesOperationLabel}:{})}));}
    catch(error){
     const detail=String(error.message||'').match(/LABOUR_REVIEW_REQUIRED:([A-Z_]+)/)?.[1]||'FRAME_UNAVAILABLE';
     reasons.push(detail);
     if(/MULTIPLE_TIMES|MULTIPLE_PRICED_OPERATIONS/.test(detail))reject(detail);
    }
   }
-  if(captures.length||attempt||!reasons.length||!reasons.every(reason=>reason==='OPERATION_NOT_VISIBLE'))break;
+  if(captures.length||mapping.haynesHeading||attempt||!reasons.length||!reasons.every(reason=>reason==='OPERATION_NOT_VISIBLE'))break;
   // A clipped accordion can have positive-size rows according to Playwright.
   // Toggle only the exact job heading once; no estimate/add controls are used.
-  const heading=page.getByText('Alternator',{exact:true});
+  const heading=page.getByText(mapping.haynesHeading||'Alternator',{exact:true});
   if(await heading.count()!==1)break;
   await heading.click({timeout:10000});
   const row=page.locator('li:not(:has(li))').filter({hasText:mapping.haynesOperationId});
@@ -82,8 +105,9 @@ export async function readReviewedHaynesOperation(page,mapping,origin){
  return {operationId:result.operationId,operationLabel:label,hoursMilli:parseHours(String(result.hoursMilli/1000),result.unit)};
 }
 export async function lookupRepair({gsfPage,haynesPage},raw,config,{now=Date.now}={}){
- const request=repairRequest(raw),mapping=reviewedMapping(config,request,now()),g=config.gsf,h=config.haynes;
+ const request=repairRequest(raw),mapping=reviewedMapping(config,request,now()),g=request.operation==='alternator-replacement'?config.gsf:config.repairOperations[request.operation].gsf,h=config.haynes;
  if(!g||!h||!/^https:\/\//.test(h.startUrl||''))fail('SETTINGS_REQUIRED');
+ if(request.operation!=='alternator-replacement'&&h.navigationMode!=='workshopdata-registration')fail('SETTINGS_REQUIRED');
  const haynesOrigin=new URL(h.startUrl).origin;
  if(!/^(?:https:\/\/)(?:[a-z0-9-]+\.)*(?:haynespro\.com|workshopdata\.com)$/.test(haynesOrigin))fail('SETTINGS_REQUIRED');
  let parts;
@@ -102,14 +126,21 @@ export async function lookupRepair({gsfPage,haynesPage},raw,config,{now=Date.now
  if(!/^\d+$/.test(total)||Number(total)!==count||count>100)fail('REVIEW_REQUIRED');
  if(count===0)fail('OUT_OF_STOCK');
  parts=[];
+ const foundSkus=new Set(),approvedParts=mapping.gsfParts?new Map(mapping.gsfParts.map(p=>[normal(p.sku),normal(p.description)])):null;
+ if(approvedParts&&approvedParts.size!==count)fail('REVIEW_REQUIRED');
  for(let i=0;i<count;i++){
   const root=partsRoot.nth(i),stock=normal(await read(root,g.stock));
   if(!['IN STOCK','OUT OF STOCK'].includes(stock))fail('REVIEW_REQUIRED');
   const description=await read(root,g.description);
-  if(!/\balternator\b/i.test(description))fail('REVIEW_REQUIRED');
+  const sku=await read(root,g.sku),skuKey=normal(sku);
+  if(approvedParts?(foundSkus.has(skuKey)||approvedParts.get(skuKey)!==normal(description)):!/\balternator\b/i.test(description))fail('REVIEW_REQUIRED');
+  foundSkus.add(skuKey);
   let imageUrl='';if(g.image){const img=root.locator(g.image);if(await img.count()===1)imageUrl=await img.getAttribute('src')||'';if(imageUrl)imageUrl=new URL(imageUrl,GSF_ORIGIN).href;}
-  parts.push({source:'GSF',registration:request.registration,variant:mapping.variant,fitmentConfirmed:true,vatBasis:'EX_VAT',sku:await read(root,g.sku),brand:await read(root,g.brand),description,costPence:parsePence(await read(root,g.price)),corePence:0,inStock:stock==='IN STOCK',imageUrl,checkedAt:new Date(now()).toISOString()});
+  parts.push({source:'GSF',registration:request.registration,variant:mapping.variant,fitmentConfirmed:true,vatBasis:'EX_VAT',sku,brand:await read(root,g.brand),description,costPence:parsePence(await read(root,g.price)),corePence:0,inStock:stock==='IN STOCK',imageUrl,checkedAt:new Date(now()).toISOString()});
  }
+ // A late change to the selected vehicle or result list invalidates this capture.
+ if(approvedParts&&(normal(await read(gsfPage,g.identity))!==normal(identity)||await partsRoot.count()!==count
+  ||await read(gsfPage,g.totalCount)!==total||normal(await read(gsfPage,g.vatBasis))!=='EX VAT'))fail('REVIEW_REQUIRED');
  }
  if(h.navigationMode==='workshopdata-registration'){
   if(haynesOrigin!=='https://www.workshopdata.com')fail('SETTINGS_REQUIRED');
