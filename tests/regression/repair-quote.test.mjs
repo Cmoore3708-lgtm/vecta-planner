@@ -239,3 +239,44 @@ test('matched result for a new plate replaces stale charges only after explicit 
  assert.ok(lines.filter(x=>x.repair_quote).every(x=>x.repair_quote.request.registration==='XY99ZZZ'&&x.repair_quote.part.sku==='NEW-AVAILABLE'));
  assert.equal(document.querySelector('[data-rq-stale]').hidden,true);
 });
+
+test('automatic fitting and retail labour ask for review in either order without dropping independent prices',async()=>{
+ for(const [account,mode,manualFirst] of [['Staff','ex_vat',true],['Staff','inc_vat',true],['Staff','inc_vat',false],['Contractor','ex_vat',false]]){
+  const e=editor(),{ctx,document,window}=e,rows=document.getElementById('privatePricingRows');
+  const vat=document.getElementById('job_vat_mode');vat.value=mode;
+  const work=document.getElementById('job_work_required');
+  work.insertAdjacentHTML('afterend','<div class="jobModalCard"><div class="templateBtns"></div></div><input id="job_customer_account"><button id="addPrivatePriceItem">Add invoice line</button>');
+  document.getElementById('job_customer_account').value=account;
+  vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),ctx);
+  ctx.window.VectaJobPricing.install({}, {jobTypeValues:()=>[],fleetIsContractorIncome:value=>value==='Contractor',privatePricingRowHtml:ctx.privatePricingRowHtml,bindPrivatePricing:ctx.bindPrivatePricing,syncPrivatePricingTotal:ctx.syncPrivatePricingTotal});
+  const add=document.getElementById('addPrivatePriceItem').nextElementSibling.querySelector('button');
+  const hours=add.previousElementSibling;hours.reportValidity=()=>true;
+  const decisions=[];let approved=false;window.confirm=text=>{decisions.push(text);return approved;};
+  const price=()=>document.getElementById('job_amount_quoted').value;
+  const find=document.querySelector('[data-rq-find]');
+  if(manualFirst){hours.value='1';add.click();assert.equal(price(),mode==='inc_vat'?'60.00':'50.00');}
+  find.click();await new Promise(r=>setImmediate(r));const apply=document.querySelector('[data-rq-apply]');apply.click();
+  if(manualFirst&&mode==='inc_vat'){assert.equal(decisions.length,0);assert.equal(price(),'60.00');continue;}
+  if(!manualFirst){assert.equal(price(),'212.50');hours.value='1';add.click();assert.equal(price(),'212.50');assert.equal(hours.value,'1');}
+  else assert.equal(price(),'50.00');
+  assert.equal(decisions.length,1);assert.match(decisions[0],/separate work/);
+  approved=true;if(manualFirst)apply.click();else add.click();
+  assert.equal(decisions.length,2);assert.equal(price(),'262.50');
+  const stored=ctx.privatePricingItemsFromNote(ctx.noteWithPrivatePricing('',ctx.gatherPrivatePricingItems()));
+  assert.equal(stored.find(x=>x.description==='Labour · 1 hour').price,50);
+  assert.equal(stored.find(x=>x.repair_scope?.kind==='fitting').price,75);
+  assert.match(stored.find(x=>x.repair_scope?.kind==='fitting').description,/£50\/hour ex VAT/);
+  const reopened=editor({status:'quote',customer_note:ctx.noteWithPrivatePricing('',stored)});
+  const freshRows=reopened.document.getElementById('privatePricingRows');
+  freshRows.innerHTML=stored.map(reopened.ctx.privatePricingRowHtml).join('');
+  reopened.ctx.bindPrivatePricing();
+  assert.equal(reopened.document.getElementById('job_amount_quoted').value,'262.50');
+  reopened.window.confirm=()=>false;
+  assert.equal(reopened.window.vectaReviewFittingOverlap(freshRows,'manual'),false);
+  document.getElementById('job_customer_account').value='NMUK';
+  document.getElementById('job_customer_account').dispatchEvent(new window.Event('change'));
+  assert.equal(add.parentElement.hidden,true);
+  hours.value='1';add.click();assert.equal(price(),'262.50');
+
+ }
+});

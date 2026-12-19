@@ -268,6 +268,7 @@ function jobPartRowHtml(p,uid){
    const quantity=Number(hours.value);
    if(!quantity||!hours.reportValidity()){hours.focus();return;}
    const rows=el('privatePricingRows'),wrap=document.createElement('div');
+   if(!root.vectaReviewFittingOverlap(rows,'manual'))return;
    const rates=root.VectaRetailRates;
    const price=rates.amount(Math.round(quantity*rates.labourGrossPence),vat.value);
    wrap.innerHTML=active.api.privatePricingRowHtml({description:'Labour · '+quantity+' '+(quantity===1?'hour':'hours'),price},rows.children.length);
@@ -327,6 +328,19 @@ window.vectaStaleRepairPriceRows=function(){
       return !bound.registration||!bound.work||bound.registration!==current.registration||bound.work!==current.work;
     }catch(e){return true}
   });
+};
+window.vectaReviewFittingOverlap=function(rows,adding){
+  const scope=row=>{
+    try{return JSON.parse(row.dataset.repairScope||'null');}catch{return null;}
+  };
+  const hasOverlap=Array.from(rows.children).some(row=>{
+    if(!(Number(row.querySelector('.privatePriceAmount')?.value)>0))return false;
+    const text=String(row.querySelector('.privatePriceDescription')?.value||'').trim();
+    const managed=!!(row.dataset.repairScope||row.dataset.repairQuote);
+    if(adding==='repair')return !managed&&/^Labour · \d+(?:\.\d+)? hours?$/i.test(text);
+    return managed&&(scope(row)?.kind==='fitting'||/^(?:TEST REPLAY — )?Fit .+ — \d+(?:\.\d+)? hours at £50\/hour/i.test(text));
+  });
+  return !hasOverlap||window.confirm('This quote would include both automatic fitting and a separate labour line. Add both only if the extra labour is for separate work.');
 };
 window.vectaCanSaveRepairPrices=function(){
   if(!window.vectaStaleRepairPriceRows().length)return true;
