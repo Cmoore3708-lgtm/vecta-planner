@@ -46,3 +46,28 @@ test('no fallback from retail gross price, unknown stock, compatibility or pack 
  for(const [old,value] of [['hours','minutes'],['0,75','0.75–1.10'],['1D01901429WV0','unknown']])
   assert.throws(()=>read('haynes',labour.replace(old,value)),/LABOUR_REVIEW_REQUIRED/);
 });
+
+test('expanded catalogue counts four explicit zero-price unavailable rows without ranking them',()=>{
+ // Historical GSF layout shape, with fictional vehicle, work and trade prices.
+ const zero=id=>part(id,'Out of stock').replace('£40.25','£0.00');
+ const rows=[...Array.from({length:4},(_,i)=>zero('UNAVAILABLE-'+i)),
+  ...['£65.10','£99.90','£52.30','£44.55','£40.25','£73.25'].map((price,i)=>part('AVAILABLE-'+i).replace('£40.25',price))];
+ const catalogue=read('gsf',html(rows)),labour=read('haynes',html([times()]));
+ const run=gsf=>reconcileDiscoveredRepair({registration,work:'Supply and fit rear differential mount',gsf,haynes:labour});
+ assert.equal(catalogue.resultCount,10);
+ assert.equal(catalogue.parts.filter(p=>p.costPence===0&&!p.inStock).length,4);
+ assert.equal(run(catalogue).part.sku,'AVAILABLE-4');
+ assert.equal(run(catalogue).part.costPence,4025);
+ for(const altered of [html(rows.slice(1),10),
+  html(rows).replace('Out of stock','In stock'),
+  html(rows).replace('Out of stock','Check branch'),
+  html(rows).replace('<article class="item" >','<article class="item" hidden>')])
+  assert.throws(()=>read('gsf',altered),/REVIEW_REQUIRED/);
+ for(const delta of [{inStock:true},{inStock:null},{stockEvidence:undefined}]){
+  const input={...catalogue,parts:[{...catalogue.parts[0],...delta},...catalogue.parts.slice(1)]};
+  assert.throws(()=>run(input),/REVIEW_REQUIRED/);
+ }
+ assert.throws(()=>run({...catalogue,parts:catalogue.parts.slice(1)}),/REVIEW_REQUIRED/);
+ const unavailable=read('gsf',html([zero('ZERO-ONLY')]));
+ assert.throws(()=>run(unavailable),/OUT_OF_STOCK/);
+});

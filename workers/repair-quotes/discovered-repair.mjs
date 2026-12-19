@@ -35,7 +35,7 @@ export function reconcileDiscoveredRepair({registration,work,gsf,haynes},now=Dat
  const ids=new Set(),available=[];
  for(const p of gsf.parts){
   if(!p||p.fitmentConfirmed!==true||p.packUnits!==1||!sameScope(scope,p.scopeLabel)||typeof p.inStock!=='boolean'
-   ||p.vatBasis!=='EX_VAT'||!Number.isInteger(p.costPence)||p.costPence<1||p.costPence>10000000
+   ||p.vatBasis!=='EX_VAT'||!Number.isInteger(p.costPence)||p.costPence<0||p.costPence>10000000||(p.costPence===0&&(p.inStock!==false||p.stockEvidence!=='EXPLICIT'))
    ||typeof p.sku!=='string'||!p.sku.trim()||p.sku.length>80||ids.has(normal(p.sku)))refuse('REVIEW_REQUIRED');
   ids.add(normal(p.sku));if(p.inStock)available.push(p);
  }

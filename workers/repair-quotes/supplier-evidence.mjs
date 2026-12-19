@@ -59,8 +59,9 @@ export function readSupplierRepairEvidence(input, doc=globalThis.document){
   const stock=value(row,'stock').toUpperCase(),pack=value(row,'pack');
   if(value(row,'fitment').toUpperCase()!=='FITS SELECTED VEHICLE'||value(row,'vat').toUpperCase()!=='EX VAT'
    ||!amount||!['IN STOCK','OUT OF STOCK'].includes(stock)||!/^\d{1,2}$/.test(pack)||+pack<1)fail('UNVERIFIED_PART');
+  // Keep explicit unavailable placeholders in the verified count, never as purchasable offers.
   const costPence=Number(amount[1].replaceAll(',',''))*100+Number(amount[2]);
-  if(!Number.isSafeInteger(costPence)||costPence<1||costPence>10000000)fail('UNVERIFIED_PART');
+  if(!Number.isSafeInteger(costPence)||costPence<0||costPence>10000000||(costPence===0&&stock!=='OUT OF STOCK'))fail('UNVERIFIED_PART');
   return {sku,scopeLabel,fitmentConfirmed:true,vatBasis:'EX_VAT',inStock:stock==='IN STOCK',stockEvidence:'EXPLICIT',packUnits:+pack,costPence};
  });
  return {...identityEvidence,catalogueComplete:true,resultCount:rows.length,parts};
