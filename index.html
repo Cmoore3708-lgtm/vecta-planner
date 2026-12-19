@@ -9244,7 +9244,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-tyre-positions.js"></script>
 <script type="module">import('./lib/workshop-estimate-browser.js').catch(()=>{});</script>
 <script src="/js/vecta-retail-rates.js?v=20261207"></script>
-<script src="/js/vecta-job-pricing.js?v=20261216-pool-mot"></script>
+<script src="/js/vecta-job-pricing.js?v=20261219-repair-scope"></script>
 <script src="/js/vecta-invoice-print.js"></script>
 <script src="/js/vecta-invoice-rules.js"></script>
 <script src="/js/vecta-planner-rules.js"></script>
@@ -15097,7 +15097,7 @@ function hydrateJobContactDetails(job){
 var PRIVATE_PRICING_PREFIX='[[VECTA_PRIVATE_PRICING:';
 function privatePricingItemsFromNote(note){
   var raw=String(note||''),m=raw.match(/\[\[VECTA_PRIVATE_PRICING:([^\]]*)\]\]/);if(!m)return [];
-  try{var parsed=JSON.parse(decodeURIComponent(m[1]));return Array.isArray(parsed)?parsed.map(function(x){return {description:String((x&&x.description)||''),price:Number((x&&x.price)||0),repair_quote:x&&x.repair_quote||null,...(x&&typeof x.work_description==='string'?{work_description:x.work_description}:{})}}):[]}catch(e){return []}
+  try{var parsed=JSON.parse(decodeURIComponent(m[1]));return Array.isArray(parsed)?parsed.map(function(x){return {description:String((x&&x.description)||''),price:Number((x&&x.price)||0),repair_quote:x&&x.repair_quote||null,...(x&&x.repair_scope?{repair_scope:x.repair_scope}:{}),...(x&&typeof x.work_description==='string'?{work_description:x.work_description}:{})}}):[]}catch(e){return []}
 }
 function stripPrivatePricingFromNote(note){return String(note||'').replace(/\s*\[\[VECTA_PRIVATE_PRICING:[^\]]*\]\]\s*/g,' ').replace(/\s{2,}/g,' ').trim()}
 function noteWithPrivatePricing(note,items){
@@ -15127,7 +15127,7 @@ function privatePricingItemsForJob(j,requests){
 }
 function invoiceDescriptionItems(j){j=j||{};var priced=privatePricingItemsForJob(j).map(function(x){return String(x&&x.description||'').trim()}).filter(Boolean);if(priced.length)return priced;var parts=(typeof jobParts==='function'?jobParts(j):[]).map(function(p){return String(p&&p.description||'').trim()}).filter(Boolean);if(parts.length)return parts;var legacy=String(j.work_required||j.summary_of_work||j.description||'').trim();return legacy?[legacy]:[]}
 function invoiceDescriptionText(j){var items=invoiceDescriptionItems(j);return items.length?items.join(' | '):'Workshop work'}
-function privatePricingRowHtml(item,index){item=item||{};var rawPrice=item.price,priceValue=(rawPrice===undefined||rawPrice===null||String(rawPrice).trim()==='')?'':Number(rawPrice);return '<div class="privatePricingRow" data-price-row="'+index+'"'+(item.motPreset?' data-mot-preset="true"':'')+(typeof item.work_description==='string'?' data-work-description="'+esc(item.work_description)+'"':'')+(item.repair_quote?' data-repair-quote="'+esc(JSON.stringify(item.repair_quote))+'"':'')+'><div class="field privatePricingDescriptionField"><textarea aria-label="Invoice description" class="privatePriceDescription" rows="1" placeholder="e.g. Front brake pads">'+esc(item.description||'')+'</textarea></div><div class="field"><label>Price (£)</label><input class="privatePriceAmount" aria-label="Price (£)" type="number" min="0" step="5" value="'+(priceValue===''?'':esc(priceValue))+'" placeholder="0.00"></div><button type="button" class="btn danger privatePricingRemove" title="Remove item" aria-label="Remove item">×</button></div>'}
+function privatePricingRowHtml(item,index){item=item||{};var rawPrice=item.price,priceValue=(rawPrice===undefined||rawPrice===null||String(rawPrice).trim()==='')?'':Number(rawPrice);return '<div class="privatePricingRow" data-price-row="'+index+'"'+(item.motPreset?' data-mot-preset="true"':'')+(typeof item.work_description==='string'?' data-work-description="'+esc(item.work_description)+'"':'')+(item.repair_quote?' data-repair-quote="'+esc(JSON.stringify(item.repair_quote))+'"':'')+(item.repair_scope?' data-repair-scope="'+esc(JSON.stringify(item.repair_scope))+'"':'')+'><div class="field privatePricingDescriptionField"><textarea aria-label="Invoice description" class="privatePriceDescription" rows="1" placeholder="e.g. Front brake pads">'+esc(item.description||'')+'</textarea></div><div class="field"><label>Price (£)</label><input class="privatePriceAmount" aria-label="Price (£)" type="number" min="0" step="5" value="'+(priceValue===''?'':esc(priceValue))+'" placeholder="0.00"></div><button type="button" class="btn danger privatePricingRemove" title="Remove item" aria-label="Remove item">×</button></div>'}
 function privatePricingPresetItemsForTypes(values){
   return jobTypeValues(values).filter(function(name){return normaliseJobTypeKey(name)!=='general'}).map(function(name){
     var t=templateDataForType(name),fallback=templates&&templates[name]?templates[name]:{},rawPrice=t.amount_quoted;
@@ -15149,7 +15149,7 @@ function refreshServicePricingAdvisor(){
 function privatePricingSectionHtml(j){
   var website=isWebsiteBookingJob(j),items=privatePricingItemsForJob(j),hasRecordedTotal=j&&j.amount_quoted!==null&&j.amount_quoted!==undefined&&String(j.amount_quoted).trim()!==''&&Number.isFinite(Number(j.amount_quoted)),presetItems=(website||hasRecordedTotal)?[]:privatePricingPresetItemsForTypes(j&&j.job_type),rows=items.length?items:(hasRecordedTotal?[{description:String(j.work_required||jobTypeLabel(j)||'Workshop work'),price:Number(j.amount_quoted)}]:(presetItems.length?presetItems:[{description:'',price:''}])),legacy=Number(j&&j.amount_quoted||0);
   var workLines=String(j&&j.work_required||'').split(/\r\n|\r|\n/).map(function(line){return line.trim()}).filter(Boolean);
-  var legacyWorkRow=rows.length===1&&!rows[0].motPreset&&!rows[0].repair_quote&&String(rows[0].description||'').trim()===String(j&&j.work_required||'').trim();
+  var legacyWorkRow=rows.length===1&&!rows[0].motPreset&&!rows[0].repair_quote&&!rows[0].repair_scope&&String(rows[0].description||'').trim()===String(j&&j.work_required||'').trim();
   if(!website&&workLines.length&&((!items.length&&!presetItems.length)||legacyWorkRow)){
     var originalPrice=rows[0].price;
     rows=workLines.map(function(line,index){return {description:line,price:index?(hasRecordedTotal?0:''):originalPrice,work_description:line}});
@@ -15157,7 +15157,7 @@ function privatePricingSectionHtml(j){
   if(!items.length&&presetItems.length){legacy=presetItems.reduce(function(total,x){return total+(Number(x.price)||0)},0)}
   return '<section class="jobFormSection privatePricingSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">£</span><div><h3>Invoice description &amp; pricing</h3><p>'+(website?'Website bookings use a short summary. Add or edit invoice lines here.':'Each job description line copies here. You can edit invoice wording and prices separately.')+'</p></div><span class="privatePricingLock">PRIVATE</span></div>'+servicePricingAdvisorHtml(j)+'<div class="privatePricingRows" id="privatePricingRows"'+(website?' data-website-booking="true"':'')+'>'+rows.map(privatePricingRowHtml).join('')+'</div><div class="privatePricingActions"><button type="button" class="btn" id="addPrivatePriceItem">+ Add invoice line</button><div class="privatePricingTotal"><span>Total</span><strong id="privatePricingTotal">£'+legacy.toFixed(2)+'</strong></div></div><input type="hidden" id="job_amount_quoted" value="'+(j&&j.amount_quoted!=null?esc(j.amount_quoted):(presetItems.length?legacy.toFixed(2):''))+'"></section>'
 }
-function gatherPrivatePricingItems(){return Array.from(document.querySelectorAll('#privatePricingRows .privatePricingRow')).map(function(row){var d=row.querySelector('.privatePriceDescription'),a=row.querySelector('.privatePriceAmount');var item={description:String(d&&d.value||'').trim(),price:Number(a&&a.value||0)};if(row.dataset.repairQuote){try{item.repair_quote=JSON.parse(row.dataset.repairQuote)}catch(e){}}if(row.dataset.workDescription!==undefined)item.work_description=row.dataset.workDescription;return item}).filter(function(x){return x.description||x.price!==0})}
+function gatherPrivatePricingItems(){return Array.from(document.querySelectorAll('#privatePricingRows .privatePricingRow')).map(function(row){var d=row.querySelector('.privatePriceDescription'),a=row.querySelector('.privatePriceAmount');var item={description:String(d&&d.value||'').trim(),price:Number(a&&a.value||0)};if(row.dataset.repairQuote){try{item.repair_quote=JSON.parse(row.dataset.repairQuote)}catch(e){}}if(row.dataset.repairScope){try{item.repair_scope=JSON.parse(row.dataset.repairScope)}catch(e){}}if(row.dataset.workDescription!==undefined)item.work_description=row.dataset.workDescription;return item}).filter(function(x){return x.description||x.price!==0})}
 function syncPrivatePricingTotal(force){
   window.applyPoolMotPresetPrice();
   var items=gatherPrivatePricingItems(),total=items.reduce(function(n,x){return n+(Number(x.price)||0)},0),hidden=document.getElementById('job_amount_quoted'),label=document.getElementById('privatePricingTotal'),hasPricedItem=Array.from(document.querySelectorAll('#privatePricingRows .privatePriceAmount')).some(function(el){return String(el.value||'').trim()!==''});
@@ -15183,7 +15183,7 @@ function syncWorkRequiredToPrivatePricing(){
   var work=document.getElementById('job_work_required'),rows=document.getElementById('privatePricingRows');if(!work||!rows||rows.dataset.websiteBooking==='true')return;
   var previous=privatePricingWorkLines(rows._workRequired),next=privatePricingWorkLines(work.value),existing=Array.from(rows.children),claimedRows=new Set(),used=new Set(),links=[];
   // Match unchanged lines first, so inserting/reordering work keeps its own price.
-  var oldRows=previous.map(function(line){var row=existing.find(function(candidate){return !claimedRows.has(candidate)&&(candidate.dataset.workDescription===line||(candidate.dataset.workDescription===undefined&&candidate.querySelector('.privatePriceDescription').value.trim()===line))});if(row)claimedRows.add(row);return row});
+  var oldRows=previous.map(function(line){var row=existing.find(function(candidate){return !claimedRows.has(candidate)&&!candidate.dataset.repairQuote&&!candidate.dataset.repairScope&&(candidate.dataset.workDescription===line||(candidate.dataset.workDescription===undefined&&candidate.querySelector('.privatePriceDescription').value.trim()===line))});if(row)claimedRows.add(row);return row});
   next.forEach(function(line,index){var old=previous.findIndex(function(value,i){return value===line&&!used.has(i)});if(old>=0){links[index]=old;used.add(old)}});
   next.forEach(function(line,index){if(links[index]===undefined&&index<previous.length&&!used.has(index)){links[index]=index;used.add(index)}});
   var ordered=[];
@@ -15192,7 +15192,7 @@ function syncWorkRequiredToPrivatePricing(){
     // An unchanged line may already be covered by a supplier quote or manual invoice line.
     if(!row&&old!==undefined&&previous[old]===line)return;
     if(!row){
-      row=existing.find(function(candidate){return !claimedRows.has(candidate)&&candidate.querySelector('.privatePriceDescription').value.trim()===line})||existing.find(function(candidate){return !claimedRows.has(candidate)&&!candidate.querySelector('.privatePriceDescription').value.trim()&&!candidate.querySelector('.privatePriceAmount').value.trim()});
+      row=existing.find(function(candidate){return !claimedRows.has(candidate)&&!candidate.dataset.repairQuote&&!candidate.dataset.repairScope&&candidate.querySelector('.privatePriceDescription').value.trim()===line})||existing.find(function(candidate){return !claimedRows.has(candidate)&&!candidate.querySelector('.privatePriceDescription').value.trim()&&!candidate.querySelector('.privatePriceAmount').value.trim()});
       if(row)claimedRows.add(row);
       else{var holder=document.createElement('div');holder.innerHTML=privatePricingRowHtml({},rows.children.length);row=holder.firstElementChild;rows.appendChild(row)}
       row.querySelector('.privatePriceDescription').value=line;
@@ -15259,7 +15259,7 @@ function privatePricingViewportResize(){
 function bindPrivatePricing(){
   var rows=document.getElementById('privatePricingRows'),add=document.getElementById('addPrivatePriceItem');if(!rows)return;
   // Fit saved and programmatically updated wording as well as text entered by hand.
-  function bindRow(row){fitPrivatePricingDescription(row.querySelector('.privatePriceDescription'));if(row._privatePricingBound)return;row._privatePricingBound=true;row.querySelectorAll('input,textarea').forEach(function(el){el.addEventListener('input',function(){rows.dataset.userEditedPrice='true';var isDescription=el.classList.contains('privatePriceDescription');if(isDescription)fitPrivatePricingDescription(el);if(row.dataset.repairQuote)delete row.dataset.repairQuote;syncPrivatePricingTotal(!isDescription)})});var rm=row.querySelector('.privatePricingRemove');if(rm)rm.onclick=function(){rows.dataset.userEditedPrice='true';if(rows.children.length===1){var description=row.querySelector('.privatePriceDescription');description.value='';fitPrivatePricingDescription(description);row.querySelector('.privatePriceAmount').value='';delete row.dataset.workDescription;delete row.dataset.repairQuote;}else row.remove();syncPrivatePricingTotal(true)}}
+  function bindRow(row){fitPrivatePricingDescription(row.querySelector('.privatePriceDescription'));if(row._privatePricingBound)return;row._privatePricingBound=true;row.querySelectorAll('input,textarea').forEach(function(el){el.addEventListener('input',function(){rows.dataset.userEditedPrice='true';var isDescription=el.classList.contains('privatePriceDescription');if(isDescription)fitPrivatePricingDescription(el);if(row.dataset.repairQuote){try{if(!row.dataset.repairScope)row.dataset.repairScope=JSON.stringify(JSON.parse(row.dataset.repairQuote).request)}catch(e){row.dataset.repairScope='{}'}delete row.dataset.repairQuote;}syncPrivatePricingTotal(!isDescription)})});var rm=row.querySelector('.privatePricingRemove');if(rm)rm.onclick=function(){rows.dataset.userEditedPrice='true';if(rows.children.length===1){var description=row.querySelector('.privatePriceDescription');description.value='';fitPrivatePricingDescription(description);row.querySelector('.privatePriceAmount').value='';delete row.dataset.workDescription;delete row.dataset.repairQuote;delete row.dataset.repairScope;}else row.remove();syncPrivatePricingTotal(true)}}
   // One shared viewport listener; resizing a description never triggers this event.
   window.addEventListener('resize',privatePricingViewportResize);
   privatePricingViewportResize.width=window.innerWidth;
@@ -15268,7 +15268,7 @@ function bindPrivatePricing(){
   if(work){
     rows._workRequired=work.value;
     var lines=privatePricingWorkLines(work.value);
-    Array.from(rows.children).forEach(function(row){var description=row.querySelector('.privatePriceDescription').value.trim();if(row.dataset.workDescription===undefined&&lines.indexOf(description)>=0)row.dataset.workDescription=description});
+    Array.from(rows.children).forEach(function(row){var description=row.querySelector('.privatePriceDescription').value.trim();if(!row.dataset.repairQuote&&!row.dataset.repairScope&&row.dataset.workDescription===undefined&&lines.indexOf(description)>=0)row.dataset.workDescription=description});
     if(!work._privatePricingBound){work._privatePricingBound=true;work.addEventListener('input',syncWorkRequiredToPrivatePricing);work.addEventListener('change',syncWorkRequiredToPrivatePricing)}
   }
   Array.from(rows.children).forEach(bindRow);if(add)add.onclick=function(){rows.dataset.userEditedPrice='true';var wrap=document.createElement('div');wrap.innerHTML=privatePricingRowHtml({},rows.children.length);var row=wrap.firstElementChild;rows.appendChild(row);bindRow(row);var input=row.querySelector('.privatePriceDescription');if(input)input.focus()};syncPrivatePricingTotal(false);bindJobPartsEditor()
@@ -16184,6 +16184,7 @@ async function saveJob(id){
   var reviewModal=document.getElementById('jobModal'),acceptingWebsiteRequest=!!(reviewModal&&reviewModal.classList.contains('open')&&reviewModal.dataset.websiteRequestId);
   if(acceptingWebsiteRequest&&typeof onConfirmed!=='function')return false;
   var asQuote=!!window.__vectaSaveAsQuote;window.__vectaSaveAsQuote=false;
+  if(reviewModal?.classList.contains('open')&&window.vectaCanSaveRepairPrices?.()===false)return false;
   /* V322: saving a job is a local merge, never a whole-planner replacement.
      Hold automatic cloud refreshes while this save is being committed. */
   window.__vectaJobSaveFenceUntil=Date.now()+6000;

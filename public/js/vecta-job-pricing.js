@@ -311,3 +311,26 @@ window.applyPoolMotPresetPrice = function applyPoolMotPresetPrice(){
     }
   });
 };
+
+(function(){
+function privatePricingRepairScope(registration,work){
+  return {registration:String(registration||'').toUpperCase().replace(/\s/g,''),work:String(work||'').trim().replace(/\s+/g,' ').toLowerCase()};
+}
+window.vectaStaleRepairPriceRows=function(){
+  var rows=document.getElementById('privatePricingRows'),reg=document.getElementById('job_registration'),work=document.getElementById('job_work_required');
+  if(!rows||!reg||!work)return [];
+  var current=privatePricingRepairScope(reg.value,work.value);
+  return Array.from(rows.children).filter(function(row){
+    if(!row.dataset.repairScope&&!row.dataset.repairQuote)return false;
+    try{var request=row.dataset.repairScope?JSON.parse(row.dataset.repairScope):JSON.parse(row.dataset.repairQuote).request;
+      var bound=privatePricingRepairScope(request.registration,request.work);
+      return !bound.registration||!bound.work||bound.registration!==current.registration||bound.work!==current.work;
+    }catch(e){return true}
+  });
+};
+window.vectaCanSaveRepairPrices=function(){
+  if(!window.vectaStaleRepairPriceRows().length)return true;
+  window.alert('The parts and labour prices are for different work or a different vehicle. Restore the original details, replace the breakdown, or remove the old repair prices before saving.');
+  return false;
+};
+})();
