@@ -250,3 +250,18 @@ test('a selected brake-fluid change adds £60 to review and bonus without sendin
  c.state.form.brake_fluid_choice='none';
  assert.equal(amount(c),'£340');
 });
+
+test('Interim review lists its own scope for matched and guide prices without losing the MOT discount',()=>{
+ const c=browser({job_types:['Service','MOT']});
+ c.state.step=5;
+ for(const live of [false,true]){
+  c.liveServiceQuote=()=>live?{totalPence:8900}:null;
+  const {document}=parseHTML(c.pricingHtml());
+  assert.match(document.querySelector('small').textContent,/INTERIM SERVICE/);
+  assert.equal(document.querySelector('p').textContent,'Engine oil and filter change. Fluids checked and topped up. Service book stamped.');
+  assert.equal(c.bookingMotPence(),6400);
+  assert.equal(c.bookingTotal().pence,(live?9900:14000)+6400);
+ }
+ c.state.form.service_choice='Full Service';
+ assert.match(c.pricingHtml(),/Full inspection and safety report/);
+});
