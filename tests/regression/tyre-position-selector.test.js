@@ -31,6 +31,22 @@ test('wheel positions control exact stock quantity, selected total and workshop 
  document.querySelector('[data-tyre-position="Front passenger"]').click();assert.equal(form.tyre_quantity,1);assert.equal(context.selectedTyreGuide(),null,'quantity change must clear stale prices');
  document.querySelector('[data-tyre-position="Rear driver"]').click();assert.equal(form.tyre_quantity,0);assert.equal(context.selectedTyreGuide(),null);assert.match(document.querySelector('.tyre-guide-card.selected .tyre-guide-total').textContent,/0 tyres: £0/);
 });
+test('the fitted total emphasises the amount separately from quantity, unit price and unpriced cards',()=>{
+ const {context,document,form}=setup();
+ for(const wheel of [...document.querySelectorAll('#tyrePositions .tp-controls button')].slice(0,3))wheel.click();
+ assert.equal(form.tyre_quantity,3);
+ const option={category:'budget',available:true,brand:'FALKEN',model:'TEST',unitPence:5900,totalPence:17700};
+ vm.runInContext('tyreGuideState='+JSON.stringify({status:'matched',result:{size:form.tyre_size,quantity:3,checkedAt:new Date().toISOString(),options:[{...option,choices:[option]}]}})+';refreshTyrePanel()',context);
+ const selected=document.querySelector('.tyre-guide-card.selected'),total=selected.querySelector('.tyre-guide-total');
+ assert.equal(total.getAttribute('aria-live'),'polite');
+ assert.equal(total.textContent,'3 tyres: £177');
+ assert.equal(total.querySelector('strong.tyre-guide-amount').textContent,'£177');
+ assert.equal(selected.querySelector('.tyre-guide-price').textContent,'£59');
+ for(const card of document.querySelectorAll('.tyre-guide-card:not(.selected)')){
+  assert.equal(card.querySelector('.tyre-guide-total').textContent,'£TBC');
+  assert.equal(card.querySelector('.tyre-guide-amount'),null);
+ }
+});
 test('aligned drawings show four working wheel targets and brand logos; unknown artwork keeps labelled controls',()=>{
  const {context,document,form}=setup();const api=context.VectaTyrePositions;
  const vehicle={imageUrl:'https://www.haynespro-assets.com/workshop/images/319004664.svgz',make:'Nissan',model:'Juke'};
