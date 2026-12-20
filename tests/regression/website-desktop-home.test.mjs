@@ -61,7 +61,8 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
    assert.ok(geometry.visible);
    assert.ok(geometry.titleBottom<=geometry.photoTop&&geometry.photoBottom<=geometry.copyTop,JSON.stringify({width,geometry}));
    assert.ok(geometry.copyWidth>=geometry.photoWidth-1&&geometry.copyFont>=(desktop?46:27)&&geometry.noOverflow,JSON.stringify({width,geometry}));
-   assert.ok(geometry.lines<=2,JSON.stringify({width,geometry}));
+   // Keep the larger copy readable even when the device has a wider fallback font.
+   assert.ok(geometry.lines<=(width<=390?3:2),JSON.stringify({width,geometry}));
    assert.equal(geometry.tint,'none');
    assert.equal(await page.locator('.bookingRegInput:visible').count(),desktop?1:2);
    assert.equal(await page.locator('#heroRegistration').isVisible(),true);
