@@ -86,7 +86,14 @@
   .hero .photoLead::before, .hero .photoLead::after { content:none; }
   .hero .photoLead .heroIntro { padding:clamp(14px,2.4vw,28px); }
   .hero .photoLead h1 { max-width:24em; margin:6px 0 8px; font-size:clamp(24px,5.6vw,50px); text-wrap:wrap; }
-  .hero .photoLead .heroLead { font-size:clamp(16px,2.7vw,24px); font-weight:800; }
+  .hero .photoLead .heroLead {
+    max-width:none; padding:clamp(12px,2vw,24px) clamp(10px,2vw,22px);
+    font-size:clamp(27px,8vw,58px); font-weight:900; line-height:1.08;
+    letter-spacing:-.035em; text-align:center; text-wrap:balance;
+  }
+  @media(min-width:1024px) {
+    .hero .photoLead .heroLead { font-size:clamp(46px,5.2vw,54px); }
+  }
   .hero .photoLead .heroPhoto {
     position:static; z-index:auto; width:100%; height:auto; margin:0; aspect-ratio:16/9;
   }
@@ -171,34 +178,33 @@
   <div class="hero"><div class="wrap">
     <div class="heroText"><div class="photoLead">
       <div class="heroIntro">
-        <div class="eyebrow">ON-SITE AT NMUK</div>
         <h1 id="adminHeroTitle">Finally, a garage service you’ve been waiting for</h1>
-        <p class="heroLead">We fix your car while you’re at work.</p>
       </div>
       <img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK">
+      <p class="heroLead">We fix your car while you’re at work.</p>
     </div>
       <ul class="homeBenefits" aria-label="Workshop benefits">
         <li class="tick">All makes and models</li>
         <li class="tick">No taking time off work</li>
-        <li class="tick">Convenient on-site workshop</li>
+        <li class="tick">We’re On site here at NMUK.</li>
         <li class="tick" id="adminHeroSubtitle">We’ve been trusted with the NMUK fleet for over 30 years.</li>
       </ul>
       <div class="cards heroCards">
         <h2 class="heroCardsHeading">Select what you need us to do</h2>
         <div class="card bookingWorkCard" data-home-type="Service" role="button" tabindex="0" aria-pressed="false"><h3>SERVICE</h3><p>All makes and models</p></div>
-        <div class="card bookingWorkCard" data-home-type="MOT" role="button" tabindex="0" aria-pressed="false"><h3>MOT</h3><p>£69 including the test at another garage and our handling. £64 with a service.</p></div>
+        <div class="card bookingWorkCard" data-home-type="MOT" role="button" tabindex="0" aria-pressed="false"><h3>MOT</h3><p>Carried out at another garage</p></div>
         <div class="card bookingWorkCard" data-home-type="Tyres" role="button" tabindex="0" aria-pressed="false"><h3>TYRES</h3><p>From budget to premium</p></div>
-        <div class="card bookingWorkCard" data-home-type="Other" role="button" tabindex="0" aria-pressed="false"><h3>SOMETHING ELSE</h3><p>Repairs and fault-finding. Staff and contractor labour: £60/hr inc VAT.</p></div>
+        <div class="card bookingWorkCard" data-home-type="Other" role="button" tabindex="0" aria-pressed="false"><h3>SOMETHING ELSE</h3><p>Repairs and fault-finding.</p></div>
       </div>
       <form class="regBox bookingRegForm"><label for="heroRegistration">Enter your reg to book or track</label><div class="registrationEntry"><div class="plate"><div class="gb"><span>GB</span></div><input id="heroRegistration" class="bookingRegInput" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR REG" aria-label="Vehicle registration" enterkeyhint="go"></div><button type="submit" class="registrationEnter">Enter</button></div><p class="trackingPrompt"><strong>Already booked in today?</strong><span>Enter your reg to track your car.</span></p></form>
     </div>
   </div></div>
 
   <section id="how"><div class="wrap"><div class="sectionHead"><div class="eyebrow">HOW IT WORKS</div></div><div class="steps">
-    <div class="step"><div class="num">1</div><h3>Book Online</h3><p>Enter your reg. We’ll email to confirm.</p></div>
+    <div class="step"><div class="num">1</div><h3>Book Online</h3><p>Enter your reg. Tell us what you need</p></div>
     <div class="step"><div class="num">2</div><h3>Leave your car</h3><p>Drop your car off before you start your shift</p></div>
     <div class="step"><div class="num">3</div><h3>While you work</h3><p>We'll carry out the work and update you throughout.</p></div>
-    <div class="step"><div class="num">4</div><h3>Collect</h3><p>Collect from reception once we’ve confirmed your car is ready.</p></div>
+    <div class="step"><div class="num">4</div><h3>Collect</h3><p>Collect your car when you finish your shift</p></div>
   </div>
   </div></section>
 
@@ -219,7 +225,7 @@
 <ul class="garageTileBenefits">
 <li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l-2-4V9a6 6 0 1 0-12 0v5l-2 4Zm6 3a2 2 0 0 0 4 0"/></svg>Receive updates and live notifications about your booking</li>
 <li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 6h8m-4-4v8"/></svg>Make bookings and request changes</li>
-<li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14m0-14C7 7 6 5 7 3c2-2 5 1 5 4 0-3 3-6 5-4 1 2 0 4-5 4Z"/></svg>Earn up to 5% back on eligible paid work, including 2.5% on tyres</li>
+<li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14m0-14C7 7 6 5 7 3c2-2 5 1 5 4 0-3 3-6 5-4 1 2 0 4-5 4Z"/></svg>Earn up to 5% back on eligible paid work</li>
 <li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v5h18v-5m-9 2V3m-5 5 5-5 5 5"/></svg>Upload insurance documents</li>
 <li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h5"/></svg>View invoices and service sheets</li>
 <li><svg class="garageTileIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l-2-4V9a6 6 0 1 0-12 0v5l-2 4Zm6 3a2 2 0 0 0 4 0"/></svg>Get MOT and tax reminders</li>
