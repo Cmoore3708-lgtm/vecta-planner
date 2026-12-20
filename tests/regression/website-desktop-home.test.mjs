@@ -17,7 +17,7 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(url.origin==='https://jywufozycuwuoshlulwl.supabase.co'&&url.pathname==='/functions/v1/website-content-public'){
-    return route.fulfill({json:{content:{heroTitle:'Finally, the garage service you’ve been waiting for'}}});
+    return route.fulfill({json:{content:{heroTitle:'Finally, the garage service you’ve been waiting for',heroSubtitle:'Trusted with the NMUK fleet for over 30 years.'}}});
    }
    if(url.origin!==origin || /admin-website|analytics|beacon|telemetry/i.test(url.pathname) || route.request().method()!=='GET')return route.abort();
    if(url.pathname==='/booking')return route.fulfill({body:'Booking destination'});
@@ -34,25 +34,30 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
    const tagline=page.getByRole('heading',{level:1,name:'Finally, a garage service you’ve been waiting for',exact:true});
    assert.equal(await tagline.isVisible(),true);
    assert.ok(await tagline.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   const promise=page.getByText('We fix your car while you’re at work.',{exact:true});
+   assert.equal(await promise.isVisible(),true);
+   assert.equal(await promise.count(),1);
+   assert.equal(await page.getByText('We’ve been trusted with the NMUK fleet for over 30 years.',{exact:true}).isVisible(),true);
    const img=page.locator('.heroPhoto');
    const geometry=await img.evaluate(el=>{
-    const photo=el.getBoundingClientRect(),copy=el.parentElement.querySelector('.eyebrow').getBoundingClientRect();
+    const photo=el.getBoundingClientRect(),copy=el.parentElement.querySelector('.heroLead').getBoundingClientRect();
     const title=document.querySelector('#adminHeroTitle').getBoundingClientRect();
-    return {height:photo.height,bottom:photo.bottom,copy:copy.top,title:title.top,
+    return {height:photo.height,photoTop:photo.top,copyTop:copy.top,copyBottom:copy.bottom,titleBottom:title.bottom,
       visible:el.complete&&el.naturalWidth>0,tint:getComputedStyle(el.parentElement,'::after').content,
       hasBookingRow:getComputedStyle(document.querySelector('#top')).gridTemplateAreas.includes('booking')};
    });
    assert.ok(geometry.visible);
+   assert.ok(geometry.titleBottom<=geometry.copyTop&&geometry.copyBottom<=geometry.photoTop,JSON.stringify({width,geometry}));
+   assert.equal(geometry.tint,'none');
    assert.equal(await page.locator('.bookingRegInput:visible').count(),desktop?1:2);
    assert.equal(await page.locator('#heroRegistration').isVisible(),true);
    assert.equal(await page.locator('#top .final').isVisible(),!desktop);
    assert.equal(await page.locator('#location').isVisible(),true);
    if(desktop){
-    assert.ok(geometry.height>=420&&geometry.copy>=geometry.bottom&&geometry.title>=geometry.copy,JSON.stringify({width,geometry}));
-    assert.equal(geometry.tint,'none');
+    assert.ok(geometry.height>=420,JSON.stringify({width,geometry}));
     assert.equal(geometry.hasBookingRow,false);
    }else if(width===390){
-    assert.ok(geometry.copy>=geometry.bottom&&geometry.height/390>.55,JSON.stringify({width,geometry}));
+    assert.ok(geometry.height/390>.55,JSON.stringify({width,geometry}));
    }
   }
   await page.setViewportSize({width:1440,height:900});

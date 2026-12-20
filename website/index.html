@@ -82,6 +82,15 @@
   .homeBenefits .tick { align-items:baseline; gap:8px; font-size:15px; font-weight:650; }
   @media (min-width:601px) { .homeBenefits #adminHeroSubtitle { flex-basis:100%; } }
   @media (max-width:600px) { .homeBenefits { flex-direction:column; } }
+  .hero .photoLead { min-height:0; padding:0; background:#101114; }
+  .hero .photoLead::before, .hero .photoLead::after { content:none; }
+  .hero .photoLead .heroIntro { padding:clamp(14px,2.4vw,28px); }
+  .hero .photoLead h1 { max-width:24em; margin:6px 0 8px; font-size:clamp(24px,5.6vw,50px); text-wrap:wrap; }
+  .hero .photoLead .heroLead { font-size:clamp(16px,2.7vw,24px); font-weight:800; }
+  .hero .photoLead .heroPhoto {
+    position:static; z-index:auto; width:100%; height:auto; margin:0; aspect-ratio:16/9;
+  }
+  @media(max-width:720px) { .hero .photoLead .heroPhoto { aspect-ratio:auto; } }
   /* Keep the long MOT price caption from widening the phone viewport. */
   @media(max-width:720px) { .hero .heroCards .bookingWorkCard[data-home-type="MOT"] p { white-space:normal; } }
   .hero .heroCards .card.bookingWorkCard {
@@ -102,19 +111,7 @@
     }
     #top .wrap { width: 100%; }
     #top .hero { grid-area: hero; padding: 0; }
-    .hero .photoLead { min-height: 0; padding: 0 0 22px; background: #101114; }
-    .hero .photoLead::before, .hero .photoLead::after { content: none; }
-    .hero .photoLead .heroPhoto {
-      position: static;
-      z-index: auto;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 2.15;
-      object-position: 50% 48%;
-      margin: 0 0 20px;
-    }
-    .hero .photoLead .eyebrow { margin-inline: 28px; }
-    .hero .photoLead h1 { max-width: none; margin: 8px 28px 0; }
+    .hero .photoLead .heroPhoto { aspect-ratio:2.15; object-position:50% 48%; }
     .hero .homeBenefits { margin-block: 16px 28px; }
     .hero .heroCards, #how .steps {
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -172,7 +169,14 @@
 </header>
 <main id="top">
   <div class="hero"><div class="wrap">
-    <div class="heroText"><div class="photoLead"><img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK"><div class="eyebrow">ON-SITE AT NMUK</div><h1 id="adminHeroTitle">Finally, a garage service you’ve been waiting for</h1></div>
+    <div class="heroText"><div class="photoLead">
+      <div class="heroIntro">
+        <div class="eyebrow">ON-SITE AT NMUK</div>
+        <h1 id="adminHeroTitle">Finally, a garage service you’ve been waiting for</h1>
+        <p class="heroLead">We fix your car while you’re at work.</p>
+      </div>
+      <img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK">
+    </div>
       <ul class="homeBenefits" aria-label="Workshop benefits">
         <li class="tick">All makes and models</li>
         <li class="tick">No taking time off work</li>
