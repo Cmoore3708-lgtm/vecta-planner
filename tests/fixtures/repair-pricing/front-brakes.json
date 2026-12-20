@@ -1,0 +1,128 @@
+{
+  "now": 1797595200000,
+  "request": {
+    "requestId": "fixture-request-1",
+    "registration": "QA12ABC",
+    "operation": "front-brake-discs-and-pads-replacement"
+  },
+  "result": {
+    "requestId": "fixture-request-1",
+    "registration": "QA12ABC",
+    "operation": "front-brake-discs-and-pads-replacement",
+    "status": "complete",
+    "checkedAt": "2026-12-18T12:00:00.000Z",
+    "parts": {
+      "registration": "QA12ABC",
+      "vin": "TEST12345A1234567",
+      "brakeSetupKey": "fixture-front-brakes",
+      "selectedVehicle": true,
+      "checkedAt": "2026-12-18T12:00:00.000Z",
+      "source": "GSF",
+      "discs": {
+        "complete": true,
+        "total": 2,
+        "options": [
+          {
+            "sku": "SINGLE",
+            "scope": "discs",
+            "brand": "Fixture brand",
+            "unit": "disc",
+            "unitsPerPack": 1,
+            "netPackPence": 2400,
+            "availablePacks": 2,
+            "checkedAt": "2026-12-18T12:00:00.000Z",
+            "brakeSetupKey": "fixture-front-brakes",
+            "axle": "front",
+            "fitmentConfirmed": true,
+            "vatBasis": "EX_VAT",
+            "charges": {
+              "exchange": "confirmed-none",
+              "exchangeDepositPence": 0,
+              "unavoidableCustomerExtras": "confirmed-none",
+              "checkedAt": "2026-12-18T12:00:00.000Z"
+            }
+          },
+          {
+            "sku": "PAIR",
+            "scope": "discs",
+            "brand": "Fixture brand",
+            "unit": "disc",
+            "unitsPerPack": 2,
+            "netPackPence": 5400,
+            "availablePacks": 1,
+            "checkedAt": "2026-12-18T12:00:00.000Z",
+            "brakeSetupKey": "fixture-front-brakes",
+            "axle": "front",
+            "fitmentConfirmed": true,
+            "vatBasis": "EX_VAT",
+            "charges": {
+              "exchange": "confirmed-none",
+              "exchangeDepositPence": 0,
+              "unavoidableCustomerExtras": "confirmed-none",
+              "checkedAt": "2026-12-18T12:00:00.000Z"
+            }
+          }
+        ]
+      },
+      "pads": {
+        "complete": true,
+        "total": 1,
+        "options": [
+          {
+            "sku": "PADS",
+            "scope": "pads",
+            "brand": "Fixture brand",
+            "unit": "axle-pad-set",
+            "unitsPerPack": 1,
+            "netPackPence": 3000,
+            "availablePacks": 1,
+            "checkedAt": "2026-12-18T12:00:00.000Z",
+            "brakeSetupKey": "fixture-front-brakes",
+            "axle": "front",
+            "fitmentConfirmed": true,
+            "vatBasis": "EX_VAT",
+            "charges": {
+              "exchange": "confirmed-none",
+              "exchangeDepositPence": 0,
+              "unavoidableCustomerExtras": "confirmed-none",
+              "checkedAt": "2026-12-18T12:00:00.000Z"
+            },
+            "wearSensor": {
+              "required": false,
+              "includedInPack": false,
+              "axle": "front",
+              "brakeSetupKey": "fixture-front-brakes",
+              "padSku": "PADS",
+              "checkedAt": "2026-12-18T12:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    "labour": {
+      "registration": "QA12ABC",
+      "vin": "TEST12345A1234567",
+      "brakeSetupKey": "fixture-front-brakes",
+      "selectedVehicle": true,
+      "checkedAt": "2026-12-18T12:00:00.000Z",
+      "source": "HAYNES_PRO",
+      "complete": true,
+      "operations": [
+        {
+          "operation": "front-brake-discs-and-pads-replacement",
+          "operationId": "FIXTURE-COMBINED",
+          "checkedAt": "2026-12-18T12:00:00.000Z",
+          "axle": "front",
+          "includes": [
+            "discs",
+            "pads"
+          ],
+          "brakeSetupKey": "fixture-front-brakes",
+          "unit": "hours",
+          "scopeConfirmed": true,
+          "hoursMilli": 700
+        }
+      ]
+    }
+  }
+}
