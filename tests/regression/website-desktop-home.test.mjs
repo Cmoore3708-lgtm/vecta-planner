@@ -42,6 +42,9 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
    assert.equal(await page.getByText('We’re On site here at NMUK.',{exact:true}).isVisible(),true);
    assert.equal(await page.locator('[data-home-type="MOT"] p').textContent(),'Carried out at another garage');
    assert.equal(await page.locator('[data-home-type="Other"] p').textContent(),'Repairs and fault-finding.');
+   assert.equal(await page.locator('#how .step p').first().textContent(),'Enter your reg. Tell us what you need');
+   assert.equal(await page.locator('#how .step p').last().textContent(),'Collect your car when you finish your shift');
+   assert.equal(await page.getByText('Earn up to 5% back on eligible paid work',{exact:true}).isVisible(),true);
    assert.equal(await page.getByText('We’ve been trusted with the NMUK fleet for over 30 years.',{exact:true}).isVisible(),true);
    const img=page.locator('.heroPhoto');
    const geometry=await img.evaluate(el=>{
