@@ -86,7 +86,14 @@
   .hero .photoLead::before, .hero .photoLead::after { content:none; }
   .hero .photoLead .heroIntro { padding:clamp(14px,2.4vw,28px); }
   .hero .photoLead h1 { max-width:24em; margin:6px 0 8px; font-size:clamp(24px,5.6vw,50px); text-wrap:wrap; }
-  .hero .photoLead .heroLead { font-size:clamp(16px,2.7vw,24px); font-weight:800; }
+  .hero .photoLead .heroLead {
+    max-width:none; padding:clamp(12px,2vw,24px) clamp(10px,2vw,22px);
+    font-size:clamp(27px,8vw,58px); font-weight:900; line-height:1.08;
+    letter-spacing:-.035em; text-align:center; text-wrap:balance;
+  }
+  @media(min-width:1024px) {
+    .hero .photoLead .heroLead { font-size:clamp(46px,5.2vw,60px); }
+  }
   .hero .photoLead .heroPhoto {
     position:static; z-index:auto; width:100%; height:auto; margin:0; aspect-ratio:16/9;
   }
@@ -171,16 +178,15 @@
   <div class="hero"><div class="wrap">
     <div class="heroText"><div class="photoLead">
       <div class="heroIntro">
-        <div class="eyebrow">ON-SITE AT NMUK</div>
         <h1 id="adminHeroTitle">Finally, a garage service you’ve been waiting for</h1>
-        <p class="heroLead">We fix your car while you’re at work.</p>
       </div>
       <img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK">
+      <p class="heroLead">We fix your car while you’re at work.</p>
     </div>
       <ul class="homeBenefits" aria-label="Workshop benefits">
         <li class="tick">All makes and models</li>
         <li class="tick">No taking time off work</li>
-        <li class="tick">Convenient on-site workshop</li>
+        <li class="tick">We’re On site here at NMUK.</li>
         <li class="tick" id="adminHeroSubtitle">We’ve been trusted with the NMUK fleet for over 30 years.</li>
       </ul>
       <div class="cards heroCards">

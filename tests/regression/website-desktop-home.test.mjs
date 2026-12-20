@@ -37,17 +37,26 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
    const promise=page.getByText('We fix your car while you’re at work.',{exact:true});
    assert.equal(await promise.isVisible(),true);
    assert.equal(await promise.count(),1);
+   assert.equal(await page.getByText('ON-SITE AT NMUK',{exact:true}).count(),0);
+   assert.equal(await page.getByText('Convenient on-site workshop',{exact:true}).count(),0);
+   assert.equal(await page.getByText('We’re On site here at NMUK.',{exact:true}).isVisible(),true);
    assert.equal(await page.getByText('We’ve been trusted with the NMUK fleet for over 30 years.',{exact:true}).isVisible(),true);
    const img=page.locator('.heroPhoto');
    const geometry=await img.evaluate(el=>{
     const photo=el.getBoundingClientRect(),copy=el.parentElement.querySelector('.heroLead').getBoundingClientRect();
     const title=document.querySelector('#adminHeroTitle').getBoundingClientRect();
-    return {height:photo.height,photoTop:photo.top,copyTop:copy.top,copyBottom:copy.bottom,titleBottom:title.bottom,
+    const lead=el.parentElement.querySelector('.heroLead'),style=getComputedStyle(lead);
+    return {height:photo.height,photoTop:photo.top,photoBottom:photo.bottom,copyTop:copy.top,titleBottom:title.bottom,
+      copyWidth:copy.width,photoWidth:photo.width,copyFont:parseFloat(style.fontSize),
+      lines:Math.round((copy.height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom))/parseFloat(style.lineHeight)),
+      noOverflow:lead.scrollWidth<=lead.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth,
       visible:el.complete&&el.naturalWidth>0,tint:getComputedStyle(el.parentElement,'::after').content,
       hasBookingRow:getComputedStyle(document.querySelector('#top')).gridTemplateAreas.includes('booking')};
    });
    assert.ok(geometry.visible);
-   assert.ok(geometry.titleBottom<=geometry.copyTop&&geometry.copyBottom<=geometry.photoTop,JSON.stringify({width,geometry}));
+   assert.ok(geometry.titleBottom<=geometry.photoTop&&geometry.photoBottom<=geometry.copyTop,JSON.stringify({width,geometry}));
+   assert.ok(geometry.copyWidth>=geometry.photoWidth-1&&geometry.copyFont>=(desktop?46:27)&&geometry.noOverflow,JSON.stringify({width,geometry}));
+   assert.ok(geometry.lines<=(width===1440?1:2),JSON.stringify({width,geometry}));
    assert.equal(geometry.tint,'none');
    assert.equal(await page.locator('.bookingRegInput:visible').count(),desktop?1:2);
    assert.equal(await page.locator('#heroRegistration').isVisible(),true);
