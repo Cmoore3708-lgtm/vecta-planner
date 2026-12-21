@@ -181,16 +181,16 @@
     pointer-events: none;
   }
   .registrationBorderTrail rect {
-    stroke: #ff4049;
-    stroke-width: 4px;
+    stroke: #f63c49;
+    stroke-width: 2.4px;
     stroke-linecap: round;
     stroke-dasharray: 5.5 94.5;
-    filter: drop-shadow(0 0 4px #ff1529);
+    filter: drop-shadow(0 0 2px rgba(255, 42, 62, .55));
     opacity: 0;
   }
   @keyframes vecta-registration-border-travel {
     0% { stroke-dashoffset: 0; opacity: 0; }
-    7%, 93% { opacity: 1; }
+    7%, 93% { opacity: .75; }
     100% { stroke-dashoffset: -100; opacity: 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -231,15 +231,16 @@
     z-index: 2;
   }
   .serviceTileBorderTrail rect {
-    stroke: #62bf91;
-    stroke-width: 1px;
+    stroke: #72d4a1;
+    stroke-width: 1.65px;
     stroke-linecap: round;
-    stroke-dasharray: 4 96;
+    stroke-dasharray: 6 94;
+    filter: drop-shadow(0 0 1.5px rgba(65, 202, 133, .45));
     opacity: 0;
   }
   @keyframes vecta-service-tile-border-travel {
     0% { stroke-dashoffset: 0; opacity: 0; }
-    10%, 90% { opacity: .38; }
+    10%, 90% { opacity: .65; }
     100% { stroke-dashoffset: -100; opacity: 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
