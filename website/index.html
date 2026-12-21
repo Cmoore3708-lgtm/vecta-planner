@@ -168,16 +168,36 @@
 <link rel="stylesheet" href="/js/vecta-your-garage.css">
 <style id="home-registration-border">
   body :is(.heroText,.final) form.regBox.bookingRegForm {
-    border-color: #ff4c59;
-    box-shadow: 0 0 0 1px #ff4c5940, 0 0 9px #ff30402e;
+    position: relative;
+    border-color: #e4293d;
   }
-  @keyframes vecta-registration-border-pulse {
-    50% { border-color: #ff6873; box-shadow: 0 0 0 2px #ff4c596b, 0 0 18px #ff304065; }
+  .registrationBorderTrail {
+    display: none;
+    position: absolute;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    overflow: visible;
+    pointer-events: none;
+  }
+  .registrationBorderTrail rect {
+    stroke: #ff4049;
+    stroke-width: 4px;
+    stroke-linecap: round;
+    stroke-dasharray: 5.5 94.5;
+    filter: drop-shadow(0 0 4px #ff1529);
+    opacity: 0;
+  }
+  @keyframes vecta-registration-border-travel {
+    0% { stroke-dashoffset: 0; opacity: 0; }
+    7%, 93% { opacity: 1; }
+    100% { stroke-dashoffset: -100; opacity: 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    body :is(.heroText,.final) form.regBox.bookingRegForm.is-registration-visible:not(:focus-within) {
-      animation: vecta-registration-border-pulse 2.4s ease-in-out 2;
+    body :is(.heroText,.final) form.regBox.bookingRegForm.is-registration-visible:not(:focus-within) > .registrationBorderTrail {
+      display: block;
     }
+    .registrationBorderTrail rect { animation: vecta-registration-border-travel 2.4s linear 2; }
   }
 </style>
 <script>
@@ -185,11 +205,14 @@
     if (!('IntersectionObserver' in window)) return;
     const registrationPanels = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        entry.target.classList.toggle('is-registration-visible', entry.isIntersecting);
+        entry.target.classList.toggle('is-registration-visible', entry.intersectionRatio >= 0.25);
       }
     }, { threshold: 0.25 });
     document.querySelectorAll('.heroText form.regBox.bookingRegForm, .final form.regBox.bookingRegForm')
-      .forEach(panel => registrationPanels.observe(panel));
+      .forEach(panel => {
+        panel.insertAdjacentHTML('beforeend', '<svg class="registrationBorderTrail" aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx="16" pathLength="100" fill="none"></rect></svg>');
+        registrationPanels.observe(panel);
+      });
   }, { once: true });
 </script>
 </head>
