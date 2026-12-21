@@ -4,6 +4,7 @@ import '../../public/js/vecta-booking-rules.js';
 import {parseHTML} from 'linkedom';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {customerWork} from '../../lib/customer-portal.js';
 const source=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const gather=source.slice(source.indexOf('function gatherJob(id){'),source.indexOf('\nvar VECTA_DELETED_JOB_IDS_KEY'));
 const escape=text=>String(text??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
@@ -111,6 +112,8 @@ test('quote editor keeps actual oil approvals and customer decisions, even when 
   assert.match(saved,/Policy: sample/);
   assert.match(saved,/\[A1\] × 2/);
   assert.match(reopened.value,/Check the air box first/);
+  assert.match(customerWork(saved),/Check the air box first/);
+  assert.doesNotMatch(customerWork(saved),/Policy:|\[A1\]/);
   assert.doesNotMatch(reopened.value,/Policy:|\[A1\]/);
   const handWritten=render('Check cold start\nQuote: customer asks for a call');
   assert.equal(handWritten.hasAttribute('data-service-quote-source'),false);

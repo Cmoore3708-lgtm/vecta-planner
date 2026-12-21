@@ -143,10 +143,11 @@
         const previous=entries.at(-1)?.text?.trim()||'';
         if(previous.toLowerCase()===line.toLowerCase()||previous.toLowerCase().startsWith(line.toLowerCase()+','))continue;
       }
-      let text=original;
+      let text=original,quoteLine=false;
       if(inQuote){
         const oil=line.match(/^(.*?)\s*\[[^\]]+\] · Required ([\d.]+)L(?:; charged [\d.]+L)?$/i);
         const part=line.match(/^(.*?)\s*\[[^\]]+\]\s*×\s*([\d.]+)$/);
+        quoteLine=!!(oil||part||/^Oil specification: /i.test(line)||/ · Confirm grade and fill before fitting$/i.test(line));
         if(oil){
           const grade=oil[1].match(/\b\d{1,2}W\s*[-–]?\s*\d{2}\b/i);
           text='Engine oil: '+(grade?grade[0].replace(/W\s*[-–]?\s*/i,'W-'):oil[1])+' · '+oil[2]+' L required';
@@ -156,7 +157,7 @@
         }
       }
       text=customerBrakeFluidWork(text);
-      if(text.trim()||entries.at(-1)?.text.trim())entries.push({text,original,inQuote});
+      if(text.trim()||entries.at(-1)?.text.trim())entries.push({text,original,quoteLine});
     }
     if(entries.at(-1)?.text.trim()==='')entries.pop();
     return {source,entries,metadata,text:entries.map(row=>row.text).join('\n')};
@@ -174,14 +175,15 @@
       available.get(row.text).push(row);
     }
     const edited=String(editor.value||'').split(/\r?\n/).map(line=>({line,match:available.get(line)?.shift()}));
-    const first=edited.findIndex(row=>row.match?.inQuote),last=edited.findLastIndex(row=>row.match?.inQuote);
+    const quote=[...view.metadata,...edited.filter(row=>row.match?.quoteLine).map(row=>row.match.original)];
     const output=[];
-    edited.forEach(({line,match},i)=>{
-      if(i===first)output.push('',...view.metadata);
-      if(i===last+1&&last>=0)output.push('');
-      if(i<first||i>last||line.trim())output.push(match?.original??line);
-    });
-    if(first<0)output.push('',...view.metadata);
+    let restored=false;
+    for(const {line,match} of edited){
+      if(match?.quoteLine){
+        if(!restored){output.push('',...quote,'');restored=true;}
+      }else output.push(match?.original??line);
+    }
+    if(!restored)output.push('',...quote);
     return output.join('\n').replace(/\n{3,}/g,'\n\n').trim();
   }
 
