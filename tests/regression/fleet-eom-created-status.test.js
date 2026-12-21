@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 
-test('month-end only ticks existing non-void invoices for the selected customer and month',()=>{
+test('month-end keeps existing non-void invoices visible and hides inactive income streams',()=>{
  const html=fs.readFileSync('index.html','utf8');
  const app={invoices:[
   {id:'1',fleet_customer:'NMUK',fleet_month:'2026-11',status:'draft',invoice_number:'EX1'},
@@ -24,10 +24,10 @@ test('month-end only ticks existing non-void invoices for the selected customer 
  const before=JSON.stringify(app);
  const nov=render();
  assert.deepEqual([...nov.querySelectorAll('.fleetEomCustomerHead span')].map(e=>e.textContent),['Customer / income stream','Jobs','Total ex VAT','Invoice created','Invoice email']);
- assert.deepEqual(values(nov),['✓','','']);
+ assert.deepEqual(values(nov),['✓']);
  assert.equal(nov.querySelector('[data-eom-customer="NMUK"] .fleetEomStatus').getAttribute('aria-label'),'Invoice created');
- assert.equal(nov.querySelector('[data-eom-customer="Staff"] .fleetEomStatus').getAttribute('aria-label'),'Invoice not created');
+ assert.equal(nov.querySelector('[data-eom-customer="Staff"]'),null);
  c.fleetEomMonth='2026-10';
- assert.deepEqual(values(render()),['','✓','']);
+ assert.deepEqual(values(render()),['✓']);
  assert.equal(JSON.stringify(app),before);
 });
