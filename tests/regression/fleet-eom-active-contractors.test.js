@@ -21,6 +21,7 @@ test('month-end summary hides income streams with no invoiceable work', () => {
   const rows = [
     { customer: 'NKC', amount: 50, date: '2026-11-25', job: { id: 'dl', registration: 'DL21SZG' } },
     { customer: 'NKC', amount: 50, date: '2026-11-26', job: { id: 'dy', registration: 'DY21KZM' } },
+    { customer: 'Staff', amount: 200, date: '2026-11-27', job: { id: 'staff', registration: 'STAFF1' } },
   ];
   const context = vm.createContext({
     fleetEomMonth: '2026-11',
@@ -41,6 +42,9 @@ test('month-end summary hides income streams with no invoiceable work', () => {
   assert.match(output, /j\.hickman@nkc-europe\.com/);
   assert.doesNotMatch(output, /data-eom-customer="Jack"/);
   assert.doesNotMatch(output, /data-eom-customer="NMUK"|data-eom-customer="Staff"/);
+  assert.match(output, /<small>Completed jobs<\/small><strong>2<\/strong>/);
+  assert.match(output, /<small>Total ex VAT<\/small><strong>£100\.00<\/strong>/);
+  assert.doesNotMatch(output, /STAFF1|£200\.00/);
 });
 
 test('saved invoice rows remain available even if their live jobs are unavailable', () => {
@@ -81,4 +85,14 @@ test('latest allocated contractor job corrects a stale contact email', () => {
   assert.equal(context.fleetEomCustomerEmail('NKC'), 'j.hickman@nkc-europe.com');
   context.fleetCustomerProfiles.NKC.invoiceEmail = 'accounts@nkc.example';
   assert.equal(context.fleetEomCustomerEmail('NKC'), 'accounts@nkc.example');
+});
+
+
+test('legacy Jack contractor allocation is canonicalised to NKC', () => {
+  const context = vm.createContext({
+    financeLegacyAllocation: () => ({ type: 'Contractor', name: 'Jack' }),
+    financeCanonicalCustomer: value => String(value || '').trim(),
+  });
+  vm.runInContext(functionSource('fleetIncomeCustomerForJob'), context);
+  assert.equal(context.fleetIncomeCustomerForJob({ customer_name: 'Jack' }), 'NKC');
 });
