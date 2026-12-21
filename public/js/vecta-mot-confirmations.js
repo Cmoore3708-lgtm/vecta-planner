@@ -1,3 +1,5 @@
+import {startUnconfirmedMotReminder} from './vecta-unconfirmed-mot.js';
+
 // Confirmation data is separate from job saves: dragging or editing a card must
 // never overwrite a garage confirmation or alter invoicing/completion state.
 export function motBookingStatus(job,events,jobs){
@@ -31,7 +33,7 @@ export function earlierMotCandidates(jobs,events){
 }
 
 if(typeof window!=='undefined'){
- const key='vecta:mot-confirmations:v1',attempts=new Map(),inFlight=new Map();let events=[],firstRefresh=true,refreshing=null;
+ const key='vecta:mot-confirmations:v1',attempts=new Map(),inFlight=new Map();let events=[],firstRefresh=true,refreshing=null,lastFreshFeed=0;
  try{events=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(events))events=[]}catch{}
  function remember(){try{localStorage.setItem(key,JSON.stringify(events))}catch{}}
  async function recheck(jobId){
@@ -51,6 +53,8 @@ if(typeof window!=='undefined'){
   inFlight.set(jobId,pending);return pending;
  }
  window.VectaMotBookings={status:job=>motBookingStatus(job,events,window.vectaMotBookingState?.().jobs||[]),recheck};
+ const checkOutstanding=startUnconfirmedMotReminder(window,()=>lastFreshFeed&&Date.now()-lastFreshFeed<90000
+   ?job=>motBookingStatus(job,events,window.vectaMotBookingState?.().jobs||[]):null);
  async function refresh(){
   if(document.hidden||!navigator.onLine)return;
   if(refreshing)return refreshing;
@@ -59,6 +63,7 @@ if(typeof window!=='undefined'){
     const response=await fetch('/api/mot-confirmations',{credentials:'same-origin',cache:'no-store'});if(!response.ok)return;
     const data=await response.json();if(!Array.isArray(data.events))return;
     const changed=JSON.stringify(events)!==JSON.stringify(data.events);events=data.events;remember();
+    lastFreshFeed=data.configured===true?Date.now():0;checkOutstanding?.();
     if(changed||firstRefresh){firstRefresh=false;window.vectaMotBookingState?.().render();}
     // Also catch jobs created on another device or uploaded after offline use.
     // Only retained unmatched emails trigger a recheck; throttle unresolved ones.
