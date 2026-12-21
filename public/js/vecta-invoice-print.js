@@ -74,7 +74,7 @@
     const page=sheet.querySelector('.invoicePrintPage'),markup=page.outerHTML;
     const title=(page.dataset?.invoiceDocumentTitle||'VECTA Invoice').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const loaded=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=()=>reject(Error('Invoice print document could not load'));});
-    frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><base href="'+root.location.origin+'/"><title>'+title+'</title><link rel="stylesheet" href="/js/vecta-customer-invoice.css?v=20261221-one-page-fit"></head><body><main class="printSheet">'+markup+'</main></body></html>';
+    frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><base href="'+root.location.origin+'/"><title>'+title+'</title><link rel="stylesheet" href="/js/vecta-customer-invoice.css?v=20261221-one-page-fit-v2"></head><body><main class="printSheet">'+markup+'</main></body></html>';
     doc.body.appendChild(frame);
     try{
       await loaded;
@@ -107,11 +107,11 @@
     if(!page?.style)return 14;
     const width=Number(page.getBoundingClientRect?.().width||page.clientWidth||0),target=width*276/190;
     let selected=14;
-    for(let size=14;size>=9.5;size-=.5){
+    for(let size=14;size>=8;size-=.5){
       selected=size;
       page.style.setProperty('--invoice-work-description-size',size+'px');
-      page.style.setProperty('--invoice-table-font-size',Math.max(10,size-2)+'px');
-      page.style.setProperty('--invoice-work-cell-padding-y',Math.max(6,10-(14-size)*.8)+'px');
+      page.style.setProperty('--invoice-table-font-size',Math.max(9,size-2)+'px');
+      page.style.setProperty('--invoice-work-cell-padding-y',Math.max(4,10-(14-size))+'px');
       if(!target||Number(page.scrollHeight||0)<=target+1)break;
     }
     return selected;
