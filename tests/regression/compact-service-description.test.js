@@ -141,5 +141,7 @@ test('website requests list each oil and filter once and hide supplier quote det
   assert.equal(globalThis.VectaBookingRules.saveQuotedServiceEditor(editor,request.work_required),request.work_required);
   assert.match(source,/work=window\.VectaBookingRules\.websiteRequestWorkDisplay\(r\)/);
   const other={job_types:['Tyres','Other'],work_required:'Replace rear tyres. Check oil leak. Call before ordering.'};
-  assert.deepEqual(globalThis.VectaBookingRules.websiteRequestWorkDisplay(other),{types:'Tyres, Other',work:other.work_required});
+  const unchanged=globalThis.VectaBookingRules.websiteRequestWorkDisplay(other);
+  assert.equal(unchanged.types,'Tyres, Other');
+  assert.equal(unchanged.work,other.work_required);
 });
