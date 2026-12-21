@@ -168,22 +168,31 @@
 <link rel="stylesheet" href="/js/vecta-your-garage.css">
 <style id="home-border-glow">
   body :is(.heroText,.final) form.regBox.bookingRegForm { border-color: #e4293d; }
+  .heroCards .bookingWorkCard { position: relative; }
   .heroCards .bookingWorkCard:not(.selected) {
     box-shadow: 0 0 0 1px rgba(102, 199, 156, .18), 0 0 10px rgba(76, 194, 139, .23);
   }
+  .heroCards .bookingWorkCard::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .heroCards .bookingWorkCard:is(.selected,:focus-visible)::after { visibility: hidden; }
   @keyframes vecta-registration-glow {
     0%, 100% { box-shadow: 0 0 0 1px rgba(241, 54, 73, .10), 0 0 5px rgba(241, 54, 73, .10); }
     50% { box-shadow: 0 0 0 2px rgba(241, 54, 73, .24), 0 0 15px rgba(241, 54, 73, .36); }
   }
   @keyframes vecta-service-tile-glow {
-    0%, 100% { box-shadow: 0 0 0 1px rgba(102, 199, 156, .18), 0 0 10px rgba(76, 194, 139, .23); }
-    50% { box-shadow: 0 0 0 2px rgba(120, 232, 177, .28), 0 0 15px rgba(95, 221, 160, .39); }
+    0%, 100% { box-shadow: 0 0 0 1px transparent, 0 0 10px transparent; }
+    50% { box-shadow: 0 0 0 2px rgba(120, 232, 177, .15), 0 0 15px rgba(95, 221, 160, .24); }
   }
   @media (prefers-reduced-motion: no-preference) {
     body :is(.heroText,.final) form.regBox.bookingRegForm.is-glow-visible:not(:focus-within) {
       animation: vecta-registration-glow 2.5s ease-in-out 2;
     }
-    .heroCards.is-glow-visible .bookingWorkCard:not(.selected):not(:focus-visible) {
+    .heroCards.is-glow-visible .bookingWorkCard::after {
       animation: vecta-service-tile-glow 2.5s ease-in-out 2;
     }
   }
