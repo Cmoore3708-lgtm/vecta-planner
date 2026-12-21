@@ -197,7 +197,7 @@
     body :is(.heroText,.final) form.regBox.bookingRegForm.is-registration-visible:not(:focus-within) > .registrationBorderTrail {
       display: block;
     }
-    .registrationBorderTrail rect { animation: vecta-registration-border-travel 2.4s linear 2; }
+    .registrationBorderTrail rect { animation: vecta-registration-border-travel 2.4s linear 4; }
   }
 </style>
 <script>
@@ -245,7 +245,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     .heroCards.is-tile-group-visible .bookingWorkCard > .serviceTileBorderTrail { display: block; }
-    .serviceTileBorderTrail rect { animation: vecta-service-tile-border-travel 2.4s linear; }
+    .serviceTileBorderTrail rect { animation: vecta-service-tile-border-travel 2.4s linear 4; }
     .heroCards .bookingWorkCard:is(.selected,:focus-visible) > .serviceTileBorderTrail { visibility: hidden; }
   }
 </style>
