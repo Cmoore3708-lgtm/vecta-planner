@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const gather=source.slice(source.indexOf('function gatherJob(id){'),source.indexOf('\nvar VECTA_DELETED_JOB_IDS_KEY'));
-const escape=text=>String(text??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const escape=text=>String(text??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
 const {serviceCardDescription:format}=globalThis.VectaBookingRules;
 const offer='MOT + Service offer: £5 discount.';
 const quote='Service price agreed: £130.00 including VAT.\nQuote: sample · Policy: sample\nOil specification: GSF vehicle-applied oil recommendation\nComma SYNER-Z 5W-30 - 5L [SYZ5L] · Required 5L; charged 5L\nDriveTec Oil Filter - Insert Filter [L11.0221] × 1';
@@ -47,22 +47,23 @@ test('editing compact service cards saves the entire quote and edited instructio
       vm.runInContext(gather,ctx);
       return {document,input,save:()=>ctx.gatherJob(record.id)};
     };
-    const work=setup(saved),summary=work.document.querySelector('[data-service-description-summary]');
-    assert.ok(summary.hasAttribute('readonly'));
-    assert.doesNotMatch(summary.value,/SYZ5L|£130|Quote: sample|L11.0221/);
-    assert.equal(work.input.closest('details').hasAttribute('open'),false);
-    summary.value='Only a summary';
+    const work=setup(saved);
+    assert.equal(work.document.querySelector('[data-service-description-summary],details'),null);
+    assert.match(work.input.value,/Check cold start/);
+    assert.match(work.input.value,/Engine oil: 5W-30 · 5 L required/);
+    assert.match(work.input.value,/Oil Filter - Insert Filter/);
+    assert.doesNotMatch(work.input.value,/SYZ5L|£130|Quote: sample|L11.0221|Oil specification|charged/);
     assert.equal(work.save().work_required,raw);
     work.input.value=work.input.value.replace('Check cold start','Check for a rattle at cold start')+'\nCall before ordering extras';
-    globalThis.VectaBookingRules.refreshServiceDescriptionSummary(work.input,type);
-    assert.match(summary.value,/Check for a rattle at cold start|Call before ordering extras/);
     const persisted=JSON.parse(JSON.stringify(work.save()));
-    assert.equal(persisted.work_required,raw.replace('Check cold start','Check for a rattle at cold start')+'\nCall before ordering extras');
+    assert.match(persisted.work_required,/Quote: sample · Policy: sample/);
+    assert.match(persisted.work_required,/\[SYZ5L\] · Required 5L; charged 5L/);
+    assert.match(persisted.work_required,/Check for a rattle at cold start/);
     assert.equal(persisted.amount_quoted,130);
     const reopened=setup(persisted);
-    assert.equal(reopened.input.value,persisted.work_required);
+    assert.match(reopened.input.value,/Call before ordering extras/);
+    assert.doesNotMatch(reopened.input.value,/SYZ5L|£130|Quote: sample|L11.0221/);
     assert.equal(reopened.save().work_required,persisted.work_required);
-    assert.doesNotMatch(reopened.document.querySelector('[data-service-description-summary]').value,/SYZ5L|£130|L11.0221/);
     const mechanic=setup(persisted,true);
     assert.equal(mechanic.document.querySelector('[data-full-service-editor], details'),null);
     assert.doesNotMatch(mechanic.document.toString(),/SYZ5L|£130|L11.0221/);
@@ -74,7 +75,7 @@ test('tapping the compact description opens and focuses the editable field; mech
   const {window,document}=parseHTML('<main id="jobModal"></main>');
   const helpers=readFileSync(new URL('../../public/js/vecta-booking-rules.js',import.meta.url),'utf8');
   vm.runInNewContext(helpers,{window,queueMicrotask});
-  const job={id:'editable-service',job_type:'Full Service',work_required:'Full Service\n\n'+quote};
+  const job={id:'editable-service',job_type:'Full Service',work_required:'Full Service\n\nBooking guide total: £180.00 including VAT.\nGuide price based on engine size.'};
   const root=document.querySelector('main');
   for(const mechanic of [false,true]){
     root.innerHTML=window.VectaBookingRules.jobDescriptionSection(job,mechanic?{editor:'Read only'}:null,true,()=>'',()=>'',escape);
@@ -94,4 +95,24 @@ test('tapping the compact description opens and focuses the editable field; mech
     assert.equal(details.open,true);
     assert.equal(focused,2);
   }
+});
+
+
+test('quote editor keeps actual oil approvals and customer decisions, even when work is edited between quoted parts',()=>{
+  const render=work=>parseHTML(globalThis.VectaBookingRules.jobDescriptionSection({work_required:work,job_type:'Interim Service'},null,true,()=>'',()=>'',escape)).document.getElementById('job_work_required');
+  const raw='NEVOS vehicle: NO\nCurrent mileage unknown.\nInterim Service, oil, oil filter, air filter, rear pads.\nInterim Service\n\n'+quote.replace('GSF vehicle-applied oil recommendation','VW 507 00')+'\nBosch Air Filter [A1] × 2\n\nBrake fluid — Customer declined replacement.';
+  const input=render(raw);
+  assert.match(input.value,/Oil specification: VW 507 00/);
+  assert.match(input.value,/Air Filter × 2/);
+  assert.match(input.value,/Brake fluid — Customer declined replacement/);
+  assert.doesNotMatch(input.value,/NEVOS|mileage unknown|\nInterim Service\n|Quote:|Policy:|\[A1\]/);
+  input.value=input.value.replace('Air Filter × 2','Check the air box first\n\nAir Filter × 2');
+  const saved=globalThis.VectaBookingRules.saveQuotedServiceEditor(input,raw),reopened=render(saved);
+  assert.match(saved,/Policy: sample/);
+  assert.match(saved,/\[A1\] × 2/);
+  assert.match(reopened.value,/Check the air box first/);
+  assert.doesNotMatch(reopened.value,/Policy:|\[A1\]/);
+  const handWritten=render('Check cold start\nQuote: customer asks for a call');
+  assert.equal(handWritten.hasAttribute('data-service-quote-source'),false);
+  assert.match(handWritten.value,/Quote: customer asks for a call/);
 });

@@ -121,12 +121,78 @@
     return mechanic?mechanicWorkLines(result.join('\n')):result.join('\n');
   }
 
+  // The generated quote is evidence for parts and invoicing, not workshop
+  // instructions. Show a concise editable view without rewriting saved jobs
+  // on open, or removing the hidden quote metadata when an instruction changes.
+  function quotedServiceEditor(raw){
+    const source=String(raw||''),lines=source.split(/\r?\n/),entries=[],metadata=[];
+    const price=/^Service (?:guide price|price agreed): £[\d,.]+(?: estimated)? including VAT\.$/i;
+    const guide=/^Guide price — includes estimated parts costs\.$/i;
+    const reference=/^Quote: \S+ · Policy: \S+$/i;
+    const supplier=/^Oil specification: GSF vehicle-applied oil recommendation\.?$/i;
+    const start=lines.findIndex((line,i)=>price.test(line.trim())&&reference.test((lines[i+(guide.test((lines[i+1]||'').trim())?2:1)]||'').trim()));
+    if(start<0)return null;
+    let inQuote=false;
+    for(let i=0;i<lines.length;i++){
+      const original=lines[i],line=original.trim();
+      if(i===start)inQuote=true;
+      else if(!line)inQuote=false;
+      if(inQuote&&(i===start||guide.test(line)||reference.test(line)||supplier.test(line))){metadata.push(original);continue;}
+      if(/^(?:NEVOS vehicle: NO|Current mileage unknown\.(?: Check mileage on arrival and carry out the selected (?:VECTA )?service package\. Discuss additional items separately\.)?)$/i.test(line))continue;
+      if(/^(?:Full Service|Interim Service|Oil & Filter Change)$/i.test(line)){
+        const previous=entries.at(-1)?.text?.trim()||'';
+        if(previous.toLowerCase()===line.toLowerCase()||previous.toLowerCase().startsWith(line.toLowerCase()+','))continue;
+      }
+      let text=original;
+      if(inQuote){
+        const oil=line.match(/^(.*?)\s*\[[^\]]+\] · Required ([\d.]+)L(?:; charged [\d.]+L)?$/i);
+        const part=line.match(/^(.*?)\s*\[[^\]]+\]\s*×\s*([\d.]+)$/);
+        if(oil){
+          const grade=oil[1].match(/\b\d{1,2}W\s*[-–]?\s*\d{2}\b/i);
+          text='Engine oil: '+(grade?grade[0].replace(/W\s*[-–]?\s*/i,'W-'):oil[1])+' · '+oil[2]+' L required';
+        }else if(part){
+          const filter=part[1].match(/\b(?:Oil|Air|Cabin|Pollen|Fuel) Filter\b.*/i);
+          text=(filter?filter[0]:part[1])+(Number(part[2])===1?'':' × '+part[2]);
+        }
+      }
+      text=customerBrakeFluidWork(text);
+      if(text.trim()||entries.at(-1)?.text.trim())entries.push({text,original,inQuote});
+    }
+    if(entries.at(-1)?.text.trim()==='')entries.pop();
+    return {source,entries,metadata,text:entries.map(row=>row.text).join('\n')};
+  }
+
+  function saveQuotedServiceEditor(editor,savedWork){
+    const encoded=editor.getAttribute?.('data-service-quote-source');
+    if(!encoded)return preserveBrakeFluidInstruction(editor.value,savedWork);
+    const view=quotedServiceEditor(decodeURIComponent(encoded));
+    if(!view)return preserveBrakeFluidInstruction(editor.value,savedWork);
+    if(editor.value===view.text)return view.source;
+    const available=new Map();
+    for(const row of view.entries){
+      if(!available.has(row.text))available.set(row.text,[]);
+      available.get(row.text).push(row);
+    }
+    const edited=String(editor.value||'').split(/\r?\n/).map(line=>({line,match:available.get(line)?.shift()}));
+    const first=edited.findIndex(row=>row.match?.inQuote),last=edited.findLastIndex(row=>row.match?.inQuote);
+    const output=[];
+    edited.forEach(({line,match},i)=>{
+      if(i===first)output.push('',...view.metadata);
+      if(i===last+1&&last>=0)output.push('');
+      if(i<first||i>last||line.trim())output.push(match?.original??line);
+    });
+    if(first<0)output.push('',...view.metadata);
+    return output.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+
   function jobDescriptionSection(j,mechanicWork,website,dashboardTitleEditorHtml,jobPartsRangeWorkHtml,esc){
     var compactServiceWork=serviceCardDescription(j.work_required,j.job_type,!!mechanicWork,j.fuel_type);
-    var compactOwner=!mechanicWork&&compactServiceWork!==null;
+    var quotedEditor=!mechanicWork&&quotedServiceEditor(j.work_required);
+    var compactOwner=!mechanicWork&&!quotedEditor&&compactServiceWork!==null;
     var ordinaryWork=compactServiceWork??(mechanicWork?mechanicWork.editor:(website?bookingWorkDescription(j.work_required||''):(j.work_required||'')));
     if(!mechanicWork)ordinaryWork=customerBrakeFluidWork(ordinaryWork);
     var editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer"'+(mechanicWork?' readonly':'')+(compactOwner?' data-full-service-editor':'')+' required>'+esc(compactOwner?customerBrakeFluidWork(j.work_required):ordinaryWork)+'</textarea>';
+    if(quotedEditor)editor='<textarea id="job_work_required" aria-label="Job description — Readable by customer" data-service-quote-source="'+esc(encodeURIComponent(quotedEditor.source))+'" rows="6" required>'+esc(quotedEditor.text)+'</textarea>';
     if(compactOwner)editor='<textarea data-service-description-summary aria-label="Service summary. Tap to edit the full description." rows="6" readonly>'+esc(compactServiceWork)+'</textarea><details data-full-service-description><summary>Edit full description</summary>'+editor+'</details>';
     return '<section class="jobFormSection jobWorkSection"><div class="jobFormSectionHead"><span class="jobSectionNumber">2</span><div><h3>Job description <span class="customerReadableLabel">Readable by customer</span></h3><p>'+ (mechanicWork?'Read only — use Workshop notes.':'Saved changes appear on the customer\'s progress screen.') +'</p></div></div><div class="formGrid jobFormGrid jobSectionGrid">'+(mechanicWork?'':dashboardTitleEditorHtml(j))+'<div class="field wide">'+editor+'</div></div>'+(compactServiceWork==null&&mechanicWork&&mechanicWork.details?'<div class="mechanicJobDescription">'+esc(mechanicWork.details)+'</div>':'')+jobPartsRangeWorkHtml(j)+'</section>';
   }
@@ -340,6 +406,7 @@ function mechanicWorkLines(text){
     bookedTyreLine:bookedTyreLine,bookedTyreOverlap:bookedTyreOverlap,
     refreshServiceDescriptionSummary:refreshServiceDescriptionSummary,
     serviceCardDescription:serviceCardDescription,
+    saveQuotedServiceEditor:saveQuotedServiceEditor,
     mechanicWorkLines:mechanicWorkLines,
     mechanicServiceSummary:mechanicServiceSummary,
     customerPartsLabel:customerPartsLabel,
