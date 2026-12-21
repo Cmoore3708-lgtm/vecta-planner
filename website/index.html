@@ -166,6 +166,32 @@
   }
 </style>
 <link rel="stylesheet" href="/js/vecta-your-garage.css">
+<style id="home-registration-border">
+  body :is(.heroText,.final) form.regBox.bookingRegForm {
+    border-color: #ff4c59;
+    box-shadow: 0 0 0 1px #ff4c5940, 0 0 9px #ff30402e;
+  }
+  @keyframes vecta-registration-border-pulse {
+    50% { border-color: #ff6873; box-shadow: 0 0 0 2px #ff4c596b, 0 0 18px #ff304065; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    body :is(.heroText,.final) form.regBox.bookingRegForm.is-registration-visible:not(:focus-within) {
+      animation: vecta-registration-border-pulse 2.4s ease-in-out 2;
+    }
+  }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!('IntersectionObserver' in window)) return;
+    const registrationPanels = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.classList.toggle('is-registration-visible', entry.isIntersecting);
+      }
+    }, { threshold: 0.25 });
+    document.querySelectorAll('.heroText form.regBox.bookingRegForm, .final form.regBox.bookingRegForm')
+      .forEach(panel => registrationPanels.observe(panel));
+  }, { once: true });
+</script>
 </head>
 <body>
 <header class="siteHeader">
