@@ -241,20 +241,22 @@
     100% { stroke-dashoffset: -100; opacity: 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .heroCards .bookingWorkCard.is-tile-visible:not(.selected):not(:focus-visible) > .serviceTileBorderTrail { display: block; }
-    .serviceTileBorderTrail rect { animation: vecta-service-tile-border-travel 2.4s linear var(--tile-travel-delay, 0s); }
+    .heroCards.is-tile-group-visible .bookingWorkCard > .serviceTileBorderTrail { display: block; }
+    .serviceTileBorderTrail rect { animation: vecta-service-tile-border-travel 2.4s linear; }
+    .heroCards .bookingWorkCard:is(.selected,:focus-visible) > .serviceTileBorderTrail { visibility: hidden; }
   }
 </style>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     if (!('IntersectionObserver' in window)) return;
-    const tiles = new IntersectionObserver(entries => {
-      for (const entry of entries) entry.target.classList.toggle('is-tile-visible', entry.intersectionRatio >= 0.35);
+    const tileGroups = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.classList.toggle('is-tile-group-visible', entry.intersectionRatio >= 0.35);
     }, { threshold: 0.35 });
-    document.querySelectorAll('.heroCards .bookingWorkCard').forEach((tile, index) => {
-      tile.style.setProperty('--tile-travel-delay', (index * 0.55) + 's');
-      tile.insertAdjacentHTML('beforeend', '<svg class="serviceTileBorderTrail" aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect></svg>');
-      tiles.observe(tile);
+    document.querySelectorAll('.heroCards').forEach(group => {
+      group.querySelectorAll('.bookingWorkCard').forEach(tile => {
+        tile.insertAdjacentHTML('beforeend', '<svg class="serviceTileBorderTrail" aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect></svg>');
+      });
+      tileGroups.observe(group);
     });
   }, { once: true });
 </script>
