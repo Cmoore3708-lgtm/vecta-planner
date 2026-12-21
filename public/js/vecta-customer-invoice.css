@@ -33,13 +33,13 @@ html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:12
 .printCustomerTop{font-size:12px;font-weight:normal;margin-top:14px;line-height:1.45}
 .printCustomerTop>b{display:block;font-size:11px;margin-bottom:4px}
 .printCustomerAddress{white-space:normal}
-.printTable{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+.printTable{width:100%;border-collapse:collapse;table-layout:fixed;font-size:var(--invoice-table-font-size,12px)}
 .printTable th{padding:9px 8px;text-align:left;border-bottom:1px solid #8c939b;background:#f3f4f6;font-size:11px}
-.printTable th:first-child{width:66%}
-.printTable th:nth-child(2){width:21%;text-align:right}
-.printTable th:last-child{width:13%;text-align:right}
-.printTable td{padding:10px 8px;vertical-align:top;border-bottom:1px solid #e1e4e8;overflow-wrap:anywhere;white-space:pre-wrap}
-.printTable td:first-child{font-weight:normal;font-size:var(--invoice-work-description-size,14px)}
+.printTable th:first-child{width:72%}
+.printTable th:nth-child(2){width:17%;text-align:right}
+.printTable th:last-child{width:11%;text-align:right}
+.printTable td{padding:var(--invoice-work-cell-padding-y,10px) 8px;vertical-align:top;border-bottom:1px solid #e1e4e8;overflow-wrap:anywhere;white-space:pre-wrap}
+.printTable td:first-child{font-weight:normal;font-size:var(--invoice-work-description-size,14px);line-height:1.3}
 .printTable td:nth-child(2),.printTable td:last-child,.right{text-align:right}
 .invoiceBottomBlock{display:flex;flex-direction:column;margin-top:auto;padding-top:16px;break-inside:avoid;page-break-inside:avoid;flex-shrink:0}
 .printTotals{width:270px;margin:0 0 0 auto;padding:8px 0;font-size:13px;break-inside:avoid}
