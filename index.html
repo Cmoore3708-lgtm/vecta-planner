@@ -13698,6 +13698,12 @@ function plannerHtml(){
 
 /* v236: restored original core planner/job-card helpers removed during layout amendments */
 window.vectaMotBookingState=function(){return {jobs:app.jobs,render:render,refresh:scheduleCloudRefresh}};
+window.vectaOutstandingWebsiteMotState=function(){return {
+  ready:vectaCloudReachable===true&&!document.body.classList.contains('vectaStartupLoading'),
+  jobs:app.jobs,requests:app.websiteRequests,
+  open:function(row){if(row.jobId)openJobModal(row.jobId);else if(row.requestId)createJobFromWebsiteRequest(row.requestId)}
+}};
+
 function motConfirmationPresentation(j){var status=window.VectaMotBookings?window.VectaMotBookings.status(j):{confirmed:false,review:false};return {attributes:status.confirmed?' style="color:#15803d!important;background:#f0fdf4;border-color:#86efac" title="MOT confirmed — booking '+esc(status.reference)+'"':status.review?' title="MOT booking needs checking — confirmation does not match a unique planner job"':' title="MOT not yet confirmed by the garage"',tick:status.confirmed?' ✓':status.review?' ⚠':''}}
 function mobileMotAppointmentHtml(j){var time=motTimeFromJob(j),confirmation=motConfirmationPresentation(j);return hasMotJobType(j)&&time?'<span class="mobileMotAppointment"'+confirmation.attributes+' aria-label="MOT appointment time '+esc(time)+confirmation.tick+'">MOT '+esc(time)+confirmation.tick+'</span>':''}
 function mobileJobCategoryLabel(j){

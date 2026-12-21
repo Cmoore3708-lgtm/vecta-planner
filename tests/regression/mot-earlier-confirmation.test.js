@@ -63,11 +63,11 @@ test('dashboard catches earlier emails after offline sync and ignores superseded
  const unallocated={...job,technician:'Unallocated'};assert.deepEqual(earlierMotCandidates([unallocated],[saved]),[unallocated]);
 });
 test('browser recheck is deduplicated, refreshes allocated jobs and does not interrupt saving on failure',async()=>{
- const source=readFileSync(new URL('../../public/js/vecta-mot-confirmations.js',import.meta.url),'utf8').replaceAll('export function','function');
+ const source=readFileSync(new URL('../../public/js/vecta-mot-confirmations.js',import.meta.url),'utf8').replace(/^import .*;\n/m,'').replaceAll('export function','function');
  let requests=0,renders=0,refreshes=0,release;
  const gate=new Promise(resolve=>release=resolve),state={jobs:[job],render(){renders++},refresh(){refreshes++}};
  const window={vectaMotBookingState:()=>state,addEventListener(){}};
- const context={window,document:{hidden:true,addEventListener(){}},navigator:{onLine:true},localStorage:{getItem:()=>JSON.stringify([saved]),setItem(){}},setInterval(){},fetch:async(url,options)=>{
+ const context={window,startUnconfirmedMotReminder(){},document:{hidden:true,addEventListener(){}},navigator:{onLine:true},localStorage:{getItem:()=>JSON.stringify([saved]),setItem(){}},setInterval(){},fetch:async(url,options)=>{
   requests++;assert.equal(options.method,'PUT');assert.deepEqual(JSON.parse(options.body),{job_id:id});await gate;
   return {ok:true,json:async()=>({matched:true,event:{...saved,state:'confirmed',allocation_status:'allocated',confirmation_mode:'existing_appointment',job_id:id}})};
  }};
