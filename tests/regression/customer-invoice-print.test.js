@@ -52,3 +52,19 @@ test('work description stays readable independently of the fixed compact bank fo
  assert.equal(line.style.fontSize,'10px');assert.equal(document.querySelector('.invoicePrintPage').style.getPropertyValue('--invoice-work-description-size'),'14px');
  assert.match(readFileSync('public/js/vecta-customer-invoice.css','utf8'),/\.printTable td:first-child\{[^}]*font-size:var\(--invoice-work-description-size,14px\)/);
 });
+
+test('dense invoices reduce work text only as far as needed to stay on one A4 page',()=>{
+ const source=readFileSync('public/js/vecta-invoice-print.js','utf8'),properties={};
+ const page={clientWidth:718,getBoundingClientRect:()=>({width:718}),style:{setProperty:(name,value)=>properties[name]=value}};
+ Object.defineProperty(page,'scrollHeight',{get(){return 1060-(14-parseFloat(properties['--invoice-work-description-size']||14))*18;}});
+ const context={};vm.runInNewContext(source,{globalThis:context});
+ assert.equal(context.VectaInvoicePrint.fitInvoiceToPage(page),13);
+ assert.equal(properties['--invoice-work-description-size'],'13px');
+ assert.equal(properties['--invoice-table-font-size'],'11px');
+ assert.equal(properties['--invoice-work-cell-padding-y'],'9.2px');
+ page.getBoundingClientRect=()=>({width:0});page.clientWidth=0;
+ assert.equal(context.VectaInvoicePrint.fitInvoiceToPage(page),14,'unmeasured previews keep the normal readable size');
+ const css=readFileSync('public/js/vecta-customer-invoice.css','utf8');
+ assert.match(css,/\.printTable th:first-child\{width:72%\}/);
+ assert.match(css,/padding:var\(--invoice-work-cell-padding-y,10px\)/);
+});
