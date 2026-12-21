@@ -166,108 +166,47 @@
   }
 </style>
 <link rel="stylesheet" href="/js/vecta-your-garage.css">
-<style id="home-registration-border">
-  body :is(.heroText,.final) form.regBox.bookingRegForm {
-    position: relative;
-    border-color: #e4293d;
-  }
-  .registrationBorderTrail {
-    display: none;
-    position: absolute;
-    inset: -1px;
-    width: calc(100% + 2px);
-    height: calc(100% + 2px);
-    overflow: visible;
-    pointer-events: none;
-  }
-  .registrationBorderTrail rect {
-    stroke: #f63c49;
-    stroke-width: 2.4px;
-    stroke-linecap: round;
-    stroke-dasharray: 5.5 94.5;
-    filter: drop-shadow(0 0 2px rgba(255, 42, 62, .55));
-    opacity: 0;
-  }
-  :is(.registrationBorderTrail,.serviceTileBorderTrail) rect.borderTrailTail {
-    stroke-dasharray: 2.9 97.1;
-    filter: blur(.65px);
-  }
-  .borderTrailTail--near { --border-trail-offset: 2.2px; stroke-opacity: .48; }
-  .borderTrailTail--middle { --border-trail-offset: 4.4px; stroke-opacity: .25; }
-  .borderTrailTail--far { --border-trail-offset: 6.6px; stroke-opacity: .11; }
-  @keyframes vecta-registration-border-travel {
-    0% { stroke-dashoffset: var(--border-trail-offset, 0px); opacity: 0; }
-    7%, 93% { opacity: .75; }
-    100% { stroke-dashoffset: calc(var(--border-trail-offset, 0px) - 100px); opacity: 0; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    body :is(.heroText,.final) form.regBox.bookingRegForm.is-registration-visible:not(:focus-within) > .registrationBorderTrail {
-      display: block;
-    }
-    .registrationBorderTrail rect { animation: vecta-registration-border-travel 2.5s linear 2; }
-  }
-</style>
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    if (!('IntersectionObserver' in window)) return;
-    const registrationPanels = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        entry.target.classList.toggle('is-registration-visible', entry.intersectionRatio >= 0.25);
-      }
-    }, { threshold: 0.25 });
-    document.querySelectorAll('.heroText form.regBox.bookingRegForm, .final form.regBox.bookingRegForm')
-      .forEach(panel => {
-        panel.insertAdjacentHTML('beforeend', '<svg class="registrationBorderTrail" aria-hidden="true" focusable="false"><rect class="borderTrailTail borderTrailTail--far" width="100%" height="100%" rx="16" pathLength="100" fill="none"></rect><rect class="borderTrailTail borderTrailTail--middle" width="100%" height="100%" rx="16" pathLength="100" fill="none"></rect><rect class="borderTrailTail borderTrailTail--near" width="100%" height="100%" rx="16" pathLength="100" fill="none"></rect><rect width="100%" height="100%" rx="16" pathLength="100" fill="none"></rect></svg>');
-        registrationPanels.observe(panel);
-      });
-  }, { once: true });
-</script>
-<style id="home-service-tile-highlight">
+<style id="home-border-glow">
+  body :is(.heroText,.final) form.regBox.bookingRegForm { border-color: #e4293d; }
   .heroCards .bookingWorkCard { position: relative; }
   .heroCards .bookingWorkCard:not(.selected) {
     box-shadow: 0 0 0 1px rgba(102, 199, 156, .18), 0 0 10px rgba(76, 194, 139, .23);
   }
-  .serviceTileBorderTrail {
-    display: none;
+  .heroCards .bookingWorkCard::after {
+    content: "";
     position: absolute;
-    inset: 1px;
-    width: calc(100% - 2px);
-    height: calc(100% - 2px);
-    overflow: visible;
+    inset: -1px;
+    border-radius: inherit;
     pointer-events: none;
-    z-index: 2;
   }
-  .serviceTileBorderTrail rect {
-    stroke: #72d4a1;
-    stroke-width: 1.65px;
-    stroke-linecap: round;
-    stroke-dasharray: 6 94;
-    filter: drop-shadow(0 0 1.5px rgba(65, 202, 133, .45));
-    opacity: 0;
+  .heroCards .bookingWorkCard:is(.selected,:focus-visible)::after { visibility: hidden; }
+  @keyframes vecta-registration-glow {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(241, 54, 73, .10), 0 0 5px rgba(241, 54, 73, .10); }
+    50% { box-shadow: 0 0 0 2px rgba(241, 54, 73, .24), 0 0 15px rgba(241, 54, 73, .36); }
   }
-  @keyframes vecta-service-tile-border-travel {
-    0% { stroke-dashoffset: var(--border-trail-offset, 0px); opacity: 0; }
-    10%, 90% { opacity: .65; }
-    100% { stroke-dashoffset: calc(var(--border-trail-offset, 0px) - 100px); opacity: 0; }
+  @keyframes vecta-service-tile-glow {
+    0%, 100% { box-shadow: 0 0 0 1px transparent, 0 0 10px transparent; }
+    50% { box-shadow: 0 0 0 2px rgba(120, 232, 177, .15), 0 0 15px rgba(95, 221, 160, .24); }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .heroCards.is-tile-group-visible .bookingWorkCard > .serviceTileBorderTrail { display: block; }
-    .serviceTileBorderTrail rect { animation: vecta-service-tile-border-travel 2.5s linear 2; }
-    .heroCards .bookingWorkCard:is(.selected,:focus-visible) > .serviceTileBorderTrail { visibility: hidden; }
+    body :is(.heroText,.final) form.regBox.bookingRegForm.is-glow-visible:not(:focus-within) {
+      animation: vecta-registration-glow 2.5s ease-in-out 2;
+    }
+    .heroCards.is-glow-visible .bookingWorkCard::after {
+      animation: vecta-service-tile-glow 2.5s ease-in-out 2;
+    }
   }
 </style>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     if (!('IntersectionObserver' in window)) return;
-    const tileGroups = new IntersectionObserver(entries => {
-      for (const entry of entries) entry.target.classList.toggle('is-tile-group-visible', entry.intersectionRatio >= 0.35);
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.classList.toggle('is-glow-visible', entry.intersectionRatio >= 0.35);
+      }
     }, { threshold: 0.35 });
-    document.querySelectorAll('.heroCards').forEach(group => {
-      group.querySelectorAll('.bookingWorkCard').forEach(tile => {
-        tile.insertAdjacentHTML('beforeend', '<svg class="serviceTileBorderTrail" aria-hidden="true" focusable="false"><rect class="borderTrailTail borderTrailTail--far" width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect><rect class="borderTrailTail borderTrailTail--middle" width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect><rect class="borderTrailTail borderTrailTail--near" width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect><rect width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect></svg>');
-      });
-      tileGroups.observe(group);
-    });
+    document.querySelectorAll('.heroCards, .heroText form.regBox.bookingRegForm, .final form.regBox.bookingRegForm')
+      .forEach(section => observer.observe(section));
   }, { once: true });
 </script>
 </head>
