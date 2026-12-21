@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 
-test('month-end keeps existing non-void invoices visible and hides inactive income streams',()=>{
+test('month-end keeps existing non-void invoices visible, hides inactive streams and excludes Staff',()=>{
  const html=fs.readFileSync('index.html','utf8');
  const app={invoices:[
   {id:'1',fleet_customer:'NMUK',fleet_month:'2026-11',status:'draft',invoice_number:'EX1'},
@@ -28,6 +28,8 @@ test('month-end keeps existing non-void invoices visible and hides inactive inco
  assert.equal(nov.querySelector('[data-eom-customer="NMUK"] .fleetEomStatus').getAttribute('aria-label'),'Invoice created');
  assert.equal(nov.querySelector('[data-eom-customer="Staff"]'),null);
  c.fleetEomMonth='2026-10';
- assert.deepEqual(values(render()),['✓']);
+ const oct=render();
+ assert.deepEqual(values(oct),[]);
+ assert.equal(oct.querySelector('[data-eom-customer="Staff"]'),null);
  assert.equal(JSON.stringify(app),before);
 });
