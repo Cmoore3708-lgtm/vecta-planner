@@ -160,7 +160,50 @@
       if(text.trim()||entries.at(-1)?.text.trim())entries.push({text,original,quoteLine});
     }
     if(entries.at(-1)?.text.trim()==='')entries.pop();
+    removeRepeatedServiceItems(entries);
     return {source,entries,metadata,text:entries.map(row=>row.text).join('\n')};
+  }
+
+
+  // Where fitting details already name an item, omit only the corresponding
+  // bare token from a service checklist. Instructions and qualifications stay.
+  function removeRepeatedServiceItems(entries){
+    const itemKinds=[
+      [/^(?:engine )?oil$/i,/^Engine oil:\s*\S/i],
+      [/^oil filter$/i,/^Oil Filter\b/i],
+      [/^air filter$/i,/^Air Filter\b/i],
+      [/^(?:cabin|pollen) filter$/i,/^(?:Cabin|Pollen) Filter\b/i],
+      [/^fuel filter$/i,/^Fuel Filter\b/i]
+    ];
+    const covered=itemKinds.map(([label,detail])=>entries.some(row=>row.quoteLine&&detail.test(row.text)));
+    for(const row of entries){
+      const text=row.text.trim();
+      const list=text.match(/^(Full Service|Interim Service|Oil & Filter Change),\s*(.+)$/i);
+      if(!list||row.quoteLine)continue;
+      const tokens=list[2].split(',').map(token=>token.trim());
+      const removable=token=>{
+        const key=token.replace(/\.$/,'');
+        if(/^(?:engine )?oil (?:&|and) (?:oil )?filter$/i.test(key))return covered[0]&&covered[1];
+        return itemKinds.some(([label],i)=>covered[i]&&label.test(key));
+      };
+      const kept=tokens.filter(token=>!removable(token));
+      if(kept.length!==tokens.length)row.text=[list[1],...kept].join(', ');
+    }
+  }
+
+  function websiteRequestWorkDisplay(request){
+    const raw=String(request.work_required||''),types=Array.isArray(request.job_types)?request.job_types:[];
+    const quote=quotedServiceEditor(raw);
+    if(!quote)return {types:types.length?types.join(', '):String(request.job_types||''),work:raw};
+    const serviceTypes=types.filter(type=>/^(?:Full Service|Interim Service|Oil & Filter Change)$/i.test(type));
+    if(serviceTypes.length===0)return {types:types.join(', '),work:quote.text};
+    const full=serviceTypes.some(type=>/^Full Service$/i.test(type)), heading=full?'Full Service':'Interim Service';
+    const matching=full?/^Full Service(?:,\s*|\.?$)/i:/^(?:Interim Service|Oil & Filter Change)(?:,\s*|\.?$)/i;
+    const work=quote.text.split('\n').map(line=>{
+      if(!matching.test(line.trim()))return line;
+      return line.trim().replace(matching,'').replace(/^[a-z]/,letter=>letter.toUpperCase());
+    }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+    return {types:[heading,...types.filter(type=>!serviceTypes.includes(type)&&(!work||!/^Other$/i.test(type)))].join(', '),work};
   }
 
   function saveQuotedServiceEditor(editor,savedWork){
@@ -409,6 +452,7 @@ function mechanicWorkLines(text){
     refreshServiceDescriptionSummary:refreshServiceDescriptionSummary,
     serviceCardDescription:serviceCardDescription,
     saveQuotedServiceEditor:saveQuotedServiceEditor,
+    websiteRequestWorkDisplay:websiteRequestWorkDisplay,
     mechanicWorkLines:mechanicWorkLines,
     mechanicServiceSummary:mechanicServiceSummary,
     customerPartsLabel:customerPartsLabel,
