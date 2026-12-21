@@ -9267,7 +9267,7 @@ window.CONTRACTOR_2026_NEW_VEHICLES=[{"id":"CONTRACTOR|RV63SYG","fleetGroup":"Co
 <script src="/js/vecta-job-mot-advisories.js?v=20261208-signed-mot"></script>
 <script src="/js/vecta-workshop-photos.js"></script>
 <script src="/js/vecta-review-queue.js" defer></script>
-<script src="/js/vecta-device-notifications.js"></script>
+<script src="/js/vecta-device-notifications.js?v=20261221-booking-tab-count"></script>
 <script src="/js/vecta-message-summary.js" defer></script><script src="/js/vecta-portal-workshop.js" defer></script>
 <link rel="stylesheet" href="/js/vecta-portal-workshop.css">
 <script src="/js/vecta-visit-rules.js?v=mot-time-20261217"></script>
@@ -10723,7 +10723,7 @@ var vectaBookingReceipts=window.createVectaBookingReceipts({getClient:()=>remote
 function vectaPendingWebsiteBookingCount(){return vectaBookingReceipts.count()}
 function vectaRefreshWebsiteBookingCount(){return vectaBookingReceipts.refresh()}
 window.vectaMarkWebsiteBookingRead=body=>vectaBookingReceipts.markRead(body);
-function vectaUpdateAppBadge(){var count=vectaPendingWebsiteBookingCount();if(!('setAppBadge' in navigator))return Promise.resolve(false);return (count?navigator.setAppBadge(count):navigator.clearAppBadge()).then(function(){return true}).catch(function(){return false})}
+function vectaUpdateAppBadge(){var count=vectaBookingReceipts.unreadCount();if(!('setAppBadge' in navigator))return Promise.resolve(false);return (count?navigator.setAppBadge(count):navigator.clearAppBadge()).then(function(){return true}).catch(function(){return false})}
 function vectaBase64UrlBytes(value){var padding='='.repeat((4-value.length%4)%4),base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/'),raw=atob(base64),bytes=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes}
 var vectaDeviceNotifications=window.createVectaDeviceNotifications({decodeKey:vectaBase64UrlBytes,withTimeout:vectaWithTimeout,updateBadge:vectaUpdateAppBadge});
 function vectaBookingAlertsState(){return vectaDeviceNotifications.state();}
