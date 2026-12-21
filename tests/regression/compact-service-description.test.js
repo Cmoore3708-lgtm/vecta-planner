@@ -119,3 +119,29 @@ test('quote editor keeps actual oil approvals and customer decisions, even when 
   assert.equal(handWritten.hasAttribute('data-service-quote-source'),false);
   assert.match(handWritten.value,/Quote: customer asks for a call/);
 });
+
+test('website requests list each oil and filter once and hide supplier quote details',()=>{
+  const request={status:'awaiting_review',reviewed_at:'2026-12-21T14:00:00Z',job_types:['Oil & Filter Change','Other'],work_required:[
+    'MOT Advisories, customer would like these done:\nOffside Rear Brake pads wearing thin; Nearside Front Shock absorber has light misting of oil',
+    'Interim Service, oil, oil filter, air filter, rear pads.',
+    quote.replace('Service price agreed: £130.00','Service guide price: £155.00 estimated').replace('Quote: sample · Policy: sample','Quote: sample · Policy: test-v4'),
+    'Brake fluid — Customer declined replacement.'
+  ].join('\n\n')};
+  const {types,work}=globalThis.VectaBookingRules.websiteRequestWorkDisplay(request);
+  assert.equal(types,'Interim Service');
+  assert.match(work,/MOT Advisories/);
+  assert.match(work,/light misting of oil/);
+  assert.match(work,/Air filter, rear pads\./);
+  assert.match(work,/Brake fluid — Customer declined replacement/);
+  assert.equal((work.match(/Engine oil:/gi)||[]).length,1);
+  assert.equal((work.match(/oil filter/gi)||[]).length,1);
+  assert.doesNotMatch(work,/Interim Service|Quote:|Policy:|£155|SYZ5L|L11\.0221|charged/);
+  const editor=parseHTML(globalThis.VectaBookingRules.jobDescriptionSection({...request,job_type:'Interim Service'},null,true,()=>'',()=>'',escape)).document.querySelector('#job_work_required');
+  assert.equal((editor.value.match(/oil filter/gi)||[]).length,1);
+  assert.equal(globalThis.VectaBookingRules.saveQuotedServiceEditor(editor,request.work_required),request.work_required);
+  assert.match(source,/work=window\.VectaBookingRules\.websiteRequestWorkDisplay\(r\)/);
+  const other={job_types:['Tyres','Other'],work_required:'Replace rear tyres. Check oil leak. Call before ordering.'};
+  const unchanged=globalThis.VectaBookingRules.websiteRequestWorkDisplay(other);
+  assert.equal(unchanged.types,'Tyres, Other');
+  assert.equal(unchanged.work,other.work_required);
+});

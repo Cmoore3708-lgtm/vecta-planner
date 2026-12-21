@@ -151,19 +151,22 @@ function createBookingPopup(openBooking){
 }
 window.createVectaBookingReceipts=function({getClient,getRequests,request,saveLocal,withTimeout,updateBadge,openBooking}){
 var popup=createBookingPopup(openBooking);
-var cloudCount=null,pending=null,revision=0;
-function count(){return cloudCount!==null?cloudCount:getRequests().filter(function(r){return (!r.status||r.status==='awaiting_review')&&!r.reviewed_at}).length}
-function invalidate(){cloudCount=null}
+// The tab tracks bookings still needing a decision; the Home Screen badge
+// and one-time pop-up still use the separate unread receipt.
+var openStatuses=['awaiting_review','contacted','provisional'];
+var cloudCount=null,cloudUnread=null,pending=null,revision=0;
+function count(){return cloudCount!==null?cloudCount:getRequests().filter(r=>!r.status||openStatuses.includes(r.status)).length}
+function unreadCount(){return cloudUnread!==null?cloudUnread:getRequests().filter(r=>(!r.status||r.status==='awaiting_review')&&!r.reviewed_at).length}
+function invalidate(){cloudCount=null;cloudUnread=null}
 function renderCount(){
   var value=count(),button=document.querySelector('#nav [data-view="websiteRequests"]');
   if(button)button.textContent='Website Bookings'+(value?' ('+value+')':'');
-  updateBadge();window.VectaPortalWorkshop?.clearBookingNotifications(value);
 }
 async function markRead(body){
   if(window.VECTA_MECHANIC_DEPLOYMENT||!navigator.onLine)return false;
   try{var result=await request(Object.assign({action:'booking-read'},body));
     for(var receipt of result.requests||[]){var row=getRequests().find(function(r){return r.id===receipt.id});if(row&&receipt.reviewed_at)row.reviewed_at=receipt.reviewed_at;}
-    saveLocal();invalidate();await refresh();return true;
+    saveLocal();cloudUnread=null;await refresh();return true;
   }catch(error){console.warn('Booking read status will retry when the card is reopened.',error);return false;}
 }
 function refresh(){
@@ -171,23 +174,33 @@ function refresh(){
   if(!client||!navigator.onLine||window.VECTA_MECHANIC_DEPLOYMENT===true)return Promise.resolve(false);
   revision++;
   if(pending)return pending;
-  // Fetch one unread summary for the visible owner dashboard.
+  // Keep both counts small; only the single unread pop-up candidate needs details.
   pending=(async function(){
     while(navigator.onLine){
       var requestedRevision=revision;
       var showPopup=popup.enabled();
       var query=client.from('website_booking_requests').select(showPopup?'id,registration,customer_name,vehicle,job_types,work_required,confirmed_date,preferred_date_1':'id',{count:'exact',head:!showPopup}).or('status.is.null,status.eq.awaiting_review').is('reviewed_at',null);
       if(showPopup)query=query.order('created_at',{ascending:true}).order('id',{ascending:true}).limit(1);
-      var result=await withTimeout(query,9000,'Website booking count');
-      if(result.error)throw result.error;
-      if(!Number.isInteger(result.count)||result.count<0)throw new Error('Website booking count was not returned.');
-      // An acceptance or live event during this read needs a newer snapshot.
+      var tabQuery=client.from('website_booking_requests').select('id',{count:'exact',head:true}).or('status.is.null,status.in.('+openStatuses.join(',')+')');
+      var [unread,open]=await Promise.allSettled([
+        withTimeout(query,9000,'Unread website booking count'),
+        withTimeout(tabQuery,9000,'Unconfirmed website booking count')
+      ]);
+      // An acceptance or live event during either read needs a newer snapshot.
       if(requestedRevision!==revision)continue;
-      cloudCount=result.count;renderCount();popup.update(showPopup&&result.data?.[0]);return true;
+      var valid=result=>result.status==='fulfilled'&&!result.value.error&&Number.isInteger(result.value.count)&&result.value.count>=0;
+      if(valid(open)){cloudCount=open.value.count;renderCount();}
+      if(valid(unread)){
+        cloudUnread=unread.value.count;
+        updateBadge();window.VectaPortalWorkshop?.clearBookingNotifications(unreadCount());
+        popup.update(showPopup&&unread.value.data?.[0]);
+      }
+      if(!valid(open)||!valid(unread))console.warn('Website booking count refresh failed; keeping the last known count.');
+      return valid(open)&&valid(unread);
     }
     return false;
   })().catch(function(error){console.warn('Website booking count refresh failed; keeping the last known count.',error);return false}).finally(function(){pending=null});
   return pending;
 }
-return {count,invalidate,refresh,markRead};
+return {count,unreadCount,invalidate,refresh,markRead};
 };
