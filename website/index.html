@@ -215,6 +215,49 @@
       });
   }, { once: true });
 </script>
+<style id="home-service-tile-highlight">
+  .heroCards .bookingWorkCard { position: relative; }
+  .serviceTileBorderTrail {
+    display: none;
+    position: absolute;
+    inset: 1px;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+    overflow: visible;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .serviceTileBorderTrail rect {
+    stroke: #66c79c;
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-dasharray: 5.5 94.5;
+    filter: drop-shadow(0 0 2px #35b779);
+    opacity: 0;
+  }
+  @keyframes vecta-service-tile-border-travel {
+    0% { stroke-dashoffset: 0; opacity: 0; }
+    10%, 90% { opacity: .78; }
+    100% { stroke-dashoffset: -100; opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .heroCards .bookingWorkCard.is-tile-visible:not(.selected):not(:focus-visible) > .serviceTileBorderTrail { display: block; }
+    .serviceTileBorderTrail rect { animation: vecta-service-tile-border-travel 2.4s linear var(--tile-travel-delay, 0s); }
+  }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!('IntersectionObserver' in window)) return;
+    const tiles = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.classList.toggle('is-tile-visible', entry.intersectionRatio >= 0.35);
+    }, { threshold: 0.35 });
+    document.querySelectorAll('.heroCards .bookingWorkCard').forEach((tile, index) => {
+      tile.style.setProperty('--tile-travel-delay', (index * 0.55) + 's');
+      tile.insertAdjacentHTML('beforeend', '<svg class="serviceTileBorderTrail" aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx="10" pathLength="100" fill="none"></rect></svg>');
+      tiles.observe(tile);
+    });
+  }, { once: true });
+</script>
 </head>
 <body>
 <header class="siteHeader">
