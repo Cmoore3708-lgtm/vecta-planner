@@ -178,7 +178,7 @@
   <div class="hero"><div class="wrap">
     <div class="heroText"><div class="photoLead">
       <div class="heroIntro">
-        <h1 id="adminHeroTitle">Finally, a garage service you’ve been waiting for</h1>
+        <h1 id="adminHeroTitle">Finally, the Garage Service you’ve been waiting for</h1>
       </div>
       <img class="heroPhoto" src="/assets/workshop.jpg" alt="Vecta workshop at NMUK">
       <p class="heroLead">We fix your car while you’re at work.</p>
@@ -302,7 +302,8 @@
         document.getElementById(id).textContent = value;
       }
     };
-    applyOverride('adminHeroTitle', content.heroTitle, 'Finally, the garage service you’ve been waiting for');
+    if (normalize(content.heroTitle) !== normalize('Finally, a garage service you’ve been waiting for'))
+      applyOverride('adminHeroTitle', content.heroTitle, 'Finally, the Garage Service you’ve been waiting for');
     if (normalize(content.heroSubtitle || '') !== normalize('Trusted with the NMUK fleet for over 30 years.'))
       applyOverride('adminHeroSubtitle', content.heroSubtitle, 'We fix your car while you’re at work');
   }catch(e){ console.warn('VECTA content settings unavailable; using built-in content.'); }

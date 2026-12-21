@@ -17,7 +17,7 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(url.origin==='https://jywufozycuwuoshlulwl.supabase.co'&&url.pathname==='/functions/v1/website-content-public'){
-    return route.fulfill({json:{content:{heroTitle:'Finally, the garage service you’ve been waiting for',heroSubtitle:'Trusted with the NMUK fleet for over 30 years.'}}});
+    return route.fulfill({json:{content:{heroTitle:page.viewportSize()?.width<=768?'Finally, a garage service you’ve been waiting for':'Finally, the garage service you’ve been waiting for',heroSubtitle:'Trusted with the NMUK fleet for over 30 years.'}}});
    }
    if(url.origin!==origin || /admin-website|analytics|beacon|telemetry/i.test(url.pathname) || route.request().method()!=='GET')return route.abort();
    if(url.pathname==='/booking')return route.fulfill({body:'Booking destination'});
@@ -31,7 +31,7 @@ test('desktop homepage has a tall unobstructed workshop photo and only one worki
    await page.goto(origin,{waitUntil:'load'});
    await contentResponse;
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   const tagline=page.getByRole('heading',{level:1,name:'Finally, a garage service you’ve been waiting for',exact:true});
+   const tagline=page.getByRole('heading',{level:1,name:'Finally, the Garage Service you’ve been waiting for',exact:true});
    assert.equal(await tagline.isVisible(),true);
    const titleStyle=await tagline.evaluate(el=>{
     const box=el.getBoundingClientRect(),photo=document.querySelector('.heroPhoto').getBoundingClientRect(),style=getComputedStyle(el);
