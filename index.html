@@ -11519,9 +11519,7 @@ async function vectaCheckFleetBilling(name,month,rows){
   return true;
 }
 function fleetEomJobs(month){
-  /* Preserve the proven V6 calculation for NMUK and contractors byte-for-byte
-     in behaviour. Staff recovery is added afterwards and cannot remove or
-     revalue an existing NMUK row. */
+  /* Keep NMUK/contractor totals independent of Staff recovery. */
   var rows=(app.jobs||[]).map(financeEffectiveJob).filter(function(j){if(!financeValidJob(j)||isVehicleTaxJob(j)||isVehicleTaxJob(financeBaseJob(j))||!financeIsRecognisedJob(j)||fleetEomLegacyMonthlyCharge(financeBaseJob(j)||j))return false;var date=financeCompletedDate(j);if(!date)return false;return fleetEomBillingMonth(j)===month&&!!fleetCustomerForJob(j)}).map(function(j){var customer=fleetCustomerForJob(j);return {job:j,customer:customer,date:financeCompletedDate(j),amount:customer==='Staff'?financeRevenueExVatValue(j):financeExVatValue(j)}}),seen={};
   rows.forEach(function(r){if(r.job&&r.job.id)seen[String(r.job.id)]=true});
   financeAllJobs().map(financeEffectiveJob).forEach(function(j){
@@ -14184,26 +14182,19 @@ function financeRawAllocationEvidence(raw,known){
 }
 function financeLegacyAllocation(j){
   var effective=financeEffectiveJob(j),raw=financeBaseJob(effective)||effective||{},known=financeKnownContractors();
-  /* Chris confirmed the owner of these two completed November 2026 jobs. The
-     saved cloud jobs and Fleet ownership agree, but an old device may still
-     carry Jack as the local customer. Scope this recovery to the exact jobs
-     and matching registrations; never turn other Jack contacts into NKC. */
-  var nkcRecoveredReg={'c28e0e01-c475-482e-930f-c947ab0616e7':'DL21SZG','a39d119d-afca-4117-bef2-d54aa0eb8e26':'DY21KZM'}[String(raw.id||'')];
-  if(nkcRecoveredReg&&normReg(raw.registration||'')===nkcRecoveredReg&&String(raw.booking_date||'').slice(0,7)==='2026-11')return {type:'Contractor',name:'NKC'};
-  /* Registration ownership in Fleet Manager is authoritative and is checked against
-     the raw job registration first so a stale finance correction cannot redirect it. */
+  /* Confirmed November NKC recovery: exact jobs only. */
+  if(String(raw.booking_date||'').slice(0,7)==='2026-11'&&({'c28e0e01-c475-482e-930f-c947ab0616e7':'DL21SZG','a39d119d-afca-4117-bef2-d54aa0eb8e26':'DY21KZM'})[raw.id]===normReg(raw.registration))return {type:'Contractor',name:'NKC'};
+  /* Prefer raw registration ownership over a stale finance correction. */
   var rawReg=financeOwnershipRegistration(raw),effectiveReg=financeOwnershipRegistration(effective),reg=rawReg||effectiveReg,fv=reg&&typeof fleetVehicleForRegistration==='function'?fleetVehicleForRegistration(reg):null;
   if(fv){
     if(fv.fleetGroup==='Nissan Internal')return {type:'NMUK',name:'NMUK Internal'};
     if(fv.fleetGroup==='Nissan Pool Cars')return {type:'NMUK',name:'NMUK Pool'};
     if(fv.fleetGroup==='Contractor Fleet'){var fc=financeCanonicalCustomer(fv.customer||'');if(fc==='NMUK')return {type:'NMUK',name:'NMUK'};if(fc)return {type:'Contractor',name:known[fc.toUpperCase()]||fc}}
   }
-  /* V291: resolve strong NMUK ownership before accepting any Staff label. Previous
-     versions did this in the opposite order, so a corrupted Staff value could win. */
+  /* Strong NMUK ownership takes precedence over cached Staff labels. */
   var authoritativeNmuk=financeAuthoritativeNmukAllocation(raw);if(authoritativeNmuk)return authoritativeNmuk;
   var rawEvidence=financeRawAllocationEvidence(raw,known);if(rawEvidence)return rawEvidence;
-  /* Only when the source job itself is ambiguous may a saved finance correction
-     provide its classification. */
+  /* Finance corrections apply only if the raw allocation is ambiguous. */
   var account=financeCanonicalCustomer(effective&&effective.customer_account||''),rawName=String(effective&&effective.customer_name||effective&&effective.fleet_customer||effective&&effective.contractor_name||effective&&effective.customer||'').trim(),name=financeCanonicalCustomer(rawName),sub=String(effective&&effective.nmuk_vehicle_type||effective&&effective.nmuk_subtype||effective&&effective.fleet_group||'').trim(),accountUpper=account.toUpperCase(),nameUpper=name.toUpperCase(),subUpper=sub.toUpperCase();
   if(accountUpper==='NMUK'||nameUpper==='NMUK'||subUpper.indexOf('NMUK')>-1||subUpper.indexOf('INTERNAL')>-1||subUpper.indexOf('POOL')>-1||subUpper.indexOf('MVOS')>-1)return {type:'NMUK',name:'NMUK'+(sub?(' '+sub.replace(/^NMUK\s*/i,'')):'')};
   if(name&&known[nameUpper])return {type:'Contractor',name:known[nameUpper]};
