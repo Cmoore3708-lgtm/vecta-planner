@@ -25,7 +25,9 @@ test('all financial summary surfaces use the same total calculation',()=>{
  const base=html.slice(html.indexOf('function fleetEomBaseHtml('),html.indexOf('\n',html.indexOf('function fleetEomBaseHtml(')));
  assert.match(base,/total=fleetEomCustomerTotal\(customer,month,customerRows\)/);
  assert.match(base,/totalValue=customers.reduce/);
- assert.match(base,/ct=fleetEomCustomerTotal\(c,month,cr\)/);
+ assert.match(base,/VectaInvoiceRules\.eomSummary\(\{[^}]*fleetEomCustomerTotal/);
+ const renderer=fs.readFileSync(new URL('../../public/js/vecta-invoice-rules.js',import.meta.url),'utf8');
+ assert.match(renderer,/ct=fleetEomCustomerTotal\(c,month,cr\)/);
 });
 
 test('saved invoice without monthly metadata uses actual subtotal',()=>{

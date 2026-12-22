@@ -34,7 +34,8 @@ test('month-end summary hides income streams with no invoiceable work', () => {
     money: value => `£${Number(value).toFixed(2)}`,
     esc: String,
   });
-  vm.runInContext(functionSource('fleetEomBaseHtml'), context);
+  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-invoice-rules.js',import.meta.url),'utf8'),context);
+  vm.runInContext(['fleetEomCustomerVisible','fleetEomVisibleRows','fleetEomBaseHtml'].map(functionSource).join('\n'), context);
   const output = context.fleetEomBaseHtml();
   assert.match(output, /data-eom-customer="NKC"/);
   assert.match(output, />2<\/span><strong>£100\.00<\/strong>/);
@@ -56,7 +57,8 @@ test('saved invoice rows remain available even if their live jobs are unavailabl
     money: value => `£${Number(value).toFixed(2)}`,
     esc: String,
   });
-  vm.runInContext(functionSource('fleetEomBaseHtml'), context);
+  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-invoice-rules.js',import.meta.url),'utf8'),context);
+  vm.runInContext(['fleetEomCustomerVisible','fleetEomVisibleRows','fleetEomBaseHtml'].map(functionSource).join('\n'), context);
   const output = context.fleetEomBaseHtml();
   assert.match(output, /data-eom-customer="NKC"/);
   assert.match(output, /aria-label="Invoice created">✓/);

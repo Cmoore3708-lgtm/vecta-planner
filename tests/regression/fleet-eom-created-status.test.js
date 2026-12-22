@@ -14,7 +14,7 @@ test('month-end keeps existing non-void invoices visible and hides inactive inco
  const c=vm.createContext({app,fleetEomMonth:'2026-11',fleetEomCustomer:'',fleetEomJobs:()=>[],fleetInvoiceCustomers:()=>['NMUK','Staff','Other'],fleetEomCustomerTotal:()=>0,fleetEomCustomerEmail:x=>x+'@example.test',fleetNormaliseCustomer:x=>String(x||'').toUpperCase(),money:x=>'£'+x,esc:String});
  c.window=c;
  vm.runInContext(fs.readFileSync('public/js/vecta-invoice-rules.js','utf8'),c);
- for(const [name,next] of [['vectaInvoiceIsActive','vectaActiveInvoices'],['vectaActiveInvoices',null],['fleetEomSavedPreview','fleetEomPreviewInvoice'],['fleetEomBaseHtml',null]]){
+ for(const [name,next] of [['vectaInvoiceIsActive','vectaActiveInvoices'],['vectaActiveInvoices',null],['fleetEomSavedPreview','fleetEomPreviewInvoice'],['fleetEomCustomerVisible',null],['fleetEomVisibleRows',null],['fleetEomBaseHtml',null]]){
   const start=html.indexOf('function '+name+'(');
   const end=next?html.indexOf('function '+next+'(',start):html.indexOf('\n',start);
   vm.runInContext(html.slice(start,end),c);
@@ -28,6 +28,8 @@ test('month-end keeps existing non-void invoices visible and hides inactive inco
  assert.equal(nov.querySelector('[data-eom-customer="NMUK"] .fleetEomStatus').getAttribute('aria-label'),'Invoice created');
  assert.equal(nov.querySelector('[data-eom-customer="Staff"]'),null);
  c.fleetEomMonth='2026-10';
- assert.deepEqual(values(render()),['✓']);
+ assert.deepEqual(values(render()),[]);
+ assert.equal(render().querySelector('[data-eom-customer="Staff"]'),null);
+ assert.equal(app.invoices[1].invoice_number,'EX2');
  assert.equal(JSON.stringify(app),before);
 });
