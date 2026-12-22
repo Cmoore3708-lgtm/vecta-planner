@@ -388,7 +388,40 @@
     foot.append(secondary);
   }
 
+function mergeIndependentJobNotes(previous,remote,draft){
+  var groups=[
+    /\[\[(?:VECTA_PRIVATE_PRICING|VECTA_PRICE_REVISED):[^\]]*\]\]/g,
+    /\[\[(?:JOB_PARTS_URI|PARTS_STATUS):[^\]]*\]\]/g,
+    /\[\[(?:VECTA_INTERNAL_NOTES|VECTA_INTERNAL_NOTE_UPDATE):[^\]]*\]\]/g,
+    /\[\[(?:VECTA_BOOKING_TIME|MOT_TIME):[^\]]*\]\]/g,
+    /\[\[VECTA_CURRENT_MILEAGE(?::[^\]]*|_UNKNOWN)\]\]/g,
+    /\[\[VECTA_DASHBOARD_TITLE:[^\]]*\]\]/g
+  ];
+  function parse(note){
+    var text=String(note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,''),
+        values=groups.map(function(pattern){var matches=text.match(pattern)||[];text=text.replace(pattern,'');return matches;});
+    return {values:values,other:text.replace(/\s+/g,' ').trim()};
+  }
+  var base=parse(previous),cloud=parse(remote),local=parse(draft),result=String(remote||'');
+  if(local.other!==base.other&&local.other!==cloud.other)return null;
+  for(var i=0;i<groups.length;i++){
+    var old=JSON.stringify(base.values[i]),localValue=JSON.stringify(local.values[i]),cloudValue=JSON.stringify(cloud.values[i]);
+    if(localValue===old||localValue===cloudValue)continue;
+    if(cloudValue!==old)return null;
+    result=result.replace(groups[i],'');
+    if(local.values[i].length)result+='\n'+local.values[i].join('\n');
+  }
+  return result;
+}
+
+
+  function rebaseCompletionNote(previous,remote,row,marker){
+    if(!/^(completed|work_complete|ready_to_invoice)$/.test(String(row.status||'').toLowerCase())||Number(remote.amount_quoted||0)!==Number(row.amount_quoted||0))return null;
+    var combined=mergeIndependentJobNotes(previous.customer_note,remote.customer_note,row.customer_note);
+    return combined===null?null:marker?combined.replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:combined;
+  }
   root.VectaJobRules=Object.freeze({
+    mergeIndependentJobNotes,rebaseCompletionNote,
     bookingSummary,arrangeNewJobFooter,
     bindFleetContact,
     motBookingContextHtml,bindMotBookingContext,savedVehicleSpecs,

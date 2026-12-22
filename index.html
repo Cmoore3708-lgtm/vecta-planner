@@ -10522,6 +10522,7 @@ function vectaRebaseJobDraft(row,previous,remote){
   var merged=Object.assign({},row),blocked=false;
   Object.keys(remote).forEach(function(key){
     if(blocked||key==='updated_at'||key==='created_at')return;
+    if(key==='portal_original'){merged[key]=remote[key];return;}
     if(vectaSameRemoteJobField(previous[key],remote[key],key)||vectaSameRemoteJobField(row[key],remote[key],key))return;
     if(key==='customer_note'){
       var marker=String(row.status||'').toLowerCase()==='completed'&&String(row.customer_note||'').match(/\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/);
@@ -10530,6 +10531,8 @@ function vectaRebaseJobDraft(row,previous,remote){
         merged.customer_note=marker?String(remote.customer_note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:remote.customer_note;
         return;
       }
+      var combined=typeof window==='undefined'?null:window.VectaJobRules?.rebaseCompletionNote?.(previous,remote,row,marker);
+      if(combined!=null){merged.customer_note=combined;return;}
       blocked=true;return;
     }
     if(['amount_quoted','status','archived','completed_at','registration','booking_date'].indexOf(key)!==-1||
@@ -14927,7 +14930,18 @@ async function vectaVerifyPlannerJobSaved(j){
       expectedTime=j.drop_time?normaliseClock(j.drop_time):null;
   for(var attempt=0;attempt<3;attempt++){
     if(!plannerChangeIsCurrent(j))return true;
-    var check=await vectaWithTimeout(remoteClient.from('jobs').select('id,booking_date,technician,drop_time,updated_at').eq('id',j.id).maybeSingle(),8000,'Planner save verification');
+    var check;
+    try{check=await vectaWithTimeout(remoteClient.from('jobs').select('id,booking_date,technician,drop_time,updated_at').eq('id',j.id).maybeSingle(),12000,'Planner save verification');}
+    catch(error){
+      // The write may already have succeeded. A slow read is not evidence of a failed write.
+      if(!plannerChangeIsCurrent(j))return true;
+      if(attempt===2)throw error;
+      continue;
+    }
+    if(!check||check.error||!check.data){
+      if(attempt===2)throw new Error('The cloud database could not confirm the saved planner time. Refresh the planner before retrying.');
+      continue;
+    }
     if(check&&!check.error&&check.data){
       var actualDate=check.data.booking_date?String(check.data.booking_date).slice(0,10):null,
           actualTech=String(check.data.technician||''),
@@ -14937,6 +14951,7 @@ async function vectaVerifyPlannerJobSaved(j){
     /* A planner move is an explicit user amendment. Re-apply the three scheduling
        fields directly if an older cloud value won a race with the first write. */
     if(!plannerChangeIsCurrent(j))return true;
+    if(attempt===2)break;
     var stamp=new Date().toISOString(),patch={booking_date:expectedDate,technician:expectedTech,drop_time:expectedTime,updated_at:stamp};
     var retry=await remoteClient.from('jobs').update(patch).eq('id',j.id).select('id');
     if(retry&&retry.error)throw retry.error;
@@ -14944,6 +14959,7 @@ async function vectaVerifyPlannerJobSaved(j){
   }
   throw new Error('The cloud database did not retain the new planner date / technician for '+(j.registration||j.id)+'.');
 }
+
 async function persistPlannerJobs(jobs){var seen={};for(var i=0;i<(jobs||[]).length;i++){var j=jobs[i];if(!j||seen[j.id]||!plannerChangeIsCurrent(j))continue;seen[j.id]=1;j.updated_at=j.updated_at||new Date().toISOString();await upsertRemote('jobs',j,{silent:true});await vectaVerifyPlannerJobSaved(j);syncTaskFromMiniJob(j)}}
 function plannerChangeIsCurrent(job){
   if(typeof app==='undefined'||!Array.isArray(app.jobs))return true;
@@ -14957,7 +14973,7 @@ function persistPlannerJobsInBackground(jobs,label){
   plannerSaveCount++;cloudRefreshBusy=true;
   plannerSaveQueue=plannerSaveQueue.then(async function(){
     try{await persistPlannerJobs(snapshot)}
-    catch(err){console.warn((label||'Planner change')+' cloud sync incomplete.',err);alert((label||'Planner change')+' was not confirmed by the cloud database. Please retry.\n\n'+(err&&err.message?err.message:err))}
+    catch(err){console.warn((label||'Planner change')+' cloud sync incomplete.',err);alert((label||'Planner change')+' could not be confirmed by the cloud database. Refresh the planner to check the saved times before retrying.\n\n'+(err&&err.message?err.message:err))}
     finally{plannerSaveCount--;cloudRefreshBusy=plannerSaveCount>0}
   });
 }
