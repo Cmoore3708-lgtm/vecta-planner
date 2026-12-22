@@ -420,7 +420,41 @@ function mergeIndependentJobNotes(previous,remote,draft){
     var combined=mergeIndependentJobNotes(previous.customer_note,remote.customer_note,row.customer_note);
     return combined===null?null:marker?combined.replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:combined;
   }
+function noteDraftSignature(note){
+  /* Reading the editor rewrites pricing/parts/status markers in a different
+     order. Compare the actual note and markers before deciding that a person
+     edited the stale card. Completion's new work timestamp is excluded. */
+  var raw=String(note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'');
+  var markers=(raw.match(/\[\[[^\]]+\]\]/g)||[]).sort();
+  var prose=raw.replace(/\[\[[^\]]+\]\]/g,'').replace(/\s+/g,' ').trim();
+  return JSON.stringify([prose,markers]);
+}
+function rebaseJobDraft(row,previous,remote,{jobCompletionEvidence,vectaUndoStamp,vectaSameRemoteJobField}){
+  if(!row||!previous||!remote||jobCompletionEvidence(remote)||vectaUndoStamp(remote)>vectaUndoStamp(row))return null;
+  var merged=Object.assign({},row),blocked=false;
+  Object.keys(remote).forEach(function(key){
+    if(blocked||key==='updated_at'||key==='created_at')return;
+    if(key==='portal_original'){merged[key]=remote[key];return;}
+    if(vectaSameRemoteJobField(previous[key],remote[key],key)||vectaSameRemoteJobField(row[key],remote[key],key))return;
+    if(key==='customer_note'){
+      var marker=String(row.status||'').toLowerCase()==='completed'&&String(row.customer_note||'').match(/\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/);
+      if(noteDraftSignature(row.customer_note)===noteDraftSignature(previous.customer_note)&&
+         Number(remote.amount_quoted||0)===Number(row.amount_quoted||0)){
+        merged.customer_note=marker?String(remote.customer_note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:remote.customer_note;
+        return;
+      }
+      var combined=rebaseCompletionNote(previous,remote,row,marker);
+      if(combined!=null){merged.customer_note=combined;return;}
+      blocked=true;return;
+    }
+    if(['amount_quoted','status','archived','completed_at','registration','booking_date'].indexOf(key)!==-1||
+       !vectaSameRemoteJobField(row[key],previous[key],key)){blocked=true;return}
+    merged[key]=remote[key];
+  });
+  return blocked?null:merged;
+}
   root.VectaJobRules=Object.freeze({
+    noteDraftSignature,rebaseJobDraft,
     mergeIndependentJobNotes,rebaseCompletionNote,
     bookingSummary,arrangeNewJobFooter,
     bindFleetContact,

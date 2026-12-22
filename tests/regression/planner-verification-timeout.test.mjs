@@ -13,6 +13,7 @@ function fixture(outcomes){
   vectaWithTimeout:async(promise,ms)=>{assert.equal(ms,12000);return promise},
   remoteClient:{from(){const q={select(){return q},eq(){return q},maybeSingle(){reads.push('read');const next=outcomes.shift();if(typeof next==='function')return next(()=>{current=false});return next instanceof Error?Promise.reject(next):Promise.resolve(next)},update(patch){writes.push(patch);return q}};return q}},
   upsertRemote:async(_t,j)=>saves.push(j.id),syncTaskFromMiniJob:j=>syncs.push(j.id)};
+ ctx.window=ctx;vm.runInNewContext(fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8'),ctx);
  vm.runInNewContext(verification,ctx);
  return {ctx,writes,reads,saves,syncs};
 }
