@@ -36,6 +36,15 @@ test('cancelled, deleted and quote records do not tick Fleet or reserve capacity
  const c=setup();c.app.jobs=[{...job,archived:true},{...job,id:'cancelled',status:'cancelled'},{...job,id:'deleted',deleted:true,archived:true},{...job,id:'quote',status:'quote'}];
  assert.equal(c.fleetBookedPlannerJob(job.registration,'service'),null);assert.equal(c.mechanicBookingIntervals(job.booking_date,'Alfie','').length,0);
 });
+test('a recent soft-deleted booking keeps its Fleet tick without returning to planner capacity',()=>{
+ const marker='[[VECTA_SOFT_DELETE:'+encodeURIComponent(JSON.stringify({status:'booked',booking_date:'2026-11-03'}))+']]';
+ const c=setup();c.app.jobs=[{...job,status:'booked',booking_date:'2026-11-03',archived:true,customer_note:marker}];
+ assert.equal(c.fleetBookedPlannerJob(job.registration,'service').id,job.id);
+ assert.match(c.fleetBookedTick(c.app.jobs[0]),/>✓</);
+ assert.equal(c.mechanicBookingIntervals('2026-11-03','Alfie','').length,0);
+ c.app.jobs[0].booking_date='2026-09-01';
+ assert.equal(c.fleetBookedPlannerJob(job.registration,'service'),null,'old deleted bookings must not tick a later maintenance cycle');
+});
 test('provisional rows cannot advance due dates or count as financial work even with stale completion metadata',()=>{
  const c=setup();assert.equal(c.completedJobCanUpdateFleet({...job,completed_at:'2025-11-04',archived:true}),false);
  assert.equal(c.financeValidJob(job),false);assert.equal(c.financeValidJob({...job,status:'booked'}),true);
@@ -155,7 +164,7 @@ for(const failWrite of [false,true])test('provisional cancellation '+(failWrite?
  }};
  const c=setup({remoteClient,isSoftDeletedJob:row=>!!row.archived&&row.customer_note.includes('VECTA_SOFT_DELETE'),normaliseCompletedJobState:x=>x,fromRemote:x=>x,closeModals(){},jobVehicleLabel:j=>j.registration,vectaSoftDeletedRevenueRecord:()=>false,confirm:()=>true,vectaWriteSoftDeleteMeta:(note,meta)=>'[[VECTA_SOFT_DELETE:'+encodeURIComponent(JSON.stringify(meta))+']]',invalidateFinanceDashboardCache(){},vectaWriteTerminalJobState:async()=>terminal++,fleetPlans:[{currentDueDate:dueDate}]});
  await c.deleteJobCompletely(job.id,{provisional:true});assert.equal(writes,failWrite?2:1);assert.equal(c.fleetPlans[0].currentDueDate,dueDate);assert.equal(c.app.jobs[0].archived,!failWrite);assert.equal(terminal,failWrite?0:1);
- assert.equal(c.fleetBookedPlannerJob(job.registration,'service')?.id,failWrite?job.id:undefined);
+ assert.equal(c.fleetBookedPlannerJob(job.registration,'service')?.id,job.id);
  if(!failWrite)assert.match(c.app.jobs[0].customer_note,/VECTA_SOFT_DELETE/);
 });
 
