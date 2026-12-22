@@ -46,6 +46,6 @@ test('only plain tracking reserves room for its deferred registration form, incl
   return added.includes('plain-registration-track');
  }
  for(const route of ['/track','/track?reg=','/track?reg=--','/track?reg=INVALID%21','/track?reg=A'])assert.equal(reserves(route),true,route);
- for(const route of ['/track?reg=AB12CDE','/track?reg=AB12%20CDE','/track#request.fake.fake','/track#approval.fake.fake','/track?reg=--A','/track#anything'])assert.equal(reserves(route),false,route);
+ for(const route of ['/track?reg=AB12CDE','/track?reg=AB12%20CDE','/track#request.fake.fake','/track#approval.fake.fake','/track?reg=--A','/track#anything','/app/booking','/app/booking?reg=--','/app/booking.html'])assert.equal(reserves(route),false,route);
  assert.match(tracking,/\.plain-registration-track main>#registrationForm\[hidden\]\{display:block!important;visibility:hidden;pointer-events:none;margin-top:6px;margin-bottom:22px\}/);
 });
