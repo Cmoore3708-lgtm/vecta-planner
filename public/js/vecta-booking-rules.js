@@ -459,7 +459,15 @@ function mechanicWorkLines(text){
     customerInstructionsHtml:customerInstructionsHtml,
     validCustomerPreferences:validCustomerPreferences,
     customerPreferences:customerPreferences,
-    bookingPreferences:bookingPreferences,motInvoiceLabels:function(job,labels){return bookingPreferences(job)?.mot_package_pence?labels.map(label=>/^MOT$/i.test(label)?'MOT booking & handling':label):labels},
+    bookingPreferences:bookingPreferences,motInvoiceLabels:function(job,labels){return bookingPreferences(job)?.mot_package_pence?labels.map(label=>/^MOT$/i.test(label)?'MOT package':label):labels},
+    motInvoiceItems:function(job,items){
+      if(!bookingPreferences(job)?.mot_package_pence)return items;
+      return items.map(item=>{
+        if(item.repair_quote||item.work_description)return item;
+        const labels=String(item.description||'').split(' + '),description=labels.map(label=>/^MOT booking (?:&|and) handling$/i.test(label)?'MOT package':label).join(' + ');
+        return item.description===description?item:{...item,description};
+      });
+    },
     customerPreferenceLines:customerPreferenceLines,
     customerPreferencesNote:customerPreferencesNote,
     bookingCustomerNotes:bookingCustomerNotes,
