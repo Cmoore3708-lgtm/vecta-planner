@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import '../../public/js/vecta-invoice-rules.js';
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const source=n=>{const p=html.indexOf('function '+n+'(');assert.notEqual(p,-1);return html.slice(p,html.indexOf('\n}',p)+2)};
 const rows=[

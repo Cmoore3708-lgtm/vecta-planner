@@ -34,6 +34,7 @@ test('month-end summary hides income streams with no invoiceable work', () => {
     money: value => `£${Number(value).toFixed(2)}`,
     esc: String,
   });
+  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-invoice-rules.js',import.meta.url),'utf8'),context);
   vm.runInContext(['fleetEomCustomerVisible','fleetEomVisibleRows','fleetEomBaseHtml'].map(functionSource).join('\n'), context);
   const output = context.fleetEomBaseHtml();
   assert.match(output, /data-eom-customer="NKC"/);
@@ -56,6 +57,7 @@ test('saved invoice rows remain available even if their live jobs are unavailabl
     money: value => `£${Number(value).toFixed(2)}`,
     esc: String,
   });
+  vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-invoice-rules.js',import.meta.url),'utf8'),context);
   vm.runInContext(['fleetEomCustomerVisible','fleetEomVisibleRows','fleetEomBaseHtml'].map(functionSource).join('\n'), context);
   const output = context.fleetEomBaseHtml();
   assert.match(output, /data-eom-customer="NKC"/);

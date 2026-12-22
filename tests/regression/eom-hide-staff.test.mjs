@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import '../../public/js/vecta-invoice-rules.js';
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 
 function oneLine(name){
