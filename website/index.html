@@ -37,7 +37,7 @@
     .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.step{padding:22px 10px;text-align:center}.num{width:34px;height:34px;border-radius:50%;background:var(--red);display:grid;place-items:center;font-weight:950;margin:0 auto 15px}.step h3{font-size:15px;margin:0 0 7px}.step p{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
     .split{display:grid;grid-template-columns:1fr;gap:26px;align-items:start;max-width:760px;margin:auto}.photo{width:100%;height:auto;display:block;border-radius:15px;border:1px solid #2b2b2b;max-height:520px;object-fit:cover}.copy h2{font-size:clamp(31px,5vw,49px);line-height:1.02;letter-spacing:-.04em;margin:8px 0 17px}.experience h2{font-size:clamp(27px,4vw,40px);line-height:1.08}.copy p{color:var(--muted);line-height:1.65}.ticks{display:grid;gap:13px;margin-top:22px}.tick{display:flex;gap:12px}.tick:before{content:"✓";color:var(--red);font-weight:1000}.tick b{display:block;font-size:14px}.tick span{display:block;color:var(--muted);font-size:13px;margin-top:2px}
     .serviceOptions{display:grid;gap:9px;margin:25px 0}.serviceRow{display:grid;grid-template-columns:1fr auto;gap:20px;padding:17px 0;border-bottom:1px solid #2a2a2a}.serviceRow b{font-size:16px}.serviceRow span{color:var(--muted);font-size:13px}.free{color:var(--red)!important;font-weight:900}
-    .regBox{background:#101010;border:1px solid #2d2d2d;border-radius:15px;padding:23px;margin-top:20px}.regBox label{display:block;text-align:center;font-size:13px;font-weight:850;white-space:nowrap;margin-bottom:15px}.plate{display:grid;grid-template-columns:66px 1fr;background:var(--plate);border:3px solid #1a1a1a;border-radius:9px;overflow:hidden;height:68px;max-width:430px;margin:auto;box-shadow:0 6px 22px rgba(0,0,0,.3)}.gb{background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:19px;font-weight:950;line-height:1;letter-spacing:.02em}.gb small{display:none}.plate input{width:100%;min-width:0;border:0;outline:0;background:transparent;text-align:center;text-transform:uppercase;color:#101010;font-weight:1000;letter-spacing:.11em;font-size:clamp(30px,8vw,40px);font-family:Arial,Helvetica,sans-serif;padding:0 12px}.plate input::placeholder{color:#8f8f8f;opacity:.72;font-family:Arial,Helvetica,sans-serif;font-size:1em;font-weight:900;letter-spacing:.10em}.regNote{text-align:center;color:#8d8d8b;font-size:12px;margin-top:12px}
+    .regBox{background:#101010;border:1px solid #2d2d2d;border-radius:15px;padding:23px;margin-top:20px}.regBox label{display:block;text-align:center;font-size:13px;font-weight:850;white-space:nowrap;margin-bottom:15px}.plate{display:grid;grid-template-columns:66px 1fr;background:var(--plate);border:3px solid #1a1a1a;border-radius:9px;overflow:hidden;height:68px;max-width:430px;margin:auto;box-shadow:0 6px 22px rgba(0,0,0,.3)}.gb{background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:19px;font-weight:950;line-height:1;letter-spacing:.02em}.gb small{display:none}.plate input{width:100%;min-width:0;border:0;outline:0;background:transparent;text-align:center;text-transform:uppercase;color:#101010;font-weight:1000;letter-spacing:.11em;font-size:clamp(30px,8vw,40px);font-family:Arial,Helvetica,sans-serif;padding:0 12px}.plate input::placeholder{color:#54471a;opacity:1;font-family:Arial,Helvetica,sans-serif;font-size:1em;font-weight:900;letter-spacing:.10em}.regNote{text-align:center;color:#8d8d8b;font-size:12px;margin-top:12px}
     .report{display:grid;grid-template-columns:1fr;gap:26px;align-items:start;max-width:760px;margin:auto}.reportPreview{height:auto;overflow:hidden;border-radius:14px;border:1px solid #333;background:#fff;max-width:520px;margin:auto}.reportPreview img{width:100%;height:auto;display:block}.location{background:var(--charcoal);border:1px solid var(--line);border-radius:15px;padding:34px}.location h2{font-size:33px;margin:0 0 12px}.location p{color:var(--muted);line-height:1.6}.location strong{color:#fff}.final{text-align:center;padding-bottom:62px}.final h2{font-size:clamp(34px,6vw,55px);letter-spacing:-.04em;margin:0 0 14px}.final p{color:var(--muted);margin:0 0 25px}.footer{border-top:1px solid #1d1d1d;padding:26px 0 54px;color:#888;font-size:12px}.foot{display:flex;gap:18px;align-items:center}.foot .brand{font-size:20px}.footnav{margin-left:auto;display:flex;gap:18px}
 
     .siteHeader{background:#000;border-bottom:1px solid #171717;padding:14px 0 12px}
@@ -209,7 +209,7 @@
       .forEach(section => observer.observe(section));
   }, { once: true });
 </script>
-</head>
+<style>.bookingWorkCard .home-tile-check{display:none;position:absolute;right:10px;top:10px;border-radius:50%;width:27px;height:27px;background:#146c40;color:#fff;place-items:center;font-weight:900;line-height:1;box-shadow:0 0 0 2px #fff}.bookingWorkCard.selected .home-tile-check{display:grid}.bookingRegForm .regValidation{color:#ffb4bb;margin:8px 0 0;font-size:14px;text-align:center}.hero .regBox .regValidation{grid-column:1/-1;grid-row:3}.bookingRegForm .regValidation[hidden]{display:none}</style></head>
 <body>
 <header class="siteHeader">
   <div class="siteHeaderInner">
@@ -234,12 +234,12 @@
       </ul>
       <div class="cards heroCards">
         <h2 class="heroCardsHeading">Select what you need us to do</h2>
-        <div class="card bookingWorkCard" data-home-type="Service" role="button" tabindex="0" aria-pressed="false"><h3>SERVICE</h3><p>All makes and models</p></div>
-        <div class="card bookingWorkCard" data-home-type="MOT" role="button" tabindex="0" aria-pressed="false"><h3>MOT</h3><p>Carried out at another garage</p></div>
-        <div class="card bookingWorkCard" data-home-type="Tyres" role="button" tabindex="0" aria-pressed="false"><h3>TYRES</h3><p>From budget to premium</p></div>
-        <div class="card bookingWorkCard" data-home-type="Other" role="button" tabindex="0" aria-pressed="false"><h3>SOMETHING ELSE</h3><p>Repairs and fault-finding.</p></div>
+        <div class="card bookingWorkCard" data-home-type="Service" role="button" tabindex="0" aria-pressed="false"><span class="home-tile-check" aria-hidden="true">✓</span><h3>SERVICE</h3><p>All makes and models</p></div>
+        <div class="card bookingWorkCard" data-home-type="MOT" role="button" tabindex="0" aria-pressed="false"><span class="home-tile-check" aria-hidden="true">✓</span><h3>MOT</h3><p>Carried out at another garage</p></div>
+        <div class="card bookingWorkCard" data-home-type="Tyres" role="button" tabindex="0" aria-pressed="false"><span class="home-tile-check" aria-hidden="true">✓</span><h3>TYRES</h3><p>From budget to premium</p></div>
+        <div class="card bookingWorkCard" data-home-type="Other" role="button" tabindex="0" aria-pressed="false"><span class="home-tile-check" aria-hidden="true">✓</span><h3>SOMETHING ELSE</h3><p>Repairs and fault-finding.</p></div>
       </div>
-      <form class="regBox bookingRegForm"><label for="heroRegistration">Enter your reg to book or track</label><div class="registrationEntry"><div class="plate"><div class="gb"><span>GB</span></div><input id="heroRegistration" class="bookingRegInput" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR REG" aria-label="Vehicle registration" enterkeyhint="go"></div><button type="submit" class="registrationEnter">Enter</button></div><p class="trackingPrompt"><strong>Already booked in today?</strong><span>Enter your reg to track your car.</span></p></form>
+      <form class="regBox bookingRegForm"><label for="heroRegistration">Enter your reg to book or track</label><div class="registrationEntry"><div class="plate"><div class="gb"><span>GB</span></div><input id="heroRegistration" class="bookingRegInput" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR REG" aria-label="Vehicle registration" enterkeyhint="go"></div><button type="submit" class="registrationEnter">Enter</button></div><p id="heroRegError" class="regValidation" role="status" hidden>Please enter your vehicle registration number.</p><p class="trackingPrompt"><strong>Already booked in today?</strong><span>Enter your reg to track your car.</span></p></form>
     </div>
   </div></div>
 
@@ -251,7 +251,7 @@
   </div>
   </div></section>
 
-  <section class="final"><div class="wrap"><h2>Need some work doing?</h2><form class="regBox bookingRegForm" style="max-width:560px;margin:20px auto 0"><label for="footerRegistration">Enter your reg to book or track</label><div class="registrationEntry"><div class="plate"><div class="gb"><span>GB</span></div><input id="footerRegistration" class="bookingRegInput" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR REG" aria-label="Vehicle registration" enterkeyhint="go"></div><button type="submit" class="registrationEnter">Enter</button></div><p class="trackingPrompt"><strong>Already booked in today?</strong><span>Enter your reg to track your car.</span></p></form></div></section>
+  <section class="final"><div class="wrap"><h2>Need some work doing?</h2><form class="regBox bookingRegForm" style="max-width:560px;margin:20px auto 0"><label for="footerRegistration">Enter your reg to book or track</label><div class="registrationEntry"><div class="plate"><div class="gb"><span>GB</span></div><input id="footerRegistration" class="bookingRegInput" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR REG" aria-label="Vehicle registration" enterkeyhint="go"></div><button type="submit" class="registrationEnter">Enter</button></div><p id="footerRegError" class="regValidation" role="status" hidden>Please enter your vehicle registration number.</p><p class="trackingPrompt"><strong>Already booked in today?</strong><span>Enter your reg to track your car.</span></p></form></div></section>
 
   <section id="location"><div class="wrap"><div class="location"><div class="photoLocation"><img class="locationPhoto" src="/assets/vecta-workshop-qashqai-banner.webp" alt="Angled view of Vecta Workshop, showing reception, the workshop entrance and wash bay" width="1920" height="819" loading="lazy" decoding="async"><div class="eyebrow">FIND US</div><h2>We're here at NMUK.</h2><p><strong>Vecta Workshop, Contractors Compound</strong></p></div><a class="cta directionsLink" href="/directions">Click here for directions</a><a class="whatsappLink" href="https://wa.me/447721722622" target="_blank" rel="noopener noreferrer" aria-label="Message Vecta on WhatsApp"><span class="whatsappLogo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5Z"/><path d="M8.5 7.8c.3-.3.7-.2.9.1l1.1 1.8c.2.3.1.6-.1.8l-.7.7c.8 1.6 1.8 2.6 3.4 3.4l.7-.7c.2-.2.6-.3.8-.1l1.8 1.1c.3.2.4.6.1.9-.6.7-1.4 1-2.2.9-3.7-.5-7-3.8-7.5-7.5-.1-.8.3-1.7 1-2.4Z"/></svg></span><span>WhatsApp 07721 722622</span></a></div></div></section>
   <!-- Temporary vacancy: remove this notice once recruitment is complete. -->
@@ -299,7 +299,7 @@
   function syncReg(source){
     const value = displayReg(source.value);
     source.value = value;
-    regInputs.forEach(input => { if(input !== source) input.value = value; });
+    regInputs.forEach(input => { if(input !== source) input.value = value; input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); input.closest('form').querySelector('.regValidation').hidden=true; });
   }
   function goToBooking(value){
     const clean = cleanReg(value);
@@ -329,7 +329,7 @@
     e.preventDefault();
     clearTimeout(bookingTimer);
     const input = form.querySelector('.bookingRegInput');
-    if(!goToBooking(input.value)) input.focus();
+    if(!goToBooking(input.value)){const error=form.querySelector('.regValidation');input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);error.hidden=false;input.focus();}
   }));
 </script>
 <script>
