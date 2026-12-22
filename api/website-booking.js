@@ -20,6 +20,7 @@ const pendingServiceLine='\n\nService price to be confirmed.';
 const guideTotalLine=amount=>'\n\nBooking guide total: £'+amount.toFixed(2)+' including VAT.\nGuide price based on engine size.';
 const miniValetLine='\n\nMini valet · £30 including VAT: snow-foam pressure wash, hoover inside, Dashboard & Media screens cleaned.';
 function cfg(){return databaseEnvironment({requireService:true})}
+function bookingEmailValid(value){const email=String(value??'').trim();return email.length<=254&&/^[a-zA-Z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/.test(email)}
 function reg(v){return String(v||'').toUpperCase().replace(/\s+/g,' ').trim()}
 async function rest(url,key,path,method='GET',body,prefer='return=representation'){const r=await fetch(`${url}/rest/v1/${path}`,{method,headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json',Prefer:prefer},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.status===204?null:r.json().catch(()=>null)}
 // Compare the values Postgres persists, including JSONB objects whose keys may be reordered.
@@ -65,6 +66,7 @@ export default async function handler(req,res){
   for(const [field,limit] of Object.entries({customer_name:200,email:254,phone:40,registration:12,vehicle:200,work_required:10000,mileage:20,completion_deadline:500,contact_preference:30})){
    if(b[field]!=null&&(typeof b[field]!=='string'||b[field].length>limit))return res.status(400).json({error:'Invalid '+field});
   }
+  if(!bookingEmailValid(b.email))return res.status(400).json({error:'Enter a valid email address.'});
   const preferences=b.customer_preferences;
   if(preferences!=null&&!globalThis.VectaBookingRules.validCustomerPreferences(preferences))return res.status(400).json({error:'Choose your parts preference and serious-repair instruction.'});
   const photos=bookingPhotos(b.work_photos);
