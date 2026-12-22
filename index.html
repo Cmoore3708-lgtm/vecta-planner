@@ -15063,6 +15063,7 @@ function privatePricingItemsForJob(j,requests){
   j=j||{};
   var items=privatePricingItemsFromNote(j.customer_note);
   if(!isWebsiteBookingJob(j))return items;
+  items=window.VectaBookingRules.motInvoiceItems?.(j,items)||items;
   var raw=String(j.work_required||'').trim(),display=window.VectaBookingRules.bookingWorkDescription(raw),lines=privatePricingWorkLines(raw+'\n'+display),labels=jobTypeLabels(j),copied=[],kept=[];
   items.forEach(function(item){
     var description=String(item.description||'').trim();
