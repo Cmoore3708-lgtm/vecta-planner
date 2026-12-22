@@ -8,7 +8,7 @@ function setup(step,form={}){
  const {document}=parseHTML('<div id="actions"></div>');
  const c={document,state:{step,lookup:'idle',form:{parts_preference:'mid_range',registration:'AB12CDE',vehicle:'Test car',job_types:[],service_choice:'',mileage:'',tyre_size:'',tyre_choice:'',tyre_positions:[],work_required:'',mot_advisories:[],customer_name:'',email:'',phone:'',...form}},haynesState:{status:'idle'},todayTracking:{current:()=>({status:'idle'})},tyreGuideState:{status:'unavailable'},VectaWorkPhotos:{isBusy:()=>false},selectedTyreGuide:()=>null,tyreCategoryOptions:()=>[],esc:String,render(){},submit(){}};
  vm.createContext(c);
- for(const name of ['isNevosEligibleVehicle','workDescriptionRequired','hasBookingMotAdvisories','valid','bookingMissingRequirements','renderActions']){
+ for(const name of ['isNevosEligibleVehicle','workDescriptionRequired','hasBookingMotAdvisories','bookingEmailValid','valid','bookingMissingRequirements','renderActions']){
   const start=html.indexOf('function '+name+'(');vm.runInContext(html.slice(start,html.indexOf('\nfunction ',start+1)),c);
  }
  c.refresh=()=>{c.renderActions();assert.equal(document.querySelector('#next')?.hasAttribute('disabled')??!document.querySelector('#next'),!Boolean(c.valid()));return document.querySelector('#bookingNextHelp').textContent;};
@@ -55,7 +55,8 @@ test('contact guidance updates with each field, and uploading photos cannot sile
  const c=setup(4);assert.match(c.refresh(),/full name/);assert.match(c.refresh(),/telephone/);assert.match(c.refresh(),/email/);
  c.state.form.customer_name='Test';assert.doesNotMatch(c.refresh(),/full name/);
  c.state.form.phone='0000';assert.doesNotMatch(c.refresh(),/telephone/);
- c.state.form.email='test@example.invalid';assert.equal(c.refresh(),'');
+ c.state.form.email='test.example.invalid';assert.match(c.refresh(),/Enter a valid email address\./);assert.equal(Boolean(c.valid()),false);
+ c.state.form.email='test+mot@example.invalid';assert.equal(c.refresh(),'');
  c.VectaWorkPhotos.isBusy=()=>true;assert.match(c.refresh(),/photos to finish uploading/);
  c.VectaWorkPhotos.isBusy=()=>false;assert.equal(c.refresh(),'');
 });
