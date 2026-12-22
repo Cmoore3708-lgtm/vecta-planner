@@ -14183,9 +14183,9 @@ function financeRawAllocationEvidence(raw,known){
 function financeLegacyAllocation(j){
   var effective=financeEffectiveJob(j),raw=financeBaseJob(effective)||effective||{},known=financeKnownContractors();
   /* Confirmed November NKC recovery: exact jobs only. */
-  if(String(raw.booking_date||'').slice(0,7)==='2026-11'&&({'c28e0e01-c475-482e-930f-c947ab0616e7':'DL21SZG','a39d119d-afca-4117-bef2-d54aa0eb8e26':'DY21KZM'})[raw.id]===normReg(raw.registration))return {type:'Contractor',name:'NKC'};
-  /* Prefer raw registration ownership over a stale finance correction. */
+  var recoverNkc=String(raw.booking_date||'').slice(0,7)==='2026-11'&&({'c28e0e01-c475-482e-930f-c947ab0616e7':'DL21SZG','a39d119d-afca-4117-bef2-d54aa0eb8e26':'DY21KZM'})[raw.id]===normReg(raw.registration);
   var rawReg=financeOwnershipRegistration(raw),effectiveReg=financeOwnershipRegistration(effective),reg=rawReg||effectiveReg,fv=reg&&typeof fleetVehicleForRegistration==='function'?fleetVehicleForRegistration(reg):null;
+  if(recoverNkc){var nmuk=financeAuthoritativeNmukAllocation(raw);if(nmuk)return nmuk;if((!fv||fv.fleetGroup==='Contractor Fleet'&&/^(?:Jack|NKC)$/i.test(fv.customer||''))&&/^(?:Jack|NKC)$/i.test(raw.customer_name||''))return {type:'Contractor',name:'NKC'};}
   if(fv){
     if(fv.fleetGroup==='Nissan Internal')return {type:'NMUK',name:'NMUK Internal'};
     if(fv.fleetGroup==='Nissan Pool Cars')return {type:'NMUK',name:'NMUK Pool'};
