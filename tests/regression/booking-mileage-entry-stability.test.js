@@ -36,17 +36,17 @@ test('background price callbacks leave an open mileage dialog intact',()=>{
  ctx.state.mileage_dialog_open=false;ctx.controller.onChange({status:'matched'});assert.equal(updates,1);
 });
 
-test('selecting Service prompts for mileage before choosing a service, including reselection',()=>{
- for(const mileage of ['', '35000']){
-  const s=setup(mileage);s.state.form.job_types=['MOT'];s.state.form.service_choice='';s.state.mileage_dialog_open=false;
+test('Service prompts only if the current vehicle has no valid mileage or unknown choice',()=>{
+ for(const [mileage,unknown,prompt] of [['',false,true],['35000',false,false],['0',false,false],['',true,false],['-1',false,true],['2.5',false,true]]){
+  const s=setup(mileage);s.state.form.mileage_unknown=unknown;s.state.form.job_types=['MOT'];s.state.form.service_choice='';s.state.mileage_dialog_open=false;
   s.type.onclick();
   assert.ok(s.state.form.job_types.includes('Service'));
   assert.equal(s.state.form.service_choice,'');
-  assert.equal(s.state.mileage_dialog_open,true);
-  assert.equal(s.state.form.mileage,mileage);
+  assert.equal(s.state.mileage_dialog_open,prompt);
+  assert.equal(s.state.form.mileage,mileage);assert.equal(s.state.form.mileage_unknown,unknown);
   s.type.onclick();assert.equal(s.state.mileage_dialog_open,false);
   assert.ok(!s.state.form.job_types.includes('Service'));
-  s.type.onclick();assert.equal(s.state.mileage_dialog_open,true);
+  s.type.onclick();assert.equal(s.state.mileage_dialog_open,prompt);
  }
  const blocked=setup();blocked.state.form.job_types=['MOT'];blocked.state.form.nevos_vehicle='yes';blocked.state.mileage_dialog_open=false;
  blocked.type.onclick();assert.ok(!blocked.state.form.job_types.includes('Service'));assert.equal(blocked.state.mileage_dialog_open,false);
@@ -70,8 +70,9 @@ test('service price request starts while mileage is open with no service level o
  }finally{controller.reset();}
 });
 
-test('accepting the maintenance recommendation asks for mileage before the service level',()=>{
- const s=setup();
+test('accepting a maintenance recommendation asks only when mileage is missing',()=>{
+ for(const [mileage,unknown,prompt] of [['',false,true],['35000',false,false],['',true,false]]){
+ const s=setup(mileage);s.state.form.mileage_unknown=unknown;
  const recommendation={dataset:{addRecommendation:'Service'}};
  s.state.form.job_types=['MOT'];s.state.form.service_choice='';s.state.mileage_dialog_open=false;
  s.ctx.document.querySelectorAll=selector=>selector==='[data-add-recommendation]'?[recommendation]:[];
@@ -80,5 +81,6 @@ test('accepting the maintenance recommendation asks for mileage before the servi
  s.ctx.bindV137();recommendation.onclick();
  assert.deepEqual([...s.state.form.job_types],['MOT','Service']);
  assert.equal(s.state.form.service_choice,'');
- assert.equal(s.state.mileage_dialog_open,true);
+ assert.equal(s.state.mileage_dialog_open,prompt);
+ }
 });
