@@ -31,6 +31,7 @@ function contextWith(names, extras = {}) {
     context.window||=context;
     vm.runInContext(fs.readFileSync(new URL('../public/js/vecta-invoice-save.js',import.meta.url),'utf8'),context);
   }
+  if(names.includes('vectaRebaseJobDraft')){context.window||=context;vm.runInContext(fs.readFileSync(new URL('../public/js/vecta-job-rules.js',import.meta.url),'utf8'),context);}
   return context;
 }
 

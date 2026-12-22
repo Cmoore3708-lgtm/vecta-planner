@@ -277,7 +277,45 @@ function updateContent(container,markup){
   var target=!after.booking_date||after.technician==='Unallocated'?'Unallocated':(!timeLocked(after)?'Next available space':normaliseClock(after.drop_time))+' on '+after.booking_date+' with '+after.technician;
   return confirm((before.registration||'This booking')+' is fixed at '+normaliseClock(before.drop_time)+' on '+before.booking_date+'.\n\nMove it to '+target+'?');
 }
+async function verifyPlannerSaved(j,{remoteClient,online,plannerChangeIsCurrent,normaliseClock,vectaWithTimeout}){
+  if(!remoteClient||!online()||!j||!j.id)return true;
+  if(!plannerChangeIsCurrent(j))return true;
+  var expectedDate=j.booking_date?String(j.booking_date).slice(0,10):null,
+      expectedTech=String(j.technician||''),
+      expectedTime=j.drop_time?normaliseClock(j.drop_time):null;
+  for(var attempt=0;attempt<3;attempt++){
+    if(!plannerChangeIsCurrent(j))return true;
+    var check;
+    try{check=await vectaWithTimeout(remoteClient.from('jobs').select('id,booking_date,technician,drop_time,updated_at').eq('id',j.id).maybeSingle(),12000,'Planner save verification');}
+    catch(error){
+      // The write may already have succeeded. A slow read is not evidence of a failed write.
+      if(!plannerChangeIsCurrent(j))return true;
+      if(attempt===2)throw error;
+      continue;
+    }
+    if(!check||check.error||!check.data){
+      if(attempt===2)throw new Error('The cloud database could not confirm the saved planner time. Refresh the planner before retrying.');
+      continue;
+    }
+    if(check&&!check.error&&check.data){
+      var actualDate=check.data.booking_date?String(check.data.booking_date).slice(0,10):null,
+          actualTech=String(check.data.technician||''),
+          actualTime=check.data.drop_time?normaliseClock(check.data.drop_time):null;
+      if(actualDate===expectedDate&&actualTech===expectedTech&&actualTime===expectedTime)return true;
+    }
+    /* A planner move is an explicit user amendment. Re-apply the three scheduling
+       fields directly if an older cloud value won a race with the first write. */
+    if(!plannerChangeIsCurrent(j))return true;
+    if(attempt===2)break;
+    var stamp=new Date().toISOString(),patch={booking_date:expectedDate,technician:expectedTech,drop_time:expectedTime,updated_at:stamp};
+    var retry=await remoteClient.from('jobs').update(patch).eq('id',j.id).select('id');
+    if(retry&&retry.error)throw retry.error;
+    j.updated_at=stamp;
+  }
+  throw new Error('The cloud database did not retain the new planner date / technician for '+(j.registration||j.id)+'.');
+}
   root.VectaPlannerRules=Object.freeze({
+    verifyPlannerSaved:verifyPlannerSaved,
     provisionalOrder:provisionalOrder,
     byTime:byTime,
     timeLocked:timeLocked,

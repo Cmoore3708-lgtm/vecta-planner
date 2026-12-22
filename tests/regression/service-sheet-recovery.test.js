@@ -47,7 +47,7 @@ for(const [variant,html] of [['Main',main],['mechanics',mechanicVariant(main)]])
   const s=setup(),events=[];
   let rejectFleet;
   s.c.remoteClient={};s.c.saveServiceRecordRemote=async record=>{events.push('paperwork');return record;};
-  s.c.syncServiceSheetMileageToJob=async()=>events.push('mileage');
+  s.c.syncServiceSheetMileageToJob=async()=>{events.push('mileage');return true;};
   s.c.syncServiceSheetDueDateToFleet=()=>{events.push('fleet');return new Promise((_,reject)=>rejectFleet=reject);};
   s.c.app={jobs:[{id:'visit-1'}]};
   s.c.closeServicePreview=async saved=>{assert.equal(saved,true);s.document.getElementById('printSheet').replaceChildren();events.push('close');};

@@ -10508,36 +10508,8 @@ function vectaCompletionConflictFields(result){
   var fields=result&&result.conflictingFields||[];
   return fields.length?' The server differs in: '+fields.join(', ')+'.':'';
 }
-function vectaNoteDraftSignature(note){
-  /* Reading the editor rewrites pricing/parts/status markers in a different
-     order. Compare the actual note and markers before deciding that a person
-     edited the stale card. Completion's new work timestamp is excluded. */
-  var raw=String(note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'');
-  var markers=(raw.match(/\[\[[^\]]+\]\]/g)||[]).sort();
-  var prose=raw.replace(/\[\[[^\]]+\]\]/g,'').replace(/\s+/g,' ').trim();
-  return JSON.stringify([prose,markers]);
-}
-function vectaRebaseJobDraft(row,previous,remote){
-  if(!row||!previous||!remote||jobCompletionEvidence(remote)||vectaUndoStamp(remote)>vectaUndoStamp(row))return null;
-  var merged=Object.assign({},row),blocked=false;
-  Object.keys(remote).forEach(function(key){
-    if(blocked||key==='updated_at'||key==='created_at')return;
-    if(vectaSameRemoteJobField(previous[key],remote[key],key)||vectaSameRemoteJobField(row[key],remote[key],key))return;
-    if(key==='customer_note'){
-      var marker=String(row.status||'').toLowerCase()==='completed'&&String(row.customer_note||'').match(/\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/);
-      if(vectaNoteDraftSignature(row.customer_note)===vectaNoteDraftSignature(previous.customer_note)&&
-         Number(remote.amount_quoted||0)===Number(row.amount_quoted||0)){
-        merged.customer_note=marker?String(remote.customer_note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:remote.customer_note;
-        return;
-      }
-      blocked=true;return;
-    }
-    if(['amount_quoted','status','archived','completed_at','registration','booking_date'].indexOf(key)!==-1||
-       !vectaSameRemoteJobField(row[key],previous[key],key)){blocked=true;return}
-    merged[key]=remote[key];
-  });
-  return blocked?null:merged;
-}
+function vectaNoteDraftSignature(note){return window.VectaJobRules.noteDraftSignature(note)}
+function vectaRebaseJobDraft(row,previous,remote){return window.VectaJobRules?.rebaseJobDraft?.(row,previous,remote,{jobCompletionEvidence,vectaUndoStamp,vectaSameRemoteJobField})??null}
 async function vectaGuardJobUpsert(row,options){
   options=options||{};
   if(!remoteClient||!row||!row.id||options.skipConflictGuard||!isUuid(String(row.id)))return {allow:true};
@@ -11919,7 +11891,7 @@ function fleetLatestCompletedEvidenceDate(vehicle,category,index){
   function addDate(raw){var d=String(raw||'').slice(0,10),today=todayIso();if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=today)dates.push(d)}
   if(reg){
     (index?index.jobs:app.jobs||[]).forEach(function(j){
-      if(!j||normReg(j.registration||'')!==reg)return;
+      if(!j||/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(j?.customer_note||''))||normReg(j.registration||'')!==reg)return;
       var status=String(j.status||'').toLowerCase().replace(/\s+/g,'_'),
           completed=completedJobCanUpdateFleet(j)||status==='invoiced'||status==='invoice_created'||status==='ready_for_invoice';
       if(!completed)return;
@@ -11930,7 +11902,7 @@ function fleetLatestCompletedEvidenceDate(vehicle,category,index){
     (index?index.records:app.serviceRecords||[]).forEach(function(rec){
       if(!rec||normReg(rec.registration||'')!==reg)return;
       var kind=(typeof serviceRecordKind==='function'?serviceRecordKind(rec):String(rec.sheet_type||'service').toLowerCase());
-      if(category==='service'&&kind==='service')addDate(rec.saved_at||rec.created_at);
+      if(category==='service'&&kind==='service'){var linked=(index?index.jobs:app.jobs||[]).find(j=>String(j.id)===(typeof serviceRecordJobId==='function'?serviceRecordJobId(rec):String(rec.job_id||''))&&normReg(j.registration||'')===reg);if(linked&&/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(linked?.customer_note||'')))return;addDate((String(linked?.customer_note||'').match(/\[\[VECTA_PAID_PAPERWORK:verified:(\d{4}-\d{2}-\d{2})\]\]/)||[])[1]||rec.saved_at||rec.created_at);}
       if(category==='safety'&&kind==='safety'){var recordJobId=String(rec.job_id||''),linkedSafetyJob=(app.jobs||[]).find(function(j){return j&&String(j.id)===recordJobId;});if(linkedSafetyJob&&completedJobCanUpdateFleet(linkedSafetyJob))addDate(completedJobDateForFleet(linkedSafetyJob)||linkedSafetyJob.booking_date);}
     });
   }
@@ -12314,11 +12286,11 @@ function syncFleetServiceScheduleFromJob(j){
    This covers every completion route (job card, quick status, invoice) and repairs older
    completed work that never advanced the Fleet Manager due date. */
 function completedJobDateForFleet(j){
-  var raw=String((j&&j.completed_at)||(j&&j.completedAt)||(j&&j.booking_date)||'').slice(0,10);
+  var raw=String((String(j?.customer_note||'').match(/\[\[VECTA_PAID_PAPERWORK:verified:(\d{4}-\d{2}-\d{2})\]\]/)||[])[1]||(j&&j.completed_at)||(j&&j.completedAt)||(j&&j.booking_date)||'').slice(0,10);
   return /^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:'';
 }
 function completedJobCanUpdateFleet(j){
-  if(!j||String(j.status||'').toLowerCase()==='provisional')return false;
+  if(!j||/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(j?.customer_note||''))||String(j.status||'').toLowerCase()==='provisional')return false;
   var status=String(j.status||'').toLowerCase().replace(/\s+/g,'_');
   return status==='completed'||status==='complete'||!!j.archived||!!j.completed_at||!!j.completedAt;
 }
@@ -14919,31 +14891,7 @@ function plannerInsertJob(job,date,tech,rawMinutes,insertion){
 }
 
 function plannerDropOrder(date,tech,excludeId,rawMinutes){return window.VectaPlannerRules.dropOrder(plannerLaneActiveJobs(date,tech,excludeId),rawMinutes,clockMinutes,roundPlannerMinutesUp)}
-async function vectaVerifyPlannerJobSaved(j){
-  if(!remoteClient||!navigator.onLine||!j||!j.id)return true;
-  if(!plannerChangeIsCurrent(j))return true;
-  var expectedDate=j.booking_date?String(j.booking_date).slice(0,10):null,
-      expectedTech=String(j.technician||''),
-      expectedTime=j.drop_time?normaliseClock(j.drop_time):null;
-  for(var attempt=0;attempt<3;attempt++){
-    if(!plannerChangeIsCurrent(j))return true;
-    var check=await vectaWithTimeout(remoteClient.from('jobs').select('id,booking_date,technician,drop_time,updated_at').eq('id',j.id).maybeSingle(),8000,'Planner save verification');
-    if(check&&!check.error&&check.data){
-      var actualDate=check.data.booking_date?String(check.data.booking_date).slice(0,10):null,
-          actualTech=String(check.data.technician||''),
-          actualTime=check.data.drop_time?normaliseClock(check.data.drop_time):null;
-      if(actualDate===expectedDate&&actualTech===expectedTech&&actualTime===expectedTime)return true;
-    }
-    /* A planner move is an explicit user amendment. Re-apply the three scheduling
-       fields directly if an older cloud value won a race with the first write. */
-    if(!plannerChangeIsCurrent(j))return true;
-    var stamp=new Date().toISOString(),patch={booking_date:expectedDate,technician:expectedTech,drop_time:expectedTime,updated_at:stamp};
-    var retry=await remoteClient.from('jobs').update(patch).eq('id',j.id).select('id');
-    if(retry&&retry.error)throw retry.error;
-    j.updated_at=stamp;
-  }
-  throw new Error('The cloud database did not retain the new planner date / technician for '+(j.registration||j.id)+'.');
-}
+async function vectaVerifyPlannerJobSaved(j){return window.VectaPlannerRules.verifyPlannerSaved(j,{remoteClient,online:()=>navigator.onLine,plannerChangeIsCurrent,normaliseClock,vectaWithTimeout})}
 async function persistPlannerJobs(jobs){var seen={};for(var i=0;i<(jobs||[]).length;i++){var j=jobs[i];if(!j||seen[j.id]||!plannerChangeIsCurrent(j))continue;seen[j.id]=1;j.updated_at=j.updated_at||new Date().toISOString();await upsertRemote('jobs',j,{silent:true});await vectaVerifyPlannerJobSaved(j);syncTaskFromMiniJob(j)}}
 function plannerChangeIsCurrent(job){
   if(typeof app==='undefined'||!Array.isArray(app.jobs))return true;
@@ -14957,7 +14905,7 @@ function persistPlannerJobsInBackground(jobs,label){
   plannerSaveCount++;cloudRefreshBusy=true;
   plannerSaveQueue=plannerSaveQueue.then(async function(){
     try{await persistPlannerJobs(snapshot)}
-    catch(err){console.warn((label||'Planner change')+' cloud sync incomplete.',err);alert((label||'Planner change')+' was not confirmed by the cloud database. Please retry.\n\n'+(err&&err.message?err.message:err))}
+    catch(err){console.warn((label||'Planner change')+' cloud sync incomplete.',err);alert((label||'Planner change')+' could not be confirmed by the cloud database. Refresh the planner to check the saved times before retrying.\n\n'+(err&&err.message?err.message:err))}
     finally{plannerSaveCount--;cloudRefreshBusy=plannerSaveCount>0}
   });
 }
@@ -17161,17 +17109,22 @@ async function syncServiceSheetMileageToJob(record){
   var linkedPaperworkJob=(app.jobs||[]).find(function(job){return String(job.id||'')===jobId&&normReg(job.registration||'')===normReg(record.registration||'')});
   if(!linkedPaperworkJob||linkedPaperworkJob.no_vehicle)return;
   var previous=Object.assign({},linkedPaperworkJob),updated=Object.assign({},previous,{mileage:Number(mileage),customer_note:noteWithCurrentJobMileage(previous.customer_note,mileage),updated_at:record.updated_at});
+  var pending=/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(previous?.customer_note||'')),verifiedDate=pending&&remoteClient&&navigator.onLine&&await window.VectaInvoiceSave?.verifyPaidPaperwork?.(previous,record,{today:todayIso(),matchingKind:serviceRecordKind(record)===paperworkKindForJob(previous)&&(currentJobMileageRequired(previous)||isSixMonthSafetyCheck(previous)||jobTypeValues(previous).some(type=>/^(?:ev servicing|electric vehicle servicing)$/i.test(type))),verify:j=>paperworkAllowsStatus(j,'completed','booked',true)});
+  if(verifiedDate)updated.customer_note=updated.customer_note.replace(/\[\[VECTA_PAID_PAPERWORK:pending\]\]/,'[[VECTA_PAID_PAPERWORK:verified:'+verifiedDate+']]');
   // Retain the existing date correction for paperwork on recognised work.
-  if(financeIsRecognisedJob(updated)){
+  if(financeIsRecognisedJob(updated)&&!pending){
     var paperDate=todayIso(),oldDone=String(updated.completed_at||'').slice(0,10),oldBooked=String(updated.booking_date||'').slice(0,10);
     if(!oldDone||paperDate<oldDone)updated.completed_at=record.updated_at;
     if(oldBooked&&paperDate<oldBooked)updated.booking_date=paperDate;
   }
   // The normal job writer also queues the change when working offline.
-  var result=await upsertRemote('jobs',updated,{silent:true,jobWriteIntent:'update',expectedRemoteUpdatedAt:previous.updated_at||'',expectedRemoteRow:previous});
+  var result=await upsertRemote('jobs',updated,{silent:true,jobWriteIntent:'update',expectedRemoteUpdatedAt:previous.updated_at||'',expectedRemoteRow:previous,confirmJobSave:!!verifiedDate,skipQueue:!!verifiedDate});
   if(Array.isArray(result)&&result.some(function(row){return row.vecta_conflict_skipped}))throw new Error('The job changed on another device. Reopen the job and save its paperwork again.');
+  if(verifiedDate&&(String(result?.[0]?.customer_note||'').match(/\[\[VECTA_PAID_PAPERWORK:verified:(\d{4}-\d{2}-\d{2})\]\]/)||[])[1]!==verifiedDate)throw new Error('The paperwork completion was not confirmed.');
   Object.assign(linkedPaperworkJob,updated);
   saveLocal();
+  if(verifiedDate)syncFleetMaintenanceFromJob(linkedPaperworkJob);
+  return !pending;
 }
 async function saveServiceSheet(){
   var sheet=document.querySelector('#printSheet .servicePrint');
@@ -17196,12 +17149,12 @@ async function saveServiceSheet(){
   }else{
     try{var confirmed=await saveServiceRecordRemote(record);storeServiceRecordLocal(confirmed||record)}catch(e){alert('The shared paperwork save failed: '+(e&&e.message?e.message:'Unknown error')+'. Please check the connection and save again.');return false}
   }
-  try{await syncServiceSheetMileageToJob(record)}catch(e){alert('The paperwork was saved, but its job-card mileage could not be saved. Keep the sheet open and retry.\n\n'+(e&&e.message?e.message:'Job save failed.'));return false}
+  var syncDue;try{syncDue=await syncServiceSheetMileageToJob(record)}catch(e){alert('The paperwork was saved, but its job-card mileage could not be saved. Keep the sheet open and retry.\n\n'+(e&&e.message?e.message:'Job save failed.'));return false}
   if(!remoteClient){alert('The paperwork is saved on this device only. Reconnect and press Save again to share it with the workshop.');return false}
   completed=true;
   await window.VectaServiceSheetRecovery.clearDraft(localStorage,serviceSheetDraftKey());
   // The shared sheet and job mileage are already saved. Fleet sync is separate.
-  syncServiceSheetDueDateToFleet(sheet,reg).catch(function(error){showServiceSheetFleetWarning(reg,error)});
+  if(!record.job_id||syncDue===true)syncServiceSheetDueDateToFleet(sheet,reg).catch(function(error){showServiceSheetFleetWarning(reg,error)});
   return true;
   }catch(error){console.error('Paperwork save failed',error);alert('The paperwork save could not finish. Your entries are still open. Please retry.\n\n'+(error&&error.message?error.message:'Unknown error'));return false}
   finally{await window.VectaServiceSheetRecovery.finishSave(sheet,document,completed,persistServiceSheetDraft,serviceSheetSaveStatus)}
@@ -17717,7 +17670,7 @@ init();
   }
   function completionDate(j){
     if(!j)return '';
-    var fields=[j.completed_at,j.completedAt,j.completion_time,j.finished_at,j.invoiced_at,j.booking_date,j.created_at];
+    var fields=[(String(j?.customer_note||'').match(/\[\[VECTA_PAID_PAPERWORK:verified:(\d{4}-\d{2}-\d{2})\]\]/)||[])[1],j.completed_at,j.completedAt,j.completion_time,j.finished_at,j.invoiced_at,j.booking_date,j.created_at];
     for(var i=0;i<fields.length;i++){var d=validIso(fields[i]);if(d)return d;}
     return '';
   }
@@ -17861,7 +17814,7 @@ init();
       var jr=typeof normReg==='function'?normReg(j.registration||''):String(j.registration||'').replace(/\s+/g,'').toUpperCase();
       var d=doneDate(j),raw=[j&&j.job_type,j&&j.work_required].join(' '),status=String(j&&j.status||'').toLowerCase(),
           durableHistoricalService=(status==='completed'||j&&j.archived===true||!!(j&&j.completed_at))&&/\bservice\b/i.test(raw)&&!/safety|(?:six|6)[ -]?month|on[ -]?site/i.test(raw);
-      return jr===reg&&(isCompletedService(j)||durableHistoricalService)&&d&&d<=todayIso();
+      return jr===reg&&!/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(j?.customer_note||''))&&(isCompletedService(j)||durableHistoricalService)&&d&&d<=todayIso();
     }).sort(function(a,b){return doneDate(a).localeCompare(doneDate(b));});
     return list.length?list[list.length-1]:null;
   }
@@ -18492,12 +18445,12 @@ window.v290RepairCompletionDates=repairFromBackups;
 function iso(raw){raw=String(raw||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:'';}
 function doneDate(j){
   if(!j)return '';
-  var fields=[j.completed_at,j.completedAt,j.completion_time,j.finished_at,j.invoiced_at,j.booking_date,j.created_at];
+  var fields=[(String(j?.customer_note||'').match(/\[\[VECTA_PAID_PAPERWORK:verified:(\d{4}-\d{2}-\d{2})\]\]/)||[])[1],j.completed_at,j.completedAt,j.completion_time,j.finished_at,j.invoiced_at,j.booking_date,j.created_at];
   for(var i=0;i<fields.length;i++){var d=iso(fields[i]);if(d&&d<=todayIso())return d;}
   return '';
 }
 function isDone(j){
-  if(!j)return false;
+  if(!j||/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(j?.customer_note||'')))return false;
   if(typeof completedJobCanUpdateFleet==='function'&&completedJobCanUpdateFleet(j))return true;
   var s=String(j.status||'').toLowerCase().replace(/\s+/g,'_');
   return s==='completed'||s==='complete'||s==='ready_to_invoice'||s==='ready_for_invoice'||s==='invoiced'||s==='invoice_created'||!!j.archived||!!j.completed_at||!!j.completedAt;

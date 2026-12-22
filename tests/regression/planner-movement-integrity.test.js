@@ -59,7 +59,8 @@ test('planner moves save locally first and then verify every cloud write', () =>
   const persist = namedFunctionSource('persistPlannerJobs');
   assert.match(bindLane, /saveLocal\(\)[\s\S]*?persistPlannerJobsInBackground\(changed,'Planner job move'\)/);
   assert.match(persist, /await upsertRemote\('jobs',j,\{silent:true\}\)[\s\S]*?await vectaVerifyPlannerJobSaved\(j\)/);
-  assert.match(namedFunctionSource('vectaVerifyPlannerJobSaved'), /for\(var attempt=0;attempt<3;attempt\+\+\)/);
+  assert.match(namedFunctionSource('vectaVerifyPlannerJobSaved'), /VectaPlannerRules\.verifyPlannerSaved/);
+  assert.match(fs.readFileSync(new URL('../../public/js/vecta-planner-rules.js',import.meta.url),'utf8'), /for\(var attempt=0;attempt<3;attempt\+\+\)/);
 });
 
 test('unallocated jobs are explicit and tasks cannot leak into that list', () => {

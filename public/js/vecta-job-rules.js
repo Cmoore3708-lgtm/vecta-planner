@@ -388,7 +388,74 @@
     foot.append(secondary);
   }
 
+function mergeIndependentJobNotes(previous,remote,draft){
+  var groups=[
+    /\[\[(?:VECTA_PRIVATE_PRICING|VECTA_PRICE_REVISED):[^\]]*\]\]/g,
+    /\[\[(?:JOB_PARTS_URI|PARTS_STATUS):[^\]]*\]\]/g,
+    /\[\[(?:VECTA_INTERNAL_NOTES|VECTA_INTERNAL_NOTE_UPDATE):[^\]]*\]\]/g,
+    /\[\[(?:VECTA_BOOKING_TIME|MOT_TIME):[^\]]*\]\]/g,
+    /\[\[VECTA_CURRENT_MILEAGE(?::[^\]]*|_UNKNOWN)\]\]/g,
+    /\[\[VECTA_DASHBOARD_TITLE:[^\]]*\]\]/g
+  ];
+  function parse(note){
+    var text=String(note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,''),
+        values=groups.map(function(pattern){var matches=text.match(pattern)||[];text=text.replace(pattern,'');return matches;});
+    return {values:values,other:text.replace(/\s+/g,' ').trim()};
+  }
+  var base=parse(previous),cloud=parse(remote),local=parse(draft),result=String(remote||'');
+  if(local.other!==base.other&&local.other!==cloud.other)return null;
+  for(var i=0;i<groups.length;i++){
+    var old=JSON.stringify(base.values[i]),localValue=JSON.stringify(local.values[i]),cloudValue=JSON.stringify(cloud.values[i]);
+    if(localValue===old||localValue===cloudValue)continue;
+    if(cloudValue!==old)return null;
+    result=result.replace(groups[i],'');
+    if(local.values[i].length)result+='\n'+local.values[i].join('\n');
+  }
+  return result;
+}
+
+
+  function rebaseCompletionNote(previous,remote,row,marker){
+    if(!/^(completed|work_complete|ready_to_invoice)$/.test(String(row.status||'').toLowerCase())||Number(remote.amount_quoted||0)!==Number(row.amount_quoted||0))return null;
+    var combined=mergeIndependentJobNotes(previous.customer_note,remote.customer_note,row.customer_note);
+    return combined===null?null:marker?combined.replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:combined;
+  }
+function noteDraftSignature(note){
+  /* Reading the editor rewrites pricing/parts/status markers in a different
+     order. Compare the actual note and markers before deciding that a person
+     edited the stale card. Completion's new work timestamp is excluded. */
+  var raw=String(note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'');
+  var markers=(raw.match(/\[\[[^\]]+\]\]/g)||[]).sort();
+  var prose=raw.replace(/\[\[[^\]]+\]\]/g,'').replace(/\s+/g,' ').trim();
+  return JSON.stringify([prose,markers]);
+}
+function rebaseJobDraft(row,previous,remote,{jobCompletionEvidence,vectaUndoStamp,vectaSameRemoteJobField}){
+  if(!row||!previous||!remote||jobCompletionEvidence(remote)||vectaUndoStamp(remote)>vectaUndoStamp(row))return null;
+  var merged=Object.assign({},row),blocked=false;
+  Object.keys(remote).forEach(function(key){
+    if(blocked||key==='updated_at'||key==='created_at')return;
+    if(key==='portal_original'){merged[key]=remote[key];return;}
+    if(vectaSameRemoteJobField(previous[key],remote[key],key)||vectaSameRemoteJobField(row[key],remote[key],key))return;
+    if(key==='customer_note'){
+      var marker=String(row.status||'').toLowerCase()==='completed'&&String(row.customer_note||'').match(/\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/);
+      if(noteDraftSignature(row.customer_note)===noteDraftSignature(previous.customer_note)&&
+         Number(remote.amount_quoted||0)===Number(row.amount_quoted||0)){
+        merged.customer_note=marker?String(remote.customer_note||'').replace(/\s*\[\[VECTA_WORK_COMPLETED:[^\]]+\]\]/g,'')+'\n'+marker[0]:remote.customer_note;
+        return;
+      }
+      var combined=rebaseCompletionNote(previous,remote,row,marker);
+      if(combined!=null){merged.customer_note=combined;return;}
+      blocked=true;return;
+    }
+    if(['amount_quoted','status','archived','completed_at','registration','booking_date'].indexOf(key)!==-1||
+       !vectaSameRemoteJobField(row[key],previous[key],key)){blocked=true;return}
+    merged[key]=remote[key];
+  });
+  return blocked?null:merged;
+}
   root.VectaJobRules=Object.freeze({
+    noteDraftSignature,rebaseJobDraft,
+    mergeIndependentJobNotes,rebaseCompletionNote,
     bookingSummary,arrangeNewJobFooter,
     bindFleetContact,
     motBookingContextHtml,bindMotBookingContext,savedVehicleSpecs,

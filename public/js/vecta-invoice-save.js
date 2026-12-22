@@ -189,6 +189,15 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
    root.alert('Payment save could not be confirmed. Refresh the invoice list and check the saved payment before retrying.\n\n'+String(error.message||error));return false;
   }finally{pendingPayments.delete(id);}
  }
+ const paidPending=job=>/\[\[VECTA_PAID_PAPERWORK:pending\]\]/.test(String(job?.customer_note||''));
+ const paidPaperworkDate=job=>String(job?.customer_note||'').match(/\[\[VECTA_PAID_PAPERWORK:verified:(\d{4}-\d{2}-\d{2})\]\]/)?.[1]||'';
+ async function verifyPaidPaperwork(job,record,{today,matchingKind,verify}){
+  if(!paidPending(job)||!record||String(record.job_id)!==String(job.id)||reg(record.registration)!==reg(job.registration)||!matchingKind)return '';
+  const date=String(record.service_date||''),dateValue=new Date(date+'T00:00:00Z');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(dateValue.getTime())||dateValue.toISOString().slice(0,10)!==date||date>today)return '';
+  if(await verify(job)!==true)return '';
+  return date;
+ }
  const paidMethods=['card','cash','bacs'];
  const terminalStatuses=['draft','void','cancelled','canceled','deleted','refunded','part_refunded','part_paid'];
  const fullPayment=inv=>!!inv&&!terminalStatuses.includes(String(inv.status||'').toLowerCase())&&
@@ -236,6 +245,7 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
  }
  async function completeIssued(invoice,options){
   if(!issuedInvoice(invoice))return false;
+  if(fullPayment(invoice))return completeLinked(invoice,options,fullPayment,false);
   return completeLinked(invoice,options,issuedInvoice,true);
  }
  async function completeLinked(paid,{client,eligible,paperwork,complete,notify,isMot,confirmMot,now=()=>new Date()},verified,issued){
@@ -263,12 +273,25 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
     throw Error('The booking is still due; use Mark complete after the work is done.');
    }
    if(!eligible(paid,job))throw Error('The linked job is not open for completion.');
-   if(!await paperwork(job))throw Error('Save the required paperwork and use Mark complete.');
+   const paperworkReady=await paperwork(job);
+   const managerPayment=!issued&&!root.VECTA_MECHANIC_DEPLOYMENT;
+   if(!paperworkReady&&!managerPayment)throw Error('Save the required paperwork and use Mark complete.');
+   if(managerPayment&&!/^\d{4}-\d{2}-\d{2}$/.test(String(job.booking_date||'')))throw Error('Check the linked booking date before marking it complete.');
+   if(managerPayment&&job.mot_completion_confirmed===true&&job.mot_completed===false&&isMot?.(job)){
+    holdCollection(paid,job);throw Error('The MOT was left outstanding; use Mark complete after it is done.');
+   }
    // The appointment start and a paid invoice do not prove a test took place.
    if(motUnfinished&&confirmMot(job)!==true){holdCollection(paid,job);return false;}
    await check();
    const stamp=now().toISOString();
-   const note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION|INVOICE_COMPLETION):[^\]]+\]\]/g,'');
+   let note=String(job.customer_note||'').replace(/\s*\[\[VECTA_(?:WORK_COMPLETED|PAID_COMPLETION|INVOICE_COMPLETION|PAID_PAPERWORK):[^\]]+\]\]/g,'');
+   if(!paperworkReady){
+    // Manager payment closes the planner visit, not the service sheet. Keep an internal audit note.
+    note=note.replace(/\[\[VECTA_PAID_PAPERWORK:[^\]]*\]\]/g,'')+'\n[[VECTA_PAID_PAPERWORK:pending]]';
+    const existing=[...note.matchAll(/\[\[VECTA_INTERNAL_NOTES:([^\]]*)\]\]/g)],warning='Closed on payment before required paperwork was verified. Check or save any outstanding sheet.';
+    const prior=existing.map(m=>{try{return decodeURIComponent(m[1]);}catch{return m[1];}}).filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n');
+    note=note.replace(/\n?\[\[VECTA_INTERNAL_NOTES:[^\]]*\]\]/g,'')+'\n[[VECTA_INTERNAL_NOTES:'+encodeURIComponent(prior.includes(warning)?prior:(prior?prior+'\n':'')+warning)+']]';
+   }
    const next={...job,status:'completed',archived:true,completed_at:stamp,customer_note:note+'\n[[VECTA_WORK_COMPLETED:'+stamp+']]\n[[VECTA_'+(issued?'INVOICE':'PAID')+'_COMPLETION:'+stamp+']]'};
    if(await complete(job,next)!==true)throw Error('The workshop server could not confirm completion.');
    return true;
@@ -362,6 +385,6 @@ function dateForChange(inv,next){return next?(String(inv.payment_method||'')?pai
   };
   return section;
  }
- root.VectaInvoiceSave={create,payment,edit,prepareMileage,customerLink,mountCustomerLink,completePaid,completeIssued,collectionSentence,recordPayment,paidDate,setPaidDate,dateForChange};
+ root.VectaInvoiceSave={paidPending,paidPaperworkDate,verifyPaidPaperwork,create,payment,edit,prepareMileage,customerLink,mountCustomerLink,completePaid,completeIssued,collectionSentence,recordPayment,paidDate,setPaidDate,dateForChange};
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',openLoyaltyPanel,{once:true});else openLoyaltyPanel();}
 })(typeof window==='undefined'?globalThis:window);

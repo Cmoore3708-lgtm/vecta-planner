@@ -68,11 +68,13 @@ test('recording full payment leaves only eligible jobs off the active planner on
    ['Desktop Chrome','create-message','create-early','arrived','10:01'],
    ['iPhone 13','create-message','decline','arrived','10:00'],
    ['iPhone 13','create-service','created','in_progress'],
-   ['Desktop Chrome','create-service','missing-check','in_progress']
+   ['Desktop Chrome','create-service','missing-check','in_progress'],
+   ['Desktop Chrome','list-service','paid-missing-check','in_progress'],
+   ['iPhone 13','editor-service','paid-missing-check','in_progress']
   ]){
    const creating=mode.startsWith('create');
-   const service=mode==='create-service';
-   const job={...baseJob,...(service?{job_type:'Full Service',work_required:outcome==='missing-check'?'Incomplete Full Service':'Full Service'}:outcome==='created'||outcome==='create-rejected'?{job_type:'Brakes',work_required:'Brakes'}:{}),status,customer_note:'[[MOT_TIME:'+slot+']]'};
+   const service=mode.endsWith('-service');
+   const job={...baseJob,...(service?{job_type:'Full Service',work_required:outcome.endsWith('missing-check')?'Incomplete Full Service':'Full Service'}:outcome==='created'||outcome==='create-rejected'?{job_type:'Brakes',work_required:'Brakes'}:{}),status,customer_note:'[[MOT_TIME:'+slot+']]'};
    const rejected=outcome.endsWith('rejected'),blocked=outcome.endsWith('early')||outcome==='decline'||outcome==='missing-check';
    const dialogText=rejected?(creating?'invoice save could not be confirmed':'Payment save could not be confirmed'):outcome.endsWith('early')?'booking is still due':outcome==='missing-check'?'Save the required paperwork':'Has the MOT and all booked work';
    const context=await browser.newContext({...devices[device],serviceWorkers:'block',timezoneId:'Europe/London'});
@@ -103,7 +105,7 @@ test('recording full payment leaves only eligible jobs off the active planner on
     await page.waitForFunction(()=>typeof window.qaPayment==='function');
     await page.evaluate(({job,invoice,rejected})=>window.qa=window.qaPayment(job,invoice,rejected),{job,invoice,rejected});
     assert.equal(await page.evaluate(()=>qa.active()),1);
-    const resultDialog=outcome==='created'?null:page.waitForEvent('dialog',{predicate:d=>d.message().includes(dialogText),timeout:10000});
+    const resultDialog=outcome==='created'||outcome==='paid-missing-check'?null:page.waitForEvent('dialog',{predicate:d=>d.message().includes(dialogText),timeout:10000});
     if(creating){
      const draft={...invoice,customer_phone:'07700900123',status:'draft',lines:[{description:job.job_type,amount:65,vat_mode:'no_vat',type:'Work'}]};
      await page.evaluate(inv=>qa.open(null,inv),draft);
@@ -130,7 +132,7 @@ test('recording full payment leaves only eligible jobs off the active planner on
      assert.deepEqual(errors,[]);
      continue;
     }
-    if(mode==='list'){
+    if(mode.startsWith('list')){
      await page.locator('[data-view="invoiceArchive"]').click();
      await page.locator('[data-payment-method="'+invoiceId+'"]').selectOption('card');
     }else{
@@ -154,11 +156,15 @@ test('recording full payment leaves only eligible jobs off the active planner on
     assert.deepEqual(state.actions,blocked?['invoice-confirmed']:['invoice-confirmed','job-confirmed']);
     assert.equal(state.job.status,blocked?status:'completed');
     assert.equal(state.job.booking_date,date);
-    assert.equal(state.job.work_required,'MOT');
+    assert.equal(state.job.work_required,job.work_required);
     assert.equal(state.active,blocked?1:0);
     if(outcome==='early'){assert.match(messages[0],/Payment is saved.*Do not record it again.*still due/);}
     else if(outcome==='decline'){assert.match(messages[0],/Payment saved.*leave the job on the planner/);}
-    else{assert.equal(state.job.archived,true);assert.match(state.job.completed_at,/^2026-12-16T10:00:/);assert.equal(messages.length,1);assert.match(messages[0],/Has the MOT and all booked work/);}
+    else if(outcome==='paid-missing-check'){
+     assert.equal(state.job.archived,true);assert.match(state.job.completed_at,/^2026-12-16T10:00:/);
+     assert.equal(messages.length,0);
+     assert.match(decodeURIComponent(state.job.customer_note),/Closed on payment before required paperwork was verified/);
+    }else{assert.equal(state.job.archived,true);assert.match(state.job.completed_at,/^2026-12-16T10:00:/);assert.equal(messages.length,1);assert.match(messages[0],/Has the MOT and all booked work/);}
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }

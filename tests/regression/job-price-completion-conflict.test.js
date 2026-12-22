@@ -23,6 +23,7 @@ async function check(previous,remote,draft){
 
 function rebase(previous,remote,draft){
   const context={jobCompletionEvidence:x=>x.status==='completed'||!!x.archived||!!x.completed_at,vectaUndoStamp:()=>0};
+  context.window=context;vm.runInNewContext(fs.readFileSync(new URL('../../public/js/vecta-job-rules.js',import.meta.url),'utf8'),context);
   vm.runInNewContext(source,context);
   return context.vectaRebaseJobDraft(draft,previous,remote);
 }
@@ -111,4 +112,19 @@ test('ready to invoice keeps an untouched newer cloud note and time',()=>{
   assert.equal(merged.customer_note,remote.customer_note);
   assert.equal(rebase(previous,{...remote,amount_quoted:80},draft),null);
   assert.equal(rebase(previous,{...remote,status:'completed',archived:true},draft),null);
+});
+
+
+test('completion reconciles independent note markers and immutable portal snapshot',()=>{
+ const note='Previous customer instruction\n[[PARTS_STATUS:Awaiting parts]]\n[[VECTA_PRIVATE_PRICING:example]]';
+ const previous={id,status:'booked',amount_quoted:169,customer_note:note,portal_original:null};
+ const remote={...previous,customer_note:note+'\n[[VECTA_PORTAL_PREFERENCES:{"parts":"mid_range"}]]',portal_original:{work_required:'original'}};
+ const draft={...previous,status:'completed',customer_note:note+'\n[[VECTA_BOOKING_TIME:next]]\n[[VECTA_WORK_COMPLETED:2026-12-22T15:00:00Z]]',portal_original:{work_required:'local stale'}};
+ const merged=rebase(previous,remote,draft);assert.equal(merged.status,'completed');assert.equal(merged.portal_original.work_required,'original');assert.match(merged.customer_note,/VECTA_PORTAL_PREFERENCES/);assert.match(merged.customer_note,/VECTA_BOOKING_TIME:next/);assert.match(merged.customer_note,/VECTA_WORK_COMPLETED:2026-12-22T15:00:00Z/);assert.match(merged.customer_note,/Previous customer instruction/);
+ assert.equal(rebase(previous,{...remote,amount_quoted:180},draft),null);
+ assert.equal(rebase(previous,{...remote,status:'cancelled'},draft),null);
+ assert.equal(rebase(previous,{...remote,status:'completed',archived:true},draft),null);
+ assert.equal(rebase(previous,remote,{...draft,status:'booked'}),null);
+ assert.equal(rebase(previous,remote,{...draft,customer_note:'Different customer note\n'+draft.customer_note}),null);
+ assert.equal(rebase(previous,{...remote,customer_note:remote.customer_note.replace('Awaiting parts','Parts here')},{...draft,customer_note:draft.customer_note+'\n[[JOB_PARTS_URI:changed]]'}),null);
 });

@@ -24,10 +24,9 @@ test('confirmed full payment removes only the linked active job and preserves so
 test('re-edits, partial, drafts, group invoices, conflicts and non-active jobs do not complete',async()=>{
  for(const [before,after,options] of [
   [paid,paid,{}],[unpaid,{...paid,status:'draft'},{}],[paid,unpaid,{}],[unpaid,{...paid,status:'part_paid'},{}],[unpaid,{...paid,fleet_month:'2026-12'},{}],
-  [unpaid,paid,{job:{...open,registration:'QA34ABC'}}],[unpaid,paid,{job:{...open,status:'cancelled'}}],[unpaid,paid,{job:{...open,visit_presence:'collected'}}],[unpaid,paid,{job:{...open,archived:true}}],[unpaid,paid,{job:{...open,booking_date:'9999-01-01'}}],[unpaid,paid,{job:{...open,job_type:'MOT',customer_note:'[[MOT_TIME:16:30]]',drop_time:'09:00'}}],[unpaid,paid,{job:{...open,visit_presence:'missing',visit_presence_date:open.booking_date}}],[unpaid,paid,{invoices:[paid,{...unpaid,id:'duplicate'}]}],[unpaid,paid,{invoices:[unpaid]}],[unpaid,paid,{paperwork:false}]
+  [unpaid,paid,{job:{...open,registration:'QA34ABC'}}],[unpaid,paid,{job:{...open,status:'cancelled'}}],[unpaid,paid,{job:{...open,visit_presence:'collected'}}],[unpaid,paid,{job:{...open,archived:true}}],[unpaid,paid,{job:{...open,booking_date:'9999-01-01'}}],[unpaid,paid,{job:{...open,job_type:'MOT',customer_note:'[[MOT_TIME:16:30]]',drop_time:'09:00'}}],[unpaid,paid,{job:{...open,visit_presence:'missing',visit_presence_date:open.booking_date}}],[unpaid,paid,{invoices:[paid,{...unpaid,id:'duplicate'}]}],[unpaid,paid,{invoices:[unpaid]}]
  ]){
   const s=setup(options);assert.equal(await completePaid(before,after,s.options),false);assert.equal(s.writes.length,0);
-  if(options.paperwork===false)assert.match(s.notices[0],/Payment is saved.*Do not record it again.*paperwork/);
  }
 });
 test('same-day MOT payment never substitutes for completed work',async()=>{
@@ -54,8 +53,10 @@ test('same-day MOT payment never substitutes for completed work',async()=>{
  handover.options.confirmMot=job=>job.id===paid.job_id;
  assert.equal(await completePaid(unpaid,paid,handover.options),true);
  const noPaperwork=setup({job:base,paperwork:false});
- noPaperwork.options.confirmMot=()=>assert.fail('The handover prompt must not bypass required paperwork');
- assert.equal(await completePaid(unpaid,paid,noPaperwork.options),false);
+ let confirms=0;noPaperwork.options.confirmMot=()=>{confirms++;return false;};
+ assert.equal(await completePaid(unpaid,paid,noPaperwork.options),false);assert.equal(confirms,1);assert.equal(noPaperwork.writes.length,0);
+ const manager=setup({job:base,paperwork:false});manager.options.confirmMot=()=>true;
+ assert.equal(await completePaid(unpaid,paid,manager.options),true);assert.match(decodeURIComponent(manager.writes[0][1].customer_note),/Closed on payment before required paperwork was verified/);
 });
 
 test('creating a verified invoice completes an eligible job without recording payment',async()=>{
