@@ -9,6 +9,8 @@ const tracking=fs.readFileSync('website/track.html','utf8');
 test('homepage registration error is attached to the relevant input only while invalid',()=>{
  const forms=[...home.matchAll(/<form class="regBox bookingRegForm"[^>]*>([\s\S]*?)<\/form>/g)];
  assert.equal(forms.length,2);
+ assert.equal((home.match(/<label for="(?:hero|footer)Registration">Enter your registration number<\/label>/g)||[]).length,2);
+ assert.doesNotMatch(home,/Enter your reg to book or track/);
  for(const [,form] of forms){
   const id=form.match(/<input id="([^"]+)" class="bookingRegInput"/)[1];
   const err=form.match(/<p id="([^"]+)" class="regValidation" role="status" hidden>Please enter your vehicle registration number\.<\/p>/)[1];
