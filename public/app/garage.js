@@ -104,6 +104,7 @@
   new ResizeObserver(resize).observe(body);resize();
   await detail.VectaPortalSignIn.ready;
   if(detail!==bookingFrame.contentWindow || !bookingFrame.isConnected)return;
+  portalRetry=null;accessGeneration++;
   session=detail.VectaPortalSignIn.session();
   if(session&&!garage)run(null,async()=>{await refresh();await notificationState();});
   else if(!session)$('signin').hidden=false;
@@ -413,8 +414,9 @@
 
  const rewardsLanding=new URLSearchParams(window.location?.search).get('tab')==='rewards';
  const registrationLanding=new URLSearchParams(window.location?.search).get('register')==='1';
- let creatingPortal=false,verifiedRegistration=false;
+ let creatingPortal=false,verifiedRegistration=false,portalRetry=null,accessGeneration=0;
  function showAccess(register){
+  portalRetry=null;accessGeneration++;
   creatingPortal=register;
   $('emailForm').hidden=register;
   $('registerForm').hidden=!register;
@@ -433,7 +435,9 @@
  $('createPortal').onclick=()=>{showAccess(true);$('registerName').focus();};
  $('existingPortal').onclick=()=>{showAccess(false);$('email').focus();};
  async function sendCode(email){
+  portalRetry=null;const generation=++accessGeneration;
   const result=await api('garage-sign-in',{email});
+  if(generation!==accessGeneration)return;
   challenge=result.challenge;
   $('emailForm').hidden=true;
   $('registerForm').hidden=true;
@@ -455,6 +459,7 @@
   await refresh();await tab(rewardsLanding?'rewards':'current');
   window.scrollTo?.({top:0,behavior:'instant'});
   notificationState();
+  portalRetry=null;
  }
  async function finishRegistration(){
   const {registration,...profile}=registrationDetails();
@@ -471,19 +476,22 @@
  });};
  $('emailForm').onsubmit=e=>{e.preventDefault();run(e.submitter,()=>sendCode($('email').value.trim()));};
  $('codeForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
+  if(portalRetry&&!creatingPortal&&session&&portalRetry.session===session&&portalRetry.challenge===challenge){await enterPortal();return;}
+  portalRetry=null;const generation=accessGeneration;
   const data=await api('garage-verify',{challenge,code:$('code').value});
+  if(generation!==accessGeneration)return;
   session=data.session;
   try{localStorage.setItem(key,session);}catch{message('Your browser cannot remember this sign-in. Keep this page open for now.');}
   if(creatingPortal){
    verifiedRegistration=true;
    try{await finishRegistration();}
    catch(error){if(session){showAccess(true);$('accessHelp').textContent='Your email is verified. Check your details and save again.';}throw error;}
-  }else{await enterPortal();}
+  }else{portalRetry={session,challenge};await enterPortal();}
  });};
  $('changeEmail').onclick=()=>{showAccess(creatingPortal);message('');};
  showAccess(registrationLanding);
  $('profileForm').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('garage-profile-save',{name:$('profileName').value,phone:$('profilePhone').value,contact_preference:$('profileContact')?.value});await refresh();message('Your details are saved for new bookings.');});};
- $('viewLoyalty').onclick=e=>{if(garage)run(e.currentTarget,()=>{const opened=tab('rewards');$('rewardsTitle')?.focus({preventScroll:true});return opened;});else{$('signin').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('email').focus({preventScroll:true});}};
+ $('viewLoyalty').onclick=e=>{if(garage)run(e.currentTarget,()=>{const opened=tab('rewards');$('rewardsTitle')?.focus({preventScroll:true});return opened;});else{if($('signin').hidden)return;let target='email';if(!$('codeForm').hidden)target='code';else if(verifiedRegistration||$('registerSubmit').disabled)target='registerName';else if(creatingPortal)showAccess(false);const input=$(target),sticky=document.querySelector('.portalSticky');const offset=sticky?.offsetHeight||0;input.focus({preventScroll:true});window.scrollTo({top:Math.max(0,window.scrollY+input.getBoundingClientRect().top-offset-16),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}};
  $('addCar').onclick=()=>addCar();
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.carIndex!==undefined)scrollCar(Number(b.dataset.carIndex));if(b.dataset.tab)run(b,()=>tab(b.dataset.tab));if(b.dataset.add!==undefined)addCar();if(b.dataset.suggest)addCar(b.dataset.suggest);if(b.dataset.detail)details(b.dataset.detail,b.dataset.dueField);if(b.dataset.insuranceDate)editInsuranceDate(b.dataset.insuranceDate);if(b.dataset.book)run(b,()=>startBooking(b.dataset.book),{modal:$('modal').open});if(b.dataset.history)run(b,()=>history(b.dataset.history),{modal:true});if(b.dataset.document)run(b,()=>download(b),{modal:true});});
  function connectivity(){$('offline').hidden=navigator.onLine;}
