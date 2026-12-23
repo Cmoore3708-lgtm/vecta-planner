@@ -13,6 +13,15 @@ const request=repairRequest({registration:'AB12 CDE',work:'Supply and fit altern
 function fixture(){const part=(sku,costPence,inStock=true,corePence=0)=>({source:'GSF',registration:request.registration,variant:'Synthetic diesel 2.0 150A',fitmentConfirmed:true,vatBasis:'EX_VAT',sku,brand:'Synthetic',description:'Alternator',costPence,corePence,inStock,imageUrl:'https://example.com/part.png',checkedAt:stamp});return {request,variant:'Synthetic diesel 2.0 150A',fitmentEvidence:'Synthetic fixture only',catalogueComplete:true,checkedAt:stamp,parts:[part('NO-STOCK',5000,false),part('AVAILABLE',10001),part('EXPENSIVE',15000)],labour:{source:'HAYNES_PRO',registration:request.registration,variant:'Synthetic diesel 2.0 150A',operation:request.operation,operationId:'synthetic-123',operationLabel:'Alternator remove and refit',hoursMilli:1500,unit:'hours',scopeConfirmed:true,checkedAt:stamp}};}
 function response(){return {code:200,setHeader(){},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};}
 test('select cheapest stocked part; sliding markup and fractional labour at £50 without VAT',()=>{const q=calculateRepairQuote(fixture(),request,{now});assert.equal(q.part.sku,'AVAILABLE');assert.equal(q.partsPence,13501);assert.equal(q.labourPence,7500);assert.equal(q.netPence,21250);assert.equal(q.vatBasis,'EX_VAT');});
+test('cheaper unavailable parts are sorted and priced separately from the selected quote',()=>{
+ const raw=fixture();
+ raw.unavailableOptions=[{brand:'WAI',description:'Alternator',costPence:4999}];
+ raw.parts.push({...raw.parts[0],sku:'EQUAL',costPence:10001});
+ const quote=calculateRepairQuote(raw,request,{now});
+ assert.equal(quote.part.sku,'AVAILABLE');
+ assert.deepEqual(quote.cheaperUnavailable.map(p=>[p.sku,p.costPence,p.sellingIncVatPence]),[['',4999,8999],['NO-STOCK',5000,9000]]);
+ assert.equal(quote.totalIncVatPence,calculateRepairQuote(fixture(),request,{now}).totalIncVatPence);
+});
 test('exchange deposit is excluded from the quote for now',()=>{const r=fixture();r.parts[1].corePence=3000;const q=calculateRepairQuote(r,request,{now});assert.equal(q.netPence,21250);assert.equal(q.payableNetPence,21250);assert.equal(q.corePence,0);assert.equal(q.surchargeExcluded,true);});
 test('do not price multi-part or unsupported requests as one alternator',()=>{for(const work of ['alternator and belt','Supply and fit alternator and battery','diagnose alternator','fit starter motor'])assert.throws(()=>repairRequest({...request,work}),/UNSUPPORTED_OPERATION/);});
 test('reject stale/wrong vehicle, uncertain VAT, partial catalogue and ambiguous labour',()=>{for(const mutate of [r=>r.parts[1].registration='WRONG',r=>r.parts[1].variant='other engine',r=>r.parts[1].vatBasis='INC_VAT',r=>r.catalogueComplete=false,r=>r.labour.unit='minutes',r=>r.labour.scopeConfirmed=false,r=>r.labour.hoursMilli=0,r=>r.labour.hoursMilli=NaN,r=>r.checkedAt='2020-01-01',r=>r.parts[1].costPence=-1]){const r=fixture();mutate(r);assert.throws(()=>calculateRepairQuote(r,request,{now}));}const r=fixture();r.parts.forEach(p=>p.inStock=false);assert.throws(()=>calculateRepairQuote(r,request,{now}),/OUT_OF_STOCK/);});
@@ -302,6 +311,8 @@ test('job sheet opens a distinct pricing dialog and typed part stays independent
  f.parts.forEach(p=>p.description='Alternator');f.labour={...f.labour,operation:req.operation,operationLabel:'Renew alternator'};
  ctx.fetch=async(_,opts)=>{assert.deepEqual(JSON.parse(opts.body),{registration:'AB12CDE',work:'Replace alternator'});return {status:200,json:async()=>({status:'MATCHED',quote:calculateRepairQuote(f,req,{now})})}};
  document.querySelector('[data-rq-find]').click();await new Promise(r=>setImmediate(r));
+ assert.match(document.querySelector('.rqUnavailable').textContent,/NO-STOCK/);
+ assert.match(document.querySelector('.rqUnavailable').textContent,/£90.00 inc VAT/);
  assert.ok(document.querySelector('[data-rq-total]'));
  document.querySelector('[data-rq-apply]').click();assert.equal(ctx.gatherPrivatePricingItems().length,0);
  assert.match(document.querySelector('.rqStatus').textContent,/matching repair in Work required/);

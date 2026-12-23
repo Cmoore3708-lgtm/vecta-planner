@@ -18,6 +18,7 @@ test('live reader supplies relay-valid evidence only after fresh vehicle, explic
  assert.equal(result.alternativesChecked,2);assert.equal(result.parts[0].sku,'A8828');assert.equal(result.parts[0].costPence,19474);assert.equal(f.reads(),1);
  const evidence=cleanRepairEvidence({...result,request,variant:mapping.variant,fitmentEvidence:'Synthetic approved mapping',checkedAt:stamp,labour:{source:'HAYNES_PRO',registration:request.registration,variant:mapping.variant,operation:request.operation,operationId:'synthetic-job',operationLabel:'Renew alternator',hoursMilli:700,unit:'hours',scopeConfirmed:true,checkedAt:stamp}},request,{now:Date.parse(stamp)});
  assert.equal(evidence.parts[0].gsfUrl,f.selected.gsfUrl);
+ assert.deepEqual(evidence.unavailableOptions,[{brand:'WAI',description:'Alternator - 150 Amp',costPence:15674}]);
 });
 test('missing or ambiguous count, partial catalogue, wrong vehicle and unsubmitted registration stop before SKU verification',async()=>{
  for(const mutate of [f=>f.count.count=async()=>0,f=>f.count.count=async()=>2,f=>f.count.isVisible=async()=>false,f=>f.count.innerText=async()=> '3',f=>f.count.innerText=async()=> '2 products',f=>f.snapshot.candidateCount=3,f=>f.snapshot.identities.push({text:'FV65JTY Clear'}),f=>f.snapshot.identities[0].text='WRONG Clear',f=>f.snapshot.registration='WRONG',f=>f.nav.registrationSubmitted=false,f=>f.nav.observed.selectedRegistration=false]){
