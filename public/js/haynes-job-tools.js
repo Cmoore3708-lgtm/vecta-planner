@@ -1256,35 +1256,12 @@ function details(job,model){
  ]};
 }
 function openCard(button){
- const doc=root.document,section=button.closest('#jobPreviousWorkSection');
- if(!section||!section.closest('#jobModal.open')||doc.querySelector('dialog.jobHistoryDialog[open]'))return;
- const currentReg=section.closest('#jobModal').querySelector('#job_registration')?.value??section.dataset.historyReg;
- const job=plate(currentReg)===plate(section.dataset.historyReg)&&root.vectaOpenHistoryJob?.(section.dataset.historyReg,section.dataset.historyExclude,button.dataset.historyJob);
- const {heading,groups}=details(job,job&&root.vectaHistoryCardFields?.(job));
- const parent=section.closest('.jobModalBody'),scroll=parent?.scrollTop;
- const dialog=doc.createElement('dialog');
- dialog.className='jobHistoryDialog';dialog.setAttribute('aria-labelledby','jobHistoryCardTitle');
- dialog.innerHTML='<header><div><small>Saved job · read only</small><h2 id="jobHistoryCardTitle"></h2></div><button type="button" class="btn" autofocus>Close</button></header><div class="jobHistoryDetails"></div>';
- dialog.querySelector('h2').textContent=heading;
- const content=dialog.querySelector('.jobHistoryDetails');
- for(const [label,...values] of groups){
-  const text=values.filter(Boolean).join('\n');
-  if(!text)continue;
-  const section=doc.createElement('section'),title=doc.createElement('h3'),description=doc.createElement('p');
-  title.textContent=label;description.textContent=text;section.append(title,description);content.append(section);
- }
- const close=()=>dialog.close();
- const escape=event=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}};
- dialog.addEventListener('close',()=>{
-  root.removeEventListener('keydown',escape,true);dialog.remove();
-  if(button.isConnected)button.focus({preventScroll:true});
-  if(parent?.isConnected)parent.scrollTop=scroll;
- },{once:true});
- dialog.querySelector('button').onclick=close;
- doc.body.append(dialog);
- if(typeof dialog.showModal!=='function'){dialog.remove();return;}
- dialog.showModal();
- root.addEventListener('keydown',escape,true);
+ const section=button.closest('#jobPreviousWorkSection');
+ if(!section?.closest('#jobModal.open'))return;
+ const reg=section.closest('#jobModal').querySelector('#job_registration')?.value??section.dataset.historyReg;
+ const job=plate(reg)===plate(section.dataset.historyReg)&&root.vectaOpenHistoryJob?.(reg,section.dataset.historyExclude,button.dataset.historyJob);
+ if(!job){root.alert('This visit is no longer available for this vehicle.');return;}
+ root.VectaCalendarJobPopup.open(job.id,job.registration);
 }
 root.VectaVehicleWorkHistory={rows,panel,summary,details,openCard};
 root.document?.addEventListener('click',event=>{

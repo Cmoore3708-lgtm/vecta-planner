@@ -88,8 +88,9 @@
  root.VectaCalendarJobPopup={open,requestClose,mergeQueuedJobs,plannerHtml:calendarPlannerHtml,dayHeat,heatLegend,
   openEditor(id,jobs,isDeleted,openJob){
    if(doc.body.classList.contains('vectaStartupLoading'))return 'loading';
-   const job=jobs.find(row=>String(row.id)===String(id)&&!isDeleted(row));
-   if(!job)return 'missing';
+   const matches=row=>String(row.id)===String(id);
+   const job=jobs.find(matches)||(root.CONTRACTOR_2026_JOBS||[]).find(matches);
+   if(!job||isDeleted(job))return 'missing';
    openJob(job.id);return 'open';
   },
   finishChild(source){if(active&&active.frame.contentWindow===source)closeActive(false);},
