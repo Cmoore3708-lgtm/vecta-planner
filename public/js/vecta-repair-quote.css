@@ -59,3 +59,8 @@
 }
 
 #vectaRepairQuote .rqSummary [data-rq-trade-cost],#vectaRepairQuote .rqSummary [data-rq-actual-sale]{font-size:12px;margin:6px 0 0;overflow-wrap:anywhere}
+
+.rqUnavailable{margin:1rem 0;padding:.85rem 1rem;border:1px solid #a77732;border-radius:.5rem}
+.rqUnavailable h4,.rqUnavailable p{margin:0 0 .45rem}
+.rqUnavailable ul{margin:.4rem 0 0;padding-left:1.25rem}
+.rqUnavailable li small{display:block}

@@ -86,9 +86,9 @@ export async function lookupRepair({gsfPage,haynesPage},raw,config,{now=Date.now
  if(!g||!h||!/^https:\/\//.test(h.startUrl||''))fail('SETTINGS_REQUIRED');
  const haynesOrigin=new URL(h.startUrl).origin;
  if(!/^(?:https:\/\/)(?:[a-z0-9-]+\.)*(?:haynespro\.com|workshopdata\.com)$/.test(haynesOrigin))fail('SETTINGS_REQUIRED');
- let parts;
+ let parts, unavailableOptions;
  if(g.readerMode==='verified-alternator-options'){
-  ({parts}=await readLiveGSFAlternator(gsfPage,request,mapping,g,{now}));
+  ({parts,unavailableOptions}=await readLiveGSFAlternator(gsfPage,request,mapping,g,{now}));
  }else{
  if(g.navigationMode==='gsf-alternator-category')await navigateGSFAlternator(gsfPage,request.registration);
  else await navigate(gsfPage,g,request,GSF_ORIGIN);
@@ -120,5 +120,5 @@ export async function lookupRepair({gsfPage,haynesPage},raw,config,{now=Date.now
  }
  const {operationId,operationLabel,hoursMilli}=await readReviewedHaynesOperation(haynesPage,mapping,haynesOrigin);
  const stamp=new Date(now()).toISOString();
- return cleanRepairEvidence({request,variant:mapping.variant,fitmentEvidence:mapping.fitmentEvidence,catalogueComplete:true,parts,checkedAt:stamp,labour:{source:'HAYNES_PRO',registration:request.registration,variant:mapping.variant,operation:request.operation,operationId,operationLabel,hoursMilli,unit:'hours',scopeConfirmed:true,checkedAt:stamp}},request,{now:now()});
+ return cleanRepairEvidence({request,variant:mapping.variant,fitmentEvidence:mapping.fitmentEvidence,catalogueComplete:true,parts,unavailableOptions,checkedAt:stamp,labour:{source:'HAYNES_PRO',registration:request.registration,variant:mapping.variant,operation:request.operation,operationId,operationLabel,hoursMilli,unit:'hours',scopeConfirmed:true,checkedAt:stamp}},request,{now:now()});
 }
