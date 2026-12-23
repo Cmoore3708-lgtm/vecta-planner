@@ -18,8 +18,13 @@ const groups = {
 function checkPage(page, path) {
   const url = new URL(page.url());
   if (url.origin !== origin || url.pathname !== path) {
-    throw Error(url.pathname === '/user/login' ? 'ADC_LOGIN_REQUIRED' : 'ADC_CATALOGUE_CHANGED');
+    throw Error(url.origin === origin && url.pathname === '/user/login' ? 'ADC_LOGIN_REQUIRED' : 'ADC_CATALOGUE_CHANGED');
   }
+}
+
+async function waitForCatalogueStep(page, path) {
+  await page.waitForURL(url => url.origin === origin && (url.pathname === path || url.pathname === '/user/login'), { timeout: 15000 });
+  checkPage(page, path);
 }
 
 async function checkVehicle(page, reg) {
@@ -40,7 +45,7 @@ export async function lookupADC(page, registration, request) {
   checkPage(page, '/catalogue');
   await page.locator('#reg-plate').fill(reg);
   await page.getByRole('button', { name: 'Look Up by VRM', exact: true }).click();
-  await page.waitForURL(origin + '/catalogue/groupselection', { timeout: 15000 });
+  await waitForCatalogueStep(page, '/catalogue/groupselection');
   await checkVehicle(page, reg);
   await page.locator('#parent-category').selectOption({ label: parent });
   await page.locator('#child-category').selectOption({ label: child });
@@ -48,7 +53,7 @@ export async function lookupADC(page, registration, request) {
   const selected = await page.locator('#selected-category option').allTextContents();
   if (selected.length !== 1 || selected[0].trim() !== child) throw Error('ADC_GROUP_REVIEW');
   await page.getByRole('button', { name: 'Find Products', exact: true }).first().click();
-  await page.waitForURL(origin + '/catalogue/productselection', { timeout: 15000 });
+  await waitForCatalogueStep(page, '/catalogue/productselection');
   const vehicle = await checkVehicle(page, reg);
   const cards = page.locator('#product-results-static .product-result:visible');
   await cards.first().waitFor({ timeout: 15000 });
