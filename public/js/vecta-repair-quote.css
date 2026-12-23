@@ -20,3 +20,42 @@
 #vectaRepairQuote small{display:block;color:#62666e;line-height:1.5}
 #vectaRepairQuote [hidden]{display:none!important}
 @media(max-width:600px){#vectaRepairQuote{padding:14px}#vectaRepairQuote .rqPart{gap:10px}#vectaRepairQuote .rqPart img{width:76px;height:76px}#vectaRepairQuote .rqActions button{width:100%}}
+
+/* One compact entry point inside the job sheet; quote details open in their
+   own modal and are never exposed to customer or mechanic views. */
+#vectaRepairQuote{margin:10px 0;padding:0;border:0;background:transparent;color:inherit}
+#vectaRepairQuote .rqOpen{min-height:44px;padding:10px 18px}
+#vectaRepairQuote .rqDialog{width:min(980px,calc(100vw - 30px));max-width:calc(100vw - 30px);max-height:calc(100dvh - 32px);margin:auto;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:#fafafa;color:#202226;border:1px solid #d8dbe0;border-top:4px solid #b91925;border-radius:14px;padding:20px;box-shadow:0 20px 60px #0007}
+#vectaRepairQuote .rqDialog:not([open]){display:none}
+#vectaRepairQuote .rqDialog::backdrop{background:#100d12aa}
+#vectaRepairQuote .rqDialogHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+#vectaRepairQuote .rqDialogHead h3{font-size:24px;margin:0}
+#vectaRepairQuote .rqClose{flex:none;min-width:44px;min-height:44px;font-size:24px;line-height:1}
+#vectaRepairQuote .rqVehicle{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#f1f2f4;border:1px solid #d8dbe0;border-radius:10px;padding:12px;margin-bottom:18px}
+#vectaRepairQuote .rqPlate{font-weight:800;letter-spacing:1px;background:#f8d12b;color:#151719;padding:8px 12px;border:1px solid #24262b;border-radius:6px;white-space:nowrap}
+#vectaRepairQuote [data-rq-vehicle]{font-size:16px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+#vectaRepairQuote .rqPartLabel{display:block;font-size:15px;font-weight:700;margin-bottom:6px}
+#vectaRepairQuote [data-rq-part-input]{width:100%;box-sizing:border-box;min-height:46px;margin-bottom:10px;border:1px solid #9ba1aa;border-radius:8px;padding:10px 12px;font-size:16px;background:#fff;color:#202226}
+#vectaRepairQuote .rqSummary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:14px 0}
+#vectaRepairQuote .rqSummary>div{background:white;border:1px solid #d8dbe0;border-radius:10px;padding:15px;min-width:0}
+#vectaRepairQuote .rqSummary strong{display:block;font-size:25px;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#vectaRepairQuote .rqSummary small{font-size:13px;margin:2px 0 6px}
+#vectaRepairQuote .rqAdjustments{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#vectaRepairQuote .rqAdjustments button{min-height:44px;white-space:normal;text-align:center;padding:9px 12px}
+#vectaRepairQuote .rqAdjustments button[aria-pressed=true]{background:#eaf7ec;color:#174b2a;border:2px solid #348347}
+#vectaRepairQuote .rqGrandTotal{background:#202226;color:#fff;border:0;border-radius:10px;padding:17px;margin:12px 0;flex-wrap:wrap}
+#vectaRepairQuote .rqGrandTotal strong{font-size:32px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#vectaRepairQuote .rqBreakdown{margin:15px 0;border:1px solid #d8dbe0;border-radius:8px;padding:12px}
+#vectaRepairQuote .rqBreakdown summary{cursor:pointer;font-weight:700;min-height:28px}
+#vectaRepairQuote [data-rq-apply]{min-height:44px;padding:10px 18px}
+@media(max-width:600px){
+ #vectaRepairQuote .rqDialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 20px);padding:14px}
+ #vectaRepairQuote .rqDialogHead h3{font-size:21px}
+ #vectaRepairQuote .rqSummary{gap:8px}
+ #vectaRepairQuote .rqSummary>div{padding:10px}
+ #vectaRepairQuote .rqSummary strong{font-size:21px}
+ #vectaRepairQuote .rqAdjustments button{flex:1 1 100%}
+ #vectaRepairQuote .rqGrandTotal strong{font-size:29px}
+}
+
+#vectaRepairQuote .rqSummary [data-rq-trade-cost],#vectaRepairQuote .rqSummary [data-rq-actual-sale]{font-size:12px;margin:6px 0 0;overflow-wrap:anywhere}
