@@ -74,3 +74,17 @@ test('read-only details preserve stored work, notes and parts without leaking me
   assert.match(technician,/Rear tyre × 2/);
   assert.doesNotMatch(technician,/£|Invoice|example.invalid|07700/);
 });
+
+test('opening a previous visit sends its exact ID to the full editor and preserves the draft',()=>{
+  const {ctx,document}=setup();
+  const form=document.querySelector('main');
+  form.id='jobModal';form.className='open';
+  ctx.updatePreviousVehicleWorkPanel('AB12 CDE','current');
+  const calls=[];
+  ctx.window.VectaCalendarJobPopup={open:(...args)=>calls.push(args)};
+  for(const id of ['older','import']){
+    ctx.window.VectaVehicleWorkHistory.openCard(form.querySelector('[data-history-job="'+id+'"]'));
+    assert.equal(document.querySelector('input').value,'unsaved edit');
+  }
+  assert.deepEqual(calls,[['older','AB12 CDE'],['import','AB12 CDE']]);
+});
