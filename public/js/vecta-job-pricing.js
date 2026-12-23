@@ -268,6 +268,7 @@ function jobPartRowHtml(p,uid){
    const quantity=Number(hours.value);
    if(!quantity||!hours.reportValidity()){hours.focus();return;}
    const rows=el('privatePricingRows'),wrap=document.createElement('div');
+   if(!root.vectaReviewFittingOverlap(rows,'manual'))return;
    const rates=root.VectaRetailRates;
    const price=rates.amount(Math.round(quantity*rates.labourGrossPence),vat.value);
    wrap.innerHTML=active.api.privatePricingRowHtml({description:'Labour · '+quantity+' '+(quantity===1?'hour':'hours'),price},rows.children.length);
@@ -311,3 +312,46 @@ window.applyPoolMotPresetPrice = function applyPoolMotPresetPrice(){
     }
   });
 };
+
+(function(){
+function privatePricingRepairScope(registration,work){
+  return {registration:String(registration||'').toUpperCase().replace(/\s/g,''),work:String(work||'').trim().replace(/\s+/g,' ').toLowerCase()};
+}
+window.vectaPrivatePricingRowHtml=function(item,index,esc){item=item||{};var rawPrice=item.price,priceValue=(rawPrice===undefined||rawPrice===null||String(rawPrice).trim()==='')?'':Number(rawPrice);return '<div class="privatePricingRow" data-price-row="'+index+'"'+(item.motPreset?' data-mot-preset="true"':'')+(typeof item.work_description==='string'?' data-work-description="'+esc(item.work_description)+'"':'')+(item.repair_quote?' data-repair-quote="'+esc(JSON.stringify(item.repair_quote))+'"':'')+(item.repair_scope?' data-repair-scope="'+esc(JSON.stringify(item.repair_scope))+'"':'')+'><div class="field privatePricingDescriptionField"><textarea aria-label="Invoice description" class="privatePriceDescription" rows="1" placeholder="e.g. Front brake pads">'+esc(item.description||'')+'</textarea></div><div class="field"><label>Price (£)</label><input class="privatePriceAmount" aria-label="Price (£)" type="number" min="0" step="5" value="'+(priceValue===''?'':esc(priceValue))+'" placeholder="0.00"></div><button type="button" class="btn danger privatePricingRemove" title="Remove item" aria-label="Remove item">×</button></div>'};
+window.vectaDetachRepairQuote=function(row){
+  if(!row.dataset.repairQuote)return;
+  try{if(!row.dataset.repairScope)row.dataset.repairScope=JSON.stringify(JSON.parse(row.dataset.repairQuote).request)}
+  catch(e){row.dataset.repairScope='{}'}
+  delete row.dataset.repairQuote;
+};
+window.vectaStaleRepairPriceRows=function(){
+  var rows=document.getElementById('privatePricingRows'),reg=document.getElementById('job_registration'),work=document.getElementById('job_work_required');
+  if(!rows||!reg||!work)return [];
+  var current=privatePricingRepairScope(reg.value,work.value);
+  return Array.from(rows.children).filter(function(row){
+    if(!row.dataset.repairScope&&!row.dataset.repairQuote)return false;
+    try{var request=row.dataset.repairScope?JSON.parse(row.dataset.repairScope):JSON.parse(row.dataset.repairQuote).request;
+      var bound=privatePricingRepairScope(request.registration,request.work);
+      return !bound.registration||!bound.work||bound.registration!==current.registration||bound.work!==current.work;
+    }catch(e){return true}
+  });
+};
+window.vectaReviewFittingOverlap=function(rows,adding){
+  const scope=row=>{
+    try{return JSON.parse(row.dataset.repairScope||'null');}catch{return null;}
+  };
+  const hasOverlap=Array.from(rows.children).some(row=>{
+    if(!(Number(row.querySelector('.privatePriceAmount')?.value)>0))return false;
+    const text=String(row.querySelector('.privatePriceDescription')?.value||'').trim();
+    const managed=!!(row.dataset.repairScope||row.dataset.repairQuote);
+    if(adding==='repair')return !managed&&/^Labour · \d+(?:\.\d+)? hours?$/i.test(text);
+    return managed&&(scope(row)?.kind==='fitting'||/^(?:TEST REPLAY — )?Fit .+ — \d+(?:\.\d+)? hours at £50\/hour/i.test(text));
+  });
+  return !hasOverlap||window.confirm('This quote would include both automatic fitting and a separate labour line. Add both only if the extra labour is for separate work.');
+};
+window.vectaCanSaveRepairPrices=function(){
+  if(!window.vectaStaleRepairPriceRows().length)return true;
+  window.alert('The parts and labour prices are for different work or a different vehicle. Restore the original details, replace the breakdown, or remove the old repair prices before saving.');
+  return false;
+};
+})();
