@@ -1,4 +1,4 @@
-// Read-only capture of one visible, priced alternator operation.
+// Read-only capture of one visible, priced replacement operation.
 export function readAlternatorTime(input={},doc=globalThis.document){
  if(typeof input?.querySelectorAll==='function'){doc=input;input={};}
  const expectedOperationId=input?.operationId||'';
@@ -6,6 +6,9 @@ export function readAlternatorTime(input={},doc=globalThis.document){
  const fail=reason=>{throw Error('LABOUR_REVIEW_REQUIRED:'+reason);};
  if(expectedOperationId&&!/^[0-9][A-Z0-9]{9,23}$/.test(expectedOperationId))fail('INVALID_OPERATION_ID');
  const operation=/\b(?:Renew|Replace|Remove\s+and\s+refit)\s+(?:the\s+)?alternator\b/i;
+ const exactLabel=clean(input?.operationLabel).toUpperCase();
+ if(exactLabel&&(!expectedOperationId||exactLabel.length>150))fail('INVALID_OPERATION_LABEL');
+ const matchesLabel=value=>exactLabel?clean(value).toUpperCase()===exactLabel:operation.test(clean(value));
  const visible=(el,viewport=!expectedOperationId)=>{
   let bounds=null;if(Number.isFinite(doc.defaultView?.innerHeight)&&doc.defaultView.innerHeight>0&&typeof el.getBoundingClientRect==='function'){
    const r=el.getBoundingClientRect(),view=doc.defaultView;
@@ -27,13 +30,14 @@ export function readAlternatorTime(input={},doc=globalThis.document){
   }return true;
  };
  const textOf=(node,viewport=!expectedOperationId)=>node.nodeType===3?node.textContent:node.nodeType===1&&!visible(node,viewport)?'':[...node.childNodes].map(child=>textOf(child,viewport)).join(' ');
- const nodes=[...doc.querySelectorAll('td,span,a,div,p,label')].filter(el=>visible(el)&&clean(textOf(el)).length<160&&operation.test(clean(textOf(el)))&&![...el.children].some(child=>operation.test(clean(textOf(child)))));
+ const nodes=[...doc.querySelectorAll('td,span,a,div,p,label')].filter(el=>visible(el)&&clean(textOf(el)).length<160&&matchesLabel(textOf(el))&&![...el.children].some(child=>matchesLabel(textOf(child))));
  if(!nodes.length)fail('OPERATION_NOT_VISIBLE');
  const matches=new Map();let ambiguous=false;
  for(const target of nodes){
   for(let node=target,depth=0;node&&depth<8;depth++,node=node.parentElement){
    const label=clean(textOf(node));
-   if(label.length>350||(label.match(new RegExp(operation.source,'ig'))||[]).length>1)break;
+   const mentions=exactLabel?label.toUpperCase().split(exactLabel).length-1:(label.match(new RegExp(operation.source,'ig'))||[]).length;
+   if(label.length>350||mentions>1)break;
    const times=[...label.matchAll(/(?:^|\s)(\d{1,2}[.,]\d{2})(?=\s|$)/g)].map(m=>m[1].replace(',','.'));
    const codes=label.match(/\b[0-9][A-Z0-9]{9,23}\b/g)||[];
    if(times.length&&expectedOperationId&&(codes.length!==1||codes[0]!==expectedOperationId))break;

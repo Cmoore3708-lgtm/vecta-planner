@@ -334,3 +334,88 @@ cost/sale/hours/labour/VAT amounts. previewOnly:true and readyForAutomaticQuote:
 remain explicit: this does not bypass production fitment/completeness review or
 write an invoice/quote to Workshop Pro. The next PC check verifies these existing
 components together; it is not another navigation-calibration task.
+
+## Extended repair pilot
+
+The extension accepts a complete, single replacement instruction such as
+“Supply and fit front brake pads”, “Supply and fit rear coil spring” or
+“Supply and fit starter motor”. An omitted axle, plural spring request,
+ambiguous side, diagnostic work or a mixed job does not produce an automatic
+total. A brake pad set is one priced part line; a single spring does not mean
+an axle pair. The existing markup, VAT, rounding, 30-minute steps and approval
+before adding quote lines are unchanged. Captured alternator replay is still
+alternator-only.
+
+The operation vocabulary is not proof of live supplier coverage. For each
+non-alternator operation, a reviewed local recipe at
+`repairOperations[operation].gsf` uses the existing scoped registration
+lookup and exact result selectors plus a specific `searchTerm`. Recipes are
+reviewed from authenticated supplier surfaces, not inferred from public retail
+pages. For the selected registration, `vehicles[].repairOperations[operation]`
+must include `approved`, `reviewedAt`, `fitmentEvidence`, the exact
+`haynesHeading`, `haynesOperationId`, `haynesOperationLabel` and the
+complete set of `gsfParts` as `{sku, description}`. Do not approve sample
+or incomplete matches. Positive explicit stock, exact EX VAT price, exact
+vehicle and variant, a complete uniquely matched catalogue and reviewed
+Haynes replacement labour in hours are mandatory. A change to SKU, quantity,
+variant, operation or the number of results requires review. A grouped GSF
+layout that cannot prove these facts is not validated by the flat-results
+fixture.
+
+Keep `REPAIR_QUOTE_EXTENDED_ENABLED` unset until the matching worker is
+installed and tested with approved GSF and Haynes access and the queue upgrade
+has been verified. Before activation, use a paired test environment, check
+the three requested repair paths plus the classic alternator and unchanged
+service worker, and confirm that no result is applied without the manager
+choosing Add to quote. Do not import the example fixtures into the workshop
+or infer real part or labour prices from them. This engineering pilot needs
+real supplier validation before a wider rollout.
+
+### Discovery beyond the preset pilot
+
+The goal is not to add entries one by one. The experimental evidence matcher
+in `workers/repair-quotes/discovered-repair.mjs` is not wired to live pricing:
+it can reconcile previously unlisted part names when supplied with independent
+selected-vehicle, exact part and replacement evidence. It refuses incomplete
+lists, ambiguous operations, wrong vehicle or position, unverified pack
+quantity, stale reads and uncertain stock/VAT. A single-piece result does not
+stand in for a multi-part job. The selected VIN comparison is in memory only;
+do not log, return or persist VINs. Tests supply fictional evidence, not proof
+that today's signed-in GSF and Haynes pages expose those fields in stable ways.
+
+Next: calibrate the evidence adapters, not another list of part aliases. A
+positive fitment signal and complete stock/pricing results are required on
+GSF's actual grouped catalogue, as is a unique correctly scoped repair-time row
+from Haynes. Where the providers expose a shared stable variant key instead of
+VIN, corroborate equivalence before trusting it. Future variation should be
+handled by approved bounded selectors and data contracts, not category names
+invented by the worker, unattended downloads of executable updates, or repeated
+test installs on the workshop PC. Exercise new mappings against captured,
+sanitised fixtures before a single consolidated workshop pilot.
+
+The draft supplier evidence reader (`supplier-evidence.mjs`) is read-only and
+uses calibrated selectors scoped to a unique selected-vehicle panel and unique
+results panel. Its test layout exercises nested groups, incomplete or hidden
+alternatives, exact net price and stock, and a precisely scoped Haynes operation.
+It expects positive completion and fitment evidence rather than deducing them
+from an empty paginator. The current exact text labels and selectors are fixture
+contracts, not confirmed selectors or proof that either live provider offers
+the same accepted evidence. Do not enable this reader in production until
+calibrated on authorised, authenticated provider results. The reusable unit
+under calibration is the supplier page layout, not a new part name.
+
+### Combined front brakes (offline contract only)
+
+`lib/repair-brake-bundle.js` deliberately has no caller in the booking site or
+quote API. It tests how to keep both parts on the same verified front brake
+setup and charge one documented combined Haynes operation. It needs two
+physical discs (two single packs or one pair), one front-axle pad set, and
+positive stock counts sufficient for the chosen pack quantities. A generic
+“In stock” label is not a count. It rejects conflicting or stale identity,
+mixed setups, standalone labour rows, and ambiguous or incomplete evidence
+instead of showing a reduced or guessed price. Package alternatives are
+compared using the draft's existing marginal markup per supplier pack and
+existing labour steps, VAT and total rounding. Validate real pack/stock
+evidence and the combined operation against authenticated sources before any
+manager or public rollout. Do not expose these internal results directly to
+the booking browser.

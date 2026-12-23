@@ -14,7 +14,7 @@ function fixture(){const part=(sku,costPence,inStock=true,corePence=0)=>({source
 function response(){return {code:200,setHeader(){},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};}
 test('select cheapest stocked part; sliding markup and fractional labour at £50 without VAT',()=>{const q=calculateRepairQuote(fixture(),request,{now});assert.equal(q.part.sku,'AVAILABLE');assert.equal(q.partsPence,13501);assert.equal(q.labourPence,7500);assert.equal(q.netPence,21250);assert.equal(q.vatBasis,'EX_VAT');});
 test('exchange deposit is excluded from the quote for now',()=>{const r=fixture();r.parts[1].corePence=3000;const q=calculateRepairQuote(r,request,{now});assert.equal(q.netPence,21250);assert.equal(q.payableNetPence,21250);assert.equal(q.corePence,0);assert.equal(q.surchargeExcluded,true);});
-test('do not price multi-part or unsupported requests as one alternator',()=>{for(const work of ['alternator and belt','Supply and fit alternator and battery','diagnose alternator','fit starter motor'])assert.throws(()=>repairRequest({...request,work}),/UNSUPPORTED_OPERATION/);});
+test('do not price multi-part or unsupported requests as one alternator',()=>{for(const work of ['alternator and belt','Supply and fit alternator and battery','diagnose alternator','fit brake pads'])assert.throws(()=>repairRequest({...request,work}),/UNSUPPORTED_OPERATION/);});
 test('reject stale/wrong vehicle, uncertain VAT, partial catalogue and ambiguous labour',()=>{for(const mutate of [r=>r.parts[1].registration='WRONG',r=>r.parts[1].variant='other engine',r=>r.parts[1].vatBasis='INC_VAT',r=>r.catalogueComplete=false,r=>r.labour.unit='minutes',r=>r.labour.scopeConfirmed=false,r=>r.labour.hoursMilli=0,r=>r.labour.hoursMilli=NaN,r=>r.checkedAt='2020-01-01',r=>r.parts[1].costPence=-1]){const r=fixture();mutate(r);assert.throws(()=>calculateRepairQuote(r,request,{now}));}const r=fixture();r.parts.forEach(p=>p.inStock=false);assert.throws(()=>calculateRepairQuote(r,request,{now}),/OUT_OF_STOCK/);});
 test('expiry uses oldest source; unsafe images stripped',()=>{const r=fixture();r.parts[1].checkedAt=new Date(now-240000).toISOString();r.parts[1].imageUrl='javascript:alert(1)';const q=calculateRepairQuote(r,request,{now});assert.equal(q.part.imageUrl,'');assert.equal(Date.parse(q.expiresAt),now+660000);});
 test('strict currency and hours parsers; no unapproved PC calibration',()=>{assert.equal(parsePence('£1,234.56'),123456);assert.equal(parseHours('1.25','hours'),1250);for(const s of ['£15.00 £18.00','15','£0.001','RRP £15.00'])assert.throws(()=>parsePence(s));assert.throws(()=>parseHours('90','minutes'));assert.throws(()=>reviewedMapping({calibrationApproved:false},request));});
@@ -22,7 +22,7 @@ test('manager endpoint authenticates, blocks cross-origin and uses setup gate',a
 test('worker endpoint checks secret and validates evidence before saving',async()=>{const token='a'.repeat(64);let calls=0;const h=repairWorkerHandler({env:{REPAIR_QUOTING_ENABLED:'true',REPAIR_QUOTE_WORKER_TOKEN:token},queue:async()=>{calls++;return {status:'SAVED'};},now:()=>now});let res=response();await h({method:'POST',headers:{},body:{action:'pull'}},res);assert.equal(res.code,401);assert.equal(calls,0);const body={action:'complete',id:'11111111-1111-4111-8111-111111111111',lease:'22222222-2222-4222-8222-222222222222',status:'MATCHED',request,result:fixture()};res=response();await h({method:'POST',headers:{authorization:'Bearer '+token},body},res);assert.equal(res.body.status,'SAVED');body.result.labour.registration='WRONG';res=response();await h({method:'POST',headers:{authorization:'Bearer '+token},body},res);assert.equal(res.code,400);assert.equal(calls,1);});
 const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 function functionSource(name){const start=html.indexOf('function '+name+'('),end=html.indexOf('\nfunction ',start+1);assert.ok(start>=0);return html.slice(start,end<0?undefined:end);}
-function editor(jobOverride){const {window,document}=parseHTML('<html><body><div id="jobModal" class="open"><section class="jobWorkSection"><textarea id="job_work_required">Supply and fit alternator</textarea></section><input id="job_registration" value="AB12 CDE"><input id="job_status" value="quote"><input id="job_vat_mode" value="ex_vat"><input id="job_estimated_hours"><input id="job_amount_quoted"><strong id="privatePricingTotal"></strong><div id="privatePricingRows"></div></div></body></html>');const ctx={window,document,console,MutationObserver:window.MutationObserver,fetch:async()=>({status:200,json:async()=>({status:'MATCHED',quote:calculateRepairQuote(fixture(),request,{now})})}),setTimeout:()=>1,clearTimeout:()=>{},AbortController,Date:class extends Date{static now(){return now;}},esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),bindJobPartsEditor:()=>{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync('public/js/vecta-job-pricing.js','utf8'),ctx);for(const name of ['privatePricingRowHtml','gatherPrivatePricingItems','syncPrivatePricingTotal','privatePricingWorkLines','syncWorkRequiredToPrivatePricing','fitPrivatePricingDescription','schedulePrivatePricingFit','privatePricingViewportResize','bindPrivatePricing','privatePricingItemsFromNote','noteWithPrivatePricing','stripPrivatePricingFromNote'])vm.runInContext(functionSource(name),ctx);ctx.PRIVATE_PRICING_PREFIX='[[VECTA_PRIVATE_PRICING:';for(const name of ['privatePricingRowHtml','bindPrivatePricing','syncPrivatePricingTotal','privatePricingItemsFromNote'])window[name]=ctx[name];vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-repair-quote.js',import.meta.url),'utf8'),ctx);window.VectaRepairQuote.mount(jobOverride||{status:'quote'});return {ctx,document,window};}
+function editor(jobOverride){const {window,document}=parseHTML('<html><body><div id="jobModal" class="open"><section class="jobWorkSection"><textarea id="job_work_required">Supply and fit alternator</textarea></section><input id="job_registration" value="AB12 CDE"><input id="job_status" value="quote"><input id="job_vat_mode" value="ex_vat"><input id="job_estimated_hours"><input id="job_amount_quoted"><strong id="privatePricingTotal"></strong><div id="privatePricingRows"></div></div></body></html>');const ctx={window,document,console,MutationObserver:window.MutationObserver,fetch:async()=>({status:200,json:async()=>({status:'MATCHED',quote:calculateRepairQuote(fixture(),request,{now})})}),setTimeout:()=>1,clearTimeout:()=>{},AbortController,Date:class extends Date{static now(){return now;}},esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),bindJobPartsEditor:()=>{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync('public/js/vecta-job-pricing.js','utf8'),ctx);for(const name of ['privatePricingRowHtml','gatherPrivatePricingItems','syncPrivatePricingTotal','privatePricingWorkLines','syncWorkRequiredToPrivatePricing','fitPrivatePricingDescription','schedulePrivatePricingFit','privatePricingViewportResize','bindPrivatePricing','privatePricingItemsFromNote','noteWithPrivatePricing','stripPrivatePricingFromNote'])vm.runInContext(functionSource(name),ctx);ctx.PRIVATE_PRICING_PREFIX='[[VECTA_PRIVATE_PRICING:';vm.runInContext(fs.readFileSync(new URL('../../public/js/vecta-repair-quote.js',import.meta.url),'utf8'),ctx);const mount=job=>{ctx.j=job;vm.runInContext(html.match(/if\(window\.VectaRepairQuote\)window\.VectaRepairQuote\.mount\([^;]+\);/)[0],ctx);};mount(jobOverride||{status:'quote'});return {ctx,document,window,mount};}
 test('editor preserves manual lines, adds net parts/labour once and persists private audit',async()=>{const {ctx,document}=editor(),rows=document.getElementById('privatePricingRows');rows.innerHTML=ctx.privatePricingRowHtml({description:'Existing work',price:20},0);document.querySelector('[data-rq-find]').click();await new Promise(r=>setImmediate(r));assert.match(document.querySelector('[data-rq-result]').textContent,/212.50/);document.querySelector('[data-rq-apply]').click();document.querySelector('[data-rq-apply]').click();const items=ctx.gatherPrivatePricingItems();assert.equal(items.length,4);assert.equal(items[0].description,'Existing work');assert.equal(document.getElementById('job_amount_quoted').value,'232.50');assert.equal(document.getElementById('job_estimated_hours').value,'1.5');const note=ctx.noteWithPrivatePricing('Customer note',items),saved=ctx.privatePricingItemsFromNote(note);assert.equal(saved[1].repair_quote.part.sku,'AVAILABLE');assert.equal(saved[2].repair_quote.labour.hoursMilli,1500);assert.equal(ctx.stripPrivatePricingFromNote(note),'Customer note');const amount=rows.children[1].querySelector('.privatePriceAmount');amount.value='160';amount.dispatchEvent(new ctx.window.Event('input'));assert.equal(rows.children[1].dataset.repairQuote,undefined);});
 test('gross existing lines block application; registration edit invalidates result',async()=>{let e=editor();e.document.getElementById('privatePricingRows').innerHTML=e.ctx.privatePricingRowHtml({description:'Gross existing',price:120},0);e.document.getElementById('job_vat_mode').value='inc_vat';e.document.querySelector('[data-rq-find]').click();await new Promise(r=>setImmediate(r));e.document.querySelector('[data-rq-apply]').click();assert.equal(e.document.getElementById('privatePricingRows').children.length,1);assert.match(e.document.querySelector('.rqStatus').textContent,/different VAT mode/);e=editor();e.document.querySelector('[data-rq-find]').click();await new Promise(r=>setImmediate(r));e.document.getElementById('job_registration').value='XY99ZZZ';e.document.getElementById('job_registration').dispatchEvent(new e.window.Event('input'));assert.equal(e.document.querySelector('[data-rq-apply]'),null);});
 test('cleaned worker evidence survives relay validation and quote calculation',()=>{const raw=fixture();const cleaned=cleanRepairEvidence(raw,request,{now});const twice=cleanRepairEvidence(cleaned,request,{now});const q=calculateRepairQuote(twice,request,{now});assert.equal(q.netPence,21250);});
@@ -103,7 +103,7 @@ test('captured PC test renders, adds a part and retains test identity on save/re
  for(const [sel,value] of [['[data-rq-description]','Drive belt'],['[data-rq-cost]','20'],['[data-rq-hours]','0.1']]){const el=extra.querySelector(sel);el.value=value;el.dispatchEvent(new first.window.Event('input'));}
  assert.equal(first.document.querySelector('[data-rq-total]').textContent,'£425.00');
  first.document.querySelector('[data-rq-apply]').click();const items=first.ctx.gatherPrivatePricingItems();assert.match(items[0].description,/^TEST REPLAY/);assert.equal(items[0].repair_quote.previewOnly,true);assert.equal(items[0].repair_quote.evidenceCapturedAt,q.part.checkedAt);assert.equal(first.document.getElementById('job_amount_quoted').value,'354.17');
- const note=first.ctx.noteWithPrivatePricing('',items),next=editor();next.document.getElementById('job_registration').value='FV65JTY';next.document.getElementById('vectaRepairQuote').remove();next.window.VectaRepairQuote.mount({status:'quote',customer_note:note});
+ const note=first.ctx.noteWithPrivatePricing('',items),next=editor();next.document.getElementById('job_registration').value='FV65JTY';next.document.getElementById('vectaRepairQuote').remove();next.mount({status:'quote',customer_note:note});
  assert.equal(next.document.querySelector('[data-rq-total]').textContent,'£425.00');assert.match(next.document.querySelector('.rqStatus').textContent,/SAVED TEST REPLAY/);
  assert.equal(next.document.querySelector('.rqPart a').getAttribute('href'),link.getAttribute('href'));
 });
@@ -117,4 +117,166 @@ test('initial activation scope rejects other registrations before any queue oper
  let calls=0;const h=repairQuoteHandler({env:{REPAIR_QUOTING_ENABLED:'true',REPAIR_QUOTE_ALLOWED_REGISTRATIONS:'FV65JTY'},authenticate:async()=>true,queue:async()=>{calls++;return {status:'PENDING'};}});
  let res=response();await h({method:'POST',body:request},res);assert.equal(res.body.status,'SETTINGS_REQUIRED');assert.equal(calls,0);
  res=response();await h({method:'POST',body:{registration:'FV65 JTY',work:'Supply and fit alternator'}},res);assert.equal(res.body.status,'PENDING');assert.equal(calls,1);
+});
+
+test('new repair runs from the quote editor; changing work mid-lookup cannot apply an old result',async()=>{
+ const e=editor(),typed=e.document.getElementById('job_work_required');
+ const find=e.document.querySelector('[data-rq-find]');
+ typed.value='Supply and fit front brake pads';
+ const requested=repairRequest({registration:request.registration,work:typed.value});
+ const raw=fixture();raw.request=requested;
+ for(const part of raw.parts)part.description='Front brake pad set';
+ raw.labour={...raw.labour,operation:requested.operation,operationLabel:'Renew front brake pads'};
+ const quote=calculateRepairQuote(raw,requested,{now});
+ let release;
+ e.ctx.fetch=async(_,options)=>{
+  assert.deepEqual(JSON.parse(options.body),{registration:requested.registration,work:requested.work});
+  await new Promise(r=>{release=r;});return {status:200,json:async()=>({status:'MATCHED',quote})};
+ };
+ find.click();
+ typed.value='Supply and fit rear brake pads';typed.dispatchEvent(new e.window.Event('input'));
+ release();await new Promise(r=>setImmediate(r));
+ assert.equal(e.document.querySelector('[data-rq-apply]'),null);
+ typed.value=requested.work;typed.dispatchEvent(new e.window.Event('input'));
+ find.click();release();await new Promise(r=>setImmediate(r));
+ assert.match(e.document.querySelector('[data-rq-result]').textContent,/Renew front brake pads/);
+ assert.equal(e.ctx.gatherPrivatePricingItems().length,0);
+ e.document.querySelector('[data-rq-apply]').click();
+ assert.match(e.ctx.gatherPrivatePricingItems()[0].description,/Front brake pad set/);
+ assert.equal(e.ctx.gatherPrivatePricingItems()[0].repair_quote.request.operation,'front-brake-pads-replacement');
+});
+
+test('applied repair blocks actual Save Quote guard after scope/plate changes, even without the optional panel',async()=>{
+ const e=editor(),{ctx,document,window}=e,rows=document.getElementById('privatePricingRows');
+ rows.innerHTML=ctx.privatePricingRowHtml({description:'Independent diagnostics',price:20},0);
+ const work=document.getElementById('job_work_required'),reg=document.getElementById('job_registration');
+ const edit=(input,value)=>{input.value=value;input.dispatchEvent(new window.Event('input',{bubbles:true}));};
+ const find=document.querySelector('[data-rq-find]');
+ find.click();await new Promise(r=>setImmediate(r));document.querySelector('[data-rq-apply]').click();
+ const original=ctx.gatherPrivatePricingItems(),originalTotal=document.getElementById('job_amount_quoted').value;
+ const oldAmount=rows.children[1].querySelector('.privatePriceAmount');edit(oldAmount,'140');
+ edit(work,'Supply and fit starter motor');
+ assert.ok(ctx.window.vectaStaleRepairPriceRows().length>=3,'editing an applied line does not erase its vehicle/work binding');
+ assert.equal(document.querySelector('[data-rq-stale]').hidden,false);
+ ctx.fetch=async()=>({status:200,json:async()=>({status:'OUT_OF_STOCK'})});
+ find.click();await new Promise(r=>setImmediate(r));
+ assert.match(document.querySelector('.rqStatus').textContent,/in stock/);
+ assert.equal(document.querySelector('[data-rq-stale]').hidden,false,'refusal must not clear the old-price warning');
+ const notices=[];
+ window.alert=text=>notices.push(text);
+ Object.assign(ctx,{app:{jobs:[]},gatherJob:()=>{throw Error('reached gather');}});
+ vm.runInContext(html.slice(html.indexOf('async function saveJob(id)'),html.indexOf('function prepareLinkedCustomerVehicleLocal'))+'\n'+html.match(/async function saveQuote\(id\)\{[^\n]+/)[0],ctx);
+ assert.equal(await ctx.saveQuote('fixture'),false);assert.match(notices[0],/different work/);
+ assert.equal(ctx.window.__vectaSaveAsQuote,false);
+ edit(work,'Supply and fit alternator');edit(reg,'AB12CDE');
+ assert.equal(ctx.window.vectaStaleRepairPriceRows().length,0);
+ await assert.rejects(ctx.saveQuote('fixture'),/reached gather/,'unchanged scope is allowed through the guard');
+ reg.value='XY99ZZZ'; // A programmatic registration change need not fire an input event.
+ document.getElementById('vectaRepairQuote').remove();
+ assert.equal(await ctx.saveQuote('fixture'),false);
+ assert.equal(originalTotal,'232.50');
+ assert.equal(ctx.gatherPrivatePricingItems().find(x=>x.description==='Independent diagnostics').price,20);
+ const reopened=editor({status:'quote',customer_note:ctx.noteWithPrivatePricing('saved',original)});
+ reopened.document.getElementById('privatePricingRows').innerHTML=original.map(reopened.ctx.privatePricingRowHtml).join('');
+ reopened.ctx.bindPrivatePricing();
+ assert.equal(reopened.ctx.window.vectaStaleRepairPriceRows().length,0);
+ assert.equal(reopened.document.getElementById('job_amount_quoted').value,originalTotal);
+});
+
+test('explicitly remove mismatched repair prices without touching independent lines or copying stale extras',async()=>{
+ const e=editor(),{ctx,document,window}=e,rows=document.getElementById('privatePricingRows');
+ rows.innerHTML=ctx.privatePricingRowHtml({description:'Independent line',price:20},0);
+ const work=document.getElementById('job_work_required'),hours=document.getElementById('job_estimated_hours');
+ hours.value='0.75';
+ const find=document.querySelector('[data-rq-find]');
+ find.click();await new Promise(r=>setImmediate(r));document.querySelector('[data-rq-add]').click();
+ const extra=document.querySelector('[data-rq-items]').children[1];
+ for(const [sel,v] of [['[data-rq-description]','Old repair belt'],['[data-rq-cost]','12']]){
+  const f=extra.querySelector(sel);f.value=v;f.dispatchEvent(new window.Event('input',{bubbles:true}));
+ }
+ document.querySelector('[data-rq-apply]').click();assert.equal(hours.value,'1.5');
+ work.value='Supply and fit starter motor';work.dispatchEvent(new window.Event('input',{bubbles:true}));
+ const staleCount=ctx.window.vectaStaleRepairPriceRows().length;
+ assert.ok(staleCount>=3);
+ ctx.fetch=async()=>({status:200,json:async()=>({status:'MATCHED',quote:calculateRepairQuote(fixture(),request,{now})})});
+ find.click();await new Promise(r=>setImmediate(r));assert.equal(document.querySelector('[data-rq-apply]'),null,'even a fresh response for the wrong request cannot be applied');
+ document.querySelector('[data-rq-remove-stale]').click();assert.equal(hours.value,'0.75');
+ assert.equal(ctx.window.vectaStaleRepairPriceRows().length,0);
+ const saved=ctx.privatePricingItemsFromNote(ctx.noteWithPrivatePricing('',ctx.gatherPrivatePricingItems()));
+ assert.equal(saved.some(x=>/Old repair belt|Alternator|rounding/.test(x.description)),false);
+ assert.equal(saved.find(x=>x.description==='Independent line').price,20);
+ assert.equal(document.getElementById('job_amount_quoted').value,'20.00');
+ const starter=repairRequest({registration:request.registration,work:work.value});
+ const raw=fixture();raw.request=starter;raw.parts.forEach(p=>{p.description='Starter motor';});raw.labour={...raw.labour,operation:starter.operation,operationLabel:'Renew starter motor'};
+ ctx.fetch=async()=>({status:200,json:async()=>({status:'MATCHED',quote:calculateRepairQuote(raw,starter,{now})})});
+ find.click();await new Promise(r=>setImmediate(r));
+ assert.equal(document.querySelector('[data-rq-items]').children.length,1,'the prior repair’s add-on is not carried into a lookup for different work');
+ document.querySelector('[data-rq-apply]').click();
+ assert.equal(ctx.window.vectaStaleRepairPriceRows().length,0);
+ assert.ok(ctx.gatherPrivatePricingItems().some(x=>x.repair_quote?.request.operation==='starter-motor-replacement'));
+});
+
+test('matched result for a new plate replaces stale charges only after explicit apply',async()=>{
+ const e=editor(),{ctx,document,window}=e,rows=document.getElementById('privatePricingRows');
+ rows.innerHTML=ctx.privatePricingRowHtml({description:'Independent diagnostics',price:20},0);
+ const reg=document.getElementById('job_registration'),find=document.querySelector('[data-rq-find]');
+ find.click();await new Promise(r=>setImmediate(r));document.querySelector('[data-rq-apply]').click();
+ reg.value='XY99ZZZ';reg.dispatchEvent(new window.Event('input',{bubbles:true}));
+ const changed=repairRequest({registration:reg.value,work:request.work}),raw=fixture();
+ raw.request=changed;raw.labour.registration=changed.registration;
+ raw.parts.forEach(p=>{p.registration=changed.registration;p.sku='NEW-'+p.sku;p.costPence+=1000;});
+ let calls=0;ctx.fetch=async()=>({status:200,json:async()=>++calls===1?{status:'PENDING'}:{status:'MATCHED',quote:calculateRepairQuote(raw,changed,{now})}});
+ find.click();await new Promise(r=>setImmediate(r));
+ assert.ok(ctx.window.vectaStaleRepairPriceRows().length);
+ assert.equal(document.querySelector('[data-rq-apply]'),null);
+ find.click();await new Promise(r=>setImmediate(r));
+ const apply=document.querySelector('[data-rq-apply]');assert.equal(apply.textContent,'Replace old repair prices');
+ assert.equal(document.getElementById('job_amount_quoted').value,'232.50');
+ apply.click();
+ assert.equal(ctx.window.vectaStaleRepairPriceRows().length,0);
+ const lines=ctx.privatePricingItemsFromNote(ctx.noteWithPrivatePricing('',ctx.gatherPrivatePricingItems()));
+ assert.equal(lines.find(x=>x.description==='Independent diagnostics').price,20);
+ assert.ok(lines.filter(x=>x.repair_quote).every(x=>x.repair_quote.request.registration==='XY99ZZZ'&&x.repair_quote.part.sku==='NEW-AVAILABLE'));
+ assert.equal(document.querySelector('[data-rq-stale]').hidden,true);
+});
+
+test('automatic fitting and retail labour ask for review in either order without dropping independent prices',async()=>{
+ for(const [account,mode,manualFirst] of [['Staff','ex_vat',true],['Staff','inc_vat',true],['Staff','inc_vat',false],['Contractor','ex_vat',false]]){
+  const e=editor(),{ctx,document,window}=e,rows=document.getElementById('privatePricingRows');
+  const vat=document.getElementById('job_vat_mode');vat.value=mode;
+  const work=document.getElementById('job_work_required');
+  work.insertAdjacentHTML('afterend','<div class="jobModalCard"><div class="templateBtns"></div></div><input id="job_customer_account"><button id="addPrivatePriceItem">Add invoice line</button>');
+  document.getElementById('job_customer_account').value=account;
+  vm.runInContext(fs.readFileSync('public/js/vecta-retail-rates.js','utf8'),ctx);
+  ctx.window.VectaJobPricing.install({}, {jobTypeValues:()=>[],fleetIsContractorIncome:value=>value==='Contractor',privatePricingRowHtml:ctx.privatePricingRowHtml,bindPrivatePricing:ctx.bindPrivatePricing,syncPrivatePricingTotal:ctx.syncPrivatePricingTotal});
+  const add=document.getElementById('addPrivatePriceItem').nextElementSibling.querySelector('button');
+  const hours=add.previousElementSibling;hours.reportValidity=()=>true;
+  const decisions=[];let approved=false;window.confirm=text=>{decisions.push(text);return approved;};
+  const price=()=>document.getElementById('job_amount_quoted').value;
+  const find=document.querySelector('[data-rq-find]');
+  if(manualFirst){hours.value='1';add.click();assert.equal(price(),mode==='inc_vat'?'60.00':'50.00');}
+  find.click();await new Promise(r=>setImmediate(r));const apply=document.querySelector('[data-rq-apply]');apply.click();
+  if(manualFirst&&mode==='inc_vat'){assert.equal(decisions.length,0);assert.equal(price(),'60.00');continue;}
+  if(!manualFirst){assert.equal(price(),'212.50');hours.value='1';add.click();assert.equal(price(),'212.50');assert.equal(hours.value,'1');}
+  else assert.equal(price(),'50.00');
+  assert.equal(decisions.length,1);assert.match(decisions[0],/separate work/);
+  approved=true;if(manualFirst)apply.click();else add.click();
+  assert.equal(decisions.length,2);assert.equal(price(),'262.50');
+  const stored=ctx.privatePricingItemsFromNote(ctx.noteWithPrivatePricing('',ctx.gatherPrivatePricingItems()));
+  assert.equal(stored.find(x=>x.description==='Labour · 1 hour').price,50);
+  assert.equal(stored.find(x=>x.repair_scope?.kind==='fitting').price,75);
+  assert.match(stored.find(x=>x.repair_scope?.kind==='fitting').description,/£50\/hour ex VAT/);
+  const reopened=editor({status:'quote',customer_note:ctx.noteWithPrivatePricing('',stored)});
+  const freshRows=reopened.document.getElementById('privatePricingRows');
+  freshRows.innerHTML=stored.map(reopened.ctx.privatePricingRowHtml).join('');
+  reopened.ctx.bindPrivatePricing();
+  assert.equal(reopened.document.getElementById('job_amount_quoted').value,'262.50');
+  reopened.window.confirm=()=>false;
+  assert.equal(reopened.window.vectaReviewFittingOverlap(freshRows,'manual'),false);
+  document.getElementById('job_customer_account').value='NMUK';
+  document.getElementById('job_customer_account').dispatchEvent(new window.Event('change'));
+  assert.equal(add.parentElement.hidden,true);
+  hours.value='1';add.click();assert.equal(price(),'262.50');
+
+ }
 });
