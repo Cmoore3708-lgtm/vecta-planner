@@ -7,7 +7,7 @@ export function analyseAlternatorOptions(snapshot){
  const options=[];
  for(const candidate of snapshot.candidates){
   const card=candidate.ancestors?.find(row=>row.depth===1);if(!card)fail();
-  const match=card.text.match(/^£(\d+(?:,\d{3})*)\.(\d{2})\s+(?:(DriveTec|Lucas|Denso|Elstock|WAI|Autoelectro|NK)\s+)?(Silver|Gold|Bronze)\s+(Alternator(?:\s*-\s*150 Amp)?)\s+(Local Branch|RDC|Branch Network|Out Of Stock)$/i);
+  const match=card.text.match(/^£(\d+(?:,\d{3})*)\.(\d{2})\s+(?:(DriveTec|Lucas|Denso|Elstock|WAI|Autoelectro|NK)\s+)?(Silver|Gold|Bronze)\s+(Alternator(?:\s*-\s*(?:12V\s+)?150\s*Amp)?)\s+(Local Branch|RDC|Branch Network|Out Of Stock)$/i);
   if(!match)fail();
   const costPence=Number(match[1].replaceAll(',',''))*100+Number(match[2]);if(!Number.isSafeInteger(costPence)||costPence<1)fail();
   const names=(card.images||[]).map(image=>{
@@ -16,7 +16,9 @@ export function analyseAlternatorOptions(snapshot){
   if(match[3])names.push(brands[match[3].toLowerCase()]);
   const identities=[...new Set(names)];if(identities.length!==1)fail();
   const stockLabel=match[6];
-  options.push({brand:identities[0],description:match[5],costPence,stockLabel,displayedAvailable:!/^Out Of Stock$/i.test(stockLabel)});
+  // A Branch Network offer requires a branch call; it is neither stocked nor out of stock.
+  const stockState=/^Out Of Stock$/i.test(stockLabel)?'out_of_stock':/^Branch Network$/i.test(stockLabel)?'unknown':'in_stock';
+  options.push({brand:identities[0],description:match[5],costPence,stockLabel,stockState,displayedAvailable:stockState==='in_stock'});
  }
  const available=options.filter(row=>row.displayedAvailable).sort((a,b)=>a.costPence-b.costPence||a.brand.localeCompare(b.brand));
  const selected=available[0]||null;
@@ -28,7 +30,7 @@ export function analyseAlternatorOptions(snapshot){
  if(container&&/\bShow Less$/.test(container.text)){
   let remaining=container.text.replace(/\s+Show Less$/,'');const parsed=[];
   while(remaining){
-   const row=remaining.match(/^£(\d+(?:,\d{3})*)\.(\d{2})\s+(?:(DriveTec|Lucas|Denso|Elstock|WAI|Autoelectro|NK)\s+)?(Silver|Gold|Bronze)(?:\s+(Alternator(?:\s*-\s*150 Amp)?))?\s+(Local Branch|RDC|Branch Network|Out Of Stock)(?:\s+|$)/i);
+   const row=remaining.match(/^£(\d+(?:,\d{3})*)\.(\d{2})\s+(?:(DriveTec|Lucas|Denso|Elstock|WAI|Autoelectro|NK)\s+)?(Silver|Gold|Bronze)(?:\s+(Alternator(?:\s*-\s*(?:12V\s+)?150\s*Amp)?))?\s+(Local Branch|RDC|Branch Network|Out Of Stock)(?:\s+|$)/i);
    if(!row)fail();
    const costPence=Number(row[1].replaceAll(',',''))*100+Number(row[2]);
    if(costPence===0){if(row[5]||!/^Out Of Stock$/i.test(row[6]))fail();unpricedUnavailableCount++;}
