@@ -1,0 +1,22 @@
+name: ADC catalogue lookup
+on:
+  pull_request:
+    paths:
+      - 'workers/gsf/adc-lookup*.mjs'
+      - '.github/workflows/adc-lookup.yml'
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/gsf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node --test adc-lookup.check.mjs
