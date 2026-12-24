@@ -1,7 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
-import {cleanServiceQuoteCosts, cleanPartialServiceCosts, servicePriceRequest} from '../lib/service-pricing.js';
+import {cleanServiceQuoteCosts, cleanPartialServiceCosts, servicePriceRequest, catalogueReviewReason} from '../lib/service-pricing.js';
 import {gsfQueue} from '../lib/gsf-queue.js';
-export function gsfWorkerHandler({env = process.env, queue = gsfQueue} = {}) {
+export function gsfWorkerHandler({env = process.env, queue = gsfQueue, log = console.info} = {}) {
   return async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     if (req.method !== 'POST') return res.status(405).json({status:'METHOD_NOT_ALLOWED'});
@@ -16,7 +16,10 @@ export function gsfWorkerHandler({env = process.env, queue = gsfQueue} = {}) {
           !['MATCHED','LOGIN_REQUIRED','REVIEW_REQUIRED','SETTINGS_REQUIRED','UNAVAILABLE'].includes(body.status)) return res.status(400).json({status:'INVALID_REQUEST'});
       const request = servicePriceRequest(body.request);
       const result = body.status === 'MATCHED' ? (body.result?.partial?cleanPartialServiceCosts:cleanServiceQuoteCosts)(body.result,request) : null;
-      return res.status(200).json(await queue('complete',{id:body.id,lease:body.lease,request,status:body.status,result}));
+      const ack = await queue('complete',{id:body.id,lease:body.lease,request,status:body.status,result});
+      const reason = catalogueReviewReason(body.status,body.reason);
+      if (ack.status === 'SAVED' && reason) log('GSF catalogue review', {jobId:body.id,reason});
+      return res.status(200).json(ack);
     } catch { return res.status(200).json({status:'UNAVAILABLE'}); }
   };
 }
