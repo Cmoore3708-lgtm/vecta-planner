@@ -10,7 +10,7 @@ test('ADC lookup reads matching catalogue cards, checks vehicle identity and pre
     const identity = '<label class="info">FV65JTY - CR-V EX I-DTEC</label>';
     const group = 'Filters (Air,Cabin,Fuel,Oil)';
     const card = (code, desc, price, stock) => `<article class="product-result">
-      <div class="main-product-name">${desc}</div><p class="model-info">CR-V 1.6</p>
+      <a href="#fitment-note-${code}">Fitment details</a><span hidden id="fitment-note-${code}">Supplier condition for ${code}</span>\n      <div class="main-product-name">${desc}</div><p class="model-info">CR-V 1.6</p>
       <span class="product-code">Product code: ${code}</span>
       <span class="product-description">Description: ${desc}</span>
       <div class="main-product"><span class="price">${price}</span>
@@ -37,6 +37,7 @@ test('ADC lookup reads matching catalogue cards, checks vehicle identity and pre
     });
     const result = await lookupADC(page,'FV65 JTY','Oil Filter');
     assert.deepEqual(result.offers.map(x => [x.code,x.displayedPence]), [['COMEOF291',379],['BLUADH22118',429]]);
+    assert.deepEqual(result.offers.map(x => x.fitmentNotes), [['Supplier condition for COMEOF291'], ['Supplier condition for BLUADH22118']]);
     assert.ok(result.offers.every(x => x.unitNetPence === null && x.deliveryEta === null));
     for (const path of ['/catalogue/groupselection', '/catalogue/productselection']) {
       expiredAt = path;
