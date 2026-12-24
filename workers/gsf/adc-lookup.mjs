@@ -11,6 +11,7 @@ const groups = {
   battery: ['Electrical', 'Batteries'],
   'engine oil': ['Lubricants & Fluids', 'Engine Oils'],
   'brake pads': ['Brake Friction', 'Pads'],
+  'brake discs': ['Brake Friction', 'Discs'],
   'coil spring': ['Steering & Suspension', 'Springs'],
   'starter motor': ['Electrical', 'Starter Motors'],
   alternator: ['Electrical', 'Alternators, Dynamos']
@@ -40,6 +41,7 @@ export async function lookupADC(page, registration, request) {
   const part = request.trim().toLowerCase().replace(/\s+/g, ' ');
   const axle = part.match(/^(front|rear) /)?.[1];
   const kind = part.replace(/^(front|rear) /, '').replace(/coil springs$/, 'coil spring')
+    .replace(/^brake (?:disc|disk)s?$/, 'brake discs')
     .replace(/^(?:12\s*v\s+)?batter(?:y|ies)$/, 'battery');
   if (!/^[A-Z0-9]{2,8}$/.test(reg) || !Object.hasOwn(groups, kind)) throw Error('UNSUPPORTED_REQUEST');
   const [parent, child] = groups[kind];
@@ -67,28 +69,44 @@ export async function lookupADC(page, registration, request) {
   const offers = [];
   for (const card of await cards.all()) {
     const field = async selector => (await card.locator(selector).innerText()).trim();
-    const description = (await field('.product-description')).replace(/^Description:\s*/i, '');
-    if (filters === groups[kind] && !description.toLowerCase().includes(kind)) continue;
+    const title = await field('.main-product-name');
+    const descriptions = await card.locator('.product-description').allTextContents();
+    const description = descriptions[0]?.trim().replace(/^Description:\s*/i, '') || title;
+    if (filters === groups[kind] && !(description + ' ' + title).toLowerCase().includes(kind)) continue;
+    if (kind === 'brake discs' && !/\bbrake discs?\b/i.test(title + ' ' + description)) continue;
     const fitment = await field('.model-info');
     const noteLinks = card.locator('a[href^="#fitment-note-"]');
     const linkLabels = await noteLinks.allTextContents();
-    const notes = await noteLinks.evaluateAll(links =>
+    const applications = await noteLinks.evaluateAll(links =>
       links.map(link => {
         const target = link.ownerDocument.getElementById(link.hash.slice(1));
         const rows = Array.from(target?.querySelectorAll('tr') || []).map(row =>
           Array.from(row.cells, cell => cell.textContent.trim()).filter(Boolean).join(' '));
-        return rows.length ? rows.join('\n') : (target?.textContent?.trim() || link.textContent?.trim() || '');
-      }).filter(Boolean));
-    const evidence = [description, fitment, ...linkLabels, ...notes].join(' ').toLowerCase();
-    if (axle && new RegExp('\\b' + (axle === 'front' ? 'rear' : 'front') + '\\b').test(evidence)
-      && !new RegExp('\\b' + axle + '\\b').test(evidence)) continue;
+        const label = link.textContent.replace(/Click for more info.*$/is, '').replace(/[+−–\s]+$/, '').trim();
+        return { application: label, note: rows.join('\n') || target?.textContent?.trim() || '' };
+      }));
+    const notes = applications.map(({application, note}) => {
+      if (applications.length > 1 && application && note) return application + '\n' + note;
+      return note || application;
+    }).filter(Boolean);
+    const evidence = [title, description, fitment, ...linkLabels, ...notes].join(' ');
+    // "Front wheel drive" is a drivetrain, not a supplier confirmation of a front axle part.
+    const hasAxle = side => new RegExp('\\(' + side + '\\)|\\b' + side +
+      '\\s+(?:axle|brake (?:discs?|pads?)|coil springs?)\\b|(?:fitting position|axle)\\s*:\\s*' + side + '\\b', 'i').test(evidence);
+    let axleWarning = null;
+    if (axle) {
+      const requested = hasAxle(axle);
+      const opposite = hasAxle(axle === 'front' ? 'rear' : 'front');
+      if (opposite && !requested) continue;
+      if (!requested || opposite) axleWarning = 'Check ' + axle + ' axle with supplier.';
+    }
     const code = (await field('.product-code')).match(/^Product code:\s*(\S+)$/i)?.[1];
     if (!code) throw Error('ADC_CODE_REVIEW');
     const priceText = await card.locator('.main-product .price:visible').allTextContents();
     const price = priceText.length === 1 && priceText[0].trim().match(/^£\s*(\d+)\.(\d{2})$/);
     const stock = await card.locator('.main-product .availability:visible').allTextContents();
-    offers.push({ supplier: 'ADC', code, description, fitment, fitmentNotes: notes,
-      title: await field('.main-product-name'), fitmentStatus: 'candidate',
+    offers.push({ supplier: 'ADC', code, description, fitment, fitmentNotes: notes, fitmentApplications: applications,
+      title, axleWarning, fitmentStatus: 'candidate',
       requestedAxle: axle || null, stock: stock.length === 1 ? stock[0].trim() : null,
       displayedPence: price ? Number(price[1]) * 100 + Number(price[2]) : null,
       vatBasis: 'unknown', unitNetPence: null, deliveryEta: null });
