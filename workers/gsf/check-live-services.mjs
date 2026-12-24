@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {lookupLiveService} from './live-service.mjs';
-import {calculateServicePrice,serviceRequiredKinds,COMPARISON_SERVICES} from '../../lib/service-pricing.js';
+import {calculateServicePrice,serviceRequiredKinds,COMPARISON_SERVICES,catalogueReviewReason} from '../../lib/service-pricing.js';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const policy=JSON.parse(readFileSync(path.join(here,'pricing-policy.example.json'),'utf8'));
@@ -28,7 +28,8 @@ try{
    report.rows.push({registration,status:'MATCHED',costs,prices});
   }catch(error){
    const status=['LOGIN_REQUIRED','REVIEW_REQUIRED','SETTINGS_REQUIRED'].includes(error.message)?error.message:'UNAVAILABLE';
-   report.rows.push({registration,status});console.log(registration+': '+status+' — no price generated.');
+   const reason=catalogueReviewReason(status,error.diagnosticReason);
+   report.rows.push({registration,status,...(reason?{reason}:{})});console.log(registration+': '+(reason||status)+' — no price generated.');
    if(status==='LOGIN_REQUIRED')break;
   }finally{await page.close().catch(()=>{});}
  }
