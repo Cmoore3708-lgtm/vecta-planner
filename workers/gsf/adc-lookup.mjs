@@ -8,6 +8,7 @@ const origin = 'https://www.adconline.uk';
 const filters = ['Filters & Ignition', 'Filters (Air,Cabin,Fuel,Oil)'];
 const groups = {
   'oil filter': filters, 'air filter': filters, 'fuel filter': filters, 'cabin filter': filters,
+  battery: ['Electrical', 'Batteries'],
   'engine oil': ['Lubricants & Fluids', 'Engine Oils'],
   'brake pads': ['Brake Friction', 'Pads'],
   'coil spring': ['Steering & Suspension', 'Springs'],
@@ -38,14 +39,20 @@ export async function lookupADC(page, registration, request) {
   const reg = registration.toUpperCase().replace(/\s/g, '');
   const part = request.trim().toLowerCase().replace(/\s+/g, ' ');
   const axle = part.match(/^(front|rear) /)?.[1];
-  const kind = part.replace(/^(front|rear) /, '').replace(/coil springs$/, 'coil spring');
+  const kind = part.replace(/^(front|rear) /, '').replace(/coil springs$/, 'coil spring')
+    .replace(/^(?:12\s*v\s+)?batter(?:y|ies)$/, 'battery');
   if (!/^[A-Z0-9]{2,8}$/.test(reg) || !Object.hasOwn(groups, kind)) throw Error('UNSUPPORTED_REQUEST');
   const [parent, child] = groups[kind];
   await page.goto(origin + '/catalogue');
   checkPage(page, '/catalogue');
   await page.locator('#reg-plate').fill(reg);
   await page.getByRole('button', { name: 'Look Up by VRM', exact: true }).click();
-  await waitForCatalogueStep(page, '/catalogue/groupselection');
+  await Promise.race([
+    waitForCatalogueStep(page, '/catalogue/groupselection'),
+    page.getByText('Sorry, the registration was not found', {exact: true})
+      .waitFor({state: 'visible', timeout: 15000})
+      .then(() => { throw Error('ADC_REGISTRATION_NOT_FOUND'); })
+  ]);
   await checkVehicle(page, reg);
   await page.locator('#parent-category').selectOption({ label: parent });
   await page.locator('#child-category').selectOption({ label: child });
