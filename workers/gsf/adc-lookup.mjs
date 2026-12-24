@@ -63,7 +63,11 @@ export async function lookupADC(page, registration, request) {
     const description = (await field('.product-description')).replace(/^Description:\s*/i, '');
     if (filters === groups[kind] && !description.toLowerCase().includes(kind)) continue;
     const fitment = await field('.model-info');
-    const notes = await card.locator('a[href^="#fitment-note-"]').allTextContents();
+    const notes = await card.locator('a[href^="#fitment-note-"]').evaluateAll(links =>
+      links.map(link => {
+        const target = link.ownerDocument.getElementById(link.hash.slice(1));
+        return (target?.textContent?.trim() || link.textContent?.trim() || '');
+      }).filter(Boolean));
     const evidence = [description, fitment, ...notes].join(' ').toLowerCase();
     if (axle && new RegExp('\\b' + (axle === 'front' ? 'rear' : 'front') + '\\b').test(evidence)
       && !new RegExp('\\b' + axle + '\\b').test(evidence)) continue;
@@ -72,7 +76,7 @@ export async function lookupADC(page, registration, request) {
     const priceText = await card.locator('.main-product .price:visible').allTextContents();
     const price = priceText.length === 1 && priceText[0].trim().match(/^£\s*(\d+)\.(\d{2})$/);
     const stock = await card.locator('.main-product .availability:visible').allTextContents();
-    offers.push({ supplier: 'ADC', code, description, fitment,
+    offers.push({ supplier: 'ADC', code, description, fitment, fitmentNotes: notes,
       title: await field('.main-product-name'), fitmentStatus: 'candidate',
       requestedAxle: axle || null, stock: stock.length === 1 ? stock[0].trim() : null,
       displayedPence: price ? Number(price[1]) * 100 + Number(price[2]) : null,
