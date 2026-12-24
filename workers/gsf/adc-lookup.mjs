@@ -68,7 +68,9 @@ export async function lookupADC(page, registration, request) {
     const notes = await noteLinks.evaluateAll(links =>
       links.map(link => {
         const target = link.ownerDocument.getElementById(link.hash.slice(1));
-        return (target?.textContent?.trim() || link.textContent?.trim() || '');
+        const rows = Array.from(target?.querySelectorAll('tr') || []).map(row =>
+          Array.from(row.cells, cell => cell.textContent.trim()).filter(Boolean).join(' '));
+        return rows.length ? rows.join('\n') : (target?.textContent?.trim() || link.textContent?.trim() || '');
       }).filter(Boolean));
     const evidence = [description, fitment, ...linkLabels, ...notes].join(' ').toLowerCase();
     if (axle && new RegExp('\\b' + (axle === 'front' ? 'rear' : 'front') + '\\b').test(evidence)
