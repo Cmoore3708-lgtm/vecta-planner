@@ -152,3 +152,45 @@ test('MINI disc replay keeps applications separate, excludes rear discs and reta
     assert.match(offers[3].axleWarning, /Check front axle/);
   } finally { await browser.close(); }
 });
+
+test('Octavia auxiliary belts retain the A/C condition only on the documented belt', async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
+  try {
+    const page = await browser.newPage();
+    const identity = '<label class="info">NA61FVK - OCTAVIA SE TDI CR</label>';
+    const rows = [
+      ['BGA6PK1070','BGA V-Ribbed Belts','5.88','In Stock','With A/C','1070'],
+      ['BGA6PK842E','BGA V-Ribbed Belts','6.85','Out of Stock','','842'],
+      ['DAYKPV262','Dayco PV Auxiliary Belt Kit','35.14','Out of Stock','',''],
+      ['BGATB0190K','BGA Timing Belt Set','90.86','In Stock','',''],
+      ['DAY941086','NISSENS Condenser','99.40','Out of Stock','','']
+    ];
+    const cards=rows.map(([code,title,price,stock,ac,length])=>`<article class="product-result">
+      <span class="main-product-name">${title}</span><span class="model-info">Octavia 1.6</span>
+      <span class="product-code">Product code: ${code}</span>
+      <a href="#fitment-note-${code}">Octavia</a><table hidden id="fitment-note-${code}">
+      ${ac ? '<tr><td>Vehicle Detail 3:</td><td>'+ac+'</td></tr>' : ''}
+      ${length ? '<tr><td>Length mm:</td><td>L.:'+length+'</td></tr>' : ''}</table>
+      <div class="main-product"><span class="price">£${price}</span><span class="availability">${stock}</span></div>
+      </article>`);
+    const pages={
+      '/catalogue':'<input id="reg-plate"><button onclick="location.href=\'/catalogue/groupselection\'">Look Up by VRM</button>',
+      '/catalogue/groupselection':identity+`<select id="parent-category"><option>Engine Parts</option></select>
+        <select id="child-category"><option>Belts, Chains</option></select><select id="selected-category"></select>
+        <button onclick="document.querySelector('#selected-category').add(new Option('Belts, Chains'))">Add Selected Groups</button>
+        <button onclick="location.href='/catalogue/productselection'">Find Products</button>`,
+      '/catalogue/productselection':identity+'<section id="product-results-static">'+cards.join('')+'</section>'
+    };
+    await page.route('**/*',route=>{
+      const body=pages[new URL(route.request().url()).pathname];
+      return body ? route.fulfill({contentType:'text/html; charset=utf-8',body}) : route.abort();
+    });
+    const {offers}=await lookupADC(page,'NA61 FVK','auxiliary belt');
+    assert.deepEqual(offers.map(x=>[x.code,x.displayedPence,x.stock]),[
+      ['BGA6PK1070',588,'In Stock'],['BGA6PK842E',685,'Out of Stock']
+    ]);
+    assert.match(offers[0].fitmentNotes.join('\n'),/With A\/C/);
+    assert.doesNotMatch(offers[1].fitmentNotes.join('\n'),/A\/C/);
+    assert.match(offers[1].fitmentNotes.join('\n'),/842/);
+  } finally { await browser.close(); }
+});
