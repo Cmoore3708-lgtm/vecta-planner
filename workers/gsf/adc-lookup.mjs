@@ -91,6 +91,12 @@ export async function lookupADC(page, registration, request) {
       if (applications.length > 1 && application && note) return application + '\n' + note;
       return note || application;
     }).filter(Boolean);
+    if (kind === 'coil spring') {
+      const product = title + ' ' + description;
+      if (/\b(?:gas spring|tailgate|bonnet|boot lid)\b/i.test(product)) continue;
+      const productDescriptions = [product, ...notes.flatMap(note => note.split('\n').filter(line => /^Description:/i.test(line)))];
+      if (!productDescriptions.some(text => /\b(?:coil|suspension) springs?\b/i.test(text))) continue;
+    }
     if (kind === 'auxiliary belt') {
       // This ADC group also contains timing kits, tensioners and unrelated products.
       const product = title + ' ' + description;
@@ -103,7 +109,7 @@ export async function lookupADC(page, registration, request) {
     const evidence = [title, description, fitment, ...linkLabels, ...notes].join(' ');
     // "Front wheel drive" is a drivetrain, not a supplier confirmation of a front axle part.
     const hasAxle = side => new RegExp('\\(' + side + '\\)|\\b' + side +
-      '\\s+(?:axle|brake (?:discs?|pads?)|coil springs?)\\b|(?:fitting position|axle)\\s*:\\s*' + side + '\\b', 'i').test(evidence);
+      '\\s+(?:axle|brake (?:discs?|pads?)|coil springs?)\\b|(?:fitting position|fitment|axle)\\s*:\\s*' + side + '\\b', 'i').test(evidence);
     let axleWarning = null;
     if (axle) {
       const requested = hasAxle(axle);
