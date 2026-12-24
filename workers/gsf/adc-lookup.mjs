@@ -12,6 +12,7 @@ const groups = {
   'engine oil': ['Lubricants & Fluids', 'Engine Oils'],
   'brake pads': ['Brake Friction', 'Pads'],
   'brake discs': ['Brake Friction', 'Discs'],
+  'auxiliary belt': ['Engine Parts', 'Belts, Chains'],
   'coil spring': ['Steering & Suspension', 'Springs'],
   'starter motor': ['Electrical', 'Starter Motors'],
   alternator: ['Electrical', 'Alternators, Dynamos']
@@ -42,6 +43,7 @@ export async function lookupADC(page, registration, request) {
   const axle = part.match(/^(front|rear) /)?.[1];
   const kind = part.replace(/^(front|rear) /, '').replace(/coil springs$/, 'coil spring')
     .replace(/^brake (?:disc|disk)s?$/, 'brake discs')
+    .replace(/^(?:auxiliary|aux|serpentine|drive) belts?$/, 'auxiliary belt')
     .replace(/^(?:12\s*v\s+)?batter(?:y|ies)$/, 'battery');
   if (!/^[A-Z0-9]{2,8}$/.test(reg) || !Object.hasOwn(groups, kind)) throw Error('UNSUPPORTED_REQUEST');
   const [parent, child] = groups[kind];
@@ -89,6 +91,15 @@ export async function lookupADC(page, registration, request) {
       if (applications.length > 1 && application && note) return application + '\n' + note;
       return note || application;
     }).filter(Boolean);
+    if (kind === 'auxiliary belt') {
+      // This ADC group also contains timing kits, tensioners and unrelated products.
+      const product = title + ' ' + description;
+      if (/\b(?:kits?|sets?|timing|chains?|tensioners?|pulleys?|condensers?)\b/i.test(product)) continue;
+      const beltName = /\b(?:auxiliary|serpentine|drive|v[- ]ribbed|poly[- ]vee|v)[- ]+belts?\b/i;
+      const describedAsBelt = notes.some(note => note.split('\n').some(line =>
+        /^Description:/i.test(line) && beltName.test(line)));
+      if (!beltName.test(product) && !(/\bbelts?\b/i.test(product) && describedAsBelt)) continue;
+    }
     const evidence = [title, description, fitment, ...linkLabels, ...notes].join(' ');
     // "Front wheel drive" is a drivetrain, not a supplier confirmation of a front axle part.
     const hasAxle = side => new RegExp('\\(' + side + '\\)|\\b' + side +
