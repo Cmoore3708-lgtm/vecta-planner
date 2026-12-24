@@ -194,3 +194,36 @@ test('Octavia auxiliary belts retain the A/C condition only on the documented be
     assert.match(offers[1].fitmentNotes.join('\n'),/842/);
   } finally { await browser.close(); }
 });
+
+test('Auris rear coil spring search excludes the gas spring and never quotes a front spring', async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
+  try {
+    const page=await browser.newPage();
+    const identity='<label class="info">NL10UWR - AURIS TR VALVEMATIC</label>';
+    const catalog=[
+      ['CONGS8259RS','CD Auto Parts Coil Spring (Rear)','15.56'],
+      ['LES8192569','Lesjofors Gas Spring Rear MITSUBI/TOYOTA (Rear)','39.10']
+    ].map(([code,title,price])=>`<article class="product-result">
+      <span class="main-product-name">${title}</span><span class="model-info">Auris</span>
+      <span class="product-code">Product code: ${code}</span>
+      <div class="main-product"><span class="price">£${price}</span><span class="availability">Out of Stock</span></div>
+    </article>`).join('');
+    const pages={
+      '/catalogue':'<input id="reg-plate"><button onclick="location.href=\'/catalogue/groupselection\'">Look Up by VRM</button>',
+      '/catalogue/groupselection':identity+`<select id="parent-category"><option>Steering &amp; Suspension</option></select>
+        <select id="child-category"><option>Springs</option></select><select id="selected-category"></select>
+        <button onclick="document.querySelector('#selected-category').add(new Option('Springs'))">Add Selected Groups</button>
+        <button onclick="location.href='/catalogue/productselection'">Find Products</button>`,
+      '/catalogue/productselection':identity+'<section id="product-results-static">'+catalog+'</section>'
+    };
+    await page.route('**/*',route=>{
+      const body=pages[new URL(route.request().url()).pathname];
+      return body ? route.fulfill({contentType:'text/html; charset=utf-8',body}) : route.abort();
+    });
+    const rear=await lookupADC(page,'NL10 UWR','rear coil spring');
+    assert.deepEqual(rear.offers.map(o=>[o.code,o.displayedPence,o.stock]),[['CONGS8259RS',1556,'Out of Stock']]);
+    const front=await lookupADC(page,'NL10 UWR','front coil spring');
+    assert.equal(front.status,'no_matching_candidates');
+    assert.deepEqual(front.offers,[]);
+  } finally { await browser.close(); }
+});
