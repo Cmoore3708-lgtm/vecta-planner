@@ -67,7 +67,9 @@ export async function lookupADC(page, registration, request) {
   await waitForCatalogueStep(page, '/catalogue/productselection');
   const vehicle = await checkVehicle(page, reg);
   const cards = page.locator('#product-results-static .product-result:visible');
-  await cards.first().waitFor({ timeout: 15000 });
+  const emptyGroup = page.getByText('Sorry, we have no ' + child + ' for the currently selected vehicle.', {exact: true});
+  await cards.first().or(emptyGroup).first().waitFor({ timeout: 15000 });
+  const catalogueEmpty = await emptyGroup.isVisible() && await cards.count() === 0;
   const offers = [];
   for (const card of await cards.all()) {
     const field = async selector => (await card.locator(selector).innerText()).trim();
@@ -130,6 +132,7 @@ export async function lookupADC(page, registration, request) {
   }
   return { supplier: 'ADC', registration: reg, vehicle, request: part, offers,
     status: offers.length ? 'review_candidates' : 'no_matching_candidates',
+    ...(catalogueEmpty ? {reason: 'ADC_NO_CATALOGUE_RESULTS'} : {}),
     checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started };
 }
 
