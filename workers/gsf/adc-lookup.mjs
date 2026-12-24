@@ -63,12 +63,14 @@ export async function lookupADC(page, registration, request) {
     const description = (await field('.product-description')).replace(/^Description:\s*/i, '');
     if (filters === groups[kind] && !description.toLowerCase().includes(kind)) continue;
     const fitment = await field('.model-info');
-    const notes = await card.locator('a[href^="#fitment-note-"]').evaluateAll(links =>
+    const noteLinks = card.locator('a[href^="#fitment-note-"]');
+    const linkLabels = await noteLinks.allTextContents();
+    const notes = await noteLinks.evaluateAll(links =>
       links.map(link => {
         const target = link.ownerDocument.getElementById(link.hash.slice(1));
         return (target?.textContent?.trim() || link.textContent?.trim() || '');
       }).filter(Boolean));
-    const evidence = [description, fitment, ...notes].join(' ').toLowerCase();
+    const evidence = [description, fitment, ...linkLabels, ...notes].join(' ').toLowerCase();
     if (axle && new RegExp('\\b' + (axle === 'front' ? 'rear' : 'front') + '\\b').test(evidence)
       && !new RegExp('\\b' + axle + '\\b').test(evidence)) continue;
     const code = (await field('.product-code')).match(/^Product code:\s*(\S+)$/i)?.[1];
