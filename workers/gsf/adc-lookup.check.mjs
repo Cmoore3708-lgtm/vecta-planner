@@ -44,6 +44,13 @@ test('ADC lookup reads matching catalogue cards, checks vehicle identity and pre
       await assert.rejects(lookupADC(page,'FV65JTY','Oil Filter'), { message: 'ADC_LOGIN_REQUIRED' });
     }
     expiredAt = null;
+    const pricedResults = results;
+    results = identity + '<h2>No Results</h2><p>Sorry, we have no ' + group + ' for the currently selected vehicle.</p>';
+    const empty = await lookupADC(page, 'FV65JTY', 'Oil Filter');
+    assert.equal(empty.status, 'no_matching_candidates');
+    assert.equal(empty.reason, 'ADC_NO_CATALOGUE_RESULTS');
+    assert.deepEqual(empty.offers, []);
+    results = pricedResults;
     results = results.replace('FV65JTY','OTHER01');
     await assert.rejects(lookupADC(page,'FV65JTY','Oil Filter'));
   } finally { await browser.close(); }
