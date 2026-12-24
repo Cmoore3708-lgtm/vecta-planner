@@ -102,3 +102,53 @@ test('the Mazda battery replay keeps the explicit start-stop note bound to its o
     assert.ok(result.offers.every(item=>item.unitNetPence===null && item.deliveryEta===null));
   } finally { await browser.close(); }
 });
+
+test('MINI disc replay keeps applications separate, excludes rear discs and retains POA', async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
+  try {
+    const page = await browser.newPage();
+    const identity = '<label class="info">KX19WPF - COOPER CLASSIC</label>';
+    const groupPage = identity + `<select id="parent-category"><option>Brake Friction</option></select>
+      <select id="child-category"><option>Discs</option></select><select id="selected-category"></select>
+      <button onclick="document.querySelector('#selected-category').add(new Option('Discs'))">Add Selected Groups</button>
+      <button onclick="location.href='/catalogue/productselection'">Find Products</button>`;
+    const card = (code, title, price, stock, notes = '') => `<article class="product-result">
+      <span class="main-product-name">${title}</span><p class="model-info">MINI Cooper</p>
+      <span class="product-code">Product code: ${code}</span>${notes}
+      <div class="main-product"><span class="price">${price}</span>
+        <span class="availability">${stock}</span></div></article>`;
+    const note = (n, model, condition) => `<a href="#fitment-note-${n}">${model} Click for more info +</a>
+      <table id="fitment-note-${n}" hidden><tr><td>Fitment Detail:</td><td>${condition}</td></tr></table>`;
+    const notes = note(1, 'MINI 1.5 Clubman Cooper F54', 'front axle') +
+      note(2, 'MINI 1.5 Countryman Cooper ALL4 F60', 'Check VIN');
+    const cards = [
+      card('COMADC2960V', 'Comline Brake Disc (Front)', 'P.O.A.', 'Out of Stock'),
+      card('NATNBD1936', 'National Brake Disc (Rear)', '£15.16', 'In Stock'),
+      card('BLUADB114322', 'Blueprint Brake Disc (Front)', '£45.68', 'In Stock', notes),
+      card('UNSPECIFIED', 'Brake Disc', '£1.00', 'In Stock', note(3, 'front wheel drive', 'Check size')),
+      card('CONFLICT', 'Brake Disc (Front)', '£2.00', 'Out of Stock', note(4, 'MINI', 'rear axle'))
+    ];
+    const pages = {
+      '/catalogue': '<input id="reg-plate"><button onclick="location.href=\'/catalogue/groupselection\'">Look Up by VRM</button>',
+      '/catalogue/groupselection': groupPage,
+      '/catalogue/productselection': identity + '<section id="product-results-static">' + cards.join('') + '</section>'
+    };
+    await page.route('**/*', route => {
+      const body = pages[new URL(route.request().url()).pathname];
+      return body ? route.fulfill({contentType:'text/html; charset=utf-8',body}) : route.abort();
+    });
+    const {offers} = await lookupADC(page, 'KX19 WPF', 'front brake discs');
+    assert.deepEqual(offers.map(x => x.code), ['COMADC2960V', 'BLUADB114322', 'UNSPECIFIED', 'CONFLICT']);
+    assert.equal(offers[0].displayedPence, null);
+    assert.equal(offers[0].stock, 'Out of Stock');
+    assert.equal(offers[1].displayedPence, 4568);
+    assert.deepEqual(offers[1].fitmentApplications, [
+      {application:'MINI 1.5 Clubman Cooper F54', note:'Fitment Detail: front axle'},
+      {application:'MINI 1.5 Countryman Cooper ALL4 F60', note:'Fitment Detail: Check VIN'}
+    ]);
+    assert.match(offers[1].fitmentNotes[1], /F60\nFitment Detail: Check VIN/);
+    assert.equal(offers[1].axleWarning, null);
+    assert.match(offers[2].axleWarning, /Check front axle/);
+    assert.match(offers[3].axleWarning, /Check front axle/);
+  } finally { await browser.close(); }
+});
