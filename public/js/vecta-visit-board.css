@@ -21,3 +21,20 @@
  #content .livePriorityPlanner .plannerGrid .lane .job.plannerJobCompact .plannerWorkRequired{font-size:11px!important}
  #content .job.plannerArtworkWrapped .plannerWorkRequired,#content .sideJob.plannerArtworkWrapped>b{padding-right:0!important}
 }
+
+/* Owner-only ready-for-collection handover strip; not a planner lane. */
+.readyCollectionPanel{margin:8px 0 12px;padding:9px;border-radius:9px;border:1px solid #cbd5df;background:#fff;color:#18242f}
+.readyCollectionPanel h3{font-size:15px;font-weight:800;margin:0 0 7px}
+.readyCollectionList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:6px}
+.readyCollectionCard{min-width:0;padding:7px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;align-items:center;background:#f3f6f7;border:1px solid #d7dfe5;border-radius:7px}
+.readyCollectionCard .visitHandoverIdentity{background:#f8ce25;color:#111;font-weight:800;padding:6px;border-radius:4px;white-space:normal;overflow-wrap:anywhere}
+.readyCollectionDetail{min-width:0;display:grid;overflow-wrap:anywhere;gap:2px}
+.readyCollectionDetail small{font:500 11px system-ui;color:#4b5563}
+.readyCollectionBilling{font:700 12px system-ui;color:#7c4a00}
+.readyCollectionBilling[data-billing="paid"],.readyCollectionBilling[data-billing="ready"]{color:#12713c}
+.readyCollectionOlder{color:#9a3412!important}
+.readyCollectionActions{display:flex;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.readyCollectionActions button{min-height:32px;font-size:12px;white-space:normal}
+.readyCollectionActions button:disabled{opacity:.55;cursor:not-allowed}
+.readyCollectionEmpty{font:500 12px system-ui;margin:0;color:#4b5563}
+@media(max-width:768px){.readyCollectionList{grid-template-columns:1fr}.readyCollectionCard{padding:8px}.readyCollectionActions button{min-height:40px}}
