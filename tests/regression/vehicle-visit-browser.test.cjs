@@ -98,7 +98,15 @@ test('morning checks, invoice handover and website colours survive reopening acr
         const readyCollection=page.locator('.readyCollectionPanel');await readyCollection.waitFor();
         const paidCollection=readyCollection.locator('[data-collection-job-id="'+paid.id+'"]');
         assert.equal(await paidCollection.count(),1,device);assert.match(await paidCollection.textContent(),/Paid/);assert.match(await paidCollection.textContent(),/Collection 16:30/);
-        assert.equal(await readyCollection.locator('[data-collection-job-id="'+early.id+'"], [data-collection-job-id="'+completed.id+'"]').count(),0,device);
+        assert.equal(await readyCollection.locator('[data-collection-job-id="'+early.id+'"], [data-collection-job-id="'+stillOpen.id+'"], [data-collection-job-id="'+noShow.id+'"]').count(),0,device);
+        const collectionFor=j=>readyCollection.locator('[data-collection-job-id="'+j.id+'"]');
+        for(const j of [completed,invoiced,pending,draft,voided])assert.equal(await collectionFor(j).count(),1,device);
+        assert.match(await collectionFor(completed).textContent(),/Awaiting invoice/);
+        assert.match(await collectionFor(invoiced).textContent(),/Awaiting payment/);
+        assert.match(await collectionFor(invoiced).textContent(),/Work complete/);
+        assert.match(await collectionFor(pending).textContent(),/Check invoice/);
+        assert.match(await collectionFor(draft).textContent(),/Awaiting invoice/);
+        for(const j of [completed,invoiced,pending,draft,voided])assert.equal(await collectionFor(j).getByRole('button',{name:'Mark '+j.registration+' collected'}).isDisabled(),true,device);
         assert.equal(await readyCollection.evaluate(node=>node.scrollWidth<=node.clientWidth+1&&node.getBoundingClientRect().right<=window.innerWidth+1),true,device);
         const style=await card.evaluate(node=>{const s=getComputedStyle(node),box=node.getBoundingClientRect(),control=node.querySelector('.visitSelector').getBoundingClientRect();return {border:s.borderTopColor,blue:s.backgroundColor,inside:control.top>=box.top-1&&control.bottom<=box.bottom+1&&control.left>=box.left-1&&control.right<=box.right+1};});
         assert.equal(style.inside,true,device);assert.equal(style.border,'rgb(0, 122, 128)',device);assert.equal(style.blue,'rgb(223, 240, 255)',device);
@@ -129,6 +137,13 @@ test('morning checks, invoice handover and website colours survive reopening acr
         assert.equal(updates.length,3);assert.deepEqual(updates[2],{action:'visit-status',job_id:paid.id,booking_date:date,previous_state:'paid',visit_state:'collected'});
         assert.equal(await cardsFor(paid.id).count(),0,device);
         await page.reload({waitUntil:'domcontentloaded'});await readyCollection.waitFor();assert.equal(await paidCollection.count(),0,device);
+        assert.equal(await collectionFor(invoiced).count(),1,device);assert.equal(await collectionFor(completed).count(),1,device);
+        // A cross-device mechanic completion is read on the next dashboard load;
+        // no invoice creation, payment recording or collection write is needed.
+        await page.evaluate(({key,id})=>{const data=JSON.parse(localStorage.getItem(key));const job=data.jobs.find(j=>j.id===id);job.status='work_complete';localStorage.setItem(key,JSON.stringify(data));},{key,id:early.id});
+        await page.reload({waitUntil:'domcontentloaded'});await readyCollection.waitFor();
+        assert.equal(await collectionFor(early).count(),1,device);assert.match(await collectionFor(early).textContent(),/Paid/);
+        assert.equal(updates.length,3,'completion display must not write a visit or invoice');
       }finally{await context.close();}
     }
   }finally{await browser.close();}

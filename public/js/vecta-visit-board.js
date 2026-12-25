@@ -67,12 +67,15 @@
   // Collection is a separate visit state, not a planner job or invoice mutation.
   // Prior dates need an explicit on-site marker: old invoices alone cannot prove a car is here.
   const collectionPlate=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  // A mechanic's Complete button saves work_complete, before the office invoice/finalisation.
+  // Do not confuse early invoicing/payment or Ready to Invoice with completed work.
+  const collectionComplete=job=>rules.finished(job)||String(job?.status||'').trim().toLowerCase()==='work_complete';
   function collectionRows(rows,today){
-    const openPlates=new Set(rows.filter(row=>row.job.booking_date===today&&!rules.finished(row.job)&&!['missing','collected'].includes(row.state))
+    const openPlates=new Set(rows.filter(row=>row.job.booking_date===today&&!collectionComplete(row.job)&&!['missing','collected'].includes(row.state))
       .map(row=>collectionPlate(row.job.registration)).filter(Boolean));
     return rows.filter(row=>{
       const j=row.job,plate=collectionPlate(j.registration),presence=j.visit_presence_date===j.booking_date?j.visit_presence:null;
-      return !!plate&&rules.finished(j)&&['ready','due','paid'].includes(row.state)&&!['missing','collected'].includes(presence)&&
+      return !!plate&&collectionComplete(j)&&['checking','ready','due','paid'].includes(row.state)&&!['missing','collected'].includes(presence)&&
         (j.booking_date===today||(j.booking_date<today&&presence==='waiting'))&&!openPlates.has(plate);
     });
   }
@@ -80,15 +83,17 @@
     const job=row.job;
     const pickup=root.VectaPickupDeadline?.read?.(job,context.requests)||root.VectaPickupDeadline?.manualCollectionTime?.(job)||'';
     const serverState=rules.state(job,{today:context.date,staff:row.staff});
-    const unconfirmed=row.staff&&(row.invoicePending||!row.invoice||serverState!==row.savedState);
-    return {pickup,serverState,unconfirmed,billing:unconfirmed?'Check invoice':row.staff?(row.state==='paid'?'Paid':String(row.invoice?.status||'').toLowerCase()==='part_paid'?'Part paid':'Awaiting payment'):'Account customer'};
+    const invoiceUnconfirmed=row.staff&&(row.invoicePending||serverState!==row.savedState);
+    const unconfirmed=!['ready','due','paid'].includes(serverState)||invoiceUnconfirmed||(row.staff&&!row.invoice);
+    const billing=!row.staff?'Account customer':invoiceUnconfirmed?'Check invoice':!row.invoice?'Awaiting invoice':row.billing==='paid'?'Paid':String(row.invoice.status||'').toLowerCase()==='part_paid'?'Part paid':'Awaiting payment';
+    return {pickup,serverState,unconfirmed,billing};
   }
   function collectionPanel(container,context,rows){
     const today=context.date;
     const candidates=collectionRows(Array.from(rows.values()),today).map(row=>({row,...collectionDetails(row,context)}));
     const order=(left,right)=>left.row.job.booking_date.localeCompare(right.row.job.booking_date)||((/^\d{1,2}:\d{2}$/.test(left.pickup)?left.pickup.padStart(5,'0'):'99:99').localeCompare(/^\d{1,2}:\d{2}$/.test(right.pickup)?right.pickup.padStart(5,'0'):'99:99'))||collectionPlate(left.row.job.registration).localeCompare(collectionPlate(right.row.job.registration));
     candidates.sort(order);
-    const signature=JSON.stringify(candidates.map(v=>[v.row.job.id,v.row.job.registration,v.row.job.customer_name,v.row.job.vehicle,v.row.job.booking_date,v.pickup,v.billing,v.row.invoice?.id,v.serverState,v.unconfirmed,busy.has(v.row.job.id)]));
+    const signature=JSON.stringify(candidates.map(v=>[v.row.job.id,v.row.job.registration,v.row.job.customer_name,v.row.job.vehicle,v.row.job.booking_date,v.row.job.status,v.pickup,v.billing,v.row.invoice?.id,v.serverState,v.unconfirmed,busy.has(v.row.job.id)]));
     let panel=container.querySelector('.visitOverflow');
     if(!panel){
       panel=element('section','visitOverflow readyCollectionPanel');
@@ -109,7 +114,8 @@
       detail.append(element('strong','',String(job.customer_name||job.customer_account||job.vehicle||'')),element('small','',String(job.vehicle||'')));
       if(job.booking_date!==today)detail.append(element('small','readyCollectionOlder','Earlier visit · '+job.booking_date+' · check still here'));
       detail.append(element('small','',pickup?'Collection '+pickup:'Collection time not set'));
-      const status=element('span','readyCollectionBilling',billing);status.dataset.billing=unconfirmed?'unknown':row.state;
+      if(!rules.finished(job))detail.append(element('small','','Work complete · office finalisation pending'));
+      const status=element('span','readyCollectionBilling',billing);status.dataset.billing=billing==='Paid'?'paid':billing==='Account customer'?'ready':unconfirmed?'unknown':row.state;
       const actions=element('div','readyCollectionActions');
       if(row.staff){
         const invoice=element('button','btn',row.invoice?'Open invoice':'Check invoices');invoice.type='button';
@@ -117,6 +123,7 @@
       }
       const collect=element('button','btn green','Mark collected');collect.type='button';
       collect.disabled=unconfirmed||busy.has(job.id);collect.setAttribute('aria-label','Mark '+job.registration+' collected');
+      if(unconfirmed)collect.title='Complete the office invoice or completion checks before recording collection.';
       collect.onclick=async()=>{
         if(unconfirmed||busy.has(job.id))return;
         if(!navigator.onLine){context.notice('Reconnect to save this vehicle’s status.');return;}
