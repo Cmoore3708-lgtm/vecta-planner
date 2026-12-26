@@ -314,6 +314,31 @@
   function validCustomerPreferences(value){
     return !!value&&value.version===1&&typeof value.parts==='string'&&Object.hasOwn(partsChoices,value.parts)&&typeof value.serious_repairs==='string'&&Object.hasOwn(repairChoices,value.serious_repairs);
   }
+  // Capture the customer's inspection preference, not repair authorisation.
+  // The full list and MOT date prevent an answer following a different set of findings.
+  const advisoryRegistration=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  function advisoryDate(value){
+    const raw=typeof value==='string'?value.slice(0,10).replace(/\./g,'-'):'';
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return '';
+    const date=new Date(raw+'T12:00:00Z');
+    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===raw?raw:'';
+  }
+  function advisoryLines(value){
+    if(!Array.isArray(value)||!value.length||value.length>100||value.some(line=>typeof line!=='string'||line.length>2000))return null;
+    const lines=value.map(line=>line.trim().replace(/\s+/g,' '));
+    return lines.every(Boolean)&&lines.join('; ').length<=10000?lines:null;
+  }
+  function bookingMotAdvisoryChoice(body){
+    const registration=advisoryRegistration(body?.registration),answer=body?.inspect_mot_advisories,lines=advisoryLines(body?.mot_advisories);
+    if(!/^[A-Z0-9]{2,8}$/.test(registration)||!['yes','no'].includes(answer)||!lines)return null;
+    return {answer,registration,test_date:advisoryDate(body.last_mot_date),advisories:[...lines].sort()};
+  }
+  function matchingMotAdvisoryChoice(choice,registration,date,lines){
+    const saved=advisoryLines(choice?.advisories),current=advisoryLines(lines),motDate=advisoryDate(date);
+    if(!saved||!current||!motDate||motDate!==advisoryDate(choice.test_date)||advisoryRegistration(registration)!==choice.registration)return '';
+    return JSON.stringify([...saved].sort())===JSON.stringify([...current].sort())&&['yes','no'].includes(choice.answer)?choice.answer:'';
+  }
+
   function customerPreferences(record){
     var portal=String(record&&record.customer_note||'').match(/\[\[VECTA_PORTAL_PREFERENCES:([^\]]+)\]\]/);
     try{var choice=JSON.parse(portal&&portal[1]);if(validCustomerPreferences(choice))return choice;}catch(e){}
@@ -459,7 +484,10 @@ function mechanicWorkLines(text){
     customerInstructionsHtml:customerInstructionsHtml,
     validCustomerPreferences:validCustomerPreferences,
     customerPreferences:customerPreferences,
-    bookingPreferences:bookingPreferences,motInvoiceLabels:function(job,labels){return bookingPreferences(job)?.mot_package_pence?labels.map(label=>/^MOT$/i.test(label)?'MOT package':label):labels},
+    bookingPreferences:bookingPreferences,
+    bookingMotAdvisoryChoice:bookingMotAdvisoryChoice,
+    matchingMotAdvisoryChoice:matchingMotAdvisoryChoice,
+    motInvoiceLabels:function(job,labels){return bookingPreferences(job)?.mot_package_pence?labels.map(label=>/^MOT$/i.test(label)?'MOT package':label):labels},
     motInvoiceItems:function(job,items){
       if(!bookingPreferences(job)?.mot_package_pence)return items;
       return items.map(item=>{

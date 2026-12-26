@@ -288,3 +288,30 @@ test('a brake-fluid add-on cannot be booked on its own or with an invalid choice
  assert.equal((await submit({...payload,job_types:['Full Service'],service_choice:'Full Service',brake_fluid_choice:'maybe'})).code,400);
  assert.equal(rows.size,0);
 }));
+
+test('explicit MOT advisory decisions and exact snapshots survive the booking retry; older reservations are not altered',async()=>withDatabase(async db=>{
+ const preferences={version:1,parts:'budget',serious_repairs:'book_later'};
+ const common={...payload,request_id:id,customer_preferences:preferences,registration:'AB12 CDE',last_mot_date:'2026-11-30',mot_advisories:['Rear tyre worn','Minor defect']};
+ const yesWork='MOT Advisories, customer would like these done: Rear tyre worn; Minor defect\n\n'+payload.work_required;
+ const first={...common,inspect_mot_advisories:'yes',work_required:yesWork};
+ assert.equal((await db.submit(first)).code,201);
+ assert.deepEqual(db.rows.get(id).customer_preferences.mot_advisory_choice,{answer:'yes',registration:'AB12CDE',test_date:'2026-11-30',advisories:['Minor defect','Rear tyre worn']});
+ assert.equal((await db.submit(first)).code,200);
+ for(const changed of [{inspect_mot_advisories:'no'},{mot_advisories:['New finding']},{last_mot_date:'2026-12-01'},{inspect_mot_advisories:''}]){
+  assert.equal((await db.submit({...first,...changed})).code,409);
+ }
+ const oldId='22345678-1234-4123-8123-123456789abc';
+ const no={...common,request_id:oldId,inspect_mot_advisories:'no'};
+ assert.equal((await db.submit(no)).code,201);
+ assert.equal(db.rows.get(oldId).customer_preferences.mot_advisory_choice.answer,'no');
+ assert.equal(db.rows.get(oldId).work_required,payload.work_required);
+ assert.equal((await db.submit(no)).code,200);
+ // Simulate a booking saved immediately before this release; the new retry
+ // may contain the missing optional field but must not retrofit that answer.
+ delete db.rows.get(oldId).customer_preferences.mot_advisory_choice;
+ assert.equal((await db.submit(no)).code,200);
+ assert.equal(Object.hasOwn(db.rows.get(oldId).customer_preferences,'mot_advisory_choice'),false);
+ const unknownId='32345678-1234-4123-8123-123456789abc';
+ assert.equal((await db.submit({...common,request_id:unknownId,inspect_mot_advisories:'',mot_advisories:[]})).code,201);
+ assert.equal(Object.hasOwn(db.rows.get(unknownId).customer_preferences,'mot_advisory_choice'),false);
+}));

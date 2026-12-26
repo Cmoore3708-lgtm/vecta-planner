@@ -31,7 +31,10 @@
    const defects=latest.defects??latest.rfrAndComments;
    const mileage=odometer(latest.odometerValue??record.latestMileage,latest.odometerUnit??record.latestMileageUnit,latest.odometerResultType);
    const lines=Array.isArray(defects)?defects.filter(x=>String(x?.type||'').toUpperCase()==='ADVISORY').map(x=>String(x.text||'').trim()).filter(Boolean):array(record.advisories??record.mot_advisories);
-   return {checked,date:String(latest.completedDate||'').slice(0,10).replace(/\./g,'-'),mileage,lines,advisoriesUnknown:!Array.isArray(defects)&&!lines.length};
+   // Bookings show advisory and minor items together. Retain their complete
+   // comparison set, but continue showing only latest-test advisories here.
+   const choiceLines=Array.isArray(defects)?defects.filter(x=>['ADVISORY','MINOR'].includes(String(x?.type||'').toUpperCase())).map(x=>String(x.text||'').trim()).filter(Boolean):null;
+   return {checked,date:String(latest.completedDate||'').slice(0,10).replace(/\./g,'-'),mileage,lines,choiceLines,choiceIdentityUnconfirmed:!!record.lookupPartial,advisoriesUnknown:!Array.isArray(defects)&&!lines.length};
   }
   const notes=array(record.advisories??record.mot_advisories).map(x=>String(x||'').trim()).filter(Boolean);
   if(notes.length)return {checked,date:'',lines:notes};
@@ -43,16 +46,50 @@
   if(!reg||!data||data.registration&&plate(data.registration)!==reg)return;
   const info=snapshot(data);
   if(!info)return;
-  cached[reg]={...info,checked:info.checked||Date.now()};
+  cached[reg]={...info,checked:info.checked||Date.now(),choiceIdentityUnconfirmed:!data.registration||!!data.lookupPartial};
   cached=Object.fromEntries(Object.entries(cached).sort((a,b)=>b[1].checked-a[1].checked).slice(0,150));
   try{localStorage.setItem(key,JSON.stringify(cached))}catch{}
   if(active?.matches(reg))active.draw(cached[reg]);
  }
- function mount(modal,job,{fetchVehicle,localRecords,onVehicle}){
+ function customerAdvisoryChoice(job,reg,info,requests){
+  const rules=root.VectaBookingRules;
+  if(!rules||!info?.lines?.length||info.advisoriesUnknown||info.choiceIdentityUnconfirmed)return '';
+  // The original request ID/job ID is authoritative; do not use a fuzzy
+  // customer/registration match, and never carry an answer to an edited plate.
+  const link=rules.requestIdFromJob(job),jobId=String(job?.id||'');
+  const linked=(Array.isArray(requests)?requests:[]).filter(r=>(link&&String(r?.id||'')===link)||(jobId&&String(r?.job_id||'')===jobId));
+  if(linked.length>1)return '';
+  const request=linked[0];
+  if(request&&(plate(request.registration)!==reg||(link&&String(request.id)!==link)||(jobId&&request.job_id&&String(request.job_id)!==jobId)))return '';
+  const saved=rules.bookingPreferences(job),original=rules.bookingPreferences(request);
+  // An older cache containing only visible advisory lines is not evidence
+  // of the entire list the customer was shown (including minor findings).
+  if(!Array.isArray(info.choiceLines))return '';
+  const complete=info.choiceLines;
+  const stored=[saved,original].filter(p=>p&&Object.hasOwn(p,'mot_advisory_choice'));
+  if(stored.length){
+   const answers=stored.map(p=>rules.matchingMotAdvisoryChoice(p.mot_advisory_choice,reg,info.date,complete));
+   return answers[0]&&answers.every(answer=>answer===answers[0])?answers[0]:'';
+  }
+  // A legacy affirmative was generated into the original website request.
+  // An editable job description, or a missing answer, is not proof of choice.
+  if(!request)return '';
+  const created=typeof request.created_at==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(request.created_at)&&realTaxDate(request.created_at.slice(0,10))?Date.parse(request.created_at):NaN;
+  const latestDate=realTaxDate(info.date);
+  // A new MOT can repeat the same words. Old bookings did not capture the
+  // MOT timestamp, so require an earlier confirmed calendar day; same-day
+  // chronology is unknown, not proof a customer chose these new findings.
+  if(!latestDate||!Number.isFinite(created)||latestDate>=new Date(created).toISOString().slice(0,10))return '';
+  const prefix='MOT Advisories, customer would like these done: ';
+  const clean=value=>String(value||'').trim().replace(/\s+/g,' ');
+  const blocks=String(request.work_required||'').split(/\r?\n[ \t]*\r?\n/).map(clean).filter(value=>value.startsWith(prefix));
+  return blocks.length===1&&blocks[0]===prefix+complete.map(clean).join('; ')?'yes':'';
+ }
+ function mount(modal,job,{fetchVehicle,localRecords,onVehicle,websiteRequests=()=>root.app?.websiteRequests||[]}){
   active?.dispose();
   const panel=modal.querySelector('.jobMotAdvisories'),regField=modal.querySelector('#job_registration'),noVehicle=modal.querySelector('#job_no_vehicle');
   if(!panel||!regField)return;
-  const body=panel.querySelector('[data-mot-history-body]');
+  const body=panel.querySelector('[data-mot-history-body]'),heading=panel.querySelector('h3');
   // Keep the legacy job mileage for the save path. Only DVSA history belongs in the visible box.
   const storedMileage=modal.querySelector('#job_mileage');
   let motMileage=modal.querySelector('#job_last_mot_mileage');
@@ -70,6 +107,12 @@
   const siteOnly=reg=>root.VectaFleetImages?.siteOnly?.(reg);
   const matches=reg=>panel.isConnected&&!noVehicle?.checked&&!siteOnly(reg)&&plate(regField.value)===reg;
   function draw(info,status=''){
+   const requestList=typeof websiteRequests==='function'?websiteRequests():websiteRequests;
+   const choice=customerAdvisoryChoice(job,plate(regField.value),info,requestList);
+   const title=choice==='yes'?'Customer would like these done':choice==='no'?'Customer does not want these done':'Previous MOT advisories';
+   panel.dataset.advisoryChoice=choice||'unknown';
+   if(heading)heading.textContent=title;
+   panel.setAttribute('aria-label',title);
    if(motMileage){
     motMileage.value=info?.mileage||'';
     motMileage.placeholder=info&&Object.hasOwn(info,'mileage')?'No reading':/^(Checking|Updating)/.test(status)?'Checking…':'Unavailable';
@@ -78,7 +121,10 @@
    const add=(tag,text,parent=body)=>{const el=document.createElement(tag);el.textContent=text;parent.appendChild(el);return el};
    if(info){
     if(info.date){const [year,month,date]=info.date.split('-');add('small','MOT on '+[date,month,year].join('/'))}
-    if(info.lines.length){const ul=add('ul','');info.lines.forEach(text=>add('li',text,ul))}
+    if(info.lines.length){
+     const ul=add('ul','');info.lines.forEach(text=>add('li',text,ul));
+     add('p',choice==='yes'?'Check first; confirm any additional repairs.':choice==='no'?'Check and advise if repairs are needed.':'Customer choice not confirmed for these advisories. Check and advise if repairs are needed.');
+    }
     else add('p',info.none?'No MOT test history recorded.':info.advisoriesUnknown?'Advisory details unavailable.':'No advisories recorded on the last MOT.');
    }
    if(status)add('p',status);
@@ -94,15 +140,15 @@
     }
    }
    panel.hidden=!!noVehicle?.checked||!reg||!!siteOnly(reg)||job.card_type==='mini_task';
-   if(panel.hidden){body.replaceChildren();if(motMileage){motMileage.value='';motMileage.placeholder='';}return}
+   if(panel.hidden){panel.dataset.advisoryChoice='unknown';if(heading)heading.textContent='Previous MOT advisories';panel.setAttribute('aria-label','Previous MOT advisories');body.replaceChildren();if(motMileage){motMileage.value='';motMileage.placeholder='';}return}
    const records=[job,...(localRecords||[]).filter(v=>v!==job&&plate(v.registration)===reg)];
    const snapshots=[cached[reg],...records.filter(v=>plate(v.registration)===reg).map(snapshot)].filter(Boolean).sort((a,b)=>b.checked-a.checked);
    const newest=snapshots[0];
    const saved=newest&&!Object.hasOwn(newest,'mileage')&&newest.date
     ? snapshots.find(info=>info.date===newest.date&&Object.hasOwn(info,'mileage'))||newest : newest;
-   if(saved&&Object.hasOwn(saved,'mileage')&&saved.checked>Date.now()-recentLookupMs){draw(saved);return}
    if(reg.length<2||reg.length>8){draw(null,'Enter a valid registration to check MOT history.');return}
    if(!navigator.onLine){draw(saved,saved?'Showing saved MOT history while offline.':'MOT history is unavailable while offline.');return}
+   if(saved&&Object.hasOwn(saved,'mileage')&&saved.checked>Date.now()-recentLookupMs){draw(saved);return}
    draw(saved,saved?'Updating MOT history…':'Checking MOT history…');
    timer=setTimeout(async()=>{
     if(!matches(reg))return;
