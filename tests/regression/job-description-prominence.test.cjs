@@ -50,7 +50,7 @@ test('existing saved custom title is preserved when opened and types change',()=
   assert.equal(field.value,'Custom title');setType('Full Service · MOT');assert.equal(field.value,'Custom title');
 });
 test('gather avoids persisting an automatic title as a stale manual override',()=>{
-  assert.match(index,/noteWithDashboardTitle\(j\.customer_note,dashboardTitleField\.dataset\.autoDashboardTitle==='true'\?'':dashboardTitleField\.value\)/);
+  assert.match(index,/noteWithDashboardTitle\(j\.customer_note,dashboardTitleField\.dataset\?\.autoDashboardTitle==='true'\?'':dashboardTitleField\.value\)/);
   const {titles}=fixture({job_type:'Full Service',work_required:'Full Service'});
   assert.equal(titles.noteWithDashboardTitle('Existing notes',''),'Existing notes');
   assert.equal(titles.savedDashboardTitle({customer_note:titles.noteWithDashboardTitle('Existing notes','My title')}),'My title');
