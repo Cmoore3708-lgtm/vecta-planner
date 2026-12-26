@@ -5,6 +5,7 @@
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const phoneAlertSettings=ios?'On iPhone, open Settings → Notifications → VECTA and turn on Allow Notifications.':/android/i.test(navigator.userAgent)?'On Android, open Settings → Notifications → App notifications → VECTA and turn on notifications. If VECTA is missing, allow notifications for Chrome, then open your portal in Chrome and tap the icon beside the web address → Permissions → Notifications → Allow.':'';
  let automaticBooking='';
+ let passiveRefreshPending=false,passiveRefreshGeneration=0;
  let session='',garage=null,loyalty=null,challenge='',installPrompt=null,worker=null,currentTab='current',prefill=null,bookingTotal=null,requestedCredit=0,historyOffset=null,historyVehicle=null,modalVersion=0,selectedCar=0;
  try{session=localStorage.getItem(key)||'';}catch{}
  function enableAccountTabs(enabled){
@@ -117,7 +118,7 @@
   const data=await response.json().catch(()=>({}));if(expectedSession&&session!==expectedSession)throw Error('Your sign-in changed. Please reopen your portal.');if(!response.ok){if(response.status===401&&action!=='garage-verify'){session='';try{localStorage.removeItem(key);}catch{}showSignedOut();}throw Object.assign(Error(data.error||'We couldn’t load this. Please try again.'),{status:response.status});}return data;
  }
  async function run(button,fn,{modal=false,modalGuard=null}={}){if(button?.disabled)return;if(button)button.disabled=true;message('',modal);try{await fn();}catch(error){const inModal=modal&&(modalGuard===null||modalGuard===modalVersion&&$('modal').open);message(error.name==='TimeoutError'?'This is taking longer than expected. Please try again.':error.message,inModal);}finally{if(button)button.disabled=false;}}
- function showSignedOut(){ automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;selectedCar=0;renderPortalHero();loyalty=null;prefill=null;bookingTotal=null;requestedCredit=0;bookingLayout(false);$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='Up to 5%';$('loyaltyLabel').textContent='Back on eligible paid work. Tyres earn 2.5%.';$('viewLoyalty').textContent='Sign in';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
+ function showSignedOut(){ passiveRefreshPending=false;passiveRefreshGeneration++;automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;selectedCar=0;renderPortalHero();loyalty=null;prefill=null;bookingTotal=null;requestedCredit=0;bookingLayout(false);$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='Up to 5%';$('loyaltyLabel').textContent='Back on eligible paid work. Tyres earn 2.5%.';$('viewLoyalty').textContent='Sign in';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
  const date=value=>value&&/^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):'Add date';
  function plate(reg){return '<span class="plate">'+esc(reg)+'</span>';}
  function carArt(vehicle){const studio=window.VectaVehicleImage?.studioPhotoFor?.(vehicle.registration);if(studio)return '<div class="carArt"><img src="'+studio+'" alt="Green Nissan Qashqai" loading="lazy"></div>';const url=vehicle.image_url;return '<div class="carArt"><img src="'+esc(url||'/app/car-placeholder.svg')+'" alt="'+esc(url?vehicle.vehicle_data?.vehicle||'Your vehicle':'Vehicle illustration')+'"'+(url?' data-vehicle-image data-vehicle-crop="tight" data-vehicle-logo="separate" data-registration="'+esc(vehicle.registration)+'" data-colour="'+esc(vehicle.colour||vehicle.vehicle_data?.colour||'')+'"':'')+' loading="lazy">'+(!url?'<small>Illustration</small>':'')+'</div>';}
@@ -163,7 +164,7 @@
  }
  async function refresh(){garage=await api('garage-status');render();renderLoyalty();await refreshLoyalty().catch(()=>{if(!garage||loyalty)return;$('loyaltyAmount').textContent='—';$('loyaltyLabel').textContent='Balance unavailable';});}
  function selectTab(name){currentTab=name;for(const view of document.querySelectorAll('.view'))view.hidden=view.id!=='view-'+name;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);if(b.dataset.tab===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});renderPortalHero();}
- async function tab(name){if(!garage)return;const changed=currentTab!==name;selectTab(name);$('viewLoyalty').hidden=name==='rewards';renderLoyalty();if(changed){window.scrollTo?.({top:0,behavior:'instant'});if(name==='garage')requestAnimationFrame(()=>{const grid=$('vehicleGrid'),first=grid.children[0],selected=grid.children[selectedCar];if(first&&selected)grid.scrollLeft=selected.offsetLeft-first.offsetLeft;carouselState();});}if(name==='documents')await documentsPage();if(name==='rewards')await rewards();if(name==='book'&&!prefill&&garage.vehicles.length===1)await startBooking(garage.vehicles[0].id);}
+ async function tab(name){if(!garage)return;const changed=currentTab!==name;selectTab(name);$('viewLoyalty').hidden=name==='rewards';renderLoyalty();if(changed){window.scrollTo?.({top:0,behavior:'instant'});if(name==='garage')requestAnimationFrame(()=>{const grid=$('vehicleGrid'),first=grid.children[0],selected=grid.children[selectedCar];if(first&&selected)grid.scrollLeft=selected.offsetLeft-first.offsetLeft;carouselState();});}if(name==='current'&&passiveRefreshPending)await passiveResume();if(name==='documents')await documentsPage();if(name==='rewards')await rewards();if(name==='book'&&!prefill&&garage.vehicles.length===1)await startBooking(garage.vehicles[0].id);}
  function carouselState(){if(currentTab!=='garage')return;const grid=$('vehicleGrid'),width=grid.clientWidth+18;selectedCar=Math.max(0,Math.min((garage?.vehicles.length||1)-1,Math.round(grid.scrollLeft/width)));$('carouselLabel').textContent=garage?.vehicles.length>1?'Swipe to change cars · '+(selectedCar+1)+' of '+garage.vehicles.length:'Your car, at a glance';$('previousCar').disabled=selectedCar===0;$('nextCar').disabled=selectedCar>=(garage?.vehicles.length||1)-1;document.querySelectorAll('[data-car-index]').forEach((b,i)=>{b.classList.toggle('active',i===selectedCar);b.setAttribute('aria-pressed',String(i===selectedCar));});renderPortalHero();}
  function scrollCar(index){const grid=$('vehicleGrid'),card=grid.children[index];if(card)grid.scrollTo({left:card.offsetLeft-grid.children[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
  $('vehicleGrid').addEventListener('scroll',carouselState,{passive:true});$('previousCar').onclick=()=>scrollCar(selectedCar-1);$('nextCar').onclick=()=>scrollCar(selectedCar+1);$('vehicleGrid').onkeydown=e=>{if(e.target!==$('vehicleGrid'))return;if(e.key==='ArrowRight'){e.preventDefault();scrollCar(selectedCar+1);}if(e.key==='ArrowLeft'){e.preventDefault();scrollCar(selectedCar-1);}};
@@ -495,7 +496,7 @@
  $('addCar').onclick=()=>addCar();
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.carIndex!==undefined)scrollCar(Number(b.dataset.carIndex));if(b.dataset.tab)run(b,()=>tab(b.dataset.tab));if(b.dataset.add!==undefined)addCar();if(b.dataset.suggest)addCar(b.dataset.suggest);if(b.dataset.detail)details(b.dataset.detail,b.dataset.dueField);if(b.dataset.insuranceDate)editInsuranceDate(b.dataset.insuranceDate);if(b.dataset.book)run(b,()=>startBooking(b.dataset.book),{modal:$('modal').open});if(b.dataset.history)run(b,()=>history(b.dataset.history),{modal:true});if(b.dataset.document)run(b,()=>download(b),{modal:true});});
  function connectivity(){$('offline').hidden=navigator.onLine;}
- window.addEventListener('online',()=>{connectivity();if(session)run(null,refresh);});window.addEventListener('offline',connectivity);connectivity();
+ window.addEventListener('online',()=>{connectivity();if(session){if(standalone()&&garage)void passiveResume();else run(null,refresh);}});window.addEventListener('offline',connectivity);connectivity();
  const installLink=$('install'),installTile=$('garageInstallTile');
  if(installTile)installTile.hidden=standalone();
  if(installLink)installLink.hidden=standalone();
@@ -526,14 +527,35 @@
  }
  function resumeCurrentBooking(){
   if(!standalone()||!garage||$('modal').open)return;
+  passiveRefreshPending=false;passiveRefreshGeneration++;
   selectTab('current');
   $('viewLoyalty').hidden=false;
   renderLoyalty();
   window.scrollTo?.({top:0,behavior:'instant'});
   run(null,refresh);
  }
+ async function passiveResume(){
+  if(!session||!standalone()||!garage)return;
+  passiveRefreshPending=true;
+  const generation=++passiveRefreshGeneration,expectedSession=session,expectedGarage=garage;
+  try{
+   const fresh=await api('garage-status');
+   if(generation!==passiveRefreshGeneration||session!==expectedSession||garage!==expectedGarage)return;
+   if(typeof fresh?.email!=='string'||fresh.email!==expectedGarage.email){
+    session='';try{localStorage.removeItem(key);}catch{}showSignedOut();return;
+   }
+   // Do not replace an active non-Current view, open modal or its unsaved form.
+   // A deliberate return to Current retries this deferred refresh.
+   if(currentTab!=='current'||$('modal').open)return;
+   garage=fresh;passiveRefreshPending=false;render();renderLoyalty();
+   await refreshLoyalty().catch(()=>{if(!garage||loyalty)return;$('loyaltyAmount').textContent='—';$('loyaltyLabel').textContent='Balance unavailable';});
+  }catch(error){
+   if(error.status===401&&!session)message(error.message);
+   else if(generation===passiveRefreshGeneration&&session===expectedSession&&garage===expectedGarage&&currentTab==='current'&&!$('modal').open)message(error.name==='TimeoutError'?'This is taking longer than expected. Please try again.':error.message);
+  }
+ }
  document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible')resumeCurrentBooking();
+  if(document.visibilityState==='visible')void passiveResume();
  });
  run(null,openGarage);
  registration().catch(()=>{});
