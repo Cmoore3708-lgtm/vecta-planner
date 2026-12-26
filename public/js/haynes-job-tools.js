@@ -821,6 +821,10 @@ root.initHaynesJobTools=function(modal,{automatic=false,recoverImage=true,oilJob
   headerBody.append(controls,panel);header.appendChild(headerBody);
   // The renewal helper binds to the mileage field inside these controls.
   root.mountJobEngineOil?.(modal,controls,oilJob);
+  // Move the existing editor without replacing its inputs or event listeners.
+  // The oil panel is inside controls and may update asynchronously.
+  const workSection=modal.querySelector('.jobWorkSection');
+  if(workSection)headerBody.appendChild(workSection);
   const detailButtons=document.createElement('div'),detailPanels=document.createElement('div');
   detailButtons.className='jobCardDetailButtons';detailButtons.setAttribute('aria-label','Job details');
   detailPanels.className='jobCardDetailPanels';
