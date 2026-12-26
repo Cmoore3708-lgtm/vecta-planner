@@ -82,7 +82,8 @@ test('the job card renders explicit yes green and no red with unambiguous headin
   assert.doesNotMatch(t.body(),/Major defect|Minor defect/);
  }
  const css=fs.readFileSync('public/js/job-card-compact.css','utf8');
- assert.match(css,/\#jobModal \.jobMotAdvisories\{--job-section-bg:#fff5f5;--job-section-border:#dc2626/);
+ assert.match(css,/\#jobModal \.jobMotAdvisories\{--job-section-bg:#f1f3f5;--job-section-border:#cbd5e1/);
+ assert.match(css,/\#jobModal \.jobMotAdvisories\[data-advisory-choice="no"\]\{--job-section-bg:#fff5f5;--job-section-border:#dc2626/);
  assert.match(css,/\#jobModal \.jobMotAdvisories\[data-advisory-choice="yes"\]\{--job-section-bg:#ecfdf5;--job-section-border:#15803d/);
 });
 test('new, missing, changed date, mixed findings, invalid registration or unconfirmed complete history cannot inherit a decision',async()=>{
