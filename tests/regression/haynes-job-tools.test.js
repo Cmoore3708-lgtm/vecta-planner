@@ -48,7 +48,14 @@ test('vehicle details sit below the single editable header registration',async()
  assert.equal(heading.querySelector('.jobCardHeaderModel').textContent,'Nissan Qashqai');
  assert.equal(heading.querySelector('.jobCardHeaderRegistration').nextElementSibling,heading.querySelector('.jobCardHeaderModel'));
  assert.equal(document.querySelector('.jobVehicleSection #job_registration'),null);
- assert.deepEqual(Array.from(document.querySelector('.jobCardMainColumn').children).map(el=>el.className),['jobVehicleHistory','jobWorkSection']);
+ assert.deepEqual(Array.from(document.querySelector('.jobCardMainColumn').children).map(el=>el.className),['jobVehicleHistory']);
+ // The owner requested the work editor before the detail buttons and history.
+ const work=document.querySelector('.jobWorkSection'),headerBody=document.querySelector('.jobCardHeaderBody');
+ assert.equal(document.querySelectorAll('.jobWorkSection').length,1);
+ assert.equal(work.parentElement,headerBody);
+ assert.equal(work.previousElementSibling,document.querySelector('.haynesJobTools'));
+ assert.equal(work.nextElementSibling,document.querySelector('.jobCardDetailButtons'));
+ assert.equal(document.querySelector('.jobMotAdvisories').parentElement,headerBody);
  assert.deepEqual(Array.from(document.querySelector('.jobCardSupportColumn').children).map(el=>el.className),['bookingAvailabilityWorkspace','jobFormSection jobAdaptiveSection jobCommercialStart','privatePricingSection jobAdaptiveSection']);
  assert.equal(document.querySelectorAll('.jobContactSection').length,1);
  assert.equal(document.querySelector('.jobContactSection').parentElement,document.querySelector('.jobCardHeaderDetails'));
