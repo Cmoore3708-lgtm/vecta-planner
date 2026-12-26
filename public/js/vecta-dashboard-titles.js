@@ -66,16 +66,31 @@ function dashboardJobTitle(job){
   var routine=jobTypeLabels(job).some(function(label){return /\bservice\b|^(?:six|6)[ -]*month(?:ly)?(?: safety)? check$/i.test(label)});
   return routine?'':savedDashboardTitle(job)||automaticDashboardTitle(job);
 }
+// Display selected Full Service as an editable generated title, not a grey placeholder.
+function automaticFullServiceTitle(job){
+  var labels=jobTypeLabels(job);
+  if(!labels.some(function(label){return /^full service$/i.test(label)}))return '';
+  var other=labels.filter(function(label){return !/^(?:full service|other|general|repairs?|diagnostics?)$/i.test(label)});
+  return dashboardTitleText(['Full Service'].concat(other.filter(function(label,i){return other.indexOf(label)===i})).join(' · '));
+}
 function dashboardTitleEditorHtml(job){
-  return '<div class="field wide"><label for="job_dashboard_title">Dashboard title</label><input id="job_dashboard_title" maxlength="90" value="'+esc(savedDashboardTitle(job))+'" placeholder="'+esc(automaticDashboardTitle(job))+'" aria-describedby="job_dashboard_title_hint"><small id="job_dashboard_title_hint">Short summary for the dashboard. Leave blank to generate from the full description.</small></div>';
+  var saved=savedDashboardTitle(job),automatic=saved?'':automaticFullServiceTitle(job);
+  return '<div class="field wide"><label for="job_dashboard_title">Dashboard title</label><input id="job_dashboard_title" maxlength="90" value="'+esc(saved||automatic)+'"'+(automatic?' data-auto-dashboard-title="true"':'')+' placeholder="'+esc(automaticDashboardTitle(job))+'" aria-describedby="job_dashboard_title_hint"><small id="job_dashboard_title_hint">Short summary for the dashboard. Leave blank to generate from the full description.</small></div>';
 }
 function bindDashboardTitleEditor(job){
   var document=dependencies.document();
   var title=document.getElementById('job_dashboard_title'),work=document.getElementById('job_work_required'),type=document.getElementById('job_job_type');
   if(!title||!work)return;
-  function refresh(){var draft=Object.assign({},job,{work_required:work.value,job_type:type?type.value:job.job_type});delete draft.job_types;title.placeholder=automaticDashboardTitle(draft)}
+  function refresh(){var draft=Object.assign({},job,{work_required:work.value,job_type:type?type.value:job.job_type});delete draft.job_types;title.placeholder=automaticDashboardTitle(draft);
+    if(title.dataset.autoDashboardTitle==='true'||!title.value.trim()){
+      var automatic=automaticFullServiceTitle(draft);
+      title.value=automatic;
+      if(automatic)title.dataset.autoDashboardTitle='true';else delete title.dataset.autoDashboardTitle;
+    }
+  }
+  title.addEventListener('input',function(){delete title.dataset.autoDashboardTitle});
   work.addEventListener('input',refresh);work.addEventListener('change',refresh);
-  if(type)type.addEventListener('change',refresh);
+  if(type){type.addEventListener('change',refresh);type.addEventListener('vecta-service-type',refresh);}
 }
 
 
