@@ -65,6 +65,15 @@ export function card(mechanic,oilTest=false){
   const body=rect('.jobCardDetailButtons'),matchBox=rect('.haynesJobTools'),mot=rect('#job_mileage'),current=rect('#job_current_mileage'),model=rect('.jobCardHeaderModel');
   const buttons=[...document.querySelectorAll('.jobCardDetailButtons>button')],buttonBoxes=buttons.map(el=>el.getBoundingClientRect());
   const advisories=document.querySelector('.jobMotAdvisories'),advisoryBox=advisories.getBoundingClientRect();
+  const advisoryColour=(bg,border)=>getComputedStyle(advisories).backgroundColor===bg&&getComputedStyle(advisories).borderTopColor===border;
+  const defaultGrey=advisoryColour('rgb(241, 243, 245)','rgb(203, 213, 225)');
+  advisories.dataset.advisoryChoice='yes';
+  const yesGreen=advisoryColour('rgb(236, 253, 245)','rgb(21, 128, 61)');
+  advisories.dataset.advisoryChoice='no';
+  const noRed=advisoryColour('rgb(255, 245, 245)','rgb(220, 38, 38)');
+  advisories.dataset.advisoryChoice='unknown';
+  const unknownGrey=advisoryColour('rgb(241, 243, 245)','rgb(203, 213, 225)');
+  delete advisories.dataset.advisoryChoice;
   const result={width:innerWidth,mechanic:${mechanic},visible:details.textContent.includes('EQC')&&details.getBoundingClientRect().height>0,
    pictureHeight:rect('.jobCardHeaderVehicle').height,pictureWidth:rect('.jobCardHeaderVehicle').width,imageHeight:rect('.jobCardHeaderVehicle svg').height,
    mileageWidth:current.width,modelFits:model.right<=rect('.jobCardHeaderHeading').right&&model.bottom<=mot.top,
@@ -74,7 +83,7 @@ export function card(mechanic,oilTest=false){
    buttonsMatchGap:body.top-matchBox.bottom,
    advisoriesBelowTabs:advisoryBox.top>=body.bottom&&advisoryBox.top-body.bottom<=10,
    advisoriesFit:Math.abs(advisoryBox.left-body.left)<1&&Math.abs(advisoryBox.right-body.right)<1&&advisories.scrollWidth<=advisories.clientWidth+1,
-   advisoriesKeepColour:getComputedStyle(advisories).backgroundColor==='rgb(255, 245, 245)'&&getComputedStyle(advisories).borderTopColor==='rgb(220, 38, 38)',
+   advisoriesKeepColour:defaultGrey&&yesGreen&&noRed&&unknownGrey,
    mileageUnderCustomer:mot.top>=caption.getBoundingClientRect().bottom&&current.right<=rect('.jobCardHeaderVehicle').left&&mot.left===model.left,
    caption:caption.textContent,fontSize:parseFloat(getComputedStyle(caption).fontSize),
    visibleNames:[...document.querySelectorAll('.jobCardCustomerCaption,.jobCardPhoneCustomerName')].filter(el=>el.getBoundingClientRect().height>0).length,
