@@ -22,11 +22,11 @@ const groups = {
 
 function wheelBearingScope(title, description) {
   // Only accept an identified bearing product. A nut or bolt can mention a kit in its name.
-  const product = title + ' ' + description;
-  if (/\b(?:bolts?|nuts?|screws?|pullers?|tools?|seals?|sensors?|circlips?|retainers?|fitting kits?|repair tools?)\b/i.test(product)) return null;
-  if (/\b(?:for|fits)\s+(?:a\s+)?wheel bearing\b/i.test(product)) return null;
-  if (/\bwheel bearing kits?\b/i.test(product)) return 'kit';
-  if (/\bwheel bearings?\b/i.test(product)) return 'bearing_scope_unconfirmed';
+  const names = [title, description].map(name => name.split(/\b(?:with|includes?|including|supplied with)\b/i)[0]);
+  const accessory = /\b(?:bolts?|nuts?|screws?|pullers?|tools?|seals?|sensors?|circlips?|retainers?|fitting kits?)\b|\bfor\s+(?:a\s+)?wheel bearing\b/i;
+  if (names.some(name => accessory.test(name))) return null;
+  if (names.some(name => /\bwheel bearing kits?\b/i.test(name))) return 'kit';
+  if (names.some(name => /\bwheel bearings?\b/i.test(name))) return 'bearing_scope_unconfirmed';
   return null;
 }
 
