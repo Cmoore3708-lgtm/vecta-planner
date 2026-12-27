@@ -250,7 +250,8 @@ test('Wheel bearing searches select the observed ADC group and retain individual
       ['NUT', 'Wheel Bearing Nut Kit (Front)', '£2.00', 'In Stock'],
       ['BOLT', 'Bolt for Wheel Bearing Kit (Front)', '£1.00', 'In Stock'],
       ['HIDDEN', 'Wheel Bearing Kit', 'P.O.A.', 'Out of Stock'],
-      ['BOTH', 'Wheel Bearing Kit (Front/Rear)', '£33.99', 'In Stock']
+      ['BOTH', 'Wheel Bearing Kit (Front/Rear)', '£33.99', 'In Stock'],
+      ['CONTENTS', 'Wheel Bearing Kit with ABS ring and nut (Front)', '£22.15', 'In Stock']
     ];
     const vehicle = '<label class="info">OE75NUU - QASHQAI</label>';
     const pages = {
@@ -273,17 +274,17 @@ test('Wheel bearing searches select the observed ADC group and retain individual
     });
     const kit = await lookupADC(page, 'OE75 NUU', 'front wheel bearing kits');
     assert.equal(kit.status, 'review_candidates');
-    assert.deepEqual(kit.offers.map(o => o.code), ['BLUADBP820069', 'FEB180123', 'HIDDEN', 'BOTH']);
+    assert.deepEqual(kit.offers.map(o => o.code), ['BLUADBP820069', 'FEB180123', 'HIDDEN', 'BOTH', 'CONTENTS']);
     assert.deepEqual(kit.offers.slice(0, 2).map(o => [o.displayedPence,o.stock,o.axleWarning,o.fitmentNotes]), [
       [6731,'In Stock',null,['01/21–07/25']], [5554,'Out of Stock',null,['01/21–07/25']]
     ]);
-    for (const offer of kit.offers.slice(2)) assert.match(offer.axleWarning, /front axle/);
+    for (const offer of kit.offers.slice(2, 4)) assert.match(offer.axleWarning, /front axle/);
     assert.equal(kit.offers[2].displayedPence, null);
     assert.ok(kit.offers.every(o => o.bearingScope === 'kit' && o.fitmentStatus === 'candidate' &&
       o.unitNetPence === null && o.deliveryEta === null));
     const bearing = await lookupADC(page, 'OE75 NUU', 'front wheel bearing');
     assert.deepEqual(bearing.offers.map(o => [o.code,o.bearingScope]), [
-      ['BLUADBP820069','kit'], ['FEB180123','kit'], ['LOOSE','bearing_scope_unconfirmed'], ['HIDDEN','kit'], ['BOTH','kit']
+      ['BLUADBP820069','kit'], ['FEB180123','kit'], ['LOOSE','bearing_scope_unconfirmed'], ['HIDDEN','kit'], ['BOTH','kit'], ['CONTENTS','kit']
     ]);
   } finally { await browser.close(); }
 });
