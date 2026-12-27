@@ -6,7 +6,9 @@ import { pathToFileURL } from 'node:url';
 
 const origin = 'https://www.adconline.uk';
 const filters = ['Filters & Ignition', 'Filters (Air,Cabin,Fuel,Oil)'];
+const wheelBearings = ['Transmission', 'Wheel Bearing Kits'];
 const groups = {
+  'wheel bearing': wheelBearings, 'wheel bearing kit': wheelBearings,
   'oil filter': filters, 'air filter': filters, 'fuel filter': filters, 'cabin filter': filters,
   battery: ['Electrical', 'Batteries'],
   'engine oil': ['Lubricants & Fluids', 'Engine Oils'],
@@ -17,6 +19,26 @@ const groups = {
   'starter motor': ['Electrical', 'Starter Motors'],
   alternator: ['Electrical', 'Alternators, Dynamos']
 };
+
+function wheelBearingScope(title, description) {
+  // Only accept an identified bearing product. A nut or bolt can mention a kit in its name.
+  const product = title + ' ' + description;
+  if (/\b(?:bolts?|nuts?|screws?|pullers?|tools?|seals?|sensors?|circlips?|retainers?|fitting kits?|repair tools?)\b/i.test(product)) return null;
+  if (/\b(?:for|fits)\s+(?:a\s+)?wheel bearing\b/i.test(product)) return null;
+  if (/\bwheel bearing kits?\b/i.test(product)) return 'kit';
+  if (/\bwheel bearings?\b/i.test(product)) return 'bearing_scope_unconfirmed';
+  return null;
+}
+
+function bearingAxles(text) {
+  // Front-wheel drive describes the vehicle, even on cards for rear bearings.
+  const positions = text.replace(/\b(?:front|rear)[ -]wheel[ -]drive\b/gi, '');
+  return ['front', 'rear'].filter(side => {
+    const label = new RegExp('\\b' + side + '\\s+(?:axle|wheel bearings?|LH\\b|RH\\b)|' +
+      '(?:\\(|\\b(?:axle|fitment|fitting position)\\s*:\\s*)' + side + '\\b', 'i');
+    return label.test(positions) || /\b(?:front\s*[/&]\s*rear|rear\s*[/&]\s*front)\b/i.test(positions);
+  });
+}
 
 function checkPage(page, path) {
   const url = new URL(page.url());
@@ -42,6 +64,8 @@ export async function lookupADC(page, registration, request) {
   const part = request.trim().toLowerCase().replace(/\s+/g, ' ');
   const axle = part.match(/^(front|rear) /)?.[1];
   const kind = part.replace(/^(front|rear) /, '').replace(/coil springs$/, 'coil spring')
+    .replace(/^wheel bearings?$/, 'wheel bearing')
+    .replace(/^wheel bearing kits?$/, 'wheel bearing kit')
     .replace(/^brake (?:disc|disk)s?$/, 'brake discs')
     .replace(/^(?:auxiliary|aux|serpentine|drive) belts?$/, 'auxiliary belt')
     .replace(/^(?:12\s*v\s+)?batter(?:y|ies)$/, 'battery');
@@ -78,6 +102,9 @@ export async function lookupADC(page, registration, request) {
     const description = descriptions[0]?.trim().replace(/^Description:\s*/i, '') || title;
     if (filters === groups[kind] && !(description + ' ' + title).toLowerCase().includes(kind)) continue;
     if (kind === 'brake discs' && !/\bbrake discs?\b/i.test(title + ' ' + description)) continue;
+    const bearing = groups[kind] === wheelBearings;
+    const scope = bearing ? wheelBearingScope(title, description) : null;
+    if (bearing && (!scope || (kind === 'wheel bearing kit' && scope !== 'kit'))) continue;
     const fitment = await field('.model-info');
     const noteLinks = card.locator('a[href^="#fitment-note-"]');
     const linkLabels = await noteLinks.allTextContents();
@@ -114,8 +141,10 @@ export async function lookupADC(page, registration, request) {
       '\\s+(?:axle|brake (?:discs?|pads?)|coil springs?)\\b|(?:fitting position|fitment|axle)\\s*:\\s*' + side + '\\b', 'i').test(evidence);
     let axleWarning = null;
     if (axle) {
-      const requested = hasAxle(axle);
-      const opposite = hasAxle(axle === 'front' ? 'rear' : 'front');
+      const otherAxle = axle === 'front' ? 'rear' : 'front';
+      const bearingPositions = bearing ? bearingAxles([title, description, ...notes].join('\n')) : null;
+      const requested = bearing ? bearingPositions.includes(axle) : hasAxle(axle);
+      const opposite = bearing ? bearingPositions.includes(otherAxle) : hasAxle(otherAxle);
       if (opposite && !requested) continue;
       if (!requested || opposite) axleWarning = 'Check ' + axle + ' axle with supplier.';
     }
@@ -125,7 +154,7 @@ export async function lookupADC(page, registration, request) {
     const price = priceText.length === 1 && priceText[0].trim().match(/^£\s*(\d+)\.(\d{2})$/);
     const stock = await card.locator('.main-product .availability:visible').allTextContents();
     offers.push({ supplier: 'ADC', code, description, fitment, fitmentNotes: notes, fitmentApplications: applications,
-      title, axleWarning, fitmentStatus: 'candidate',
+      title, axleWarning, fitmentStatus: 'candidate', ...(bearing ? {bearingScope: scope} : {}),
       requestedAxle: axle || null, stock: stock.length === 1 ? stock[0].trim() : null,
       displayedPence: price ? Number(price[1]) * 100 + Number(price[2]) : null,
       vatBasis: 'unknown', unitNetPence: null, deliveryEta: null });
