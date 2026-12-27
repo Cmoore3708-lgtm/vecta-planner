@@ -234,3 +234,57 @@ test('Auris rear coil spring search excludes the gas spring and never quotes a f
     assert.deepEqual(front.offers,[]);
   } finally { await browser.close(); }
 });
+
+
+test('Wheel bearing searches select the observed ADC group and retain individual SKU scope and axle', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage();
+    // Recorded OE75NUU product codes, prices, stock and application range.
+    // Markup and titles are representative. Other cards are synthetic controls.
+    const cards = [
+      ['BLUADBP820069', 'Wheel Bearing Kit (Front LH/RH)', '£67.31', 'In Stock'],
+      ['FEB180123', 'Wheel Bearing Kit (Front LH/RH)', '£55.54', 'Out of Stock'],
+      ['REAR', 'Wheel Bearing Kit (Rear)', '£20.00', 'In Stock'],
+      ['LOOSE', 'Wheel Bearing (Front)', '£15.00', 'In Stock'],
+      ['NUT', 'Wheel Bearing Nut Kit (Front)', '£2.00', 'In Stock'],
+      ['BOLT', 'Bolt for Wheel Bearing Kit (Front)', '£1.00', 'In Stock'],
+      ['HIDDEN', 'Wheel Bearing Kit', 'P.O.A.', 'Out of Stock'],
+      ['BOTH', 'Wheel Bearing Kit (Front/Rear)', '£33.99', 'In Stock']
+    ];
+    const vehicle = '<label class="info">OE75NUU - QASHQAI</label>';
+    const pages = {
+      '/catalogue': '<input id="reg-plate"><button onclick="location.href=\'/catalogue/groupselection\'">Look Up by VRM</button>',
+      '/catalogue/groupselection': vehicle + `<select id="parent-category"><option>Transmission</option></select>
+        <select id="child-category"><option>Wheel Bearing Kits</option></select><select id="selected-category"></select>
+        <button onclick="document.querySelector('#selected-category').add(new Option('Wheel Bearing Kits'))">Add Selected Groups</button>
+        <button onclick="location.href='/catalogue/productselection'">Find Products</button>`,
+      '/catalogue/productselection': vehicle + '<section id="product-results-static">' +
+        cards.map(([code, title, price, stock], index) => `<article class="product-result">
+          <span class="main-product-name">${title}</span>
+          <span class="model-info">Qashqai front wheel drive</span><span class="product-code">Product code: ${code}</span>
+          ${index < 2 ? '<a href="#fitment-note-'+code+'">Application</a><span hidden id="fitment-note-'+code+'">01/21–07/25</span>' : ''}
+          <div class="main-product"><span class="price">${price}</span><span class="availability">${stock}</span></div>
+        </article>`).join('') + '</section>'
+    };
+    await page.route('**/*', route => {
+      const body = pages[new URL(route.request().url()).pathname];
+      return body ? route.fulfill({ contentType: 'text/html; charset=utf-8', body }) : route.abort();
+    });
+    const kit = await lookupADC(page, 'OE75 NUU', 'front wheel bearing kits');
+    assert.equal(kit.status, 'review_candidates');
+    assert.deepEqual(kit.offers.map(o => o.code), ['BLUADBP820069', 'FEB180123', 'HIDDEN', 'BOTH']);
+    assert.deepEqual(kit.offers.slice(0, 2).map(o => [o.displayedPence,o.stock,o.axleWarning,o.fitmentNotes]), [
+      [6731,'In Stock',null,['01/21–07/25']], [5554,'Out of Stock',null,['01/21–07/25']]
+    ]);
+    for (const offer of kit.offers.slice(2)) assert.match(offer.axleWarning, /front axle/);
+    assert.equal(kit.offers[2].displayedPence, null);
+    assert.ok(kit.offers.every(o => o.bearingScope === 'kit' && o.fitmentStatus === 'candidate' &&
+      o.unitNetPence === null && o.deliveryEta === null));
+    const bearing = await lookupADC(page, 'OE75 NUU', 'front wheel bearing');
+    assert.deepEqual(bearing.offers.map(o => [o.code,o.bearingScope]), [
+      ['BLUADBP820069','kit'], ['FEB180123','kit'], ['LOOSE','bearing_scope_unconfirmed'], ['HIDDEN','kit'], ['BOTH','kit']
+    ]);
+  } finally { await browser.close(); }
+});
+
