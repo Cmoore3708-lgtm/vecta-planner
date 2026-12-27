@@ -6,7 +6,7 @@
  const phoneAlertSettings=ios?'On iPhone, open Settings → Notifications → VECTA and turn on Allow Notifications.':/android/i.test(navigator.userAgent)?'On Android, open Settings → Notifications → App notifications → VECTA and turn on notifications. If VECTA is missing, allow notifications for Chrome, then open your portal in Chrome and tap the icon beside the web address → Permissions → Notifications → Allow.':'';
  let automaticBooking='';
  let passiveRefreshPending=false,passiveRefreshGeneration=0;
- let session='',garage=null,loyalty=null,challenge='',installPrompt=null,worker=null,currentTab='current',prefill=null,bookingTotal=null,requestedCredit=0,historyOffset=null,historyVehicle=null,modalVersion=0,selectedCar=0;
+ let session='',garage=null,loyalty=null,challenge='',installPrompt=null,worker=null,currentTab='current',prefill=null,bookingTotal=null,requestedCredit=0,historyVehicle=null,modalVersion=0,selectedCar=0;
  try{session=localStorage.getItem(key)||'';}catch{}
  function enableAccountTabs(enabled){
   document.querySelectorAll('[data-tab]').forEach(button=>{button.disabled=!enabled&&button.dataset.tab!=='current';});
@@ -287,10 +287,22 @@
   select.onchange=()=>run(null,show);
   await show();
  }
- async function history(id){const v=garage.vehicles.find(v=>v.id===id);if(!v)return;historyVehicle=v;historyOffset=null;const version=modal(plate(v.registration)+'<h2 style="margin-top:16px">History & documents</h2><p>Loading your verified bookings…</p>');const data=await api('garage-history',{vehicle_id:id});if(version!==modalVersion||!$('modal').open)return;historyOffset=data.next_offset;
+ async function history(id){const v=garage.vehicles.find(v=>v.id===id);if(!v)return;historyVehicle=v;const version=modal(plate(v.registration)+'<h2 style="margin-top:16px">History & documents</h2><p>Loading your verified bookings…</p>');const data=await api('garage-history',{vehicle_id:id});if(version!==modalVersion||!$('modal').open)return;let historyOffset=data.next_offset;
   $('modalBody').innerHTML=plate(v.registration)+'<h2 style="margin-top:16px">History & documents</h2><p class="small">Only bookings linked to '+esc(garage.email)+' are shown. For older records under a different email, contact Vecta.</p><button class="primary" id="downloadHistory">↓ Download full history report</button><p class="small">Includes all available bookings under your verified email and the MOT history currently held for this car. Download individual paperwork below.</p><div id="bookingsHistory">'+(data.bookings.length?bookingRows(data.bookings):'<p>No bookings linked to your verified email for this car yet.</p>')+'</div><button class="quiet" id="olderHistory" '+(historyOffset===null?'hidden':'')+'>Load older bookings</button><div class="divider"></div>' + motHistory(v);
   $('downloadHistory').onclick=e=>run(e.currentTarget,async()=>{const report=await api('garage-history-report',{vehicle_id:id});savePdf(report);},{modal:true});
-  $('olderHistory').onclick=e=>run(e.currentTarget,async()=>{const old=await api('garage-history',{vehicle_id:id,offset:historyOffset});$('bookingsHistory').insertAdjacentHTML('beforeend',bookingRows(old.bookings));historyOffset=old.next_offset;$('olderHistory').hidden=historyOffset===null;},{modal:true});
+  const list=$('bookingsHistory'),more=$('olderHistory');
+  const active=()=>version===modalVersion&&$('modal').open&&list.isConnected&&more.isConnected;
+  more.onclick=async()=>{
+   if(more.disabled||historyOffset===null||!active())return;
+   more.disabled=true;message('',true);
+   try{
+    const old=await api('garage-history',{vehicle_id:id,offset:historyOffset});
+    if(!active())return;
+    list.insertAdjacentHTML('beforeend',bookingRows(old.bookings));historyOffset=old.next_offset;more.hidden=historyOffset===null;
+   }catch(error){
+    if(active())message(error.name==='TimeoutError'?'This is taking longer than expected. Please try again.':error.message,true);
+   }finally{more.disabled=false;}
+  };
  }
  async function download(button){const data=await api('garage-document',{vehicle_id:historyVehicle.id,document_id:button.dataset.document,type:button.dataset.type});savePdf(data);}
  function savePdf(data,inModal=true,feedback=null){const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=data.filename;a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);const ready='Your PDF is ready. Check your phone’s downloads or share menu.';if(feedback)feedback.textContent=ready;else message(ready,inModal);}
