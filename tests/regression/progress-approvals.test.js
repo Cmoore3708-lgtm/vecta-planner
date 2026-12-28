@@ -156,7 +156,7 @@ test('opening a tracker only displays the request; one explicit decision updates
    const b=JSON.parse(options.body);
    if(b.action.startsWith('approval-')){
      if(b.action==='approval-decide'){decisions++;assert.equal(b.decision,'approved');}
-     return Response.json({approval:{message:'Replace tyre <script>bad()</script>?',estimated_pence:8500,status:decisions?'approved':'pending',photo_ids:[]}});
+     return Response.json({approval:{id,message:'Replace tyre <script>bad()</script>?',estimated_pence:8500,status:decisions?'approved':'pending',photo_ids:[]}});
    }
    return Response.json({registration:'ZX11TST',stage:'underway',title:'In workshop'});
  };
