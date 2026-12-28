@@ -93,7 +93,7 @@
    }
    return body;
  }
- function showApproval(item){window.VectaProgressApproval?.open(item.id);}
+ function showApproval(item){if(listSending||listAttempt)return;window.VectaProgressApproval?.open(item.id);}
  function renderVehicleImage(booking){
   const frame=$('portalVehicle'),identity=$('identity');if(!frame)return;
   const url=String(booking.image_url||''),registration=String(booking.registration||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -128,11 +128,28 @@
  }
  const choices=new Map();
  let listSending=false,listAttempt=null,listKey='',listOpened=false;
+ // A summary already in flight can predate a committed response. A newer
+ // server snapshot is authoritative; never invent or carry a pending decision.
+ const confirmedDuringSnapshot=new Map();
+ let approvalRevision=0;
+ const detailBlocked=()=>window.VectaProgressApproval?.blocksBatch?.()===true;
+ function refreshList(){if(current){renderWorkList(current.approvals);renderHistory();}}
+ function confirmApproval(id,status){
+  if(!['approved','declined','closed'].includes(status))return;
+  const item=current?.approvals.find(item=>item.id===id);
+  if(item?.status===status)return;
+  confirmedDuringSnapshot.set(id,{status,revision:++approvalRevision});
+  choices.delete(id);
+  if(item)item.status=status;
+  refreshList();
+ }
  function renderWorkList(items){
   if(items.length<2&&!listAttempt){$('portalWorkList')?.remove();listKey='';return;}
   let panel=$('portalWorkList');
   if(!panel){panel=node('section');panel.id='portalWorkList';($('portalTopUpdates')||root).prepend(panel);}
-  const key=JSON.stringify([items,[...choices],listSending,!!listAttempt]);
+  for(const item of items)if(item.status!=='pending')choices.delete(item.id);
+  const blocked=detailBlocked();
+  const key=JSON.stringify([items,[...choices],listSending,!!listAttempt,blocked]);
   if(key===listKey)return;listKey=key;
   panel.replaceChildren(node('h2','Additional work'));
   const total=items.reduce((sum,item)=>sum+(item.status==='approved'||(item.status==='pending'&&choices.get(item.id)==='approved')?item.estimated_pence:0),0);
@@ -144,10 +161,12 @@
     const buttons=node('div');
     for(const [decision,label] of [['approved','✓ Approve'],['declined','✕ Decline']]){
      const control=node('button',label);control.type='button';control.dataset.choice=decision;
-     control.setAttribute('aria-pressed',String(choices.get(item.id)===decision));control.disabled=listSending||!!listAttempt;
+     control.setAttribute('aria-pressed',String(choices.get(item.id)===decision));control.disabled=listSending||!!listAttempt||blocked;
      control.onclick=()=>{choices.set(item.id,decision);renderWorkList(current.approvals);};buttons.append(control);
     }
-    row.append(buttons);
+    const view=node('button','View request & respond');view.type='button';view.className='portalApproval';view.disabled=listSending||!!listAttempt;
+    view.onclick=()=>showApproval(item);
+    buttons.prepend(view);row.append(buttons);
    }else{
     const receipt=node('b',({approved:'✓ Approved',declined:'✕ Declined'})[item.status]||'Closed');
     receipt.dataset.choice=item.status;row.append(receipt);
@@ -158,27 +177,26 @@
   const pending=items.filter(item=>item.status==='pending');
   if(!pending.length&&!listAttempt)return;
   const submit=node('button',listSending?'Sending…':listAttempt?'Retry reply':'Send reply');
-  submit.type='button';submit.disabled=listSending||(!listAttempt&&pending.some(item=>!choices.has(item.id)));
+  submit.type='button';submit.disabled=listSending||blocked||(!listAttempt&&pending.some(item=>!choices.has(item.id)));
   submit.onclick=async()=>{
-   if(listSending)return;
+   if(listSending||detailBlocked())return;
    listAttempt??=pending.map(item=>({approval_id:item.id,decision:choices.get(item.id),reply_id:crypto.randomUUID(),reply:''}));
    listSending=true;renderWorkList(current.approvals);
    let error='';
    try{
     while(listAttempt.length){
      const next=listAttempt[0],result=await api('approval-decide',next);
-     const item=current.approvals.find(item=>item.id===next.approval_id);
-     if(!['approved','declined'].includes(result.approval.status))throw Error('Your choice could not be confirmed. Please retry.');
-     if(item)item.status=result.approval.status;
-     choices.delete(next.approval_id);listAttempt.shift();
+     if(result.approval?.id!==next.approval_id||result.approval.status!==next.decision)throw Error('Your choice could not be confirmed. Please retry.');
+     confirmApproval(next.approval_id,result.approval.status);
+     listAttempt.shift();
     }
     listAttempt=null;
-   }catch(e){error=e.message;}
+   }catch(e){error=e.message;if([400,403,404,409,410].includes(e.status))listAttempt=null;}
    finally{listSending=false;renderWorkList(current.approvals);panel.append(node('p',error||'Your reply has been sent to the workshop.'));refresh();}
   };
   panel.append(submit);
  }
- function render(data){
+ function render(data,revisionAtRequest){
   if(!$('portalTopUpdates')){
    const main=root.closest('main'),heading=$('portalConversationTitle')?.parentElement;
    if(main&&heading){
@@ -188,6 +206,11 @@
    }
   }
   const updates=$('portalTopUpdates');if(updates)updates.hidden=!(data.events.length||data.approvals.length||events.size);
+  for(const item of data.approvals){
+   const confirmed=confirmedDuringSnapshot.get(item.id);
+   if(confirmed&&confirmed.revision>revisionAtRequest&&['pending','closed'].includes(item.status))item.status=confirmed.status;
+  }
+  for(const [id,confirmed] of confirmedDuringSnapshot)if(confirmed.revision<=revisionAtRequest)confirmedDuringSnapshot.delete(id);
   current=data;if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-verified'));root.hidden=false;$('portalConversation').hidden=false;
   const b=data.booking;cancelled=b.cancelled;showBookingHeader();renderVehicleImage(b);
   document.title='Your customer portal | Vecta Motors';
@@ -210,8 +233,8 @@
   renderWorkList(data.approvals);
   if(data.approvals.length>1&&!listOpened){
    listOpened=true;
-   if(initialApproval&&$('approvalDialog').open&&!$('quoteReply').value)$('approvalDialog').close();
-   if(pending)$('portalWorkList')?.scrollIntoView?.({block:'start'});
+   if($('approvalDialog').open)window.VectaProgressApproval?.reveal?.();
+   else if(pending)$('portalWorkList')?.scrollIntoView?.({block:'start'});
   }
   if(data.approvals.length===1&&pending&&!$('approvalDialog').open&&!dialog.open&&!emailDialog.open){announced.add(pending.id);showApproval(pending);}
   showNextNotice();
@@ -263,7 +286,8 @@
  }
  async function refresh(){
   clearTimeout(timer);if(busy||document.hidden)return;busy=true;
-  try{render(await api('portal-status'));if(typeof window.VectaPortalSignIn?.session==='function')void showSpendBonus();$('portalError').textContent='';form.querySelector('button[type="submit"]').disabled=false;}
+  const revisionAtRequest=approvalRevision;
+  try{render(await api('portal-status'),revisionAtRequest);if(typeof window.VectaPortalSignIn?.session==='function')void showSpendBonus();$('portalError').textContent='';form.querySelector('button[type="submit"]').disabled=false;}
   catch(e){if(window.VectaCustomerAppLink)window.dispatchEvent(new CustomEvent('vecta:portal-unavailable',{detail:{status:e.status}}));$('portalError').textContent=e.message+' Your last displayed conversation may be out of date.';form.querySelector('button[type="submit"]').disabled=true;}
   finally{busy=false;timer=setTimeout(refresh,15000);}
  }
@@ -299,5 +323,5 @@
  };
  $('portalLatest').onclick=()=>{visibleCount=5;renderHistory();$('portalHistory').setAttribute('tabindex','-1');$('portalHistory').focus({preventScroll:true});$('portalConversation').scrollIntoView({block:'start'});};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else refresh();});window.addEventListener('online',refresh);window.addEventListener('vecta-approval-decided',refresh);
- window.VectaCustomerPortal={refresh,showBookingHeader,isCancelled:()=>cancelled};refresh();
+ window.VectaCustomerPortal={refresh,showBookingHeader,isCancelled:()=>cancelled,blocksDetail:()=>listSending||!!listAttempt,detailState:refreshList,confirmApproval};refresh();
 })();

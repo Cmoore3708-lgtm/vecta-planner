@@ -4,37 +4,69 @@
   let timer,busy=false,failures=0,registration='',artworkKey='';
   let approvalId=token.startsWith('approval.') ? token.split('.')[1] : token && location.search ? new URLSearchParams(location.search).get('approval') : null;
   let deciding=false, approvalRender=0, approvalPhotos=[],replyId=null,replyAttempt=null;
+  const detailState=()=>window.VectaCustomerPortal?.detailState?.();
+  const batchBlocked=()=>window.VectaCustomerPortal?.blocksDetail?.()===true;
+  let revealPending=false;
+  function revealApproval(){
+    const dialog=el('approvalDialog');
+    if(!dialog.open||window.parent===window)return;
+    try{
+      const frame=window.frameElement,outer=window.parent;
+      if(!frame||outer.location.origin!==location.origin)return;
+      const sticky=outer.document.querySelector('.portalSticky'),height=sticky?.getBoundingClientRect().height||0;
+      dialog.style.maxHeight=Math.max(160,outer.innerHeight-height-36)+'px';
+      // Parent uses a content-height iframe; keep the quote inside the phone viewport.
+      outer.requestAnimationFrame(()=>outer.requestAnimationFrame(()=>{
+        if(!dialog.open)return;
+        const top=frame.getBoundingClientRect().top+dialog.getBoundingClientRect().top;
+        outer.scrollBy(0,top-height-18);
+      }));
+    }catch{}
+  }
   function openApproval(){
     const dialog=el('approvalDialog');
-    if(!dialog.open)dialog.showModal();
-    el('approvalTitle').focus();
+    if(batchBlocked())return;
+    if(!dialog.open){dialog.showModal();revealPending=true;}detailState();
+    el('approvalTitle').focus();revealApproval();
   }
   function lockReply(value){
     for(const id of ['approveWork','declineWork'])el(id).disabled=value;
     el('quoteReply').readOnly=value||!!replyAttempt;
   }
   async function refreshApproval(decision){
-    if(!approvalId || deciding || registration)return;
+    if(!approvalId || deciding || registration || (decision&&batchBlocked()))return;
     const writing=!!decision;
     if(writing){
       const reply=el('quoteReply').value.trim();
       if(reply.length>3000){el('approvalStatus').textContent='Enter a message of up to 3,000 characters.';el('quoteReply').focus();return;}
       if(replyAttempt&&(replyAttempt.decision!==decision)){el('approvalStatus').textContent='Check or retry your previous response before sending another.';return;}
-      replyAttempt??={decision,reply,reply_id:replyId||crypto.randomUUID()};deciding=true;
+      replyAttempt??={decision,reply,reply_id:replyId||crypto.randomUUID()};deciding=true;detailState();
     }
-    const seq=++approvalRender,panel=el('approvalPanel'),buttons=el('approvalButtons'),note=el('approvalStatus');
+    const requestedId=approvalId,seq=++approvalRender,panel=el('approvalPanel'),buttons=el('approvalButtons'),note=el('approvalStatus');
     lockReply(true);panel.hidden=false;el('retryApproval').hidden=true;
     if(writing)note.textContent='Saving your response…';
     try{
       const response=await fetch('/api/job-progress',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:decision?'approval-decide':'approval-status',approval_id:approvalId,token,session:window.VectaPortalSignIn?.session(),
+        body:JSON.stringify({action:decision?'approval-decide':'approval-status',approval_id:requestedId,token,session:window.VectaPortalSignIn?.session(),
           ...(writing?{decision,reply:replyAttempt.reply,reply_id:replyAttempt.reply_id}:{})}),
         credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
       const data=await response.json();
       if(!response.ok)throw Object.assign(Error(typeof data.error==='string'?data.error:'Response unavailable. Please retry.'),{status:response.status});
       if(seq!==approvalRender)return;
-      const item=data.approval;panel.dataset.signal=item.status==='approved'?'green':item.status==='declined'?'red':'amber';
-      if(writing){replyAttempt=null;replyId=crypto.randomUUID();el('quoteReply').value='';window.VectaCustomerPortal?.refresh();}
+      const item=data.approval;
+      if(item?.id!==requestedId||(writing&&item.status!==decision))throw Error('Response unavailable. Please retry.');
+      panel.dataset.signal=item.status==='approved'?'green':item.status==='declined'?'red':'amber';
+      if(writing){
+        replyAttempt=null;replyId=crypto.randomUUID();el('quoteReply').value='';
+        window.VectaCustomerPortal?.confirmApproval?.(requestedId,item.status);
+        window.VectaCustomerPortal?.refresh();
+      }
+      if(!writing&&['approved','declined','closed'].includes(item.status)){
+        // A decision may have been committed on another device. Retain the
+        // exact UUID and note only when our own send is still unconfirmed.
+        if(!replyAttempt)el('quoteReply').value='';
+        window.VectaCustomerPortal?.confirmApproval?.(requestedId,item.status);
+      }
       el('approvalMessage').textContent=item.message;
       const estimate=el('approvalEstimate');estimate.hidden=!Number.isInteger(item.estimated_pence);
       estimate.textContent=estimate.hidden?'':'Estimated price including VAT: '+new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(item.estimated_pence/100);
@@ -52,34 +84,37 @@
       buttons.hidden=item.status!=='pending';el('quoteReplyFields').hidden=item.status!=='pending';
       el('openApproval').textContent=item.status==='pending'?'View quote & respond':'View your response';
       if(replyAttempt){el('retryApproval').hidden=false;note.textContent+=' Your previous send is unconfirmed. Retry the same response to check it.';}
+      if(revealPending){revealPending=false;revealApproval();}
       if(writing&&item.status===decision)el('approvalDialog').close();
     }catch(error){
       if(seq!==approvalRender)return;
-      if(writing&&[400,403,404,409,410].includes(error.status)){replyAttempt=null;replyId=null;}
+      if(writing&&[400,403,404,409,410].includes(error.status)){replyAttempt=null;replyId=null;if(buttons.hidden)el('quoteReply').value='';window.VectaCustomerPortal?.refresh();}
       el('retryApproval').hidden=false;note.textContent=error.message;
-    }finally{if(writing)deciding=false;if(seq===approvalRender)lockReply(false);}
+    }finally{if(writing)deciding=false;if(seq===approvalRender)lockReply(false);detailState();}
   }
   {
     el('approvalPanel').hidden=false;el('approvalButtons').hidden=true;el('quoteReplyFields').hidden=true;
     el('approvalStatus').textContent='Loading your workshop message…';
     el('openApproval').hidden=!approvalId;el('openApproval').onclick=openApproval;
+    el('approvalDialog').addEventListener('close',detailState);
     el('approvalDialog').addEventListener('cancel',event=>{if(deciding)event.preventDefault();});
     el('approvalDialog').addEventListener('click',event=>{if(!deciding&&event.target===el('approvalDialog'))el('approvalDialog').close();});
     el('retryApproval').onclick=()=>replyAttempt?refreshApproval(replyAttempt.decision):refreshApproval();
     if(approvalId)openApproval();
     el('approveWork').onclick=()=>refreshApproval('approved');el('declineWork').onclick=()=>refreshApproval('declined');
-    el('quoteReply').oninput=()=>{if(!deciding&&!replyAttempt)replyId=crypto.randomUUID();};
+    el('quoteReply').oninput=()=>{if(!deciding&&!replyAttempt)replyId=crypto.randomUUID();detailState();};
     el('approvalPhotos').onclick=()=>{
+      if(deciding||batchBlocked())return;
       const photo=Array.from(el('workshopPhotoGrid').children).find(card=>approvalPhotos.includes(card.dataset.photoId));
       if(photo){el('approvalDialog').close();photo.scrollIntoView({behavior:'smooth',block:'center'});}
       else el('approvalStatus').textContent='These photos are unavailable. Tap Refresh progress to check again.';
     };
   }
-  window.VectaProgressApproval={open(id){
-    if(deciding)return;
+  window.VectaProgressApproval={reveal:revealApproval,blocksBatch:()=>deciding||!!replyAttempt||!!el('quoteReply').value.trim()||el('approvalDialog').open,open(id){
+    if(deciding||batchBlocked())return;
     if(id!==approvalId){
       if(el('quoteReply').value.trim()||replyAttempt){openApproval();el('approvalStatus').textContent='Send or clear your current reply before opening another quote.';return;}
-      approvalId=id;replyId=crypto.randomUUID();el('approvalMessage').textContent='';el('approvalEstimate').hidden=true;el('approvalTotals').hidden=true;el('approvalButtons').hidden=true;el('quoteReplyFields').hidden=true;
+      approvalId=id;replyId=crypto.randomUUID();el('approvalMessage').textContent='';el('approvalEstimate').hidden=true;el('approvalTotals').hidden=true;el('approvalButtons').hidden=true;el('quoteReplyFields').hidden=true;approvalPhotos=[];el('approvalPhotos').hidden=true;el('approvalStatus').textContent='Loading your workshop message…';
     }
     el('openApproval').hidden=false;openApproval();refreshApproval();
   }};
