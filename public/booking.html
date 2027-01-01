@@ -715,7 +715,7 @@ function bookingMissingRequirements(){
  if(state.step===5&&!['budget','mid_range','oem'].includes(f.parts_preference))missing.push('Go back to Work required and choose your preferred parts.');
  return missing;
 }
-// Keep the submitted review stable until the request reaches an outcome.
+// Keep submitted choices stable until the request reaches an outcome.
 function lockBookingSubmissionControls(){
  if(!bookingSubmitting)return;
  const back=document.getElementById('back'),send=document.getElementById('send'),next=document.getElementById('next');
