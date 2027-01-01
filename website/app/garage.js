@@ -6,6 +6,7 @@
  const phoneAlertSettings=ios?'On iPhone, open Settings → Notifications → VECTA and turn on Allow Notifications.':/android/i.test(navigator.userAgent)?'On Android, open Settings → Notifications → App notifications → VECTA and turn on notifications. If VECTA is missing, allow notifications for Chrome, then open your portal in Chrome and tap the icon beside the web address → Permissions → Notifications → Allow.':'';
  let automaticBooking='';
  let passiveRefreshPending=false,passiveRefreshGeneration=0;
+ let loyaltyRequest=0,loyaltyAccepted=0,loyaltyGeneration=0;
  let session='',garage=null,loyalty=null,challenge='',installPrompt=null,worker=null,currentTab='current',prefill=null,bookingTotal=null,requestedCredit=0,historyVehicle=null,modalVersion=0,selectedCar=0;
  try{session=localStorage.getItem(key)||'';}catch{}
  function enableAccountTabs(enabled){
@@ -111,14 +112,14 @@
   else if(!session)$('signin').hidden=false;
  };
  function message(text,modal=false){$(modal?'modalStatus':'status').textContent=text;}
- async function api(action,body={}){
+ async function api(action,body={},stillCurrent=()=>true){
   const expectedSession=session;
   if(!navigator.onLine)throw Error('Connect to the internet, then try again.');
   const response=await fetch('/api/job-progress',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(45000),body:JSON.stringify({action,session,...body})});
-  const data=await response.json().catch(()=>({}));if(expectedSession&&session!==expectedSession)throw Error('Your sign-in changed. Please reopen your portal.');if(!response.ok){if(response.status===401&&action!=='garage-verify'){session='';try{localStorage.removeItem(key);}catch{}showSignedOut();}throw Object.assign(Error(data.error||'We couldn’t load this. Please try again.'),{status:response.status});}return data;
+  const data=await response.json().catch(()=>({}));if(!stillCurrent())return null;if(expectedSession&&session!==expectedSession)throw Error('Your sign-in changed. Please reopen your portal.');if(!response.ok){if(response.status===401&&action!=='garage-verify'){session='';try{localStorage.removeItem(key);}catch{}showSignedOut();}throw Object.assign(Error(data.error||'We couldn’t load this. Please try again.'),{status:response.status});}return data;
  }
  async function run(button,fn,{modal=false,modalGuard=null}={}){if(button?.disabled)return;if(button)button.disabled=true;message('',modal);try{await fn();}catch(error){const inModal=modal&&(modalGuard===null||modalGuard===modalVersion&&$('modal').open);message(error.name==='TimeoutError'?'This is taking longer than expected. Please try again.':error.message,inModal);}finally{if(button)button.disabled=false;}}
- function showSignedOut(){ passiveRefreshPending=false;passiveRefreshGeneration++;automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;selectedCar=0;renderPortalHero();loyalty=null;prefill=null;bookingTotal=null;requestedCredit=0;bookingLayout(false);$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='Up to 5%';$('loyaltyLabel').textContent='Back on eligible paid work. Tyres earn 2.5%.';$('viewLoyalty').textContent='Sign in';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
+ function showSignedOut(){ loyaltyGeneration++;loyaltyAccepted=++loyaltyRequest;passiveRefreshPending=false;passiveRefreshGeneration++;automaticBooking='';$('bookingList').replaceChildren();selectTab('current');enableAccountTabs(false);$('noBooking').hidden=true;$('currentBookings').hidden=true;$('currentBooking').hidden=true;bookingFrame.removeAttribute('src');garage=null;selectedCar=0;renderPortalHero();loyalty=null;prefill=null;bookingTotal=null;requestedCredit=0;bookingLayout(false);$('viewLoyalty').hidden=false;$('loyaltyAmount').textContent='Up to 5%';$('loyaltyLabel').textContent='Back on eligible paid work. Tyres earn 2.5%.';$('viewLoyalty').textContent='Sign in';$('accountFooter').hidden=true;$('bookingFrame').removeAttribute('src');$('bookingHost').hidden=true;$('signedin').hidden=true;$('signin').hidden=false;$('modal').close();for(const id of ['vehicleGrid','bookingCars','historyCars','rewardsContent','documentCars','vehicleDocuments','suggestions','modalBody'])$(id).replaceChildren();resetAccess();}
  const date=value=>value&&/^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):'Add date';
  function plate(reg){return '<span class="plate">'+esc(reg)+'</span>';}
  function carArt(vehicle){const studio=window.VectaVehicleImage?.studioPhotoFor?.(vehicle.registration);if(studio)return '<div class="carArt"><img src="'+studio+'" alt="Green Nissan Qashqai" loading="lazy"></div>';const url=vehicle.image_url;return '<div class="carArt"><img src="'+esc(url||'/app/car-placeholder.svg')+'" alt="'+esc(url?vehicle.vehicle_data?.vehicle||'Your vehicle':'Vehicle illustration')+'"'+(url?' data-vehicle-image data-vehicle-crop="tight" data-vehicle-logo="separate" data-registration="'+esc(vehicle.registration)+'" data-colour="'+esc(vehicle.colour||vehicle.vehicle_data?.colour||'')+'"':'')+' loading="lazy">'+(!url?'<small>Illustration</small>':'')+'</div>';}
@@ -162,7 +163,7 @@
   $('suggestions').innerHTML=garage.suggestions?.length?'<p class="small">Cars from your verified booking history — add the ones you still look after:</p>'+garage.suggestions.map(v=>'<button class="quiet" data-suggest="'+esc(v.registration)+'">＋ '+esc(v.registration)+'</button>').join(''):'';
   selectedCar=Math.min(selectedCar,Math.max(0,garage.vehicles.length-1));$('carDots').innerHTML=garage.vehicles.map((v,i)=>'<button aria-label="Show '+esc(v.registration)+'" data-car-index="'+i+'"></button>').join('');requestAnimationFrame(()=>{const card=$('vehicleGrid').children[selectedCar];if(card)$('vehicleGrid').scrollLeft=card.offsetLeft-$('vehicleGrid').children[0].offsetLeft;carouselState();});renderPortalHero();mountImages();
  }
- async function refresh(){garage=await api('garage-status');render();renderLoyalty();await refreshLoyalty().catch(()=>{if(!garage||loyalty)return;$('loyaltyAmount').textContent='—';$('loyaltyLabel').textContent='Balance unavailable';});}
+ async function refresh(){const fresh=await api('garage-status');if(garage&&garage.email!==fresh.email){loyaltyGeneration++;loyaltyAccepted=++loyaltyRequest;loyalty=null;requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';$('rewardsContent')?.replaceChildren();}garage=fresh;render();renderLoyalty();await refreshLoyalty().catch(()=>{if(!garage||loyalty)return;$('loyaltyAmount').textContent='—';$('loyaltyLabel').textContent='Balance unavailable';});}
  function selectTab(name){currentTab=name;for(const view of document.querySelectorAll('.view'))view.hidden=view.id!=='view-'+name;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);if(b.dataset.tab===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});renderPortalHero();}
  async function tab(name){if(!garage)return;const changed=currentTab!==name;selectTab(name);$('viewLoyalty').hidden=name==='rewards';renderLoyalty();if(changed){window.scrollTo?.({top:0,behavior:'instant'});if(name==='garage')requestAnimationFrame(()=>{const grid=$('vehicleGrid'),first=grid.children[0],selected=grid.children[selectedCar];if(first&&selected)grid.scrollLeft=selected.offsetLeft-first.offsetLeft;carouselState();});}if(name==='current'&&passiveRefreshPending)await passiveResume();if(name==='documents')await documentsPage();if(name==='rewards')await rewards();if(name==='book'&&!prefill&&garage.vehicles.length===1)await startBooking(garage.vehicles[0].id);}
  function carouselState(){if(currentTab!=='garage')return;const grid=$('vehicleGrid'),width=grid.clientWidth+18;selectedCar=Math.max(0,Math.min((garage?.vehicles.length||1)-1,Math.round(grid.scrollLeft/width)));$('carouselLabel').textContent=garage?.vehicles.length>1?'Swipe to change cars · '+(selectedCar+1)+' of '+garage.vehicles.length:'Your car, at a glance';$('previousCar').disabled=selectedCar===0;$('nextCar').disabled=selectedCar>=(garage?.vehicles.length||1)-1;document.querySelectorAll('[data-car-index]').forEach((b,i)=>{b.classList.toggle('active',i===selectedCar);b.setAttribute('aria-pressed',String(i===selectedCar));});renderPortalHero();}
@@ -406,7 +407,7 @@
    return;
   }
   const pending=loyalty?.pending_bookings||[];
-  if(pending.length){
+  if(pending.length&&!loyalty?.earned_bonus_pence){
    $('loyaltyAmount').textContent=money(pending.reduce((total,b)=>total+b.bonus_pence,0));
    $('loyaltyLabel').textContent='Pending invoice payment';
    return;
@@ -415,14 +416,28 @@
   $('loyaltyLabel').textContent=loyalty?'Bonus earned':'Checking balance…';
  }
  async function refreshLoyalty(){
-  const data=await api('garage-rewards');loyalty=data;renderLoyalty();renderPortalHero();return data;
+  const request=++loyaltyRequest,expectedSession=session,expectedAccount=garage?.email,generation=loyaltyGeneration;
+  if(!expectedSession||!expectedAccount)return loyalty;
+  const stillCurrent=()=>Boolean(garage&&session===expectedSession&&garage.email===expectedAccount&&loyaltyGeneration===generation);
+  let data;
+  try{data=await api('garage-rewards',{expected_account_email:expectedAccount},stillCurrent);}
+  catch(error){if(!stillCurrent()&&error.status!==401)return loyalty;if(stillCurrent()&&request<loyaltyAccepted&&error.status!==401)return loyalty;throw error;}
+  if(!stillCurrent()||request<loyaltyAccepted)return loyalty;
+  const amount=value=>Number.isSafeInteger(value)&&value>=0;
+  if((data?.account_email!==undefined&&data.account_email!==expectedAccount)||(expectedSession==='cookie'&&data?.account_email!==expectedAccount))throw Error('Your sign-in changed. Please reopen your portal.');
+  if(!data||!amount(data.earned_bonus_pence)||!amount(data.paid_spend_pence)||typeof data.redemption_enabled!=='boolean'||(data.redemption_enabled&&!amount(data.available_pence))||!Array.isArray(data.payments)||!Array.isArray(data.pending_bookings))throw Error('We couldn’t load this. Please try again.');
+  loyaltyAccepted=request;loyalty=data;
+  // A genuinely newer balance may fall. Discard only an over-limit draft, never clamp it silently.
+  if(requestedCredit&&(!data.redemption_enabled||requestedCredit>data.available_pence)){requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';}
+  renderLoyalty();renderPortalHero();renderRewards(data);return data;
  }
- async function rewards(){
-  const data=await refreshLoyalty();
+ async function rewards(){await refreshLoyalty();}
+ function renderRewards(data){
+  if(!$('rewardsContent'))return; // Older cached portal HTML.
   const pending=data.pending_bookings||[];
   const pendingCards=pending.map(b=>'<section class="rewardHero"><span class="loyaltyRate">BOOKING BONUS</span><div class="rewardScore">'+esc(money(b.bonus_pence))+'</div><p>'+(b.basis==='after_credit'?'If '+esc(money(b.credit_pence))+' credit is applied. ':b.basis==='before_credit'?'Before any credit is used. ':'')+'Available when your invoice is paid.</p><small>'+esc(b.registration)+' · '+esc(date(b.date))+'</small></section>').join('');
   const earned='<section class="rewardHero"><span class="loyaltyRate">UP TO 5% BACK</span><small>2.5% on tyres</small><div class="rewardScore">'+esc(money(data.redemption_enabled?data.available_pence:data.earned_bonus_pence))+'</div><p>'+(data.redemption_enabled?'Available to spend':'Total loyalty bonus earned')+'</p><p class="small">'+esc(loyaltyNote(data))+'</p><div class="loyaltySpend"><small>Paid spending included</small><strong>'+esc(money(data.paid_spend_pence))+'</strong></div></section>';
-  $('rewardsContent').innerHTML=pendingCards+(pending.length&&!data.earned_bonus_pence&&!data.redemption_enabled?'':earned)+'<section class="panel"><h2>How your bonus adds up</h2><p>£100 on tyres earns £2.50. £100 on other eligible work earns £5.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
+  $('rewardsContent').innerHTML=(pending.length&&!data.earned_bonus_pence&&!data.redemption_enabled?'':earned)+pendingCards+'<section class="panel"><h2>How your bonus adds up</h2><p>£100 on tyres earns £2.50. £100 on other eligible work earns £5.</p><p class="small">'+esc(data.terms)+'</p></section><section class="panel"><h2>Your bonus history</h2>'+(data.payments.length?data.payments.map(payment=>'<article class="loyaltyPayment"><div>'+plate(payment.registration)+'<p>'+esc(date(payment.paid_on))+' · Invoice '+esc(payment.invoice_number||'record')+'</p></div><div><strong>+'+esc(money(payment.bonus_pence))+'</strong><small>From '+esc(money(payment.spend_pence))+' paid</small></div></article>').join(''):'<p>Your paid bookings will appear here when they earn a bonus.</p>')+'</section>';
  }
 
  const rewardsLanding=new URLSearchParams(window.location?.search).get('tab')==='rewards';
