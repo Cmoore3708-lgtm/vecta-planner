@@ -424,8 +424,8 @@
   catch(error){if(!stillCurrent()&&error.status!==401)return loyalty;if(stillCurrent()&&request<loyaltyAccepted&&error.status!==401)return loyalty;throw error;}
   if(!stillCurrent()||request<loyaltyAccepted)return loyalty;
   const amount=value=>Number.isSafeInteger(value)&&value>=0;
-  if((data?.account_email!==undefined&&data.account_email!==expectedAccount)||(expectedSession==='cookie'&&data?.account_email!==expectedAccount))throw Error('Your sign-in changed. Please reopen your portal.');
-  if(!data||!amount(data.earned_bonus_pence)||!amount(data.paid_spend_pence)||typeof data.redemption_enabled!=='boolean'||(data.redemption_enabled&&!amount(data.available_pence))||!Array.isArray(data.payments)||!Array.isArray(data.pending_bookings))throw Error('We couldn’t load this. Please try again.');
+  if(data?.account_email!==undefined&&data.account_email!==expectedAccount)throw Error('Your sign-in changed. Please reopen your portal.');
+  if((expectedSession==='cookie'&&data?.account_email===undefined)||!data||!amount(data.earned_bonus_pence)||!amount(data.paid_spend_pence)||typeof data.redemption_enabled!=='boolean'||(data.redemption_enabled&&!amount(data.available_pence))||!Array.isArray(data.payments)||!Array.isArray(data.pending_bookings))throw Error('We couldn’t load this. Please try again.');
   loyaltyAccepted=request;loyalty=data;
   // A genuinely newer balance may fall. Discard only an over-limit draft, never clamp it silently.
   if(requestedCredit&&(!data.redemption_enabled||requestedCredit>data.available_pence)){requestedCredit=0;const field=$('bookingCreditAmount');if(field)field.value='';}
