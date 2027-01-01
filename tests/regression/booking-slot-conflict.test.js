@@ -8,11 +8,11 @@ test('only an unavailable date returns a booking to fresh dates; contact, collec
  const state={step:5,form:{appointment_date:'2027-01-05',appointment_time:'08:00',technician:'Chris',customer_name:'Test',completion_deadline:'15:30',job_types:['MOT']}},b={};
  let refreshed=0, focused=0, priceResets=0, alertText='';
  let body={code:'BOOKING_DATE_UNAVAILABLE',error:'That date has gone.'};
- const ctx={state,servicePricing:{reset(){priceResets++;}},bookingSubmitting:false,document:{getElementById:id=>id==='send'?b:{focus(){focused++;}}},valid:()=>true,fullServiceSelected:()=>false,estimateHours:()=>1,bookingTotal:()=>({pence:6900}),crypto,AbortSignal,fetch:async()=>Response.json(body,{status:409}),fetchAvailability:async()=>{refreshed++;},render(){},alert:t=>alertText=t,liveServiceQuote(){},serviceExtraSelection(){},serviceExtraKind(){},brakeFluidChoice(){},estimateCost(){},serviceEngineSize(){},hasTyreAdvisory(){},isNevosEligibleVehicle(){},motOnlyBooking:()=>true};
+ const ctx={state,servicePricing:{reset(){priceResets++;}},bookingSubmitting:false,document:{getElementById:id=>id==='send'?b:{focus(){focused++;}},querySelector:()=>null,querySelectorAll:()=>[]},esc:String,brakeFluidReviewHtml:()=>'',tyreReviewHtml:()=>'',valid:()=>true,fullServiceSelected:()=>false,estimateHours:()=>1,bookingTotal:()=>({pence:6900}),crypto,AbortSignal,fetch:async()=>Response.json(body,{status:409}),fetchAvailability:async()=>{refreshed++;},render(){},alert:t=>alertText=t,liveServiceQuote(){},serviceExtraSelection(){},serviceExtraKind(){},brakeFluidChoice(){},estimateCost(){},serviceEngineSize(){},hasTyreAdvisory(){},isNevosEligibleVehicle(){},motOnlyBooking:()=>true};
  ctx.state.form.work_required='';
  vm.createContext(ctx);
  // The actual page functions are evaluated without timers, telemetry or an external backend.
- vm.runInContext('let bookingSubmission;async '+fn('sendBookingRequest')+'\n'+fn('clearBookingDate').split('\n')[0]+'\nasync '+fn('submit'),ctx);
+ vm.runInContext('let bookingSubmission;'+fn('lockBookingSubmissionControls')+'\n'+fn('bookingConfirmationSummaryHtml')+'\nasync '+fn('sendBookingRequest')+'\n'+fn('clearBookingDate').split('\n')[0]+'\nasync '+fn('submit'),ctx);
  await ctx.submit();
  assert.equal(state.step,3);
  assert.equal(state.form.appointment_date,'');assert.equal(state.form.appointment_time,'');assert.equal(state.form.technician,'');

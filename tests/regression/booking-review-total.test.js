@@ -217,8 +217,9 @@ test('a delayed service quote cannot show an engine estimate or a partial MOT an
 test('receipt shows the booking reward before the install link and handles outstanding prices',()=>{
  const c=browser({job_types:['Other']});
  assert.match(c.bookingBonusContent(590),/£5.90/);
- assert.match(html,/receiptBonus=bookingBonusContent\(d.bonus_pence\?\?submittedBonus\)/);
- assert.match(html,/bookingConfirmationSummaryHtml\(\)\}\$\{bookingReceiptDateHtml[^\n]*?bookingReceiptActionsHtml[^\n]*?receiptLoyaltyHtml/);
+ assert.match(html,/receiptBonus=bookingBonusContent\(d.bonus_pence\?\?submittedBonus,receiptForm\)/);
+ assert.match(html,/receiptSummary=bookingConfirmationSummaryHtml\(\);let d=await sendBookingRequest/);
+ assert.match(html,/receiptSummary\}\$\{bookingReceiptDateHtml[^\n]*?bookingReceiptActionsHtml[^\n]*?receiptLoyaltyHtml/);
  assert.doesNotMatch(html,/Booking reference:/);
  assert.match(html,/Install the app \(optional\)/);
  assert.doesNotMatch(html,/showReceiptCalendarPrompt/);

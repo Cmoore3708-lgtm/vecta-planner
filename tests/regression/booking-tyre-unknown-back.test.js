@@ -18,7 +18,7 @@ test('unknown tyre size clears previous size, brand and price, permits continuat
 test('all five booking steps retain a Back button, including direct registration entry and invalid initial forms',()=>{
  for(const step of [1,2,3,4,5])for(const valid of [true,false]){
   const {document}=parseHTML('<div id="actions"></div>');let renders=0;
-  const state={step,lookup:'idle',form:{job_types:['Tyres']}},window={location:{href:''}},c={document,state,window,haynesState:{status:'idle'},todayTracking:{current:()=>({status:'idle'})},directBooking:true,bookingMissingRequirements:()=>[],valid:()=>valid,render:()=>renders++,submit(){}};vm.createContext(c);load('renderActions',c);c.renderActions();
+  const state={step,lookup:'idle',form:{job_types:['Tyres']}},window={location:{href:''}},c={document,state,window,bookingSubmitting:false,haynesState:{status:'idle'},todayTracking:{current:()=>({status:'idle'})},directBooking:true,bookingMissingRequirements:()=>[],valid:()=>valid,render:()=>renders++,submit(){}};vm.createContext(c);load('lockBookingSubmissionControls',c);load('renderActions',c);c.renderActions();
   const back=document.querySelector('#back');assert.equal(document.getElementById('actions').firstElementChild,back);assert.equal(back.textContent,'Back');back.click();
   if(step===1){assert.equal(window.location.href,'/');assert.equal(state.step,1);}else{assert.equal(state.step,step-1);assert.equal(renders,1);}
  }
@@ -35,8 +35,8 @@ test('photo help offers camera, upload and unknown buttons and an accessible rea
 test('final review defaults to Budget and requires a serious-repair choice only when booking more than a standalone MOT',()=>{
  for(const types of [['Service'],['MOT'],['Other'],['Tyres'],['MOT','Service']]){
  const {document}=parseHTML('<div id="actions"></div>');let submissions=0;
- const c={document,servicePriceState:{status:'unavailable'},guidePricesLoading:false,state:{step:5,form:{job_types:types,parts_range:'',parts_preference:'',serious_repair_choice:''}},bookingMissingRequirements:()=>[],submit:()=>submissions++};vm.createContext(c);
- for(const name of ['partsRangeHtml','seriousRepairChoiceHtml','motOnlyBooking','valid','renderActions'])load(name,c);
+ const c={document,bookingSubmitting:false,servicePriceState:{status:'unavailable'},guidePricesLoading:false,state:{step:5,form:{job_types:types,parts_range:'',parts_preference:'',serious_repair_choice:''}},bookingMissingRequirements:()=>[],submit:()=>submissions++};vm.createContext(c);
+ for(const name of ['partsRangeHtml','seriousRepairChoiceHtml','motOnlyBooking','valid','lockBookingSubmissionControls','renderActions'])load(name,c);
  assert.equal((c.partsRangeHtml().match(/type="radio"/g)||[]).length,3);assert.equal(parseHTML(c.partsRangeHtml()).document.querySelector('[checked]').value,'budget');assert.doesNotMatch(c.seriousRepairChoiceHtml(),/checked/);
  c.renderActions();assert.equal(document.getElementById('send').disabled,types.join()!=='MOT');
  c.state.form.parts_preference='mid_range';c.renderActions();assert.equal(document.getElementById('send').disabled,types.join()!=='MOT');
