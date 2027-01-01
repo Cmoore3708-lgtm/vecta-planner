@@ -63,7 +63,7 @@ test('new portal script works with an older cached HTML shell lacking the artwor
  vm.runInNewContext(fs.readFileSync('public/app/garage.js','utf8'),{
   document,window:{addEventListener(){}},navigator:{onLine:true,userAgent:'test'},
   matchMedia:()=>({matches:false}),localStorage:{getItem:()=> 'session'},requestAnimationFrame:fn=>fn(),
-  URL,URLSearchParams,AbortSignal,fetch:async(url,options)=>({ok:true,json:async()=>JSON.parse(options.body).action==='garage-status'?{vehicles:[vehicle]}:{active:true,earned_bonus_pence:1250}}),
+  URL,URLSearchParams,AbortSignal,fetch:async(url,options)=>({ok:true,json:async()=>JSON.parse(options.body).action==='garage-status'?{email:'owner@example.invalid',vehicles:[vehicle]}:{account_email:'owner@example.invalid',active:true,redemption_enabled:false,earned_bonus_pence:1250,paid_spend_pence:25000,pending_bookings:[],payments:[],terms:'5%'}}),
  });
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal($('status').textContent,'');
