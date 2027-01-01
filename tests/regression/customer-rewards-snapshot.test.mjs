@@ -49,7 +49,7 @@ test('genuinely lower available balance replaces prior state and clears only an 
 test('literal cookie session cannot accept another account or missing account response',async()=>{
  const {context:c,reads,painted}=harness();
  let p=c.refresh();reads[0].release(reward(9999,9999,'b@example.invalid'));await assert.rejects(p,/sign-in changed/);assert.equal(c.loyalty,null);
- p=c.refresh();const absent=reward(9999);delete absent.account_email;reads[1].release(absent);await assert.rejects(p,/sign-in changed/);assert.equal(painted.length,0);
+ p=c.refresh();const absent=reward(9999);delete absent.account_email;reads[1].release(absent);await assert.rejects(p,/load this/);assert.equal(painted.length,0);
 });
 test('older 401 still signs out the same session, but not a switched account with the same cookie sentinel',async()=>{
  const h=harness(),c=h.context;
