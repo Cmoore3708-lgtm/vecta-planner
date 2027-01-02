@@ -157,6 +157,33 @@ test('service reminder follows the nearest active booking, rescheduling and comp
  assert.equal(garageServiceSchedule({...vehicle,service_due:'2027-03-01'},[booked],options).service_due,'2027-03-01');
  assert.equal(garageReminderItems([{...vehicle,...schedule}],{now}).some(item=>item.label==='Annual service'),false,'a booked service does not request another booking');
 });
+test('annual service mileage uses the exact completed service sheet and Vecta 12,000-mile interval',async()=>{
+ const sheet=(visit=job,mileage='50000',overrides={})=>({id:'service:'+vehicle.registration+':'+visit.id,value:{html:'<div>Completed paperwork</div>',registration:vehicle.registration,job_id:visit.id,sheet_type:'service',mileage,...overrides}});
+ const snapshot=async(jobs,rows,car=vehicle)=>{const {db,writes}=database({jobs,workshop_settings:rows,customer_garage_vehicles:[car]});const result=(await garageSnapshot(db,account,{now})).vehicles[0];assert.deepEqual(writes,[]);return result;};
+ const booked={...job,id:randomUUID(),status:'booked',booking_date:'2026-11-20',mileage:80000};
+ const actual={...job,mileage:41000};
+ let result=await snapshot([actual],[sheet()]);assert.equal(result.service_due,'2027-11-14');assert.equal(result.service_due_mileage,62000);
+ result=await snapshot([actual,booked],[sheet(),sheet(booked,'80000')]);assert.equal(result.service_due,'2026-11-20');assert.equal(result.service_booked,true);assert.equal(result.service_due_mileage,62000);
+ result=await snapshot([actual],[sheet()],{...vehicle,service_due:'2027-03-01'});assert.equal(result.service_due_mileage,null);
+ for(const mileage of ['',null,'0','-100','50000.5','50000 km','2000001',true,{},'1e5','50000,'])assert.equal((await snapshot([actual],[sheet(actual,mileage)])).service_due_mileage,null);
+ assert.equal((await snapshot([actual],[])).service_due_mileage,null,'booking mileage is not service mileage');
+ assert.equal((await snapshot([actual],[sheet(actual,'50000',{registration:'XY99ZZZ'})])).service_due_mileage,null);
+ assert.equal((await snapshot([actual],[sheet(actual,'50000',{job_id:randomUUID()})])).service_due_mileage,null);
+ assert.equal((await snapshot([actual],[sheet(actual,'50000',{sheet_type:'safety'})])).service_due_mileage,null);
+ assert.equal((await snapshot([actual],[sheet(actual,'50000',{html:''})])).service_due_mileage,null);
+ for(const job_type of ['Interim Service','Major Service','6 month safety service','DPF service','Internal Service','On-Site Service','Full Service || Interim Service'])assert.equal((await snapshot([{...actual,job_type}],[sheet()])).service_due_mileage,null);
+ assert.equal((await snapshot([{...actual,job_type:'MOT || Full Service'}],[sheet()])).service_due_mileage,62000);
+ const latest={...actual,id:randomUUID(),booking_date:'2026-11-15'};
+ assert.equal((await snapshot([latest,actual],[sheet()])).service_due_mileage,null,'never use another visit’s mileage');
+ assert.equal((await snapshot([latest,actual],[sheet(),sheet(latest,'53000')])).service_due_mileage,65000);
+ assert.equal((await snapshot([{...latest,status:'cancelled'},actual],[sheet(),sheet(latest,'53000')])).service_due_mileage,62000);
+ assert.equal((await snapshot([{...actual,customer_email:'someone@example.com'}],[sheet()])).service_due_mileage,null);
+ const foreign={...latest,customer_email:'someone@example.com'};
+ assert.equal((await snapshot([foreign,actual],[sheet(foreign,'90000'),sheet()])).service_due_mileage,62000);
+ const {db}=database({jobs:[actual],workshop_settings:[sheet()]});
+ const failed=async(path,options)=>{if(path.includes('id=eq.service%3A'))throw Error('paperwork unavailable');return db(path,options);};
+ result=(await garageSnapshot(failed,account,{now})).vehicles[0];assert.equal(result.service_due,'2027-11-14');assert.equal(result.service_due_mileage,null);
+});
 test('automatic service date survives preference saves and updates when the booking changes',async()=>{
  const {db,tables,session}=signedDatabase({jobs:[{...job,status:'booked',booking_date:'2026-11-20'}]});
  let status=await customerGarageAction(db,{action:'garage-status',session},{now});assert.equal(status.vehicles[0].service_due,'2026-11-20');
