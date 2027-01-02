@@ -41,3 +41,20 @@ test('real Haynes menu format includes unrelated inspection offers and OEM refer
   assert.equal(interval(result([...rows,'Unspecified variable service'],1,step*2-500)),null);
  }
 });
+
+test('captured menu rejects unproven paths, stale choices, wrong country and ambiguous menus',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {confirmedHaynesMenuInterval,haynesMenuInterval,savedHaynesMenuInterval}=await import('../../lib/haynes-service-interval.js');
+ const rows=JSON.parse(readFileSync('tests/fixtures/haynes/uk-9000-mile-guided-menu.json','utf8')),terminal=rows[3];
+ const read=async r=>({status:'MATCHED',result:rows[r.menuChoices.length].result});
+ const evidence=await confirmedHaynesMenuInterval(terminal.result,terminal.request,read);assert.equal(evidence.interval,9000);
+ assert.equal(savedHaynesMenuInterval(evidence,'AB12CDE',15000),9000);
+ const tamper=async(i,patch)=>confirmedHaynesMenuInterval(terminal.result,terminal.request,async r=>({status:'MATCHED',result:{...rows[r.menuChoices.length].result,...(r.menuChoices.length===i?patch:{})}}));
+ assert.equal(await tamper(1,{resetFrom:0}),null);assert.equal(await tamper(0,{source:'unknown'}),null);
+ assert.equal(await tamper(2,{vehicle:{...rows[2].result.vehicle,typeId:'t_2'}}),null);
+ assert.equal(await tamper(2,{menu:{...rows[2].result.menu,options:rows[2].result.menu.options.map(o=>o.id===terminal.request.menuChoices[2].option?{...o,label:'Belgium'}:o)}}),null);
+ assert.equal(await confirmedHaynesMenuInterval(terminal.result,terminal.request,async()=>undefined),null);
+ assert.equal(haynesMenuInterval({...terminal.result.menu,options:terminal.result.menu.options.slice(3,5)}),null);
+ assert.equal(haynesMenuInterval({...terminal.result.menu,options:[...terminal.result.menu.options,{id:'ho_'+'9'.repeat(24),label:'Flexible oil service'}]}),null);
+ assert.equal(haynesMenuInterval({...terminal.result.menu,options:terminal.result.menu.options.map((o,i)=>i===4?{...o,label:'18,000 miles/18 months'}:o)}),null);
+});

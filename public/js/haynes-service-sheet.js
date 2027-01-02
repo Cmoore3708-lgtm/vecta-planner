@@ -39,6 +39,28 @@ function serviceReply(jobId,query){
  }
  return pending;
 }
+// Advance only the unambiguous UK normal-service and country controls.
+// A range is a navigation choice, not a country selection: the following
+// menu must actually contain the exact United Kingdom option. Leave service
+// type, fixed/Longlife, special usage and unknown choices to the mechanic.
+function automaticServiceMenuChoice(menu,scope){
+ const options=Array.isArray(menu?.options)?menu.options:[],label=String(menu?.label||'').trim();
+ const normal=options.filter(o=>/^Normal conditions(?:\s*\(United Kingdom\))?$/i.test(o.label.trim())||scope==='full'&&/^Standard interval,\s*Normal conditions\s*\(United Kingdom\)$/i.test(o.label.trim()));
+ if(normal.length===1)return normal[0];
+ if(scope!=='full')return null;
+ if(/^Service options$/i.test(label)){
+  const uk=options.filter(o=>/^United Kingdom$/i.test(o.label.trim()));return uk.length===1?uk[0]:null;
+ }
+ if(/^Service options\s*—\s*choose an option range$/i.test(label)){
+  const groups=options.map(o=>({option:o,match:o.label.match(/^(\d+)\s*[–-]\s*(\d+):\s*([A-Za-z].*?)\s+…\s+.+$/)}));
+  if(groups.length<2||groups.some(g=>!g.match))return null;
+  const compare=(a,b)=>a.localeCompare(b,'en-GB',{sensitivity:'base'});
+  if(groups.some((g,i)=>Number(g.match[2])<Number(g.match[1])||i===0&&Number(g.match[1])!==1||i>0&&(Number(g.match[1])!==Number(groups[i-1].match[2])+1||compare(groups[i-1].match[3],g.match[3])>=0)))return null;
+  const candidates=groups.filter(g=>compare(g.match[3],'United Kingdom')<=0);
+  return candidates.at(-1)?.option||null;
+ }
+ return null;
+}
 const serviceQuery=(registration,current,period='',system='',guided=true,choices=[])=>new URLSearchParams({haynes:'service',reg:registration,mileage:String(current),period:guided?'':period,system:guided?'':system,scheduleMode:'choose',menuFlow:guided?'guided':'',menuChoices:JSON.stringify(choices)});
 
 // Service sheets retain their own schedule and recommendation rules.
@@ -897,8 +919,8 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    if(data.kind==='menu_choice') {
     const repeatedNormal=menuChoices.some(c=>c.menu===data.menu.id);
     menuChoices=menuChoices.slice(0,data.resetFrom);panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));
-    const normal=data.menu.options.filter(o=>/^Normal conditions(?:\s*\(United Kingdom\))?$/i.test(o.label.trim()));
-    if(normal.length===1&&!repeatedNormal){menuChoices.push({menu:data.menu.id,option:normal[0].id});panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));period='';system='';return load();}
+    const normal=automaticServiceMenuChoice(data.menu,scope);
+    if(normal&&!repeatedNormal){menuChoices.push({menu:data.menu.id,option:normal.id});panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));period='';system='';return load();}
     status.textContent='HaynesPro needs a selection to continue.';
     body.innerHTML='<label class="ssHaynesSelect">'+esc(data.menu.label)+'<select data-next-menu aria-label="'+esc(data.menu.label)+'"><option value="">Choose an option…</option>'+data.menu.options.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+'</option>').join('')+'</select></label>';
     body.querySelector('[data-next-menu]').onchange=e=>{if(!e.target.value)return;menuChoices.push({menu:data.menu.id,option:e.target.value});panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));period='';system='';load();};return;

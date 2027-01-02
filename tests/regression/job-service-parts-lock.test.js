@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import handler from '../../lib/haynes-service-proxy.js';
-import {haynesServiceInterval} from '../../lib/haynes-service-interval.js';
+import fs from 'node:fs';
+import {haynesServiceInterval,savedHaynesMenuInterval} from '../../lib/haynes-service-interval.js';
 
 const fixtureDb='https://fixture.invalid',registration='AB12CDE',auth='Basic '+Buffer.from('manager:test-only').toString('base64');
 const menu={id:'hm_'+'a'.repeat(24),label:'Conditions',options:[{id:'ho_'+'b'.repeat(24),label:'Normal conditions'}]};
@@ -14,6 +15,7 @@ function fixture(t){
   if(!url.startsWith(fixtureDb)){
    const {request}=JSON.parse(options.body);supplier.push(request);
    if(state.offline)return Response.json({status:'OFFLINE'});
+   if(state.menuReplies){const found=state.menuReplies.find(row=>JSON.stringify(row.request.menuChoices)===JSON.stringify(request.menuChoices));return Response.json(found?{status:'MATCHED',result:found.result}:{status:'UNAVAILABLE'});}
    const base={vehicle:{registration:request.registration,make:'Fixture',model:'Example',variant:'1.6',typeId:'t_1'},mileage:request.mileage,menuFlow:'guided'};
    const schedule=state.schedule||{period:'mp_1',schedule:'Normal service',periods:[{id:'mp_1',label:'60,000 miles/48 months'}]};
    const result=request.menuChoices.length?{...base,...schedule,parts:state.missing?[]:[request.mileage>=55000?'Air filter':'Oil filter']}:{...base,kind:'menu_choice',menu};
@@ -75,4 +77,22 @@ test('the existing guided Haynes lookup saves the exact selected interval for th
  const record=rows.get('job_service_parts:fixture-job:'+registration+':full');assert.equal(haynesServiceInterval(record.value,registration,50000),18000);
  assert.equal(haynesServiceInterval(record.value,registration,51000),null);
  assert.equal((await ask({saved_only:'1'})).pinned,true);assert.equal(supplier.length,1);
+});
+
+test('real UK 9,000-mile menu is captured before a failed parts sheet, and is exact-visit scoped',async t=>{
+ const {ask,supplier,rows,state}=fixture(t);
+ state.menuReplies=JSON.parse(fs.readFileSync('tests/fixtures/haynes/uk-9000-mile-guided-menu.json','utf8'));
+ for(const row of state.menuReplies){
+  const r=await ask({mileage:'15000',scheduleMode:'choose',menuChoices:JSON.stringify(row.request.menuChoices)});
+  assert.equal(r.result.kind,row.result.kind);
+ }
+ const evidence=rows.get('job_service_interval:fixture-job:'+registration+':full');assert.ok(evidence);
+ assert.equal(savedHaynesMenuInterval(evidence.value,registration,15000,'fixture-job'),9000);
+ assert.equal(savedHaynesMenuInterval(evidence.value,registration,15001),null);
+ assert.equal(savedHaynesMenuInterval(evidence.value,'XY99ZZZ',15000),null);
+ assert.equal(rows.has('job_service_parts:fixture-job:'+registration+':full'),false);
+ assert.equal(supplier.length,5,'one real-shaped relay response per choice, no extra supplier requests');
+ const final=state.menuReplies[3];
+ await ask({job:'another-visit',mileage:'15000',scheduleMode:'choose',menuChoices:JSON.stringify(final.request.menuChoices)});
+ assert.equal(rows.has('job_service_interval:another-visit:'+registration+':full'),false,'cannot reuse a path from another job');
 });
