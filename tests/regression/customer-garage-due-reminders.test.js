@@ -79,14 +79,15 @@ test('automatic annual service date uses only finished or truly booked annual se
  assert.deepEqual(garageReminderItems(snapshot.vehicles,{now,bookingRows:[full]}).map(item=>item.label),['MOT']);
 });
 
-test('recognized legacy annual choices keep historical dates but generic Service cannot suppress a new reminder',async()=>{
+test('recognized legacy annual choices keep historical dates but generic or historical EV Service cannot suppress a new reminder',async()=>{
  const car={...vehicle,service_due:null};
- for(const name of ['Full Service','Annual Service','Minor Service','Small Service','Major Service','EV Major Service','EV Servicing','EV Annual Service','Service']){
+ for(const name of ['Full Service','Annual Service','Minor Service','Small Service','Major Service','EV Major Service','EV Servicing','EV Annual Service','Service','EV Service']){
   const previous=makeJob(name,'Historical service',{status:'completed',archived:true,booking_date:day(now,-358)});
-  const {db}=memoryDb([previous,makeJob('Service','New booking of unspecified kind')],car);const snapshot=await garageSnapshot(db,account,{now});
+  const {db}=memoryDb([previous,makeJob('Service','New booking of unspecified kind'),makeJob('EV Service','New EV booking of unspecified kind')],car);const snapshot=await garageSnapshot(db,account,{now});
   assert.equal(snapshot.vehicles[0].service_due,day(now,7),name);assert.equal(snapshot.vehicles[0].service_booked,false,name);
+  assert.deepEqual(garageReminderItems(snapshot.vehicles,{now,bookingRows:[previous,makeJob('EV Service','Unspecified booking')]}).map(item=>item.label),['MOT','Annual service'],name);
  }
- for(const name of ['Internal Service','On-Site Service','Interim Service','Oil & Filter Change','DPF Service','Six Month Safety Service','Service || Interim Service']){
+ for(const name of ['Internal Service','On-Site Service','Interim Service','Oil & Filter Change','DPF Service','Six Month Safety Service','Service || Interim Service','EV Service || Interim Service']){
   const {db}=memoryDb([makeJob(name,'Nonannual',{status:'completed',booking_date:day(now,-358)})],car);const snapshot=await garageSnapshot(db,account,{now});
   assert.equal(snapshot.vehicles[0].service_due,null,name);
  }
