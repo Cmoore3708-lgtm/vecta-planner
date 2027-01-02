@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('public/app/garage.js','utf8');
 const runSource=source.slice(source.indexOf(' async function run('),source.indexOf(' function showSignedOut('));
+const mileageSource=source.slice(source.indexOf(' function annualServiceMileage('),source.indexOf(' function dueClass('));
 const detailsSource=source.slice(source.indexOf(' function details('),source.indexOf(' async function insuranceImage('));
 
 function harness(){
@@ -21,7 +22,7 @@ function harness(){
   refresh:async()=>{}
  };
  vm.createContext(context);
- vm.runInContext(runSource+'\n'+detailsSource,context);
+ vm.runInContext(runSource+'\n'+mileageSource+'\n'+detailsSource,context);
  return {cars,dialog,messages,requests,open:id=>context.details(id),
   close:()=>{dialog.open=false;context.modalVersion++;},
   draft:value=>{form.nickname=value;},current:()=>form.nickname,

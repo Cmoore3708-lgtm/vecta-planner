@@ -7,13 +7,19 @@ const js=fs.readFileSync('public/app/garage.js','utf8');
 const fn=(start,next)=>js.slice(js.indexOf(start),js.indexOf(next,js.indexOf(start)+1));
 test('missing dates are actual controls while saved dates and SORN are not placeholders',()=>{
  const c={date:x=>x||'Add date',esc:x=>String(x),plate:x=>x,carArt:()=>'',dueClass:()=>''};
- vm.runInNewContext(fn('function carCard(','function mountImages('),c);
+ vm.runInNewContext(fn('function annualServiceMileage(','function dueClass(')+'\n'+fn('function carCard(','function mountImages('),c);
  const vehicle={id:'one',registration:'QA12ABC',vehicle_data:{},service_automatic:true};
  const page=car=>parseHTML(c.carCard(car)).document;
  assert.deepEqual([...page(vehicle).querySelectorAll('[data-due-field]')].map(x=>[x.tagName,x.dataset.dueField]),[['BUTTON','mot'],['BUTTON','tax'],['BUTTON','service']]);
  assert.equal(page(vehicle).querySelector('[data-insurance-date]').tagName,'BUTTON');
  const saved=page({...vehicle,vehicle_data:{tax_status:'SORN'},mot_due:'2027-02-01',service_due:'2027-01-05',service_booked:true});
  assert.equal(saved.querySelectorAll('[data-due-field]').length,0);assert.match(saved.toString(),/SORN/);
+ const annual=page({...vehicle,service_due:'2027-01-05',service_due_mileage:62000});
+ assert.match(annual.querySelector('.serviceMileageDue').textContent,/or 62,000 miles/);assert.equal(annual.querySelector('.serviceMileageNote').textContent,'Whichever comes first');
+ const booked=page({...vehicle,service_due:'2027-01-05',service_booked:true,service_due_mileage:62000});
+ assert.match(booked.querySelector('.serviceMileageDue').textContent,/Due at 62,000 miles/);assert.equal(booked.querySelector('.serviceMileageNote'),null);
+ assert.equal(page({...vehicle,service_automatic:false,service_due:'2027-01-05',service_due_mileage:62000}).querySelector('.serviceMileageDue'),null);
+
 });
 test('documents show and retry failure in-place without dropping loaded invoices or paging cursor',async()=>{
  const {document}=parseHTML('<html><body><div id="documentCars"></div><div id="vehicleDocuments"></div></body></html>');
