@@ -29,3 +29,15 @@ test('schedule must be exact source, selected system, vehicle, visit mileage and
  for(const patch of [{source:'GSF'},{vehicle:{...good.vehicle,registration:'XY99ZZZ'}},{vehicle:{...good.vehicle,typeId:''}},{vehicle:{...good.vehicle,source:'Unknown'}},{mileage:50000},{system:''},{period:'mp_999'},{schedule:'30,000 miles/36 months'},{fetchedAt:'bad'},{parts:[]},{periods:[...good.periods,{...good.periods[0]}]}])assert.equal(haynesServiceInterval({...good,...patch},vehicle.registration,51000),null,JSON.stringify(patch));
  assert.equal(interval(good,52000),null);
 });
+
+test('real Haynes menu format includes unrelated inspection offers and OEM references',()=>{
+ const inspectionOffers=['Special offer: Pre-checks before periodical inspection','Special offer: Summer holiday inspection','Special offer: Winter inspection'];
+ for(const [step,months,count] of [[18000,12,13],[12500,12,20],[10000,12,26],[24000,24,10]]){
+  const rows=Array.from({length:count},(_,i)=>`${((i+1)*step).toLocaleString('en-GB')} miles/${(i+1)*months} months`);
+  const selected=rows[1];
+  const data=result([...rows,...inspectionOffers],1,step*2-500,{schedule:selected+' (OE: 01 04 00 06)'});
+  assert.equal(interval(data),step);
+  assert.equal(interval(result([...rows,...inspectionOffers],count,step*2-500)),null);
+  assert.equal(interval(result([...rows,'Unspecified variable service'],1,step*2-500)),null);
+ }
+});
