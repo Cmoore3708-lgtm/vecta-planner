@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {haynesServiceInterval} from '../../lib/haynes-service-interval.js';
+import {serviceResult} from '../../lib/haynes-service.js';
+const vehicle={registration:'AB12CDE',typeId:'t_1',make:'Fixture',model:'Example',variant:'Engine',fetchedAt:'2026-11-14T10:00:00Z'};
+const result=(labels,index=1,mileage=51000,overrides={})=>serviceResult({vehicle,mileage,system:'ms_1',period:'mp_'+(index+1),schedule:labels[index],periods:labels.map((label,i)=>({id:'mp_'+(i+1),label})),parts:['Oil filter'],...overrides},{registration:vehicle.registration,mileage});
+const interval=(data,mileage=data.mileage)=>haynesServiceInterval(data,vehicle.registration,mileage);
+test('chosen Haynes service milestones are not recurring mileage values',()=>{
+ for(const [step,months] of [[6000,6],[10000,12],[12500,12],[18000,12],[21000,24]]){
+  const labels=[1,2,3,4,5].map(i=>`${(step*i).toLocaleString('en-GB')} miles/${months*i} months`);
+  assert.equal(interval(result(labels,2,step*3-300)),step);
+  assert.equal(interval(result(labels,2,step*3)),step);
+ }
+ assert.equal(interval(result(['18,000 miles/12 months','36,000 miles/24 months','54,000 miles/36 months'],1,37000)),18000);
+});
+test('an explicitly recurring mileage is usable without interpreting it as an absolute odometer',()=>{
+ assert.equal(interval(result(['Every 18,000 miles / 12 months'],0)),18000);
+ assert.equal(interval(result(['Every 9,000 miles'],0)),9000);
+});
+test('a selected milestone exactly completed at its odometer has the next explicit mileage even if spacing changes',()=>{
+ assert.equal(interval(result(['12,000 miles/12 months','36,000 miles/24 months','48,000 miles/36 months'],0,12000)),24000);
+ assert.equal(interval(result(['12,000 miles/12 months','36,000 miles/24 months','48,000 miles/36 months'],1,35000)),null);
+});
+test('no guessed interval from a single cumulative milestone, partial, conditional or ambiguous menu',()=>{
+ for(const labels of [['60,000 miles/48 months'],['60,000 miles/48 months','90,000 miles/72 months'],['Oil service'],['Up to 18,000 miles/24 months'],['Every 18,000 km/12 months'],['Every 18,000 miles (severe use)'],['Every 18,000 miles','Every 12,000 miles'],['12,000 miles/12 months','24,000 miles/12 months','36,000 miles/24 months'],['12,000 miles/12 months','12,000 miles/24 months','24,000 miles/36 months'],['0 miles'],['Every 100,001 miles']])assert.equal(interval(result(labels,0)),null,JSON.stringify(labels));
+});
+test('schedule must be exact source, selected system, vehicle, visit mileage and period',()=>{
+ const good=result(['10,000 miles/12 months','20,000 miles/24 months','30,000 miles/36 months']);
+ for(const patch of [{source:'GSF'},{vehicle:{...good.vehicle,registration:'XY99ZZZ'}},{vehicle:{...good.vehicle,typeId:''}},{vehicle:{...good.vehicle,source:'Unknown'}},{mileage:50000},{system:''},{period:'mp_999'},{schedule:'30,000 miles/36 months'},{fetchedAt:'bad'},{parts:[]},{periods:[...good.periods,{...good.periods[0]}]}])assert.equal(haynesServiceInterval({...good,...patch},vehicle.registration,51000),null,JSON.stringify(patch));
+ assert.equal(interval(good,52000),null);
+});
