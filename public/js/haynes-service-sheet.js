@@ -621,6 +621,29 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
  const jobId=sheet.getAttribute('data-job-id'),signed=sheet.dataset.mechanicSigned==='true';
+ // Keep the printable threshold alongside the existing next service date.
+ // Do not change signed historical paperwork or guess the odometer.
+ let serviceDueProof=null;
+ function showServiceDueMileage(current,reply){
+  if(!full||signed)return;
+  const summary=sheet.querySelector('.ssDueSummary');if(!summary)return;
+  let cell=summary.querySelector('.ssDueMileage');
+  if(!cell){cell=document.createElement('div');cell.className='ssDueMileage';cell.innerHTML='<b>Next service mileage</b><span></span>';summary.appendChild(cell);}
+  if(serviceDueProof?.mileage!==current)serviceDueProof=null;
+  if(current&&reply?.service_interval_mileage===current&&reply.service_interval_registration===registration&&reply.service_interval_job===jobId&&Number.isSafeInteger(reply.service_interval_miles)&&reply.service_interval_miles>=1000&&reply.service_interval_miles<=100000)serviceDueProof={mileage:current,interval:reply.service_interval_miles};
+  const value=cell.querySelector('span');
+  value.textContent=current?(current+(serviceDueProof?.interval??12000)).toLocaleString('en-GB')+' miles'+(serviceDueProof?'':' (default)'):'Not recorded';
+  cell.dataset.serviceMileage=String(current||'');cell.dataset.serviceInterval=String(current?(serviceDueProof?.interval??12000):'');cell.dataset.serviceIntervalSource=current?(serviceDueProof?'HaynesPro':'default'):'';
+ }
+ showServiceDueMileage(mileage(sheet));
+ if(full&&!signed)sheet.querySelector('.ssMileageEntry')?.addEventListener('input',()=>showServiceDueMileage(mileage(sheet)));
+ if(full&&!signed&&jobId)sheet.vectaRefreshServiceDueMileage=async()=>{
+  const current=mileage(sheet);if(!current)return;
+  const shared=await readSharedJobSnapshot(new URLSearchParams({haynes:'service',job:jobId,reg:registration,sheet:'full'}));
+  if(sheet.isConnected&&mileage(sheet)===current)showServiceDueMileage(current,shared);
+ };
+
+
  let paperworkRecommendationsRun=0,paperworkSchedule=null;
  function renderPaperworkRecommendations(data){
   if(!jobId||!sheet.isConnected)return;
@@ -908,6 +931,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    const d=!current?await readSharedJobSnapshot(query):await serviceReply(jobId,query);
    if(!d)throw Error('UNAVAILABLE');
    if(run!==sequence||!sheet.isConnected||mileage(sheet)!==current)return;
+   showServiceDueMileage(current,d);
    if(!current&&d.status==='NOT_FOUND'){status.textContent='Enter the current mileage to download service requirements.';return;}
    if(d.status!=='MATCHED')throw Error(d.status);
    const data=d.result;if(data.vehicle.registration!==registration||(!d.pinned&&data.mileage!==current))throw Error('MISMATCH');
@@ -953,7 +977,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   const run=sequence;
   const query=new URLSearchParams({haynes:'service',job:jobId,reg:registration,sheet:scope});
   const shared=await readSharedJobSnapshot(query);
-  if(!sheet.isConnected||manualRefresh||run!==sequence||!shared?.pinned||shared.result?.vehicle?.registration!==registration||!Array.isArray(shared.result.parts))return;
+  if(!sheet.isConnected||manualRefresh||run!==sequence)return;
+  showServiceDueMileage(mileage(sheet),shared);
+  if(!shared?.pinned||shared.result?.vehicle?.registration!==registration||!Array.isArray(shared.result.parts))return;
   const latest=shared.result;
   if(!archived&&JSON.stringify(latest)===JSON.stringify(locked))return;
   locked=latest;rememberJobSnapshot(partsKey,locked);

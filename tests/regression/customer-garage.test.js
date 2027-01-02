@@ -376,3 +376,9 @@ test('the insurance date action changes only the selected owned car’s renewal 
  assert.deepEqual(await update(''),{ok:true,insurance_due:null});
  assert.deepEqual(tables.customer_garage_vehicles,[{...own,insurance_due:null},other]);
 });
+
+test('customer PDF extracts the saved due mileage clearly rather than recomputing it',async()=>{
+ const record={html:'<div class="servicePrint"><div class="ssDueSummary"><div><b>Next service due</b><input value="15/11/2027"></div><div class="ssDueMileage"><b>Next service mileage</b><span>24,000 miles</span></div></div></div>',registration:'ZZ00AAA'};
+ const sections=serviceSheetSections(record);assert.ok(sections.some(section=>section.lines.includes('Next service mileage: 24,000 miles')));
+ const pdf=await customerServicePdf(record);assert.ok(pdf.length>1000);
+});

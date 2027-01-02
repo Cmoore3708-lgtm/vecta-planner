@@ -60,10 +60,11 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
    window.app={jobs:[${JSON.stringify(row)}]};
    const reg='WW77 WWW';
    const schedule={vehicle:{registration:reg,vehicle:'BMW 120d M Sport'},mileage:123456,menuFlow:'guided',period:'mp_1',periods:[{id:'mp_1',label:'120,000 miles'}],parts:['Oil filter','Air filter','Fuel filter'],conditions:'Normal',additional:['Check manufacturer replacement history','Renew timing belt at 130,000 miles'],oil:[]};
-   window.fetch=async url=>({json:async()=>String(url).includes('supabase-config')?{haynesServiceTest:true}:{status:'MATCHED',result:String(url).includes('haynes=service')?schedule:{registration:reg,selected:0,oil:[{specification:'5W-30 BMW Longlife-04',capacity:'5.2 L'}]}}});
+   window.fetch=async url=>({json:async()=>String(url).includes('supabase-config')?{haynesServiceTest:true}:{status:'MATCHED',result:String(url).includes('haynes=service')?schedule:{registration:reg,selected:0,oil:[{specification:'5W-30 BMW Longlife-04',capacity:'5.2 L'}]},service_interval_miles:18000,service_interval_mileage:123456,service_interval_registration:reg,service_interval_job:'example-full'}});
    await initHaynesServiceSheet(sheet,'WW77 WWW','service');
    for(let i=0;i<40&&(!sheet.querySelector('.ssHaynesParts')||!sheet.querySelector('.ssTimingRenewal[data-evidence]'));i++)await new Promise(r=>setTimeout(r,10));
    if(!sheet.querySelector('.ssTimingRenewal')?.textContent.includes('130,000 miles')||sheet.querySelector('.ssFooter')?.previousElementSibling!==sheet.querySelector('.ssTimingRenewal')||!sheet.querySelector('.ssHaynesParts')?.textContent.includes('Fuel filter')||!sheet.querySelector('.ssEngineOilSummary')?.textContent.includes('5.2 L'))return false;
+   if(sheet.querySelector('.ssDueMileage span')?.textContent!=='141,456 miles')return false;
    const steering=sheet.querySelector('.ssPowerSteeringFluid button');
    if(!steering||steering.getAttribute('aria-checked')!=='false')return false;
    steering.click();
@@ -137,7 +138,7 @@ test('Full Service Mini Valet and road/advisory ticks align on screen and on one
      return style.backgroundImage.includes(table.matches('.ssTyreMeasure')?'tyre.webp':'brake.webp')
       && imageTop>=table.rows[0].getBoundingClientRect().height && imageTop+height*size<=height;
     });
-    const datesAligned=Math.abs(box('.ssDueSummary').left-box('.ssDueSummary>div:first-child').left)<=2&&box('.ssDueSummary>div:last-child').right<box('.ssDueSummary').right-20;
+    const datesAligned=Math.abs(box('.ssDueSummary').left-box('.ssDueSummary>div:first-child').left)<=2&&box('.ssDueSummary>div:nth-child(3)').right<box('.ssDueSummary').right-20&&box('.ssDueMileage').left>=box('.ssDueSummary>div:nth-child(3)').right-1&&box('.ssDueMileage').right<=box('.ssDueSummary').right+1&&q('.ssDueMileage span').textContent==='141,456 miles'&&q('.ssDueMileage').scrollWidth<=q('.ssDueMileage').clientWidth+1;
     const bands=[...sheet.querySelectorAll('.ssHealthBand')].map(el=>el.getBoundingClientRect());
     const scoreRows=bands.every((rect,i)=>!i||(rect.top>=bands[i-1].bottom-1&&Math.abs(rect.left-bands[0].left)<1));
     const tyreTitle=q('.ssTyreMeasure').previousElementSibling;
