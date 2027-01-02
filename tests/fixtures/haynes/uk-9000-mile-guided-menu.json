@@ -1,0 +1,558 @@
+[
+  {
+    "request": {
+      "period": "",
+      "mileage": 15000,
+      "menuFlow": "guided",
+      "menuChoices": [],
+      "registration": "AB12CDE",
+      "scheduleMode": "choose"
+    },
+    "result": {
+      "kind": "menu_choice",
+      "menuFlow": "guided",
+      "menu": {
+        "id": "hm_c78e03174efe7d881914e6e9",
+        "label": "Maintenance schedule",
+        "options": [
+          {
+            "id": "ho_751fad5613b4b59e3b4c7a7c",
+            "label": "Standard interval, Normal conditions (United Kingdom)"
+          },
+          {
+            "id": "ho_d23870f664ffc30efde198d9",
+            "label": "Additional procedures, Standard interval, Severe conditions (United Kingdom)"
+          }
+        ]
+      },
+      "resetFrom": 0,
+      "period": "",
+      "source": "HaynesPro",
+      "vehicle": {
+        "registration": "AB12CDE",
+        "source": "HaynesPro",
+        "typeId": "t_1",
+        "make": "Fixture",
+        "model": "Example",
+        "variant": "Engine",
+        "fetchedAt": "2027-01-02T08:01:30.565Z"
+      },
+      "mileage": 15000,
+      "fetchedAt": "2027-01-02T08:01:30.565Z"
+    }
+  },
+  {
+    "request": {
+      "period": "",
+      "mileage": 15000,
+      "menuFlow": "guided",
+      "menuChoices": [
+        {
+          "menu": "hm_c78e03174efe7d881914e6e9",
+          "option": "ho_751fad5613b4b59e3b4c7a7c"
+        }
+      ],
+      "registration": "AB12CDE",
+      "scheduleMode": "choose"
+    },
+    "result": {
+      "kind": "menu_choice",
+      "menuFlow": "guided",
+      "menu": {
+        "id": "hm_a1bd20b0f0657fb56aaf911e",
+        "label": "Service options — choose an option range",
+        "options": [
+          {
+            "id": "ho_1bd625654e537888cbba5d07",
+            "label": "1–50: Afghanistan … Comoros"
+          },
+          {
+            "id": "ho_6aaa81adbaba9867579bdab8",
+            "label": "51–100: Congo - Brazzaville … Hong Kong SAR China"
+          },
+          {
+            "id": "ho_e84874c5addecc6e3f590489",
+            "label": "101–150: Hungary … Myanmar (Burma)"
+          },
+          {
+            "id": "ho_3b4b2915aaa4b2d226541676",
+            "label": "151–200: Namibia … South Korea"
+          },
+          {
+            "id": "ho_c060775b80748ada7055ae14",
+            "label": "201–250: South Sudan … Åland Islands"
+          }
+        ]
+      },
+      "resetFrom": 1,
+      "period": "",
+      "source": "HaynesPro",
+      "vehicle": {
+        "registration": "AB12CDE",
+        "source": "HaynesPro",
+        "typeId": "t_1",
+        "make": "Fixture",
+        "model": "Example",
+        "variant": "Engine",
+        "fetchedAt": "2027-01-02T08:02:10.590Z"
+      },
+      "mileage": 15000,
+      "fetchedAt": "2027-01-02T08:02:10.590Z"
+    }
+  },
+  {
+    "request": {
+      "period": "",
+      "mileage": 15000,
+      "menuFlow": "guided",
+      "menuChoices": [
+        {
+          "menu": "hm_c78e03174efe7d881914e6e9",
+          "option": "ho_751fad5613b4b59e3b4c7a7c"
+        },
+        {
+          "menu": "hm_a1bd20b0f0657fb56aaf911e",
+          "option": "ho_c060775b80748ada7055ae14"
+        }
+      ],
+      "registration": "AB12CDE",
+      "scheduleMode": "choose"
+    },
+    "result": {
+      "kind": "menu_choice",
+      "menuFlow": "guided",
+      "menu": {
+        "id": "hm_05c6f24d34f33710ac0ad85f",
+        "label": "Service options",
+        "options": [
+          {
+            "id": "ho_8d6f6533a293edf2b4b08e2d",
+            "label": "South Sudan"
+          },
+          {
+            "id": "ho_925ba78fee0195754c13a3ae",
+            "label": "Spain"
+          },
+          {
+            "id": "ho_60deb6a765e9f5d8978b5fa2",
+            "label": "Sri Lanka"
+          },
+          {
+            "id": "ho_2b4538ac2feecc9722588d0a",
+            "label": "St. Barthélemy"
+          },
+          {
+            "id": "ho_ff92e99d70ab02850b5581f2",
+            "label": "St. Helena"
+          },
+          {
+            "id": "ho_1f1b1b62e7617eab0b98f3a5",
+            "label": "St. Kitts & Nevis"
+          },
+          {
+            "id": "ho_629ae4f7da78ef23abca1787",
+            "label": "St. Lucia"
+          },
+          {
+            "id": "ho_489df4741958b8182609f9df",
+            "label": "St. Martin"
+          },
+          {
+            "id": "ho_df644d9f0c1e6b6d7889bed3",
+            "label": "St. Pierre & Miquelon"
+          },
+          {
+            "id": "ho_fa93990368eaae26b5aea6b9",
+            "label": "St. Vincent & Grenadines"
+          },
+          {
+            "id": "ho_8d912064af1dcb8290d33964",
+            "label": "Sudan"
+          },
+          {
+            "id": "ho_4cdf8f15c8b3f4be5fe36a0e",
+            "label": "Suriname"
+          },
+          {
+            "id": "ho_70ce47dc5e1945d3dbe10005",
+            "label": "Svalbard & Jan Mayen"
+          },
+          {
+            "id": "ho_bcaeadb77763e565d3c04f59",
+            "label": "Sweden"
+          },
+          {
+            "id": "ho_68a9d74318221bff325ec103",
+            "label": "Switzerland"
+          },
+          {
+            "id": "ho_7cb2bf968999f97df7ebadc7",
+            "label": "Syria"
+          },
+          {
+            "id": "ho_1ea90b38c8821ffe3fdc22af",
+            "label": "São Tomé & Príncipe"
+          },
+          {
+            "id": "ho_efbec4f87329146ad9eea16b",
+            "label": "Taiwan"
+          },
+          {
+            "id": "ho_9764702ff53c989fa03f0a5d",
+            "label": "Tajikistan"
+          },
+          {
+            "id": "ho_f725fd8bdb10eb7b2701d88d",
+            "label": "Tanzania"
+          },
+          {
+            "id": "ho_f559e153bead92c26a0d8d1f",
+            "label": "Thailand"
+          },
+          {
+            "id": "ho_4ef37b41bd2d328937b511fd",
+            "label": "Timor-Leste"
+          },
+          {
+            "id": "ho_0d3d2a8cddfa1df71678d3ac",
+            "label": "Togo"
+          },
+          {
+            "id": "ho_dca354a4165331f9e7bceb3d",
+            "label": "Tokelau"
+          },
+          {
+            "id": "ho_81b68d53bfc50bc4d6efb102",
+            "label": "Tonga"
+          },
+          {
+            "id": "ho_fec09e83ee00cbf42bad93e8",
+            "label": "Trinidad & Tobago"
+          },
+          {
+            "id": "ho_309d46702cad416b8d3b7ea9",
+            "label": "Tunisia"
+          },
+          {
+            "id": "ho_03065ccf25b17484609631f0",
+            "label": "Turkey"
+          },
+          {
+            "id": "ho_7cb2a24d053ecf28a1bfadb0",
+            "label": "Turkmenistan"
+          },
+          {
+            "id": "ho_b28baaa4d321843b29701508",
+            "label": "Turks & Caicos Islands"
+          },
+          {
+            "id": "ho_1c9a65c82fb8bba5f657625d",
+            "label": "Tuvalu"
+          },
+          {
+            "id": "ho_a0e96ec1e60b5e1da49132b4",
+            "label": "U.S. Outlying Islands"
+          },
+          {
+            "id": "ho_9725088427fcb2f96eb4407f",
+            "label": "U.S. Virgin Islands"
+          },
+          {
+            "id": "ho_392d4eb9a9550811a091eb6e",
+            "label": "Uganda"
+          },
+          {
+            "id": "ho_6a7c283885e3e6e2919e3a65",
+            "label": "Ukraine"
+          },
+          {
+            "id": "ho_ae5d84275d02a94a42ddb6e8",
+            "label": "United Arab Emirates"
+          },
+          {
+            "id": "ho_e9123dd0ecb14e731027d915",
+            "label": "United Kingdom"
+          },
+          {
+            "id": "ho_65c2f62134dd2c0549aba1d0",
+            "label": "United States"
+          },
+          {
+            "id": "ho_ed9d6c5e0ea383af4bddf6be",
+            "label": "Uruguay"
+          },
+          {
+            "id": "ho_81863c1f1b3a42e9ed56eb59",
+            "label": "Uzbekistan"
+          },
+          {
+            "id": "ho_7860766725fa620e8deb1499",
+            "label": "Vanuatu"
+          },
+          {
+            "id": "ho_a6eb99a2ae1373c2c89f1425",
+            "label": "Vatican City"
+          },
+          {
+            "id": "ho_30f63f8093c1c68529ab93c0",
+            "label": "Venezuela"
+          },
+          {
+            "id": "ho_a769a6c6d5f9130f6d8ff060",
+            "label": "Vietnam"
+          },
+          {
+            "id": "ho_30d9c7ba576d5f84b9ffb96f",
+            "label": "Wallis & Futuna"
+          },
+          {
+            "id": "ho_4bcd36521498e0f9a28d2faf",
+            "label": "Western Sahara"
+          },
+          {
+            "id": "ho_f555a2b6b3aea02804c3ea0f",
+            "label": "Yemen"
+          },
+          {
+            "id": "ho_9e5ecf12e48556acc43ff2f7",
+            "label": "Zambia"
+          },
+          {
+            "id": "ho_9f0bf313604963b7f64bc68d",
+            "label": "Zimbabwe"
+          },
+          {
+            "id": "ho_916762f4f51e46e23ea97775",
+            "label": "Åland Islands"
+          }
+        ]
+      },
+      "resetFrom": 2,
+      "period": "",
+      "source": "HaynesPro",
+      "vehicle": {
+        "registration": "AB12CDE",
+        "source": "HaynesPro",
+        "typeId": "t_1",
+        "make": "Fixture",
+        "model": "Example",
+        "variant": "Engine",
+        "fetchedAt": "2027-01-02T08:02:31.842Z"
+      },
+      "mileage": 15000,
+      "fetchedAt": "2027-01-02T08:02:31.842Z"
+    }
+  },
+  {
+    "request": {
+      "period": "",
+      "mileage": 15000,
+      "menuFlow": "guided",
+      "menuChoices": [
+        {
+          "menu": "hm_c78e03174efe7d881914e6e9",
+          "option": "ho_751fad5613b4b59e3b4c7a7c"
+        },
+        {
+          "menu": "hm_a1bd20b0f0657fb56aaf911e",
+          "option": "ho_c060775b80748ada7055ae14"
+        },
+        {
+          "menu": "hm_05c6f24d34f33710ac0ad85f",
+          "option": "ho_e9123dd0ecb14e731027d915"
+        }
+      ],
+      "registration": "AB12CDE",
+      "scheduleMode": "choose"
+    },
+    "result": {
+      "kind": "menu_choice",
+      "menuFlow": "guided",
+      "menu": {
+        "id": "hm_5ecdd9f16d6b253e4365dd80",
+        "label": "Service type / interval",
+        "options": [
+          {
+            "id": "ho_a30fa572d149bf60ff8accb1",
+            "label": "Special offer: Winter inspection"
+          },
+          {
+            "id": "ho_9d09ef6891645b0cc1dc9b6f",
+            "label": "Special offer: Summer holiday inspection"
+          },
+          {
+            "id": "ho_30c0492440a9d9b6a591d8db",
+            "label": "Special offer: Pre-checks before periodical inspection"
+          },
+          {
+            "id": "ho_01be27e4a8614bde1da5f46d",
+            "label": "9,000 miles/12 months"
+          },
+          {
+            "id": "ho_d7e72d907ce65b8c96b0e253",
+            "label": "18,000 miles/24 months"
+          },
+          {
+            "id": "ho_33266b283f642e63cff7f74e",
+            "label": "27,000 miles/36 months"
+          },
+          {
+            "id": "ho_af7f4a2054911217a1709d16",
+            "label": "36,000 miles/48 months"
+          },
+          {
+            "id": "ho_7cf59e003c7c79017afd742c",
+            "label": "45,000 miles/60 months"
+          },
+          {
+            "id": "ho_208d4b54d86038fdbf0a6d2f",
+            "label": "54,000 miles/72 months"
+          },
+          {
+            "id": "ho_9feb975c9885cb5517bae7d6",
+            "label": "63,000 miles/84 months"
+          },
+          {
+            "id": "ho_6b854eb379785458bdc55978",
+            "label": "72,000 miles/96 months"
+          },
+          {
+            "id": "ho_a7ae3d8325978af677ac6551",
+            "label": "81,000 miles/108 months"
+          },
+          {
+            "id": "ho_0d36eab0483a8dc11997ac5e",
+            "label": "90,000 miles/120 months"
+          },
+          {
+            "id": "ho_f09bb45562d4c34c748fa83e",
+            "label": "99,000 miles/132 months"
+          },
+          {
+            "id": "ho_6472e18c9635d174d35a222f",
+            "label": "108,000 miles/144 months"
+          },
+          {
+            "id": "ho_f0cb008e4e17edc1dd00b400",
+            "label": "117,000 miles/156 months"
+          },
+          {
+            "id": "ho_34363a3d0c9f334d8a29704a",
+            "label": "126,000 miles/168 months"
+          },
+          {
+            "id": "ho_25f11c078eaf90850b01398e",
+            "label": "135,000 miles/180 months"
+          },
+          {
+            "id": "ho_8af272c6b74de4a29f2aac70",
+            "label": "144,000 miles/192 months"
+          },
+          {
+            "id": "ho_429de46551e90b6d1b3940d1",
+            "label": "153,000 miles/204 months"
+          },
+          {
+            "id": "ho_48cd444726ec5a1db4b4bc43",
+            "label": "162,000 miles/216 months"
+          },
+          {
+            "id": "ho_3cd87de80fcbbf7755313790",
+            "label": "171,000 miles/228 months"
+          },
+          {
+            "id": "ho_27c93b65fed24d4792e19970",
+            "label": "180,000 miles/240 months"
+          },
+          {
+            "id": "ho_6fadfda379f5b86df7c041a8",
+            "label": "189,000 miles/252 months"
+          },
+          {
+            "id": "ho_6f3eaa69bca3c344125f8203",
+            "label": "198,000 miles/264 months"
+          },
+          {
+            "id": "ho_a10f8517c1be22d804a4a887",
+            "label": "207,000 miles/276 months"
+          },
+          {
+            "id": "ho_ce69972ebd00aa01bafdcc06",
+            "label": "216,000 miles/288 months"
+          },
+          {
+            "id": "ho_9767d41bf45ffa0b7f3afbd6",
+            "label": "225,000 miles/300 months"
+          },
+          {
+            "id": "ho_484c197f08518690bd8c01d9",
+            "label": "234,000 miles/312 months"
+          },
+          {
+            "id": "ho_0cd9e54fe05cb76894a87e8d",
+            "label": "243,000 miles/324 months"
+          }
+        ]
+      },
+      "resetFrom": 3,
+      "period": "",
+      "source": "HaynesPro",
+      "vehicle": {
+        "registration": "AB12CDE",
+        "source": "HaynesPro",
+        "typeId": "t_1",
+        "make": "Fixture",
+        "model": "Example",
+        "variant": "Engine",
+        "fetchedAt": "2027-01-02T08:02:57.901Z"
+      },
+      "mileage": 15000,
+      "fetchedAt": "2027-01-02T08:02:57.901Z"
+    }
+  },
+  {
+    "request": {
+      "period": "",
+      "mileage": 15000,
+      "menuFlow": "guided",
+      "menuChoices": [
+        {
+          "menu": "hm_c78e03174efe7d881914e6e9",
+          "option": "ho_751fad5613b4b59e3b4c7a7c"
+        },
+        {
+          "menu": "hm_a1bd20b0f0657fb56aaf911e",
+          "option": "ho_c060775b80748ada7055ae14"
+        },
+        {
+          "menu": "hm_05c6f24d34f33710ac0ad85f",
+          "option": "ho_e9123dd0ecb14e731027d915"
+        },
+        {
+          "menu": "hm_5ecdd9f16d6b253e4365dd80",
+          "option": "ho_d7e72d907ce65b8c96b0e253"
+        }
+      ],
+      "registration": "AB12CDE",
+      "scheduleMode": "choose"
+    },
+    "result": {
+      "kind": "manual_step",
+      "menuFlow": "guided",
+      "period": "",
+      "source": "HaynesPro",
+      "vehicle": {
+        "registration": "AB12CDE",
+        "source": "HaynesPro",
+        "typeId": "t_1",
+        "make": "Fixture",
+        "model": "Example",
+        "variant": "Engine",
+        "fetchedAt": "2027-01-02T08:03:33.345Z"
+      },
+      "mileage": 15000,
+      "fetchedAt": "2027-01-02T08:03:33.345Z",
+      "message": "Haynes did not expose a supported next maintenance choice. Open the Haynes page to check the next control."
+    }
+  }
+]

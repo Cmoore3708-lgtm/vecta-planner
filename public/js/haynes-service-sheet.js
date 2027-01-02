@@ -39,6 +39,28 @@ function serviceReply(jobId,query){
  }
  return pending;
 }
+// Advance only the unambiguous UK normal-service and country controls.
+// A range is a navigation choice, not a country selection: the following
+// menu must actually contain the exact United Kingdom option. Leave service
+// type, fixed/Longlife, special usage and unknown choices to the mechanic.
+function automaticServiceMenuChoice(menu,scope){
+ const options=Array.isArray(menu?.options)?menu.options:[],label=String(menu?.label||'').trim();
+ const normal=options.filter(o=>/^Normal conditions(?:\s*\(United Kingdom\))?$/i.test(o.label.trim())||scope==='full'&&/^Standard interval,\s*Normal conditions\s*\(United Kingdom\)$/i.test(o.label.trim()));
+ if(normal.length===1)return normal[0];
+ if(scope!=='full')return null;
+ if(/^Service options$/i.test(label)){
+  const uk=options.filter(o=>/^United Kingdom$/i.test(o.label.trim()));return uk.length===1?uk[0]:null;
+ }
+ if(/^Service options\s*—\s*choose an option range$/i.test(label)){
+  const groups=options.map(o=>({option:o,match:o.label.match(/^(\d+)\s*[–-]\s*(\d+):\s*([A-Za-z].*?)\s+…\s+.+$/)}));
+  if(groups.length<2||groups.some(g=>!g.match))return null;
+  const compare=(a,b)=>a.localeCompare(b,'en-GB',{sensitivity:'base'});
+  if(groups.some((g,i)=>Number(g.match[2])<Number(g.match[1])||i===0&&Number(g.match[1])!==1||i>0&&(Number(g.match[1])!==Number(groups[i-1].match[2])+1||compare(groups[i-1].match[3],g.match[3])>=0)))return null;
+  const candidates=groups.filter(g=>compare(g.match[3],'United Kingdom')<=0);
+  return candidates.at(-1)?.option||null;
+ }
+ return null;
+}
 const serviceQuery=(registration,current,period='',system='',guided=true,choices=[])=>new URLSearchParams({haynes:'service',reg:registration,mileage:String(current),period:guided?'':period,system:guided?'':system,scheduleMode:'choose',menuFlow:guided?'guided':'',menuChoices:JSON.stringify(choices)});
 
 // Service sheets retain their own schedule and recommendation rules.
@@ -599,6 +621,29 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
  updateSummary();
  sheet.addEventListener('input',event=>{if(Array.from(oilFields()).slice(0,2).includes(event.target))updateSummary();});
  const jobId=sheet.getAttribute('data-job-id'),signed=sheet.dataset.mechanicSigned==='true';
+ // Keep the printable threshold alongside the existing next service date.
+ // Do not change signed historical paperwork or guess the odometer.
+ let serviceDueProof=null;
+ function showServiceDueMileage(current,reply){
+  if(!full||signed)return;
+  const summary=sheet.querySelector('.ssDueSummary');if(!summary)return;
+  let cell=summary.querySelector('.ssDueMileage');
+  if(!cell){cell=document.createElement('div');cell.className='ssDueMileage';cell.innerHTML='<b>Next service mileage</b><span></span>';summary.appendChild(cell);}
+  if(serviceDueProof?.mileage!==current)serviceDueProof=null;
+  if(current&&reply?.service_interval_mileage===current&&reply.service_interval_registration===registration&&reply.service_interval_job===jobId&&Number.isSafeInteger(reply.service_interval_miles)&&reply.service_interval_miles>=1000&&reply.service_interval_miles<=100000)serviceDueProof={mileage:current,interval:reply.service_interval_miles};
+  const value=cell.querySelector('span');
+  value.textContent=current?(current+(serviceDueProof?.interval??12000)).toLocaleString('en-GB')+' miles'+(serviceDueProof?'':' (default)'):'Not recorded';
+  cell.dataset.serviceMileage=String(current||'');cell.dataset.serviceInterval=String(current?(serviceDueProof?.interval??12000):'');cell.dataset.serviceIntervalSource=current?(serviceDueProof?'HaynesPro':'default'):'';
+ }
+ showServiceDueMileage(mileage(sheet));
+ if(full&&!signed)sheet.querySelector('.ssMileageEntry')?.addEventListener('input',()=>showServiceDueMileage(mileage(sheet)));
+ if(full&&!signed&&jobId)sheet.vectaRefreshServiceDueMileage=async()=>{
+  const current=mileage(sheet);if(!current)return;
+  const shared=await readSharedJobSnapshot(new URLSearchParams({haynes:'service',job:jobId,reg:registration,sheet:'full'}));
+  if(sheet.isConnected&&mileage(sheet)===current)showServiceDueMileage(current,shared);
+ };
+
+
  let paperworkRecommendationsRun=0,paperworkSchedule=null;
  function renderPaperworkRecommendations(data){
   if(!jobId||!sheet.isConnected)return;
@@ -886,6 +931,7 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    const d=!current?await readSharedJobSnapshot(query):await serviceReply(jobId,query);
    if(!d)throw Error('UNAVAILABLE');
    if(run!==sequence||!sheet.isConnected||mileage(sheet)!==current)return;
+   showServiceDueMileage(current,d);
    if(!current&&d.status==='NOT_FOUND'){status.textContent='Enter the current mileage to download service requirements.';return;}
    if(d.status!=='MATCHED')throw Error(d.status);
    const data=d.result;if(data.vehicle.registration!==registration||(!d.pinned&&data.mileage!==current))throw Error('MISMATCH');
@@ -897,8 +943,8 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
    if(data.kind==='menu_choice') {
     const repeatedNormal=menuChoices.some(c=>c.menu===data.menu.id);
     menuChoices=menuChoices.slice(0,data.resetFrom);panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));
-    const normal=data.menu.options.filter(o=>/^Normal conditions(?:\s*\(United Kingdom\))?$/i.test(o.label.trim()));
-    if(normal.length===1&&!repeatedNormal){menuChoices.push({menu:data.menu.id,option:normal[0].id});panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));period='';system='';return load();}
+    const normal=automaticServiceMenuChoice(data.menu,scope);
+    if(normal&&!repeatedNormal){menuChoices.push({menu:data.menu.id,option:normal.id});panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));period='';system='';return load();}
     status.textContent='HaynesPro needs a selection to continue.';
     body.innerHTML='<label class="ssHaynesSelect">'+esc(data.menu.label)+'<select data-next-menu aria-label="'+esc(data.menu.label)+'"><option value="">Choose an option…</option>'+data.menu.options.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+'</option>').join('')+'</select></label>';
     body.querySelector('[data-next-menu]').onchange=e=>{if(!e.target.value)return;menuChoices.push({menu:data.menu.id,option:e.target.value});panel.setAttribute('data-haynes-menu-choices',JSON.stringify(menuChoices));period='';system='';load();};return;
@@ -931,7 +977,9 @@ root.initHaynesServiceSheet=async function(sheet,registration,kind){
   const run=sequence;
   const query=new URLSearchParams({haynes:'service',job:jobId,reg:registration,sheet:scope});
   const shared=await readSharedJobSnapshot(query);
-  if(!sheet.isConnected||manualRefresh||run!==sequence||!shared?.pinned||shared.result?.vehicle?.registration!==registration||!Array.isArray(shared.result.parts))return;
+  if(!sheet.isConnected||manualRefresh||run!==sequence)return;
+  showServiceDueMileage(mileage(sheet),shared);
+  if(!shared?.pinned||shared.result?.vehicle?.registration!==registration||!Array.isArray(shared.result.parts))return;
   const latest=shared.result;
   if(!archived&&JSON.stringify(latest)===JSON.stringify(locked))return;
   locked=latest;rememberJobSnapshot(partsKey,locked);

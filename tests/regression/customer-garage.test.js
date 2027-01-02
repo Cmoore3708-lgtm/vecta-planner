@@ -195,6 +195,16 @@ test('My Garage prefers a verified per-visit Haynes schedule and falls back with
  for(const row of [{id:key.replace(':full',':interim'),value:source},{id:key.replace(job.id,randomUUID()),value:source},{id:key,value:{...source,mileage:49000}},{id:key,value:{...source,vehicle:{...source.vehicle,registration:'OTHER'}}},{id:key,value:{...source,periods:[source.periods[1]]}}])assert.equal((await readMileage([row])).service_due_mileage,62000);
  assert.equal((await readMileage([])).service_due_mileage,62000);
  assert.equal((await readMileage([{id:key,value:source}],job,{...vehicle,service_due:'2027-06-01'})).service_due_mileage,null);
+ const menu=JSON.parse(fs.readFileSync('tests/fixtures/haynes/uk-9000-mile-guided-menu.json','utf8'))[3].result.menu;
+ const earlyKey='job_service_interval:'+job.id+':'+vehicle.registration+':full',early={source:'HaynesPro',job_id:job.id,scope:'full',registration:vehicle.registration,typeId:'t_1',mileage:50000,interval:9000,menu,path:[{label:'Maintenance schedule',option:'Standard interval, Normal conditions (United Kingdom)'},{label:'Service options',option:'United Kingdom'}],fetchedAt:'2026-11-14T12:00:00Z'};
+ assert.equal((await readMileage([{id:earlyKey,value:early}])).service_due_mileage,59000);
+ const sameTest=database({workshop_settings:[{...saved,value:{...saved.value,mileage:'15000'}},{id:earlyKey,value:{...early,mileage:15000}}]});
+ assert.equal((await garageSnapshot(sameTest.db,account,{now})).vehicles[0].service_due_mileage,24000);assert.deepEqual(sameTest.writes,[]);
+ assert.equal((await readMileage([{id:earlyKey,value:{...early,mileage:49999}}])).service_due_mileage,62000);
+ assert.equal((await readMileage([{id:earlyKey,value:{...early,job_id:randomUUID()}}])).service_due_mileage,62000);
+ assert.equal((await readMileage([{id:earlyKey,value:{...early,interval:18000}}])).service_due_mileage,62000);
+ assert.equal((await readMileage([{id:earlyKey,value:{...early,path:[...early.path,{label:'Service options',option:'Belgium'}]}}])).service_due_mileage,62000);
+ assert.equal((await readMileage([{id:earlyKey,value:early},{id:key,value:source}])).service_due_mileage,68000,'complete validated selected schedule has priority');
  const {db}=database({workshop_settings:[saved,{id:key,value:source}]});
  const failed=async(path,options)=>{if(path.includes('job_service_parts'))throw Error('schedule unavailable');return db(path,options);};
  assert.equal((await garageSnapshot(failed,account,{now})).vehicles[0].service_due_mileage,62000);
@@ -365,4 +375,10 @@ test('the insurance date action changes only the selected owned car’s renewal 
  assert.deepEqual(tables.customer_garage_vehicles,[{...own,insurance_due:'2027-01-04'},other]);
  assert.deepEqual(await update(''),{ok:true,insurance_due:null});
  assert.deepEqual(tables.customer_garage_vehicles,[{...own,insurance_due:null},other]);
+});
+
+test('customer PDF extracts the saved due mileage clearly rather than recomputing it',async()=>{
+ const record={html:'<div class="servicePrint"><div class="ssDueSummary"><div><b>Next service due</b><input value="15/11/2027"></div><div class="ssDueMileage"><b>Next service mileage</b><span>24,000 miles</span></div></div></div>',registration:'ZZ00AAA'};
+ const sections=serviceSheetSections(record);assert.ok(sections.some(section=>section.lines.includes('Next service mileage: 24,000 miles')));
+ const pdf=await customerServicePdf(record);assert.ok(pdf.length>1000);
 });

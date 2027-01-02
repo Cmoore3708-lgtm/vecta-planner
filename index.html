@@ -17142,6 +17142,7 @@ async function saveServiceSheet(){
   try{
   if(window.VECTA_MECHANIC_DEPLOYMENT && paperworkFilled(sheet))sheet.dataset.mechanicSigned='true';
   else sheet.removeAttribute('data-mechanic-signed');
+  if(typeof sheet.vectaRefreshServiceDueMileage==='function')await sheet.vectaRefreshServiceDueMileage();
   var storedHtml=serviceSheetSnapshot(sheet);
   var jobId=String(activeServiceJobId||sheet.getAttribute('data-job-id')||''),now=new Date().toISOString(),existing=latestSavedServiceSheet(reg,kind,jobId),record={id:serviceRemoteKey(reg,kind,jobId),registration:reg,job_id:jobId,sheet_type:kind,title:paperworkTitle(kind),mileage:sheetMileage,service_date:sheet.getAttribute('data-service-date')||'',saved_at:now,updated_at:now,created_at:(existing&&existing.created_at)||now,html:storedHtml};
   storeServiceRecordLocal(record);

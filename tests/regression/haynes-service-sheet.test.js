@@ -553,3 +553,27 @@ test('office corrections replace warm automatic values on open and print, not ma
  assert.equal(historic.querySelector('.ssHaynesParts').textContent,'Oil filter');assert.match(historic.querySelector('.ssEngineOilSummary').textContent,/SAE 5W-30/);
  assert.equal(queries.length,baseline+4,'signed paperwork is a historical snapshot');
 });
+
+test('Full Service follows the real normal UK and country menus automatically, without selecting service parts',async()=>{
+ const recorded=JSON.parse(readFileSync('tests/fixtures/haynes/uk-9000-mile-guided-menu.json','utf8')),requests=[];
+ const {window,sheet}=setup(async url=>{
+  const q=new URL(url,'https://example.test').searchParams;
+  if(q.get('saved_only'))return {status:'NOT_FOUND'};
+  if(q.get('haynes')!=='service'||!q.has('menuChoices'))return {status:'UNAVAILABLE'};
+  const choices=JSON.parse(q.get('menuChoices'));requests.push(choices);
+  const row=recorded.find(item=>JSON.stringify(item.request.menuChoices)===JSON.stringify(choices));
+  assert.ok(row,'only exact advertised choices may be submitted');
+  return {status:'MATCHED',result:{...row.result,vehicle,mileage:15000},...(choices.length===3?{service_interval_miles:9000,service_interval_mileage:15000,service_interval_registration:vehicle.registration,service_interval_job:'fixture-service'}:{})};
+ });
+ sheet.classList.add('ssFullLayout');sheet.setAttribute('data-job-id','fixture-service');sheet.querySelector('.ssMileageEntry').textContent='15000';
+ sheet.querySelector('.ssInfo').insertAdjacentHTML('afterend','<div class="ssDueSummary"><div><b>Next service due</b><span>15/11/2027</span></div></div>');
+ await window.initHaynesServiceSheet(sheet,'FX69XWU','service');for(let i=0;i<8;i++)await settle();
+ assert.equal(requests.length,4);assert.deepEqual(requests.at(-1),recorded[3].request.menuChoices);
+ assert.equal(sheet.querySelector('[data-next-menu]').getAttribute('aria-label'),'Service type / interval');
+ assert.match(sheet.querySelector('[data-next-menu]').textContent,/9,000 miles\/12 months/);assert.equal(sheet.querySelector('.ssHaynesParts'),null);
+ assert.equal(sheet.querySelector('.ssDueMileage span').textContent,'24,000 miles');
+ assert.equal(sheet.querySelector('.ssDueMileage').dataset.serviceIntervalSource,'HaynesPro');
+ sheet.querySelector('.ssMileageEntry').textContent='16000';sheet.querySelector('.ssMileageEntry').dispatchEvent(new window.Event('input'));
+ assert.equal(sheet.querySelector('.ssDueMileage span').textContent,'28,000 miles (default)');
+ sheet.remove();
+});

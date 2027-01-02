@@ -833,3 +833,9 @@ body.servicePreviewing #printSheet:has(>.ssFullLayout){
  .servicePrint .ssPrintedAlternator[hidden],
  .servicePrint .ssBatteryTest:has(.ssBatteryPrintFields) :is(.ssBatteryVerdictPrint,.ssAlternatorSummary){display:none!important}
 }
+
+/* The fourth due-summary cell is reserved for the next service odometer. */
+#printSheet>.servicePrint.ssFullLayout .ssDueSummary>.ssDueMileage{flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:1px!important;min-width:0!important}
+#printSheet>.servicePrint.ssFullLayout .ssDueMileage b{white-space:normal!important}
+#printSheet>.servicePrint.ssFullLayout .ssDueMileage span{white-space:normal!important;overflow-wrap:anywhere!important;font-weight:900!important}
+@media print{#printSheet>.servicePrint.ssFullLayout .ssDueSummary>.ssDueMileage{flex-direction:column!important;align-items:flex-start!important;gap:0!important}}
