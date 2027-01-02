@@ -382,3 +382,45 @@ test('customer PDF extracts the saved due mileage clearly rather than recomputin
  const sections=serviceSheetSections(record);assert.ok(sections.some(section=>section.lines.includes('Next service mileage: 24,000 miles')));
  const pdf=await customerServicePdf(record);assert.ok(pdf.length>1000);
 });
+
+test('direct booking details require a verified account and never reveal the registration keeper',async()=>{
+ const restore=environment();try{
+  const alien={id:randomUUID(),email:'other@example.com',name:'Other owner',phone:'07700900111'};
+  const {db,session}=signedDatabase({customers:[alien],jobs:[{...job,registration:'ZZ99ZZZ',customer_email:alien.email,customer_name:alien.name,customer_phone:alien.phone}]});
+  const direct=(registration,verified=session)=>customerGarageAction(db,{action:'garage-booking-details',session:verified,registration,email:alien.email},{now});
+  await assert.rejects(direct('ZZ99ZZZ',''),/Sign in/);
+  const a=await direct('ZZ99 ZZZ');
+  assert.deepEqual(a,{registration:'ZZ99ZZZ',profile:{name:account.name,phone:account.phone,email:account.email,contact_preference:'WhatsApp'}});
+  assert.doesNotMatch(JSON.stringify(a),/Other owner|other@example.com|07700900111/);
+  await assert.rejects(direct('AB/12CDE'),/valid registration/);
+  await assert.rejects(direct('ZZ99ZZZ','x'.repeat(43)),/sign in/i);
+ }finally{restore();}
+});
+
+test('direct verified returning customer can fill details from a previous same-registration booking before workshop conversion',async()=>{
+ const restore=environment();try{
+  const own={registration:'AB12 CDE',email:account.email,customer_name:'Alex Driver',phone:'07700900456',contact_preference:'Email',created_at:'2026-11-14'};
+  const {db,session,tables}=signedDatabase({customer_garage_accounts:[{...account,name:null,phone:null}],customer_garage_vehicles:[],jobs:[],customers:[],website_booking_requests:[own,{...own,email:'other@example.com',customer_name:'Other',phone:'07700900999'}]});
+  const call=registration=>customerGarageAction(db,{action:'garage-booking-details',session,registration},{now});
+  assert.deepEqual((await call('AB12CDE')).profile,{name:'Alex Driver',phone:'07700900456',email:account.email,contact_preference:'Email'});
+  assert.equal((await call('ZZ99ZZZ')).profile.name,'');
+  tables.website_booking_requests.push({...own,customer_name:'Another Driver',phone:'07700900457'});
+  assert.deepEqual((await call('AB12CDE')).profile,{name:'',phone:'',email:account.email,contact_preference:'Email'});
+ }finally{restore();}
+});
+
+test('existing workshop customer without a saved portal car gets only verified-email contacts',async()=>{
+ const restore=environment();try{
+  const owner={id:randomUUID(),email:account.email,name:'Existing driver',phone:'07700900124'};
+  const other={id:randomUUID(),email:'other@example.com',name:'Other owner',phone:'07700900125'};
+  const {db,session,tables}=signedDatabase({customer_garage_accounts:[{...account,name:null,phone:null}],customer_garage_vehicles:[],jobs:[],customers:[owner,other]});
+  const call=registration=>customerGarageAction(db,{action:'garage-booking-details',session,registration},{now});
+  assert.deepEqual((await call('AB12CDE')).profile,{name:owner.name,phone:owner.phone,email:account.email,contact_preference:'WhatsApp'});
+  tables.customers.push({...owner,id:randomUUID(),name:'Shared email driver',phone:'07700900126'});
+  assert.equal((await call('AB12CDE')).profile.name,'');
+  tables.jobs.push({...job,registration:'ZZ99ZZZ',customer_name:'Other car driver',customer_phone:'07700900127'});
+  assert.equal((await call('AB12CDE')).profile.name,'');
+  tables.jobs.push({...job,customer_name:owner.name,customer_phone:owner.phone});
+  assert.equal((await call('AB12CDE')).profile.name,owner.name);
+ }finally{restore();}
+});
