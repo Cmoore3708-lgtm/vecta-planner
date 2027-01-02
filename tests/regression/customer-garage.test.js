@@ -184,6 +184,21 @@ test('annual service mileage uses the exact completed service sheet and Vecta 12
  const failed=async(path,options)=>{if(path.includes('id=eq.service%3A'))throw Error('paperwork unavailable');return db(path,options);};
  result=(await garageSnapshot(failed,account,{now})).vehicles[0];assert.equal(result.service_due,'2027-11-14');assert.equal(result.service_due_mileage,null);
 });
+test('My Garage prefers a verified per-visit Haynes schedule and falls back without inventing one',async()=>{
+ const saved={id:'service:'+vehicle.registration+':'+job.id,value:{html:'<div>Completed paperwork</div>',registration:vehicle.registration,job_id:job.id,sheet_type:'service',mileage:'50000'}};
+ const source={source:'HaynesPro',vehicle:{registration:vehicle.registration,source:'HaynesPro',typeId:'t_1'},mileage:50000,system:'ms_1',period:'mp_2',schedule:'36,000 miles/24 months',periods:[{id:'mp_1',label:'18,000 miles/12 months'},{id:'mp_2',label:'36,000 miles/24 months'},{id:'mp_3',label:'54,000 miles/36 months'}],parts:['Oil filter'],fetchedAt:'2026-11-14T12:00:00Z'};
+ const key='job_service_parts:'+job.id+':'+vehicle.registration+':full';
+ const readMileage=async(rows,visit=job,car=vehicle)=>{const {db,writes}=database({jobs:[visit],workshop_settings:[saved,...rows],customer_garage_vehicles:[car]});const result=(await garageSnapshot(db,account,{now})).vehicles[0];assert.deepEqual(writes,[]);return result;};
+ const specific=await readMileage([{id:key,value:source}]);assert.equal(specific.service_due_mileage,68000);assert.equal(specific.service_due,'2027-11-14');
+ const short={...source,period:'mp_1',schedule:'Every 6,000 miles/6 months',periods:[{id:'mp_1',label:'Every 6,000 miles/6 months'}]};
+ assert.equal((await readMileage([{id:key,value:short}])).service_due_mileage,56000);
+ for(const row of [{id:key.replace(':full',':interim'),value:source},{id:key.replace(job.id,randomUUID()),value:source},{id:key,value:{...source,mileage:49000}},{id:key,value:{...source,vehicle:{...source.vehicle,registration:'OTHER'}}},{id:key,value:{...source,periods:[source.periods[1]]}}])assert.equal((await readMileage([row])).service_due_mileage,62000);
+ assert.equal((await readMileage([])).service_due_mileage,62000);
+ assert.equal((await readMileage([{id:key,value:source}],job,{...vehicle,service_due:'2027-06-01'})).service_due_mileage,null);
+ const {db}=database({workshop_settings:[saved,{id:key,value:source}]});
+ const failed=async(path,options)=>{if(path.includes('job_service_parts'))throw Error('schedule unavailable');return db(path,options);};
+ assert.equal((await garageSnapshot(failed,account,{now})).vehicles[0].service_due_mileage,62000);
+});
 test('automatic service date survives preference saves and updates when the booking changes',async()=>{
  const {db,tables,session}=signedDatabase({jobs:[{...job,status:'booked',booking_date:'2026-11-20'}]});
  let status=await customerGarageAction(db,{action:'garage-status',session},{now});assert.equal(status.vehicles[0].service_due,'2026-11-20');

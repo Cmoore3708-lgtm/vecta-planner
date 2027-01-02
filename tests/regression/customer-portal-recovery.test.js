@@ -18,6 +18,8 @@ test('missing dates are actual controls while saved dates and SORN are not place
  assert.match(annual.querySelector('.serviceMileageDue').textContent,/or 62,000 miles/);assert.equal(annual.querySelector('.serviceMileageNote').textContent,'Whichever comes first');
  const booked=page({...vehicle,service_due:'2027-01-05',service_booked:true,service_due_mileage:62000});
  assert.match(booked.querySelector('.serviceMileageDue').textContent,/Due at 62,000 miles/);assert.equal(booked.querySelector('.serviceMileageNote'),null);
+ assert.match(page({...vehicle,service_due:'2027-01-05',service_due_mileage:9001}).querySelector('.serviceMileageDue').textContent,/9,001 miles/);
+ assert.match(page({...vehicle,service_due:'2027-01-05',service_due_mileage:2050000}).querySelector('.serviceMileageDue').textContent,/2,050,000 miles/);
  assert.equal(page({...vehicle,service_automatic:false,service_due:'2027-01-05',service_due_mileage:62000}).querySelector('.serviceMileageDue'),null);
 
 });

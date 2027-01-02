@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import handler from '../../lib/haynes-service-proxy.js';
+import {haynesServiceInterval} from '../../lib/haynes-service-interval.js';
 
 const fixtureDb='https://fixture.invalid',registration='AB12CDE',auth='Basic '+Buffer.from('manager:test-only').toString('base64');
 const menu={id:'hm_'+'a'.repeat(24),label:'Conditions',options:[{id:'ho_'+'b'.repeat(24),label:'Normal conditions'}]};
@@ -14,7 +15,8 @@ function fixture(t){
    const {request}=JSON.parse(options.body);supplier.push(request);
    if(state.offline)return Response.json({status:'OFFLINE'});
    const base={vehicle:{registration:request.registration,make:'Fixture',model:'Example',variant:'1.6',typeId:'t_1'},mileage:request.mileage,menuFlow:'guided'};
-   const result=request.menuChoices.length?{...base,period:'mp_1',schedule:'Normal service',periods:[{id:'mp_1',label:'60,000 miles/48 months'}],parts:state.missing?[]:[request.mileage>=55000?'Air filter':'Oil filter']}:{...base,kind:'menu_choice',menu};
+   const schedule=state.schedule||{period:'mp_1',schedule:'Normal service',periods:[{id:'mp_1',label:'60,000 miles/48 months'}]};
+   const result=request.menuChoices.length?{...base,...schedule,parts:state.missing?[]:[request.mileage>=55000?'Air filter':'Oil filter']}:{...base,kind:'menu_choice',menu};
    return Response.json({status:'MATCHED',result});
   }
   const q=new URL(url).searchParams,write=options.body&&JSON.parse(options.body),key=write?.id||q.get('id')?.slice(3),row=rows.get(key);
@@ -64,4 +66,13 @@ test('an empty combustion-parts response is not treated as a confirmed list',asy
  const result=await ask(picked);assert.equal(result.status,'MATCHED');assert.equal(result.pinned,undefined);
  assert.equal((await ask({saved_only:'1'})).status,'NOT_FOUND');
  assert.equal(supplier.length,1);
+});
+
+test('the existing guided Haynes lookup saves the exact selected interval for the customer portal',async t=>{
+ const {ask,supplier,rows,state}=fixture(t);
+ state.schedule={system:'ms_1',period:'mp_3',schedule:'54,000 miles/36 months',periods:[{id:'mp_1',label:'18,000 miles/12 months'},{id:'mp_2',label:'36,000 miles/24 months'},{id:'mp_3',label:'54,000 miles/36 months'},{id:'mp_4',label:'72,000 miles/48 months'}]};
+ const reply=await ask(picked);assert.equal(reply.pinned,true);
+ const record=rows.get('job_service_parts:fixture-job:'+registration+':full');assert.equal(haynesServiceInterval(record.value,registration,50000),18000);
+ assert.equal(haynesServiceInterval(record.value,registration,51000),null);
+ assert.equal((await ask({saved_only:'1'})).pinned,true);assert.equal(supplier.length,1);
 });
