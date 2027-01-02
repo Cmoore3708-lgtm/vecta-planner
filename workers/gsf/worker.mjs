@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {createInterface} from 'node:readline/promises';
+import {catalogueReviewReason} from '../../lib/service-pricing.js';
 import {lookupService,SUPPLIER} from './supplier.mjs';
 
 import {closeOwned,createQuoteDelivery,restartRequired} from './quote-delivery.mjs';
@@ -99,8 +100,9 @@ try {
           completion={action:'complete',id:task.id,lease:task.lease,request:task.request,status:'MATCHED',result};
         } catch(error) {
           const status=['LOGIN_REQUIRED','SETTINGS_REQUIRED','REVIEW_REQUIRED'].includes(error.message)?error.message:'UNAVAILABLE';
-          completion={action:'complete',id:task.id,lease:task.lease,request:task.request,status};
-          console.log(status==='LOGIN_REQUIRED'?'GSF sign-in expired. Stop the worker and run SIGN-IN-GSF.cmd.':'Lookup ended: '+status);
+          const reason=catalogueReviewReason(status,error.diagnosticReason);
+          completion={action:'complete',id:task.id,lease:task.lease,request:task.request,status,...(reason?{reason}:{})};
+          console.log(status==='LOGIN_REQUIRED'?'GSF sign-in expired. Stop the worker and run SIGN-IN-GSF.cmd.':'Lookup ended: '+(reason||status));
           runtime.set('attention',status);
         } finally {clearTimeout(timer);}
         try{

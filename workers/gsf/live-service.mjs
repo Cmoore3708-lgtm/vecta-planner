@@ -80,7 +80,7 @@ async function freshProduct(page,selected){
 export async function lookupLiveService(page,raw,{capture=captureServiceCategory,readFresh=freshProduct,chooseOilPack=chooseServiceOilPack,captureKit=capture===captureServiceCategory?captureServiceKit:null,readKit=readKitProduct,now=Date.now}={}){
  const began=Date.now();
  const request=servicePriceRequest(raw);
- if(request.range!=='Mid Range')fail(); // Never mislabel Gold catalogue parts as Budget or Dealer.
+ if(request.range!=='Mid Range')fail('CATALOGUE_RANGE_UNSUPPORTED'); // Never mislabel Gold catalogue parts as Budget or Dealer.
  const firstKind=request.service==='EV Major Service'?'cabin_filter':'oil_filter';
  let kit=null;
  if(captureKit){
